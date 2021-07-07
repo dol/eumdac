@@ -1,0 +1,22 @@
+# byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+
+# packaging
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+*.egg
+.eggs/
+*.egg-info/
+.installed.cfg
+parts/
+sdist/
+wheels/
+MANIFEST
+
+# jupyter notebook
+*.ipynb
+.ipynb_checkpoints/
