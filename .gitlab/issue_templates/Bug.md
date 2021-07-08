@@ -11,15 +11,15 @@
 
 
 
-## Expected Behavior
+## Expected Behaviour
 
-<!-- Please explain how you think the library should bahave. -->
+<!-- Please explain how you think the library should behave. -->
 
 
 
 ## Steps to Reproduce
 
-<!-- Please provide a minimal example to reporduce the bug. -->
+<!-- Please provide a minimal example to reproduce the bug. -->
 
 ```python
 import eumidas

@@ -5,7 +5,7 @@
 
 # Feature Request
 
-## Descritpion
+## Description
 
 <!-- Please provide a clear and concise description of what you think is missing in this library. -->
 
@@ -21,7 +21,7 @@
 ## Additional Context
 
 <!--
-  Is there anything else you can add about the proposal?
-  You might want to link to related issues here.
+    Is there anything else you can add about the proposal?
+    You might want to link to related issues here.
 -->
 
