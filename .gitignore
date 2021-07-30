@@ -17,6 +17,12 @@ sdist/
 wheels/
 MANIFEST
 
+# testing
+.coverage*
+.tox/
+coverage.xml
+htmlcov/
+
 # jupyter notebook
 *.ipynb
 .ipynb_checkpoints/
