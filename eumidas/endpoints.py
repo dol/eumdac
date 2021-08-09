@@ -177,8 +177,8 @@ class DataStoreEndpoints:
         ])
         response = requests.get(url, params={'format': 'json'})
         response.raise_for_status()
-        geometry = response.json()['collection']['geometry']
-        properties = response.json()['collection']['properties']
+        geometry = response.json()['geometry']
+        properties = response.json()['properties']
         collection_id = properties.pop('parentIdentifier')
         properties.pop('links')
         return collection_id, geometry, properties
