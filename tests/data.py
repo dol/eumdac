@@ -81,6 +81,97 @@ PRODUCT_MANIFEST = b"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
         <path>EOPMetadata.xml</path>
     </eopmetadataSection>
 </informationPackage>"""
+PRODUCT_METADATA = {
+    "type": "Feature",
+    "id": "MSG4-SEVI-MSG15-0100-NA-20190101122743.644000000Z-NA",
+    "geometry": {
+        "type": "Point",
+        "coordinates": [
+            0,
+            0
+        ]
+    },
+    "properties": {
+        "identifier": "MSG4-SEVI-MSG15-0100-NA-20190101122743.644000000Z-NA",
+        "parentIdentifier": "EO:EUM:DAT:MSG:HRSEVIRI",
+        "title": "MSG4-SEVI-MSG15-0100-NA-20190101122743.644000000Z-NA",
+        "date": "2019-01-01T12:15:10.440000000Z/2019-01-01T12:27:43.644000000Z",
+        "updated": "2019-01-01T12:27:43.644000000Z",
+        "status": "ACQUIRED",
+        "links": {
+            "type": "Links",
+            "data": [
+                {
+                    "type": "Link",
+                    "href": "MSG4-SEVI-MSG15-0100-NA-20190101122743.644000000Z-NA?type=sip",
+                    "mediaType": "application/zip",
+                    "title": "Product download"
+                }
+            ],
+            "previews": [
+                {
+                    "type": "Link",
+                    "href": "MSG4-SEVI-MSG15-0100-NA-20190101122743.644000000Z-NA?type=browse",
+                    "mediaType": "image/jpeg",
+                    "category": "Quicklook"
+                }
+            ]
+        },
+        "platform": {
+            "platformShortName": "MSG4",
+            "orbitType": "GEO"
+        },
+        "instrument": {
+            "instrumentShortName": "SEVIRI",
+            "operationalMode": "FSS"
+        },
+        "operationalMode": "FSS",
+        "productInformation": {
+            "productType": "MSG15",
+            "size": 264824,
+            "version": "1",
+            "timeliness": "NOMINAL",
+            "qualityInformation": {
+                "qualityStatus": "NOMINAL"
+            },
+            "processingInformation": {
+                "processingCenter": "EUM",
+                "processingDate": "2019-01-01T12:28:01Z",
+                "processorName": "IDPF-I",
+                "processorVersion": "NA",
+                "nativeProductFormat": "MSGNative",
+                "processingMode": "N"
+            },
+            "histograms": [
+                {
+                    "bandId": "[eop:bandId]"
+                }
+            ],
+            "granuleType": "DP",
+            "processingLevel": "15",
+            "missingData": 0
+        },
+        "acquisitionInformation": [
+            {
+                "platform": {
+                    "platformShortName": "MSG4",
+                    "orbitType": "GEO"
+                },
+                "instrument": {
+                    "instrumentShortName": "SEVIRI",
+                    "operationalMode": "FSS"
+                },
+                "operationalMode": "FSS",
+                "acquisitionParameters": {
+                    "acquisitionType": "NOMINAL",
+                    "acquisitionSubType": "O",
+                    "acquisitionStation": "PGS",
+                    "acquisitionDate": "2019-01-01T12:27:43.644000000Z"
+                }
+            }
+        ]
+    }
+}
 SEARCH_START = datetime(2021, 1, 1, 0, 0, 0)
 SEARCH_END = datetime(2021, 1, 1, 1, 0, 0)
 SEARCH_PRODUCTS = [
@@ -248,6 +339,20 @@ mocked_responses = [
                     }
                 }
             }
+        }
+    },
+    {
+        "request": {
+            "method": "GET",
+            "url": f"https://api.eumetsat.int/data/download/products/{url_quote(PRODUCT_ID)}/metadata",
+            "params": {"format": "json"}
+        },
+        "response": {
+            "status": 200,
+            "headers": {
+                "Content-Encoding": "gzip"
+            },
+            "json": PRODUCT_METADATA
         }
     },
     {

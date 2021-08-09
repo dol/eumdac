@@ -14,7 +14,6 @@ class Product:
         product_id: Data Store ID of the product
         datastore: Reference to the Data Store
     """
-    _sensing_datefmt = '%Y-%m-%dT%H:%M:%S.%fZ'
 
     def __init__(self, prdouct_id, datastore):
         self._id = prdouct_id
@@ -32,11 +31,15 @@ class Product:
     def _ensure_properties(self):
         if self._properties is not None:
             return
+        # browse response contains the sip entries
+        collection_id, b_geometry, b_properties = self.datastore.endpoints.datastore \
+                                                      .browse_product_details(self._id)
+        # metadata contains more detailed information
         collection_id, geometry, properties = self.datastore.endpoints.datastore \
-                                                  .browse_product_details(self._id)
+                                                  .download_product_metadata(self._id)
         self._collection = self.datastore.get_collection(collection_id)
-        self._geometry = geometry
-        self._properties = properties
+        self._geometry = {**b_geometry, **geometry}
+        self._properties = {**b_properties, **properties}
 
     @property
     def collection(self):
@@ -49,14 +52,14 @@ class Product:
         """Sensing start date"""
         self._ensure_properties()
         sensing_start, sensing_end = self._properties['date'].split('/')
-        return datetime.strptime(sensing_start, self._sensing_datefmt)
+        return datetime.fromisoformat(sensing_start[:26])
 
     @property
     def sensing_end(self):
         """Sensing end date"""
         self._ensure_properties()
         sensing_start, sensing_end = self._properties['date'].split('/')
-        return datetime.strptime(sensing_end, self._sensing_datefmt)
+        return datetime.fromisoformat(sensing_end[:26])
 
     @property
     def satellite(self):
