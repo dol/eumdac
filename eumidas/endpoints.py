@@ -5,6 +5,8 @@ services. Http(s) requests should only be made in this module.
 """
 
 import re
+import os
+import json
 import time
 import urllib.parse
 from configparser import ConfigParser
@@ -38,6 +40,7 @@ class Endpoints:
         self.urls.read(inifile or resource_filename('eumidas', 'endpoints.ini'))
         self.token = TokenEndpoints(self.urls)
         self.datastore = DataStoreEndpoints(self.urls)
+        self.datatailor = DataTailorEndpoints(self.urls)
 
     def __eq__(self, other):
         return self.urls == other.urls
@@ -47,7 +50,6 @@ class TokenEndpoints:
     """Implements the token endpoint functions"""
     def __init__(self, urls):
         self.urls = urls
-        self.token_url = urls.get('token', 'token')
 
     def request_token(self, credentials):
         consumer_key, consumer_secret = credentials
@@ -57,7 +59,7 @@ class TokenEndpoints:
         )
         now = time.time()
         response = requests.post(
-            self.token_url,
+            self.urls.get('token', 'token'),
             auth=auth,
             data={'grant_type': 'client_credentials'}
         )
@@ -74,12 +76,10 @@ class DataStoreEndpoints:
 
     def __init__(self, urls):
         self.urls = urls
-        self.browse_url = urls.get('datastore', 'browse')
-        self.search_url = urls.get('datastore', 'search')
-        self.download_url = urls.get('datastore', 'download')
 
     def browse_list_collections(self):
-        url = f"{self.browse_url}/collections"
+        browse_url = self.urls.get('datastore', 'browse')
+        url = f"{browse_url}/collections"
         response = requests.get(url, params={'format': 'json'})
         response.raise_for_status()
         collection_ids = [
@@ -89,7 +89,7 @@ class DataStoreEndpoints:
 
     def browse_collection_details(self, collection_id):
         url = '/'.join([
-            self.browse_url,
+            self.urls.get('datastore', 'browse'),
             'collections',
             urllib.parse.quote(collection_id)
         ])
@@ -102,7 +102,7 @@ class DataStoreEndpoints:
 
     def browse_product_details(self, product_id):
         url = '/'.join([
-            self.browse_url,
+            self.urls.get('datastore', 'browse'),
             'products',
             urllib.parse.quote(product_id)
         ])
@@ -143,7 +143,7 @@ class DataStoreEndpoints:
             key: value for key, value in _params.items()
             if value is not None
         }
-        url = self.search_url
+        url = self.urls.get('datastore', 'search')
         product_ids = []
         start_index = 0
         with requests.Session() as session:
@@ -170,7 +170,7 @@ class DataStoreEndpoints:
 
     def download_product_metadata(self, produt_id):
         url = '/'.join([
-            self.download_url,
+            self.urls.get('datastore', 'download'),
             'products',
             urllib.parse.quote(produt_id),
             'metadata'
@@ -186,7 +186,7 @@ class DataStoreEndpoints:
     @contextmanager
     def download_stream(self, product_id, token, entry=None):
         url = '/'.join([
-            self.download_url,
+            self.urls.get('datastore', 'download'),
             'products',
             urllib.parse.quote(product_id)
         ])
@@ -204,3 +204,76 @@ class DataStoreEndpoints:
             response.raw.name = filename
             response.raw.decode_content = True
             yield response.raw
+
+
+class DataTailorEndpoints:
+    """Implements the data tailor endpoint functions"""
+    def __init__(self, urls):
+        self.urls = urls
+
+    def customisations_list_all(self, token):
+        """returns the list of customisation ids"""
+        url = self.urls.get('tailor', 'customisations')
+        auth = HTTPBearerAuth(token)
+        response = requests.get(url, auth=auth)
+        response.raise_for_status()
+        customisation_ids = response.json()['data']
+        return customisation_ids
+
+    def customisations_create_new(self, token, product_ids, chain_config=None, chain_name=None):
+        """create new customisation(s) and return list of customisation_id(s)"""
+        url = self.urls.get('tailor', 'customisations')
+        product_paths = '|||'.join(
+            f"{self.urls.get('datastore', 'download')}/products/{product_id}"
+            for product_id in product_ids
+        )
+        auth = HTTPBearerAuth(token)
+        params = {
+            "product_paths": product_paths,
+            "access_token": token
+        }
+        if chain_config is not None:
+            params['chain_config'] = json.dumps(chain_config)
+        if chain_name is not None:
+            params['chain_name'] = chain_name
+        response = requests.post(
+            url,
+            auth=auth,
+            params=params
+        )
+        response.raise_for_status()
+        return response.json()['data']
+
+    def customisations_get_state(self, token, customisation_id):
+        url = f"{self.urls.get('tailor', 'customisations')}/{customisation_id}"
+        auth = HTTPBearerAuth(token)
+        response = requests.get(url, auth=auth)
+        response.raise_for_status()
+        return response.json()[customisation_id]
+
+    def customisations_load_logfile(self, token, customisation_id):
+        url = f"{self.urls.get('tailor', 'customisations')}/{customisation_id}/log"
+        auth = HTTPBearerAuth(token)
+        response = requests.get(url, auth=auth)
+        response.raise_for_status()
+        return response.json()['log_content']
+
+    @contextmanager
+    def download_stream(self, token, path):
+        url = self.urls.get('tailor', 'download')
+        auth = HTTPBearerAuth(token)
+        params = {'path': path}
+        with requests.get(url, auth=auth, params=params, stream=True) as response:
+            response.raise_for_status()
+            filename = os.path.basename(path)
+            response.raw.name = filename
+            response.raw.decode_content = True
+            yield response.raw
+
+    def delete_customisations(self, token, customisation_ids):
+        url = self.urls.get('tailor', 'delete')
+        payload = {"uuids": customisation_ids}
+        auth = HTTPBearerAuth(token)
+        response = requests.patch(url, auth=auth, json=payload)
+        response.raise_for_status()
+        return response.json()['message']

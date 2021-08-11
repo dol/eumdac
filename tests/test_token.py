@@ -6,7 +6,6 @@ from .data import TOKEN_VALUE, CREDENTIALS
 
 
 class TestAccessToken(DataServiceTestCase):
-    token_url = "https://api.eumetsat.int/token"
 
     def setUp(self):
         super().setUp()
@@ -16,13 +15,14 @@ class TestAccessToken(DataServiceTestCase):
         self.assertEqual(str(self.token), TOKEN_VALUE)
 
     def test_cache(self):
-        self.responses.assert_call_count(self.token_url, 1)
+        token_url = self.token.endpoints.urls.get('token', 'token')
+        self.responses.assert_call_count(token_url, 1)
         str(self.token)
-        self.responses.assert_call_count(self.token_url, 1)
+        self.responses.assert_call_count(token_url, 1)
         # increase the request margin to enforce re-requesting
         self.token.request_margin = 1000
         str(self.token)
-        self.responses.assert_call_count(self.token_url, 2)
+        self.responses.assert_call_count(token_url, 2)
 
     def test_expiration(self):
         now = datetime.now()
