@@ -1,3 +1,4 @@
+import json
 from urllib.parse import quote as url_quote
 from datetime import datetime
 
@@ -180,6 +181,33 @@ SEARCH_PRODUCTS = [
     'MSG4-SEVI-MSG15-0100-NA-20210101002743.204000000Z-NA',
     'MSG4-SEVI-MSG15-0100-NA-20210101001242.979000000Z-NA'
 ]
+CUSTOMISATION_ID = 'd555c47b'
+CUSTOMISATION_CHAIN = {
+    "product": "HRSEVIRI", 
+    "format": "netcdf4"
+}
+CUSTOMISATION_USER = "user"
+CUSTOMISATION_OUTPUT_FILENAME = f"HRSEVIRI_20190101T122700Z_20190101T122700Z_epct_{CUSTOMISATION_ID}_F.nc"
+CUSTOMISATION_OUTPUT_DATA = 16 * b"\x00\x01\x02\x03\x04\x05\x06\x07"
+CUSTOMISATION_LOG = "\n\n".join([
+    f"2021-08-11 09:47:55 - PROCESSING.api[403] - INFO - Submitted process {CUSTOMISATION_ID} - FUTURE: run_chain_async-e3947ceeae6f3c3b327bdea2ae8617f9",
+    f"2021-08-11 09:47:55 - PROCESSING.chain_runner[270] - INFO - Start process \"{CUSTOMISATION_ID}\"",
+    "2021-08-11 09:47:55 - PROCESSING.chain_runner[231] - INFO - WORKER: tcp://10.0.1.37:36531",
+    "2021-08-11 09:47:55 - PROCESSING.chain_runner[232] - INFO - PID: 26",
+    "2021-08-11 09:47:55 - PROCESSING.chain_runner[233] - INFO - backend: epct_gis_msg",
+    f"2021-08-11 09:47:55 - PROCESSING.chain_runner[234] - INFO - user: {CUSTOMISATION_USER}",
+    f"2021-08-11 09:48:00 - PROCESSING.preprocessing[58] - INFO - download from https://api.eumetsat.int/data/download/products/{PRODUCT_ID} is finished",
+    "2021-08-11 09:48:04 - PROCESSING.preprocessing[524] - INFO - Processing details - product: HRSEVIRI chain-name: None chain-details: -product: HRSEVIRI -format: NetCDF4",
+    f"2021-08-11 09:48:04 - PROCESSING.preprocessing[531] - INFO - Input products: {PRODUCT_ID}.nat",
+    "2021-08-11 09:48:04 - PROCESSING.epct_gis[990] - INFO - Expected steps: ['import', 'format']",
+    "2021-08-11 09:48:04 - PROCESSING.epct_gis[993] - INFO - Starting step \"IMPORT\" 1/2 ...",
+    "2021-08-11 09:48:05 - PROCESSING.epct_gis[997] - INFO - ... step \"IMPORT\" finished!",
+    "2021-08-11 09:48:05 - PROCESSING.epct_gis[1005] - INFO - Starting step \"FORMAT\" 2/2 ...",
+    "2021-08-11 09:48:12 - PROCESSING.epct_gis[803] - INFO - ... step \"FORMAT\" finished!",
+    f"2021-08-11 09:48:40 - PROCESSING.postprocessing[494] - INFO - output-product: /var/dtws/users/c_mattes/outputs/{CUSTOMISATION_OUTPUT_FILENAME}",
+    f"2021-08-11 09:48:40 - PROCESSING.postprocessing[505] - INFO - customisation time: 45 - process: {CUSTOMISATION_ID}",
+    "2021-08-11 09:48:40 - PROCESSING.postprocessing[506] - INFO - *** STOP PROCESSING - Status DONE ***\n"
+])
 
 mocked_responses = [
     {
@@ -779,5 +807,97 @@ mocked_responses = [
                 ]
             }
         }
-    }
+    },
+    {
+        "request": {
+            "method": "GET",
+            "url": "https://api.eumetsat.int/epcs/customisations",
+            "headers": {"authorization": f"Bearer {TOKEN_VALUE}"}
+        },
+        "response": {
+            "status": 200,
+            "json": {"total": 0, "data": []}
+        }
+    },
+    {
+        "request": {
+            "method": "POST",
+            "url": "https://api.eumetsat.int/epcs/customisations",
+            "headers": {"authorization": f"Bearer {TOKEN_VALUE}"},
+            "params": {
+                "product_paths": f"https://api.eumetsat.int/data/download/products/{url_quote(PRODUCT_ID)}",
+                "chain_config": json.dumps(CUSTOMISATION_CHAIN),
+                "access_token": TOKEN_VALUE
+            }
+        },
+        "response": {
+            "status": 200,
+            "json": {'total': 1, 'data': [CUSTOMISATION_ID]}
+        }
+    },
+    {
+        "request": {
+            "method": "GET",
+            "url": f"https://api.eumetsat.int/epcs/customisations/{CUSTOMISATION_ID}",
+            "headers": {"authorization": f"Bearer {TOKEN_VALUE}"},
+        },
+        "response": {
+            "status": 200,
+            "json": {
+                CUSTOMISATION_ID: {
+                    "user_id": CUSTOMISATION_USER,
+                    "creation_time": "20210810T134222Z",
+                    "backend_id": "epct_gis_msg",
+                    "product_id": "HRSEVIRI",
+                    "required_processing_steps": ["format"],
+                    "status": "DONE",
+                    "progress": 100,
+                    "processing_duration": 35,
+                    "output_products": [CUSTOMISATION_OUTPUT_FILENAME]
+                }
+            }
+        }
+    },
+    {
+        "request": {
+            "method": "GET",
+            "url": "https://api.eumetsat.int/epcs/download",
+            "params": {'path': CUSTOMISATION_OUTPUT_FILENAME},
+            "headers": {"authorization": f"Bearer {TOKEN_VALUE}"}
+        },
+        "response": {
+            "status": 200,
+            "headers": {
+                'Transfer-Encoding': 'chunked',
+                'Content-Type': 'application/octet-stream',
+                'Content-Disposition': f'attachment; filename="{CUSTOMISATION_OUTPUT_FILENAME}"',
+                'Content-Encoding': 'gzip'
+            },
+            "body": CUSTOMISATION_OUTPUT_DATA,
+            "stream": True
+        }
+    },
+    {
+        "request": {
+            "method": "GET",
+            "url": f"https://api.eumetsat.int/epcs/customisations/{CUSTOMISATION_ID}/log",
+            "headers": {"authorization": f"Bearer {TOKEN_VALUE}"},
+        },
+        "response": {
+            "status": 200,
+            "json": {'log_content': CUSTOMISATION_LOG}
+        }
+    },
+    {
+        "request": {
+            "method": "PATCH",
+            "url": "https://api.eumetsat.int/epcs/customisations/delete",
+            "headers": {"authorization": f"Bearer {TOKEN_VALUE}"},
+            "json": {"uuids": [CUSTOMISATION_ID]}
+        },
+        "response": {
+            "status": 200,
+            "json": {'message': 'customisations successfully deleted'}
+        }
+    },
 ]

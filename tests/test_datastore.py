@@ -9,7 +9,7 @@ from .base import DataServiceTestCase
 from .data import TOKEN_VALUE, TOKEN_EXPIRES_IN, CREDENTIALS, COLLECTION_ID
 
 
-class TestProduct(DataServiceTestCase):
+class TestDataStore(DataServiceTestCase):
     def setUp(self):
         super().setUp()
         self.token = AccessToken(CREDENTIALS)
