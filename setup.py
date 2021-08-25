@@ -1,18 +1,24 @@
+import os
 from setuptools import setup
 
+here = os.path.abspath(os.path.dirname(__file__))
+about = {}
+with open(os.path.join(here, 'eumidas', '__version__.py')) as f:
+    exec(f.read(), about)
+
 with open("README.md", mode='r') as file:
-    long_description = file.read()
+    readme = file.read()
 
 setup(
-    name='eumidas',
-    version='0.0.1',
-    author='Eumetsat',
-    author_email='ops@eumetsat.int',
-    description='EUMETSAT integrated data access services library',
-    long_description=long_description,
-    long_description_content_type="text/markdown",
-    license='MIT',
-    url='https://gitlab.eumetsat.int/Horn/eumidas',
+    name=about['__title__'],
+    version=about['__version__'],
+    description=about['__description__'],
+    long_description=readme,
+    long_description_content_type='text/markdown',
+    author=about['__author__'],
+    author_email=about['__author_email__'],
+    url=about['__url__'],
+    license=about['__license__'],
     classifiers=[
         "Development Status :: 3 - Alpha",
         "Intended Audience :: Developers",

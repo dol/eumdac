@@ -9,6 +9,7 @@ import responses
 CONSUMER_KEY = 'pewh0CiBQ5Gl8BX7K2i8vww9tsr0'
 CONSUMER_SECRET = 'cP58wJbenKRPaK9RKA8ODPxHmkw1'
 CREDENTIALS = (CONSUMER_KEY, CONSUMER_SECRET)
+USERNAME = "USER"
 TOKEN_VALUE = "1f29ecb3-5973-35d5-a7e6-ec3348c9c49a"
 TOKEN_EXPIRES_IN = 970
 COLLECTION_LIST = ["EO:EUM:DAT:MSG:HRSEVIRI", "EO:EUM:DAT:MSG:MSG15-RSS"]
@@ -898,6 +899,89 @@ mocked_responses = [
         "response": {
             "status": 200,
             "json": {'message': 'customisations successfully deleted'}
+        }
+    },
+    {
+        "request": {
+            "method": "GET",
+            "url": f"https://api.eumetsat.int/epcs/info",
+            "headers": {"authorization": f"Bearer {TOKEN_VALUE}"},
+        },
+        "response": {
+            "status": 200,
+            "json": {
+                "epct_version": "2.12.1",
+                "installed_plugins": [
+                    "epct-plugin-umarf, 2.12.1",
+                    "epct-plugin-netcdf-generator, 2.12.1",
+                    "epct-plugin-gis, 2.12.1"
+                ],
+                "registered_backends": [
+                    "epct_ascatl1szf",
+                    "epct_eps_gome2l1b",
+                    "epct_eps_iasil1c",
+                    "epct_eps_iasisnd02",
+                    "epct_eps_native",
+                    "epct_gis",
+                    "epct_gis_eps",
+                    "epct_gis_eps_grib2",
+                    "epct_gis_glbsst",
+                    "epct_gis_glbsst_grib2",
+                    "epct_gis_grib2",
+                    "epct_gis_hrit",
+                    "epct_gis_hrit_grib2",
+                    "epct_gis_msg",
+                    "epct_gis_msg_meteo_bufr",
+                    "epct_or1sww025",
+                    "epct_plugin_netcdf_generator",
+                    "epct_plugin_umarf_isccp",
+                    "epct_plugin_umarf_isccp_nat",
+                    "epct_plugin_umarf_msgclmk_grib",
+                    "epct_plugin_umarf_msgclmk_netcdf",
+                    "epct_plugin_umarf_msgnative",
+                    "epct_plugin_umarf_msgnative_nat",
+                    "epct_plugin_umarf_openmtp",
+                    "epct_plugin_umarf_xrit",
+                    "epct_plugin_umarf_xrit_nat"
+                ]
+            }
+        }
+    },
+    {
+        "request": {
+            "method": "GET",
+            "url": f"https://api.eumetsat.int/epcs/user_info",
+            "headers": {"authorization": f"Bearer {TOKEN_VALUE}"},
+        },
+        "response": {
+            "status": 200,
+            "json": {"username": USERNAME, "is_admin": False}
+        }
+    },
+    {
+        "request": {
+            "method": "GET",
+            "url": f"https://api.eumetsat.int/epcs/report_quota",
+            "headers": {"authorization": f"Bearer {TOKEN_VALUE}"},
+        },
+        "response": {
+            "status": 200,
+            "json": {
+                "total": 1,
+                "data": {
+                    USERNAME: {
+                        "disk_quota_active": True,
+                        "user_quota": 20000.0,
+                        "space_usage_percentage": 0.0,
+                        "space_usage": 0.092726,
+                        "workspace_dir_size": 0.0,
+                        "log_dir_size": 0.0,
+                        "output_dir_size": 0.0,
+                        "nr_customisations": 0,
+                        "unit_of_size": "MB"
+                    }
+                }
+            }
         }
     },
 ]

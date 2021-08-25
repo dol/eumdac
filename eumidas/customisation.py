@@ -2,24 +2,25 @@
 import time
 from datetime import datetime
 from contextlib import contextmanager
+from urllib.parse import quote as url_quote
+
+import requests
 
 
 class Customisation:
-    update_margin = 5  # seconds
+    update_margin = 0.5  # seconds
     _creation_time_format = '%Y%m%dT%H%M%SZ'
 
     def __init__(self, customisation_id, datatailor, properties=None):
         self._id = customisation_id
         self.datatailor = datatailor
+        self._deleted = False
         if properties is None:
             self._last_update = 0
             self._update_properties()
         else:
-            self._properties = properties
             self._last_update = time.time()
-            token = self.datatailor.token
-            self._logfile = self.datatailor.endpoints.datatailor \
-                                .customisations_load_logfile(token, self._id)
+            self._properties = properties
 
     def __str__(self):
         return self._id
@@ -27,15 +28,32 @@ class Customisation:
     def __repr__(self):
         return f"{self.__class__}({self._id})"
 
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, exc_traceback):
+        self.delete()
+
+    def _load_logfile(self):
+        if self._deleted:
+            raise RuntimeError("Customisation already deleted.")
+        url = self.datatailor.urls.get('tailor', 'customisations')
+        url += f"/{url_quote(self._id)}/log"
+        response = requests.get(url, auth=self.datatailor.token.auth)
+        response.raise_for_status()
+        return response.json()['log_content']
+
     def _update_properties(self):
+        if self._deleted:
+            raise RuntimeError("Customisation already deleted.")
         now = time.time()
         expired = now - self._last_update > self.update_margin
-        token = self.datatailor.token
         if expired:
-            self._properties = self.datatailor.endpoints.datatailor \
-                                   .customisations_get_state(token, self._id)
-            self._logfile = self.datatailor.endpoints.datatailor \
-                                .customisations_load_logfile(token, self._id)
+            url = self.datatailor.urls.get('tailor', 'customisations')
+            url += f"/{url_quote(self._id)}"
+            response = requests.get(url, auth=self.datatailor.token.auth)
+            response.raise_for_status()
+            self._properties = response.json()[self._id]
             self._last_update = now
 
     @property
@@ -79,18 +97,28 @@ class Customisation:
 
     @property
     def logfile(self):
-        self._update_properties()
-        return self._logfile
+        return self._load_logfile()
 
     @contextmanager
     def stream_output(self, output):
-        outputs = self.outputs
-        if output not in outputs:
-            raise ValueError(f"{output} not in {outputs}")
-        with self.datatailor.endpoints.datatailor \
-                 .download_stream(self.datatailor.token, output) as stream:
-            yield stream
+        if self._deleted:
+            raise RuntimeError("Customisation already deleted.")
+        if output not in self.outputs:
+            raise ValueError(f"{output} not in {self.outputs}")
+        url = self.datatailor.urls.get('tailor', 'download')
+        auth = self.datatailor.token.auth
+        params = {'path': output}
+        with requests.get(url, auth=auth, params=params, stream=True) as response:
+            response.raise_for_status()
+            response.raw.name = output.split('/')[-1]
+            response.raw.decode_content = True
+            yield response.raw
 
     def delete(self):
-        token = self.datatailor.token
-        self.datatailor.endpoints.datatailor.delete_customisations(token, [self._id])
+        if not self._deleted:
+            url = self.datatailor.urls.get('tailor', 'delete')
+            payload = {"uuids": [self._id]}
+            auth = self.datatailor.token.auth
+            response = requests.patch(url, auth=auth, json=payload)
+            response.raise_for_status()
+            self._deleted = True

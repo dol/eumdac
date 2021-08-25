@@ -1,27 +1,24 @@
+import requests
+
 from eumidas.collection import Collection
 from eumidas.product import Product
-from eumidas.endpoints import Endpoints
 
 
 class DataStore:
-    def __init__(self, token=None, endpoints=None):
-        self.endpoints = endpoints or Endpoints()
+    def __init__(self, token):
         self.token = token
-        collection_ids = self.endpoints.datastore.browse_list_collections()
+        self.urls = token.urls
+        self._load_collections()
+
+    def _load_collections(self):
+        url = self.urls.get('datastore', 'browse collections')
+        response = requests.get(url, params={'format': 'json'})
+        response.raise_for_status()
+        collection_ids = [item['title'] for item in response.json()['links']]
         self._collections = {
             collection_id: Collection(collection_id, self)
             for collection_id in collection_ids
         }
-
-    @property
-    def token(self):
-        return self._token
-
-    @token.setter
-    def token(self, token):
-        if token is not None:
-            assert token.endpoints == self.endpoints, "Incompatible token endpoint!"
-        self._token = token
 
     @property
     def collections(self):
