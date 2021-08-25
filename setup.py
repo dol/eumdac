@@ -2,6 +2,7 @@ import os
 from setuptools import setup
 
 here = os.path.abspath(os.path.dirname(__file__))
+bindir = os.path.join(here, 'bin')
 about = {}
 with open(os.path.join(here, "eumidas", "__version__.py")) as f:
     exec(f.read(), about)
@@ -36,4 +37,5 @@ setup(
     python_requires=">=3.7",
     install_requires=["requests>=2.5.0"],
     extras_require={"test": ["pytest", "pytest-cov", "responses"]},
+    scripts=[os.path.join(bindir, "eumidas")],
 )
