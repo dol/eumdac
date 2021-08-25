@@ -1,0 +1,185 @@
+#!/bin/python
+"""Eumetsat Data Services Client"""
+
+import argparse
+import os
+import shlex
+import sys
+import pathlib
+from datetime import datetime
+
+import eumidas
+
+
+def _get_datastore(credentials=("", "")):
+    from eumidas.token import AccessToken
+    from eumidas.datastore import DataStore
+    token = AccessToken(credentials)
+    datastore = DataStore(token)
+    return datastore
+
+
+def _get_datatailor(credentials):
+    from eumidas.token import AccessToken
+    from eumidas.datatailor import DataTailor
+    token = AccessToken(credentials)
+    datatailor = DataTailor(token)
+    return datatailor
+
+
+class ListCollections(argparse.Action):
+    def __call__(self, parser, namespace, values, option_string=None):
+        datastore = _get_datastore()
+        collections = datastore.collections
+        collection_ids = map(str, collections)
+        print(os.linesep.join(collection_ids))
+        sys.exit()
+
+    def _load_collections(self):
+        datastore = _get_datastore()
+        return datastore.collections
+
+
+def describe(what, ids):
+    datastore = _get_datastore()
+    if what == "collection":
+        for collection_id in ids:
+            collection = datastore.get_collection(collection_id)
+            print(
+                f"{collection} - {collection.title}",
+                f"{collection.abstract}",
+                sep='\n',
+                end='\n\n'
+            )
+    else:
+        for product_id in ids:
+            product = datastore.get_product(product_id)
+            print(
+                f"{product.collection} -> {product}",
+                f"sensing time: {product.sensing_start} to {product.sensing_end}",
+                f"platform: {product.satellite}",
+                f"instrument: {product.instrument}",
+                sep='\n',
+                end='\n\n'
+            )
+
+
+def search(collection_ids, start, end, bbox, geometry,
+           satellite, timeliness, sort, geo_uid, limit):
+    datastore = _get_datastore(("", ""))
+    all_products = []
+    for collection_id in collection_ids:
+        collection = datastore.get_collection(collection_id)
+        products = collection.search(
+            start, end, bbox, geometry, satellite,
+            timeliness, sort, geo_uid, limit
+        )
+        all_products.extend(products)
+    print('\n'.join(map(str, all_products)))
+
+
+def download(credentials, product_ids, output_dir, chain_file, chain_name, skip):
+    datastore = _get_datastore(credentials)
+    if chain_file is None and chain_name is None:
+        for product in map(datastore.get_product, product_ids):
+            file = output_dir / f"{product}.zip"
+            if skip and file.is_file():
+                print(f"File {file} already exists")
+                continue
+            tmp_file = file.with_suffix('.tmp')
+            download_porduct(product, tmp_file)
+            tmp_file.rename(file)
+            print(f"Successfully downloaded {file.name}")
+    else:
+        raise NotImplementedError("WIP!")
+
+
+def download_porduct(product, dst):
+    with product.open() as fsrc, dst.open(mode='wb') as fdst:
+        chunk_size = 64 * 1024**2
+        total = 0
+        while True:
+            chunk = fsrc.read(chunk_size)
+            total += len(chunk)
+            print(f"Downloaded {total//1024**2:>4d} MB", end='\r', flush=True)
+            if not chunk:
+                break
+            fdst.write(chunk)
+        print("")
+
+def cli(command_line=None):
+    # append piped args
+    if not sys.stdin.isatty():
+        sys.argv.extend(shlex.split(sys.stdin.read()))
+    # define the interface
+    parser = argparse.ArgumentParser(description=__doc__, fromfile_prefix_chars='@')
+    parser.add_argument('--version', action='version', version=eumidas.__version__)
+    parser.add_argument('-c', '--collections', nargs=0, action=ListCollections,
+                        help='list collections and exit')
+    parser.add_argument('-v', '--verbose',
+                        action='store_true',
+                        help='explain what is being done')
+    parser.add_argument('-q', '--quiet',
+                        action='store_true',
+                        help='suppress non-error messages')
+    parser.add_argument('--env',
+                        choices=['ope', 'val'],
+                        help='environment settings, default: "%(default)s"',
+                        default='ope')
+    parser.add_argument('--credentials', nargs=2, 
+                        help='consumer key and secret, see https://api.eumetsat.int/api-key/')
+
+    subparsers = parser.add_subparsers(dest='command')
+
+    describe_parser = subparsers.add_parser(
+        'describe',
+        help='describe a collection or product',
+        epilog='example: %(prog)s collection EO:EUM:DAT:MSG:HRSEVIRI'
+    )
+    describe_parser.add_argument('what', help='what to describe', 
+                                 choices=['collection', 'product'])
+    describe_parser.add_argument('id', nargs='+', help='corresponding ID(s)')
+
+    search_parser = subparsers.add_parser('search',
+                                          help='search for products at the collection level')
+    search_parser.add_argument('collection', nargs='+', help='collection ID(s)')
+    search_parser.add_argument('-s', '--start', type=datetime.fromisoformat, help='start date')
+    search_parser.add_argument('-e', '--end', type=datetime.fromisoformat, help='end date')
+    search_parser.add_argument('--bbox', nargs=4, type=float, metavar=('W', 'S', 'E', 'N'),
+                               help='filter by bounding box, the box is defined in EPSG:4326 decimal degrees')
+    search_parser.add_argument('--geometry', 
+                               help='filter by geometry, a custom geomtery in Well Known Text format, in a EPSG:4326 decimal degrees.')
+    search_parser.add_argument('--satellite', help='filter by satellite')
+    search_parser.add_argument('--timeliness', help='filter by timeliness')
+    search_parser.add_argument('--sort', help='sort results')
+    search_parser.add_argument('--geo-uid', help='filter by geometry giving uid')
+    search_parser.add_argument('--limit', type=int, help='Max Items to return', default=10)
+
+    download_parser = subparsers.add_parser('download', 
+                                            help='download products directly from Data Store'
+                                                 ' or processed by Data Tailor Web Service')
+    download_parser.add_argument('product', nargs='+', help='product ID(s)')
+    download_parser.add_argument('-o', '--output', type=pathlib.Path, help='path to output directory', 
+                                 metavar='DIR', default=os.getcwd())
+    download_parser.add_argument('--chain', help='path to processing chain json file', metavar='FILE')
+    download_parser.add_argument('--chain-name', help='processing chain name')
+    download_parser.add_argument('--skip', help='skip existing products', action='store_true')
+
+    args = parser.parse_args(command_line)
+
+    # Decide what to do
+    if args.command == "describe":
+        describe(args.what, args.id)
+    elif args.command == "search":
+        search(args.collection, args.start, args.end, args.bbox, args.geometry,
+               args.satellite, args.timeliness, args.sort, args.geo_uid, args.limit)
+    elif args.command == "download":
+        if args.credentials is None:
+            return ValueError("Download requires credentials!")
+        download(args.credentials, args.product, args.output, args.chain,
+                 args.chain_name, args.skip)
+    else:
+        parser.print_help()
+
+if __name__ == '__main__':
+    cli()
