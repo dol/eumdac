@@ -1,6 +1,10 @@
 """Module containing the Data Store Product class."""
+import re
 from datetime import datetime
 from contextlib import contextmanager
+from urllib.parse import quote as url_quote
+
+import requests
 
 
 class Product:
@@ -14,6 +18,7 @@ class Product:
         product_id: Data Store ID of the product
         datastore: Reference to the Data Store
     """
+    _extract_filename = re.compile(r'filename="(.*?)"')
 
     def __init__(self, prdouct_id, datastore):
         self._id = prdouct_id
@@ -21,6 +26,8 @@ class Product:
 
         # properties to load on demand
         self._properties = None
+        self._geometry = None
+        self._entries = None
 
     def __str__(self):
         return self._id
@@ -31,15 +38,30 @@ class Product:
     def _ensure_properties(self):
         if self._properties is not None:
             return
-        # browse response contains the sip entries
-        collection_id, b_geometry, b_properties = self.datastore.endpoints.datastore \
-                                                      .browse_product_details(self._id)
-        # metadata contains more detailed information
-        collection_id, geometry, properties = self.datastore.endpoints.datastore \
-                                                  .download_product_metadata(self._id)
+        url = '/'.join([
+            self.datastore.urls.get('datastore', 'download products'),
+            url_quote(self._id),
+            'metadata'
+        ])
+        response = requests.get(url, params={'format': 'json'})
+        response.raise_for_status()
+        geometry = response.json()['geometry']
+        properties = response.json()['properties']
+        collection_id = properties.pop('parentIdentifier')
+        properties.pop('links', None)
+
         self._collection = self.datastore.get_collection(collection_id)
-        self._geometry = {**b_geometry, **geometry}
-        self._properties = {**b_properties, **properties}
+        self._geometry = geometry
+        self._properties = properties
+
+    def _load_sip_entries(self):
+        url = self.datastore.urls.get('datastore', 'browse products')
+        url += f"/{url_quote(self._id)}"
+        response = requests.get(url, params={'format': 'json'})
+        response.raise_for_status()
+        properties = response.json()['properties']
+        links = properties.pop('links')
+        self._entries = [link['title'] for link in links['sip-entries']]
 
     @property
     def collection(self):
@@ -95,8 +117,9 @@ class Product:
     @property
     def entries(self):
         """Files inside the product"""
-        self._ensure_properties()
-        return tuple(self._properties['entries'])
+        if self._entries is None:
+            self._load_sip_entries()
+        return tuple(self._entries)
 
     @contextmanager
     def open(self, entry=None):
@@ -108,7 +131,19 @@ class Product:
         Arguments:
             entry (optional): specific file inside the product
         """
-        token = self.datastore.token
-        with self.datastore.endpoints.datastore \
-                 .download_stream(self._id, token, entry=entry) as stream:
-            yield stream
+        url = self.datastore.urls.get('datastore', 'download products')
+        url += f"/{url_quote(self._id)}"
+        auth = self.datastore.token.auth
+        params = None
+        if entry is not None:
+            url += "/entry"
+            params = {"name": entry}
+        with requests.get(url, auth=auth, params=params,
+                          stream=True) as response:
+            response.raise_for_status()
+            filename = self._extract_filename.search(
+                response.headers["Content-Disposition"]
+            ).group(1)
+            response.raw.name = filename
+            response.raw.decode_content = True
+            yield response.raw

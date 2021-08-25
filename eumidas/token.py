@@ -1,12 +1,40 @@
 """Module containing classes to handle the token authentication."""
-from collections import namedtuple
 import time
+from typing import NamedTuple
 from datetime import datetime
+from configparser import ConfigParser
+from pkg_resources import resource_filename
 
-from eumidas.endpoints import Endpoints
+import requests
+from requests.auth import AuthBase, HTTPBasicAuth
 
 
-Credentials = namedtuple('Credentials', ['consumer_key', 'consumer_secret'])
+class URLs(ConfigParser):
+    def __init__(self, inifile=None):
+        super().__init__()
+        self.read(inifile or resource_filename('eumidas', 'endpoints.ini'))
+
+
+class Credentials(NamedTuple):
+    consumer_key: str
+    consumer_secret: str
+
+
+class HTTPBearerAuth(AuthBase):
+    """Attaches HTTP Bearer Authentication to the given Request object.
+
+    Attributes:
+        token: Bearer token
+
+    Arguments:
+        token: Bearer token
+    """
+    def __init__(self, token):
+        self.token = token
+
+    def __call__(self, request):
+        request.headers["authorization"] = f"Bearer {self.token}"
+        return request
 
 
 class AccessToken:
@@ -23,12 +51,13 @@ class AccessToken:
         cache (default: true): if true, use data from previous request until expiration
     """
     request_margin = 15  # seconds
+    _expiration = 0
+    _access_token = ""
 
-    def __init__(self, credentials, cache=True, endpoints=None):
+    def __init__(self, credentials, cache=True, urls=None):
         self.credentials = Credentials(*credentials)
-        self.endpoints = endpoints or Endpoints()
+        self.urls = urls or URLs()
         self.cache = cache
-        self._update_token_data()
 
     def __str__(self):
         return self.access_token
@@ -46,7 +75,19 @@ class AccessToken:
             self._update_token_data()
         return self._access_token
 
+    @property
+    def auth(self):
+        return HTTPBearerAuth(self)
+
     def _update_token_data(self):
-        access_token, expiration = self.endpoints.token.request_token(self.credentials)
-        self._access_token = access_token
-        self._expiration = expiration
+        auth = HTTPBasicAuth(*self.credentials)
+        now = time.time()
+        response = requests.post(
+            self.urls.get('token', 'token'),
+            auth=auth,
+            data={'grant_type': 'client_credentials'}
+        )
+        response.raise_for_status()
+        token_data = response.json()
+        self._expiration = now + token_data["expires_in"]
+        self._access_token = token_data["access_token"]

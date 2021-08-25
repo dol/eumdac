@@ -1,3 +1,4 @@
+from contextlib import suppress
 from datetime import datetime
 
 from eumidas.token import AccessToken
@@ -36,12 +37,12 @@ class TestCustomisation(DataServiceTestCase):
         self.assertIsInstance(logfile, str)
 
         # test properties update margin
-        customisation_url = self.datatailor.endpoints.urls.get("tailor", "customisations")
-        properties_url = f"{customisation_url}/{CUSTOMISATION_ID}"
-        self.responses.assert_call_count(properties_url, 1)
+        url = self.datatailor.urls.get("tailor", "customisations")
+        url += f"/{CUSTOMISATION_ID}"
+        self.responses.assert_call_count(url, 1)
         self.customisation.update_margin = 0
         self.customisation.status
-        self.responses.assert_call_count(properties_url, 2)
+        self.responses.assert_call_count(url, 2)
 
     def test_string_representation(self):
         self.assertEqual(CUSTOMISATION_ID, str(self.customisation))
@@ -58,5 +59,22 @@ class TestCustomisation(DataServiceTestCase):
 
     def test_delete(self):
         self.customisation.delete()
-        delete_url = self.datatailor.endpoints.urls.get("tailor", "delete")
+        delete_url = self.datatailor.urls.get("tailor", "delete")
+        self.responses.assert_call_count(delete_url, 1)
+        with self.assertRaises(RuntimeError):
+            with self.customisation.stream_output("outputfilename") as stream:
+                stream.read()
+        self.customisation.update_margin = 0
+        # with self.assertRaisesRegex(RuntimeError, "Resource already deleted"):
+        with self.assertRaises(RuntimeError):
+            self.customisation.status
+        with self.assertRaises(RuntimeError):
+            self.customisation.logfile
+
+    def test_context(self):
+        with suppress(RuntimeError):
+            with self.customisation:
+                # do something that fails
+                raise RuntimeError
+        delete_url = self.datatailor.urls.get("tailor", "delete")
         self.responses.assert_call_count(delete_url, 1)
