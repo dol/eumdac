@@ -15,7 +15,6 @@ class DataServiceResponse(responses.Response):
         super().__init__(
             _request.method,
             _request.url,
-            match=[lambda body: body == _request.body],
             **response
         )
         self._request = _request
@@ -27,6 +26,8 @@ class DataServiceResponse(responses.Response):
     def matches(self, request):
         if not self._headers_matches(request.headers):
             return False, "Headers do not match"
+        if not self._body_matches(request.body):
+            return False, "Body dos not match"
         return super().matches(request)
 
     def _headers_matches(self, headers):
@@ -35,6 +36,11 @@ class DataServiceResponse(responses.Response):
             received_value = headers.get(key, '')
             if value != received_value:
                 return False
+        return True
+
+    def _body_matches(self, body):
+        if body != self._request.body:
+            return False
         return True
 
     @staticmethod
