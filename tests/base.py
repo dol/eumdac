@@ -26,7 +26,7 @@ class DataServiceResponse(responses.Response):
     def matches(self, request):
         if not self._headers_matches(request.headers):
             return False, "Headers do not match"
-        if not self._body_matches(request.body):
+        if not self._bodydata_matches(request.body):
             return False, "Body dos not match"
         return super().matches(request)
 
@@ -38,7 +38,7 @@ class DataServiceResponse(responses.Response):
                 return False
         return True
 
-    def _body_matches(self, body):
+    def _bodydata_matches(self, body, **kwargs):
         if body != self._request.body:
             return False
         return True
