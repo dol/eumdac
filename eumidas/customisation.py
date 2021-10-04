@@ -2,7 +2,6 @@
 import time
 from datetime import datetime
 from contextlib import contextmanager
-from urllib.parse import quote as url_quote
 
 import requests
 
@@ -11,16 +10,21 @@ class Customisation:
     update_margin = 0.5  # seconds
     _creation_time_format = '%Y%m%dT%H%M%SZ'
 
-    def __init__(self, customisation_id, datatailor, properties=None):
+    def __init__(self, customisation_id, datatailor):
         self._id = customisation_id
         self.datatailor = datatailor
         self._deleted = False
-        if properties is None:
-            self._last_update = 0
-            self._update_properties()
-        else:
-            self._last_update = time.time()
-            self._properties = properties
+        # lazy load properties
+        self._last_update = 0
+        self._properties = {}
+
+    @classmethod
+    def from_properties(cls, properties, datatailor):
+        _properties = properties.copy()
+        instance = cls(_properties.pop("id"), datatailor)
+        instance._last_update = time.time()
+        instance._properties = _properties
+        return instance
 
     def __str__(self):
         return self._id
@@ -37,8 +41,10 @@ class Customisation:
     def _load_logfile(self):
         if self._deleted:
             raise RuntimeError("Customisation already deleted.")
-        url = self.datatailor.urls.get('tailor', 'customisations')
-        url += f"/{url_quote(self._id)}/log"
+        url = self.datatailor.urls.get(
+            'tailor', 'customisation log',
+            vars={'customisation_id': self._id}
+        )
         response = requests.get(url, auth=self.datatailor.token.auth)
         response.raise_for_status()
         return response.json()['log_content']
@@ -49,8 +55,10 @@ class Customisation:
         now = time.time()
         expired = now - self._last_update > self.update_margin
         if expired:
-            url = self.datatailor.urls.get('tailor', 'customisations')
-            url += f"/{url_quote(self._id)}"
+            url = self.datatailor.urls.get(
+                'tailor', 'customisation',
+                vars={'customisation_id': self._id}
+            )
             response = requests.get(url, auth=self.datatailor.token.auth)
             response.raise_for_status()
             self._properties = response.json()[self._id]
@@ -58,6 +66,7 @@ class Customisation:
 
     @property
     def creation_time(self):
+        self._update_properties()
         return datetime.strptime(
             self._properties['creation_time'],
             self._creation_time_format
@@ -65,14 +74,17 @@ class Customisation:
 
     @property
     def backend(self):
+        self._update_properties()
         return self._properties['backend_id']
 
     @property
     def product_type(self):
+        self._update_properties()
         return self._properties['product_id']
 
     @property
     def processing_steps(self):
+        self._update_properties()
         return self._properties['required_processing_steps']
 
     @property

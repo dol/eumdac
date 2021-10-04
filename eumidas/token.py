@@ -4,6 +4,7 @@ from typing import NamedTuple
 from datetime import datetime
 from configparser import ConfigParser
 from pkg_resources import resource_filename
+from urllib.parse import quote as url_quote
 
 import requests
 from requests.auth import AuthBase, HTTPBasicAuth
@@ -13,6 +14,15 @@ class URLs(ConfigParser):
     def __init__(self, inifile=None):
         super().__init__()
         self.read(inifile or resource_filename('eumidas', 'endpoints.ini'))
+
+    def get(self, *args, **kwargs):
+        if kwargs.get("vars") is not None:
+            variables = kwargs["vars"]
+            kwargs["vars"] = {
+                k: url_quote(v).replace('%', '%%')
+                for k, v in variables.items()
+            }
+        return super().get(*args, **kwargs)
 
 
 class Credentials(NamedTuple):
@@ -77,7 +87,7 @@ class AccessToken:
 
     @property
     def auth(self):
-        return HTTPBearerAuth(self)
+        return HTTPBearerAuth(self.access_token)
 
     def _update_token_data(self):
         auth = HTTPBasicAuth(*self.credentials)

@@ -27,7 +27,7 @@ class DataTailor:
         response.raise_for_status()
         customisations = response.json()['data']
         return [
-            Customisation(properties.pop("id"), self, properties=properties)
+            Customisation.from_properties(properties, self)
             for properties in customisations
         ]
 
@@ -43,7 +43,7 @@ class DataTailor:
 
     @property
     def user_info(self):
-        if self._info is None:
+        if self._user_info is None:
             url = self.urls.get("tailor", "user info")
             auth = self.token.auth
             response = requests.get(url, auth=auth)
@@ -67,10 +67,15 @@ class DataTailor:
         return customisation
 
     def new_customisations(self, products, chain):
-        product_ids = [str(product) for product in products]
         product_paths = '|||'.join(
-            f"{self.urls.get('datastore', 'download products')}/{product_id}"
-            for product_id in product_ids
+            self.urls.get(
+                'datastore', 'download product',
+                vars={
+                    "product_id": product._id,
+                    "collection_id": product.collection._id
+                }
+            )
+            for product in products
         )
         params = {
             "product_paths": product_paths,
