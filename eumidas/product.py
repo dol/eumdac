@@ -2,7 +2,6 @@
 import re
 from datetime import datetime
 from contextlib import contextmanager
-from urllib.parse import quote as url_quote
 
 import requests
 
@@ -15,14 +14,16 @@ class Product:
         download_url: URL to the download endpoint of the Data Store
 
     Arguments:
+        collection_id: Data Store ID of the collection
         product_id: Data Store ID of the product
         datastore: Reference to the Data Store
     """
     _extract_filename = re.compile(r'filename="(.*?)"')
 
-    def __init__(self, prdouct_id, datastore):
+    def __init__(self, collection_id, prdouct_id, datastore):
         self._id = prdouct_id
         self.datastore = datastore
+        self._collection = self.datastore.get_collection(collection_id)
 
         # properties to load on demand
         self._properties = None
@@ -33,30 +34,36 @@ class Product:
         return self._id
 
     def __repr__(self):
-        return f"{self.__class__}({self._id})"
+        return f"{self.__class__}({self._collection._id}, {self._id})"
 
     def _ensure_properties(self):
         if self._properties is not None:
             return
-        url = '/'.join([
-            self.datastore.urls.get('datastore', 'download products'),
-            url_quote(self._id),
-            'metadata'
-        ])
+        url = self.datastore.urls.get(
+            'datastore', 'download product metadata',
+            vars={
+                "collection_id": self._collection._id,
+                "product_id": self._id,
+            }
+        )
         response = requests.get(url, params={'format': 'json'})
         response.raise_for_status()
         geometry = response.json()['geometry']
         properties = response.json()['properties']
-        collection_id = properties.pop('parentIdentifier')
+        properties.pop('parentIdentifier')
         properties.pop('links', None)
 
-        self._collection = self.datastore.get_collection(collection_id)
         self._geometry = geometry
         self._properties = properties
 
     def _load_sip_entries(self):
-        url = self.datastore.urls.get('datastore', 'browse products')
-        url += f"/{url_quote(self._id)}"
+        url = self.datastore.urls.get(
+            'datastore', 'browse product',
+            vars={
+                "collection_id": self._collection._id,
+                "product_id": self._id,
+            }
+        )
         response = requests.get(url, params={'format': 'json'})
         response.raise_for_status()
         properties = response.json()['properties']
@@ -66,7 +73,6 @@ class Product:
     @property
     def collection(self):
         """Reference to the Collection"""
-        self._ensure_properties()
         return self._collection
 
     @property
@@ -131,8 +137,13 @@ class Product:
         Arguments:
             entry (optional): specific file inside the product
         """
-        url = self.datastore.urls.get('datastore', 'download products')
-        url += f"/{url_quote(self._id)}"
+        url = self.datastore.urls.get(
+            'datastore', 'download product',
+            vars={
+                "collection_id": self._collection._id,
+                "product_id": self._id,
+            }
+        )
         auth = self.datastore.token.auth
         params = None
         if entry is not None:

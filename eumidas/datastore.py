@@ -28,6 +28,6 @@ class DataStore:
         """collection factory"""
         return self._collections[collection_id]
 
-    def get_product(self, product_id):
+    def get_product(self, collection_id, product_id):
         """product factory"""
-        return Product(product_id, self)
+        return Product(collection_id, product_id, self)

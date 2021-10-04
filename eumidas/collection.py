@@ -1,6 +1,5 @@
 """Module containing the Data Store Collection class."""
 import re
-from urllib.parse import quote as url_quote
 
 import requests
 
@@ -31,8 +30,10 @@ class Collection:
     def _ensure_properties(self):
         if self._properties is not None:
             return
-        url = self.datastore.urls.get('datastore', 'browse collections')
-        url += f"/{url_quote(self._id)}"
+        url = self.datastore.urls.get(
+            'datastore', 'browse collection',
+            vars={"collection_id": self._id}
+        )
         response = requests.get(url, params={'format': 'json'})
         response.raise_for_status()
         geometry = response.json()['collection']['geometry']
@@ -93,7 +94,7 @@ class Collection:
         )
         product_ids = self._search_products(limit, **query)
         products = [
-            self.datastore.get_product(product_id)
+            self.datastore.get_product(self._id, product_id)
             for product_id in product_ids
         ]
         return products

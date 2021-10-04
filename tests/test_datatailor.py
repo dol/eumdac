@@ -1,57 +1,89 @@
-import responses
+import unittest
+from unittest import mock
 
 from eumidas.token import AccessToken
 from eumidas.datatailor import DataTailor
 from eumidas.customisation import Customisation
 from eumidas.tailor_models import Chain, Filter, RegionOfInterest, Quicklook
 
-from .base import DataServiceTestCase
-from .data import CREDENTIALS, CUSTOMISATION_USER, CUSTOMISATION_OUTPUT_FILENAME, \
-                  CUSTOMISATION_ID, CUSTOMISATION_CHAIN, PRODUCT_ID, USERNAME
+from .base import DataServiceTestCase, RECORD
 
 
 class TestDataTailor(DataServiceTestCase):
     def setUp(self):
         super().setUp()
-        self.token = AccessToken(CREDENTIALS)
+        self.token = AccessToken(self.credentials)
         self.datatailor = DataTailor(self.token)
 
+    @unittest.skipIf(RECORD, "Check against changing values!")
     def test_property_customisations(self):
+        token_url = self.token.urls.get('token', 'token')
+        self.requests_mock.add(
+            "POST",
+            token_url,
+            json={
+                "access_token": "b070adda-00c8-36cd-bb8f-4f6a2d6661ce",
+                "scope": "am_application_scope default",
+                "token_type": "Bearer",
+                "expires_in": 970
+            }
+        )
+        customisations_url = self.datatailor.urls.get('tailor', 'customisations')
+        self.requests_mock.add(
+            "GET",
+            customisations_url,
+            json={
+                "data": [{
+                    "user_id": "ABC",
+                    "creation_time": "20210810T142328Z",
+                    "backend_id": "epct_gis_msg",
+                    "product_id": "HRSEVIRI",
+                    "required_processing_steps": ["format"],
+                    "status": "DONE",
+                    "progress": 100,
+                    "processing_duration": 47,
+                    "output_products": ["output.file"],
+                    "id": "abcdef"
+                }]
+            }
+        )
         customisations = self.datatailor.customisations
         self.assertIsInstance(customisations, list)
-        data = [{
-            "user_id": CUSTOMISATION_USER,
-            "creation_time": "20210810T142328Z",
-            "backend_id": "epct_gis_msg",
-            "product_id": "HRSEVIRI",
-            "required_processing_steps": ["format"],
-            "status": "DONE",
-            "progress": 100,
-            "processing_duration": 47,
-            "output_products": [CUSTOMISATION_OUTPUT_FILENAME],
-            "id": CUSTOMISATION_ID
-        }]
-        url = self.datatailor.urls.get('tailor', 'customisations')
-        self.responses.replace(responses.GET, url, json={'data': data})
-        customisations = self.datatailor.customisations
         self.assertIsInstance(customisations[0], Customisation)
 
-    def test_property_info(self):
+    def test_properties(self):
         info = self.datatailor.info
         self.assertIn("epct_version", info)
 
-    def test_property_user_info(self):
         user_info = self.datatailor.user_info
-        self.assertEqual(USERNAME, user_info['username'])
+        self.assertIsInstance(user_info['username'], str)
 
-    def test_property_quota(self):
         quota = self.datatailor.quota
         self.assertIsInstance(quota, dict)
 
+    @unittest.skipIf(RECORD, "Only checking the interface.")
     def test_create_customisation(self):
-        chain = Chain(**CUSTOMISATION_CHAIN)
+        self.requests_mock.add(
+            "POST",
+            self.token.urls.get('token', 'token'),
+            json={
+                "access_token": "b070adda-00c8-36cd-bb8f-4f6a2d6661ce",
+                "scope": "am_application_scope default",
+                "token_type": "Bearer",
+                "expires_in": 970
+            }
+        )
+        self.requests_mock.add(
+            "POST",
+            self.datatailor.urls.get("tailor", "customisations"),
+            json={'total': 1, 'data': ["63f53c99"]}
+        )
+        chain_name = "MyChain"
+        mock_product = mock.MagicMock(name="product")
+        mock_product._id = "MY-PRODUCT-ID"
+        mock_product.collection._id = "MY-COLLECTION-ID"
         customisation = self.datatailor.new_customisation(
-            PRODUCT_ID, chain
+            mock_product, chain_name
         )
         self.assertIsInstance(customisation, Customisation)
 
@@ -64,40 +96,26 @@ class TestDataTailor(DataServiceTestCase):
             product="HRSEVIRI",
             format="netcdf4"
         )
-        chains_data = [
-            {
-                'id': 'natural_color_disc', 'product': 'HRSEVIRI', 'format': 'geotiff',
-                'name': 'Natural color disc', 'filter': 'hrseviri_natural_color'
-            },
-            {
-                'id': 'projection_plate_carree_quicklook', 'product': 'HRSEVIRI',
-                'format': 'geotiff', 'name': 'Projection Plate-Carree with quick-look',
-                'projection': 'geographic', 'roi': 'western_europe',
-                'filter': 'hrseviri_natural_color',
-                'quicklook': {
-                    'stretch_method': 'min_max', 'format': 'png_rgb',
-                    'filter': 'hrseviri_natural_color', 'x_size': 500
-                }
-            },
-            chain.asdict()
-        ]
-        self.responses.add(responses.POST, url)
-        self.responses.add(responses.GET, url + "?product=HRSEVIRI", json={"data": chains_data})
-        self.responses.add(responses.GET, url + f"/{chain.id}", json=chain.asdict())
-        self.responses.add(responses.DELETE, url + f"/{chain.id}")
-
+        # create
         self.datatailor.chains.create(chain)
-        self.responses.assert_call_count(url, 1)
+        self.requests_mock.assert_call_count(url, 1)
 
+        # read
+        chain_ = self.datatailor.chains.read(chain.id)
+        self.assertEqual(chain_, chain)
         chains = self.datatailor.chains.search(product='HRSEVIRI')
-        self.assertEqual(len(chains), len(chains_data))
+        self.assertIn(chain, chains)
         self.assertIsInstance(chains[0], Chain)
 
+        # update
+        chain.description = "convert a SEVIRI native product to netCDF4"
+        self.datatailor.chains.update(chain)
         chain_ = self.datatailor.chains.read(chain.id)
         self.assertEqual(chain_, chain)
 
+        # delete
         self.datatailor.chains.delete(chain)
-        self.responses.assert_call_count(url + f"/{chain.id}", 2)
+        self.requests_mock.assert_call_count(url + f"/{chain.id}", 4)
 
     def test_filter_crud(self):
         url = self.datatailor.filters.url
@@ -107,39 +125,26 @@ class TestDataTailor(DataServiceTestCase):
             bands=['channel_9', 'channel_10'],
             name="Water Vapour"
         )
-        fltr_edited = Filter(
-            id="hrseviri_water_vapour",
-            product="HRSEVIRI",
-            bands=['channel_9'],
-            name="Water Vapour"
-        )
-        filters_data = [
-            {
-                'id': 'hrseviri_natural_color', 'bands': ['channel_3', 'channel_2', 'channel_1'],
-                'name': 'Natural color', 'product': 'HRSEVIRI'
-            },
-            fltr.asdict()
-        ]
-        self.responses.add(responses.POST, url)
-        self.responses.add(responses.GET, url + "?product=HRSEVIRI", json={"data": filters_data})
-        self.responses.add(responses.GET, url + f"/{fltr.id}", json=fltr.asdict())
-        self.responses.add(responses.PUT, url + f"/{fltr.id}", json=fltr_edited.asdict())
-        self.responses.add(responses.DELETE, url + f"/{fltr.id}")
-
+        # create
         self.datatailor.filters.create(fltr)
-        self.responses.assert_call_count(url, 1)
+        self.requests_mock.assert_call_count(url, 1)
 
-        filters = self.datatailor.filters.search(product='HRSEVIRI')
-        self.assertEqual(len(filters), len(filters_data))
-        self.assertIsInstance(filters[0], Filter)
+        # read
+        fltr_ = self.datatailor.filters.read(fltr.id)
+        self.assertEqual(fltr_, fltr)
+        fltrs = self.datatailor.filters.search(product='HRSEVIRI')
+        self.assertIn(fltr, fltrs)
+        self.assertIsInstance(fltrs[0], Filter)
 
+        # update
+        fltr.bands = ['channel_9']
+        self.datatailor.filters.update(fltr)
         fltr_ = self.datatailor.filters.read(fltr.id)
         self.assertEqual(fltr_, fltr)
 
-        fltr_ = self.datatailor.filters.update(fltr_edited)
-
+        # delete
         self.datatailor.filters.delete(fltr)
-        self.responses.assert_call_count(url + f"/{fltr.id}", 3)
+        self.requests_mock.assert_call_count(url + f"/{fltr.id}", 4)
 
     def test_roi_crud(self):
         url = self.datatailor.rois.url
@@ -148,18 +153,17 @@ class TestDataTailor(DataServiceTestCase):
             name='Deutschland',
             NSWE=[54.983104, 47.302488, 5.988658, 15.016996]
         )
-        self.responses.add(responses.POST, url)
-        self.responses.add(responses.GET, url + f"/{roi.id}", json=roi.asdict())
-        self.responses.add(responses.DELETE, url + f"/{roi.id}")
-
+        # create
         self.datatailor.rois.create(roi)
-        self.responses.assert_call_count(url, 1)
+        self.requests_mock.assert_call_count(url, 1)
 
+        # read
         roi_ = self.datatailor.rois.read(roi.id)
         self.assertEqual(roi_, roi)
 
+        # delete
         self.datatailor.rois.delete(roi)
-        self.responses.assert_call_count(url + f"/{roi.id}", 2)
+        self.requests_mock.assert_call_count(url + f"/{roi.id}", 2)
 
     def test_quicklook_crud(self):
         url = self.datatailor.quicklooks.url
@@ -174,15 +178,23 @@ class TestDataTailor(DataServiceTestCase):
                 bands=['channel_11', 'channel_10', 'channel_9']
             )
         )
-        self.responses.add(responses.POST, url)
-        self.responses.add(responses.GET, url + f"/{quicklook.id}", json=quicklook.asdict())
-        self.responses.add(responses.DELETE, url + f"/{quicklook.id}")
-
+        # create
         self.datatailor.quicklooks.create(quicklook)
-        self.responses.assert_call_count(url, 1)
+        self.requests_mock.assert_call_count(url, 1)
 
+        # read
+        quicklook_ = self.datatailor.quicklooks.read(quicklook.id)
+        self.assertEqual(quicklook_, quicklook)
+        quicklooks = self.datatailor.quicklooks.search(product='HRSEVIRI')
+        self.assertIn(quicklook, quicklooks)
+        self.assertIsInstance(quicklooks[0], Quicklook)
+
+        # update
+        quicklook.resample_method = "bilinear"
+        self.datatailor.quicklooks.update(quicklook)
         quicklook_ = self.datatailor.quicklooks.read(quicklook.id)
         self.assertEqual(quicklook_, quicklook)
 
+        # delete
         self.datatailor.quicklooks.delete(quicklook)
-        self.responses.assert_call_count(url + f"/{quicklook.id}", 2)
+        self.requests_mock.assert_call_count(url + f"/{quicklook.id}", 4)
