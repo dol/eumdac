@@ -11,7 +11,7 @@ from eumidas.tailor_models import Chain
 from eumidas.datatailor import DataTailor
 from eumidas.customisation import Customisation
 
-from .base import DataServiceTestCase, PASSTHROUGH, RECORD
+from .base import DataServiceTestCase, RECORD
 
 
 class TestCustomisation(DataServiceTestCase):
@@ -21,7 +21,6 @@ class TestCustomisation(DataServiceTestCase):
         self.datatailor = DataTailor(self.token)
 
     def test_full_customisation_process(self):
-        self.requests_mock.assert_all_requests_are_fired = False
         # format conversion
         chain_config = Chain(product="HRSEVIRI", format="netcdf4", quicklook="hrseviri_png")
         # search for the last product in June 2020
@@ -32,12 +31,12 @@ class TestCustomisation(DataServiceTestCase):
         # use context manager, to automatically delete customisations at the end even
         # if an error occurs
         with self.datatailor.new_customisation(product, chain_config) as customisation:
-            if not PASSTHROUGH:
+            if not RECORD:
                 customisation.update_margin = 0
             timeout = 400
             tic = time.time()
             while time.time() - tic < timeout:
-                if PASSTHROUGH:
+                if RECORD:
                     time.sleep(5)
                 if customisation.status == "DONE":
                     break

@@ -4,19 +4,18 @@ import pickle
 import os
 import gzip
 import zlib
+from distutils.util import strtobool
 
 import responses
 
 
-CONSUMER_KEY = os.getenv("CONSUMER_KEY", "pewh0CiBQ5Gl8BX7K2i8vww9tsr0")
-CONSUMER_SECRET = os.getenv("CONSUMER_SECRET", "cP58wJbenKRPaK9RKA8ODPxHmkw1")
+CONSUMER_KEY = os.getenv("CONSUMER_KEY")
+CONSUMER_SECRET = os.getenv("CONSUMER_SECRET")
 
 # different modes
 # RECORD -> record all calls
-RECORD = os.getenv("RECORD") is not None
-# PASSTHROUGH -> check if previously recorded requests are still representative
-PASSTHROUGH = os.getenv("CONSUMER_KEY") is not None and os.getenv("CONSUMER_SECRET") is not None
-if RECORD and not PASSTHROUGH:
+RECORD = strtobool(os.getenv("RECORD", "0"))
+if RECORD and not (CONSUMER_KEY and CONSUMER_SECRET):
     raise RuntimeError("Recording requires credentials!")
 
 http_methods = ["GET", "HEAD", "POST", "PUT", "DELETE", "CONNECT", "OPTIONS", "TRACE", "PATCH"]
@@ -74,8 +73,6 @@ class ReplayResponsesTestCase(unittest.TestCase):
             calls = self._records.get(self.record_key, responses.CallList())
             for request, response in calls:
                 replay = ReplayResponse(request, response)
-                if PASSTHROUGH:
-                    replay.passthrough = True
                 self.requests_mock.add(replay)
             self.requests_mock.assert_all_requests_are_fired = True
         self.addCleanup(self.requests_mock.reset)
@@ -98,4 +95,7 @@ class ReplayResponsesTestCase(unittest.TestCase):
 
 
 class DataServiceTestCase(ReplayResponsesTestCase):
-    credentials = (CONSUMER_KEY, CONSUMER_SECRET)
+    credentials = (
+        CONSUMER_KEY or "pewh0CiBQ5Gl8BX7K2i8vww9tsr0",
+        CONSUMER_SECRET or "cP58wJbenKRPaK9RKA8ODPxHmkw1",
+    )
