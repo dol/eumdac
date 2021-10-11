@@ -17,7 +17,7 @@ class TestDataTailor(DataServiceTestCase):
 
     @unittest.skipIf(RECORD, "Check against changing values!")
     def test_property_customisations(self):
-        token_url = self.token.urls.get('token', 'token')
+        token_url = self.token.urls.get("token", "token")
         self.requests_mock.add(
             "POST",
             token_url,
@@ -25,27 +25,29 @@ class TestDataTailor(DataServiceTestCase):
                 "access_token": "b070adda-00c8-36cd-bb8f-4f6a2d6661ce",
                 "scope": "am_application_scope default",
                 "token_type": "Bearer",
-                "expires_in": 970
-            }
+                "expires_in": 970,
+            },
         )
-        customisations_url = self.datatailor.urls.get('tailor', 'customisations')
+        customisations_url = self.datatailor.urls.get("tailor", "customisations")
         self.requests_mock.add(
             "GET",
             customisations_url,
             json={
-                "data": [{
-                    "user_id": "ABC",
-                    "creation_time": "20210810T142328Z",
-                    "backend_id": "epct_gis_msg",
-                    "product_id": "HRSEVIRI",
-                    "required_processing_steps": ["format"],
-                    "status": "DONE",
-                    "progress": 100,
-                    "processing_duration": 47,
-                    "output_products": ["output.file"],
-                    "id": "abcdef"
-                }]
-            }
+                "data": [
+                    {
+                        "user_id": "ABC",
+                        "creation_time": "20210810T142328Z",
+                        "backend_id": "epct_gis_msg",
+                        "product_id": "HRSEVIRI",
+                        "required_processing_steps": ["format"],
+                        "status": "DONE",
+                        "progress": 100,
+                        "processing_duration": 47,
+                        "output_products": ["output.file"],
+                        "id": "abcdef",
+                    }
+                ]
+            },
         )
         customisations = self.datatailor.customisations
         self.assertIsInstance(customisations, list)
@@ -56,7 +58,7 @@ class TestDataTailor(DataServiceTestCase):
         self.assertIn("epct_version", info)
 
         user_info = self.datatailor.user_info
-        self.assertIsInstance(user_info['username'], str)
+        self.assertIsInstance(user_info["username"], str)
 
         quota = self.datatailor.quota
         self.assertIsInstance(quota, dict)
@@ -65,26 +67,24 @@ class TestDataTailor(DataServiceTestCase):
     def test_create_customisation(self):
         self.requests_mock.add(
             "POST",
-            self.token.urls.get('token', 'token'),
+            self.token.urls.get("token", "token"),
             json={
                 "access_token": "b070adda-00c8-36cd-bb8f-4f6a2d6661ce",
                 "scope": "am_application_scope default",
                 "token_type": "Bearer",
-                "expires_in": 970
-            }
+                "expires_in": 970,
+            },
         )
         self.requests_mock.add(
             "POST",
             self.datatailor.urls.get("tailor", "customisations"),
-            json={'total': 1, 'data': ["63f53c99"]}
+            json={"total": 1, "data": ["63f53c99"]},
         )
         chain_name = "MyChain"
         mock_product = mock.MagicMock(name="product")
         mock_product._id = "MY-PRODUCT-ID"
         mock_product.collection._id = "MY-COLLECTION-ID"
-        customisation = self.datatailor.new_customisation(
-            mock_product, chain_name
-        )
+        customisation = self.datatailor.new_customisation(mock_product, chain_name)
         self.assertIsInstance(customisation, Customisation)
 
     def test_chain_crud(self):
@@ -94,7 +94,7 @@ class TestDataTailor(DataServiceTestCase):
             name="Native to netCDF4",
             description="Convert a SEVIRI Native product to netCDF4",
             product="HRSEVIRI",
-            format="netcdf4"
+            format="netcdf4",
         )
         # create
         self.datatailor.chains.create(chain)
@@ -103,7 +103,7 @@ class TestDataTailor(DataServiceTestCase):
         # read
         chain_ = self.datatailor.chains.read(chain.id)
         self.assertEqual(chain_, chain)
-        chains = self.datatailor.chains.search(product='HRSEVIRI')
+        chains = self.datatailor.chains.search(product="HRSEVIRI")
         self.assertIn(chain, chains)
         self.assertIsInstance(chains[0], Chain)
 
@@ -122,8 +122,8 @@ class TestDataTailor(DataServiceTestCase):
         fltr = Filter(
             id="hrseviri_water_vapour",
             product="HRSEVIRI",
-            bands=['channel_9', 'channel_10'],
-            name="Water Vapour"
+            bands=["channel_9", "channel_10"],
+            name="Water Vapour",
         )
         # create
         self.datatailor.filters.create(fltr)
@@ -132,12 +132,12 @@ class TestDataTailor(DataServiceTestCase):
         # read
         fltr_ = self.datatailor.filters.read(fltr.id)
         self.assertEqual(fltr_, fltr)
-        fltrs = self.datatailor.filters.search(product='HRSEVIRI')
+        fltrs = self.datatailor.filters.search(product="HRSEVIRI")
         self.assertIn(fltr, fltrs)
         self.assertIsInstance(fltrs[0], Filter)
 
         # update
-        fltr.bands = ['channel_9']
+        fltr.bands = ["channel_9"]
         self.datatailor.filters.update(fltr)
         fltr_ = self.datatailor.filters.read(fltr.id)
         self.assertEqual(fltr_, fltr)
@@ -149,9 +149,7 @@ class TestDataTailor(DataServiceTestCase):
     def test_roi_crud(self):
         url = self.datatailor.rois.url
         roi = RegionOfInterest(
-            id='deutschland',
-            name='Deutschland',
-            NSWE=[54.983104, 47.302488, 5.988658, 15.016996]
+            id="deutschland", name="Deutschland", NSWE=[54.983104, 47.302488, 5.988658, 15.016996]
         )
         # create
         self.datatailor.rois.create(roi)
@@ -168,15 +166,13 @@ class TestDataTailor(DataServiceTestCase):
     def test_quicklook_crud(self):
         url = self.datatailor.quicklooks.url
         quicklook = Quicklook(
-            id='hrseviri_wv_jpeg',
-            name='HRSEVIRI Water Vapour',
-            resample_method='cubic',
-            stretch_method='min_max',
-            product='HRSEVIRI',
-            format='jpeg_rgb',
-            filter=Filter(
-                bands=['channel_11', 'channel_10', 'channel_9']
-            )
+            id="hrseviri_wv_jpeg",
+            name="HRSEVIRI Water Vapour",
+            resample_method="cubic",
+            stretch_method="min_max",
+            product="HRSEVIRI",
+            format="jpeg_rgb",
+            filter=Filter(bands=["channel_11", "channel_10", "channel_9"]),
         )
         # create
         self.datatailor.quicklooks.create(quicklook)
@@ -185,7 +181,7 @@ class TestDataTailor(DataServiceTestCase):
         # read
         quicklook_ = self.datatailor.quicklooks.read(quicklook.id)
         self.assertEqual(quicklook_, quicklook)
-        quicklooks = self.datatailor.quicklooks.search(product='HRSEVIRI')
+        quicklooks = self.datatailor.quicklooks.search(product="HRSEVIRI")
         self.assertIn(quicklook, quicklooks)
         self.assertIsInstance(quicklooks[0], Quicklook)
 
@@ -195,6 +191,6 @@ class TestDataTailor(DataServiceTestCase):
         quicklook_ = self.datatailor.quicklooks.read(quicklook.id)
         self.assertEqual(quicklook_, quicklook)
 
-        # delete
-        self.datatailor.quicklooks.delete(quicklook)
+        # delete (using string)
+        self.datatailor.quicklooks.delete(quicklook.id)
         self.requests_mock.assert_call_count(url + f"/{quicklook.id}", 4)

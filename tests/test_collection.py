@@ -28,19 +28,18 @@ class TestCollection(DataServiceTestCase):
         self.assertIsInstance(abstract, str)
         self.assertIsInstance(title, str)
         # check that the whitespaces have been fixed
-        self.assertNotIn('\n', abstract)
+        self.assertNotIn("\n", abstract)
 
     def test_search(self):
         products = self.collection.search(
-            start=datetime(2021, 1, 1, 0, 0, 0),
-            end=datetime(2021, 1, 1, 1, 0, 0)
+            start=datetime(2021, 1, 1, 0, 0, 0), end=datetime(2021, 1, 1, 1, 0, 0)
         )
         product_ids = [str(product) for product in products]
         expected_product_ids = [
-            'MSG4-SEVI-MSG15-0100-NA-20210101005743.653000000Z-NA',
-            'MSG4-SEVI-MSG15-0100-NA-20210101004243.429000000Z-NA',
-            'MSG4-SEVI-MSG15-0100-NA-20210101002743.204000000Z-NA',
-            'MSG4-SEVI-MSG15-0100-NA-20210101001242.979000000Z-NA'
+            "MSG4-SEVI-MSG15-0100-NA-20210101005743.653000000Z-NA",
+            "MSG4-SEVI-MSG15-0100-NA-20210101004243.429000000Z-NA",
+            "MSG4-SEVI-MSG15-0100-NA-20210101002743.204000000Z-NA",
+            "MSG4-SEVI-MSG15-0100-NA-20210101001242.979000000Z-NA",
         ]
         self.assertEqual(product_ids, expected_product_ids)
         self.assertIsInstance(products[0], Product)
