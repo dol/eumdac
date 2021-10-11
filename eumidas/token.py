@@ -13,15 +13,12 @@ from requests.auth import AuthBase, HTTPBasicAuth
 class URLs(ConfigParser):
     def __init__(self, inifile=None):
         super().__init__()
-        self.read(inifile or resource_filename('eumidas', 'endpoints.ini'))
+        self.read(inifile or resource_filename("eumidas", "endpoints.ini"))
 
     def get(self, *args, **kwargs):
         if kwargs.get("vars") is not None:
             variables = kwargs["vars"]
-            kwargs["vars"] = {
-                k: url_quote(v).replace('%', '%%')
-                for k, v in variables.items()
-            }
+            kwargs["vars"] = {k: url_quote(v).replace("%", "%%") for k, v in variables.items()}
         return super().get(*args, **kwargs)
 
 
@@ -39,6 +36,7 @@ class HTTPBearerAuth(AuthBase):
     Arguments:
         token: Bearer token
     """
+
     def __init__(self, token):
         self.token = token
 
@@ -60,6 +58,7 @@ class AccessToken:
     Arguments:
         cache (default: true): if true, use data from previous request until expiration
     """
+
     request_margin = 15  # seconds
     _expiration = 0
     _access_token = ""
@@ -93,9 +92,7 @@ class AccessToken:
         auth = HTTPBasicAuth(*self.credentials)
         now = time.time()
         response = requests.post(
-            self.urls.get('token', 'token'),
-            auth=auth,
-            data={'grant_type': 'client_credentials'}
+            self.urls.get("token", "token"), auth=auth, data={"grant_type": "client_credentials"}
         )
         response.raise_for_status()
         token_data = response.json()

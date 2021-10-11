@@ -18,6 +18,7 @@ class Product:
         product_id: Data Store ID of the product
         datastore: Reference to the Data Store
     """
+
     _extract_filename = re.compile(r'filename="(.*?)"')
 
     def __init__(self, collection_id, prdouct_id, datastore):
@@ -40,35 +41,37 @@ class Product:
         if self._properties is not None:
             return
         url = self.datastore.urls.get(
-            'datastore', 'download product metadata',
+            "datastore",
+            "download product metadata",
             vars={
                 "collection_id": self._collection._id,
                 "product_id": self._id,
-            }
+            },
         )
-        response = requests.get(url, params={'format': 'json'})
+        response = requests.get(url, params={"format": "json"})
         response.raise_for_status()
-        geometry = response.json()['geometry']
-        properties = response.json()['properties']
-        properties.pop('parentIdentifier')
-        properties.pop('links', None)
+        geometry = response.json()["geometry"]
+        properties = response.json()["properties"]
+        properties.pop("parentIdentifier")
+        properties.pop("links", None)
 
         self._geometry = geometry
         self._properties = properties
 
     def _load_sip_entries(self):
         url = self.datastore.urls.get(
-            'datastore', 'browse product',
+            "datastore",
+            "browse product",
             vars={
                 "collection_id": self._collection._id,
                 "product_id": self._id,
-            }
+            },
         )
-        response = requests.get(url, params={'format': 'json'})
+        response = requests.get(url, params={"format": "json"})
         response.raise_for_status()
-        properties = response.json()['properties']
-        links = properties.pop('links')
-        self._entries = [link['title'] for link in links['sip-entries']]
+        properties = response.json()["properties"]
+        links = properties.pop("links")
+        self._entries = [link["title"] for link in links["sip-entries"]]
 
     @property
     def collection(self):
@@ -79,14 +82,14 @@ class Product:
     def sensing_start(self):
         """Sensing start date"""
         self._ensure_properties()
-        sensing_start, sensing_end = self._properties['date'].split('/')
+        sensing_start, sensing_end = self._properties["date"].split("/")
         return datetime.fromisoformat(sensing_start[:26])
 
     @property
     def sensing_end(self):
         """Sensing end date"""
         self._ensure_properties()
-        sensing_start, sensing_end = self._properties['date'].split('/')
+        sensing_start, sensing_end = self._properties["date"].split("/")
         return datetime.fromisoformat(sensing_end[:26])
 
     @property
@@ -94,26 +97,26 @@ class Product:
         """Platform or Mission related to the product"""
         self._ensure_properties()
         satellites = [
-            acquisition['platform']['platformShortName']
-            for acquisition in self._properties['acquisitionInformation']
+            acquisition["platform"]["platformShortName"]
+            for acquisition in self._properties["acquisitionInformation"]
         ]
-        return ', '.join(satellites)
+        return ", ".join(satellites)
 
     @property
     def instrument(self):
         """Instrument related to the product"""
         self._ensure_properties()
         instruments = [
-            acquisition['instrument']['instrumentShortName']
-            for acquisition in self._properties['acquisitionInformation']
+            acquisition["instrument"]["instrumentShortName"]
+            for acquisition in self._properties["acquisitionInformation"]
         ]
-        return ', '.join(instruments)
+        return ", ".join(instruments)
 
     @property
     def size(self):
         """Size of the product"""
         self._ensure_properties()
-        return self._properties['productInformation']['size']
+        return self._properties["productInformation"]["size"]
 
     @property
     def identifier(self):
@@ -138,23 +141,23 @@ class Product:
             entry (optional): specific file inside the product
         """
         url = self.datastore.urls.get(
-            'datastore', 'download product',
+            "datastore",
+            "download product",
             vars={
                 "collection_id": self._collection._id,
                 "product_id": self._id,
-            }
+            },
         )
         auth = self.datastore.token.auth
         params = None
         if entry is not None:
             url += "/entry"
             params = {"name": entry}
-        with requests.get(url, auth=auth, params=params,
-                          stream=True) as response:
+        with requests.get(url, auth=auth, params=params, stream=True) as response:
             response.raise_for_status()
-            filename = self._extract_filename.search(
-                response.headers["Content-Disposition"]
-            ).group(1)
+            filename = self._extract_filename.search(response.headers["Content-Disposition"]).group(
+                1
+            )
             response.raw.name = filename
             response.raw.decode_content = True
             yield response.raw

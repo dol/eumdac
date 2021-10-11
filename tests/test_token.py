@@ -8,7 +8,6 @@ import requests
 
 
 class TestAccessToken(DataServiceTestCase):
-
     def setUp(self):
         super().setUp()
         self.token = AccessToken(self.credentials)
@@ -17,7 +16,7 @@ class TestAccessToken(DataServiceTestCase):
         self.assertEqual(str(self.token), self.token.access_token)
 
     def test_cache(self):
-        token_url = self.token.urls.get('token', 'token')
+        token_url = self.token.urls.get("token", "token")
         # check lazy loading
         self.requests_mock.assert_call_count(token_url, 0)
         str(self.token)
@@ -37,7 +36,7 @@ class TestAccessToken(DataServiceTestCase):
 
     @unittest.skipIf(RECORD, "Check against changing value!")
     def test_auth(self):
-        token_url = self.token.urls.get('token', 'token')
+        token_url = self.token.urls.get("token", "token")
         mock_token = "1f29ecb3-5973-35d5-a7e6-ec3348c9c49a"
         self.requests_mock.add(
             "POST",
@@ -46,8 +45,8 @@ class TestAccessToken(DataServiceTestCase):
                 "access_token": mock_token,
                 "scope": "am_application_scope default",
                 "token_type": "Bearer",
-                "expires_in": 970
-            }
+                "expires_in": 970,
+            },
         )
         request = requests.Request("GET", "some-url")
         self.token.auth(request)

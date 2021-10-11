@@ -28,19 +28,17 @@ class TestProduct(DataServiceTestCase):
         super().setUp()
         self.token = AccessToken(self.credentials)
         self.datastore = DataStore(token=self.token)
-        self.product = self.datastore.get_product(
-            self.collection_id, self.product_id
-        )
+        self.product = self.datastore.get_product(self.collection_id, self.product_id)
 
     def test_string_representation(self):
         self.assertEqual(self.product_id, str(self.product))
         self.assertTrue(self.product_id in repr(self.product))
 
     def test_download_entry(self):
-        with self.product.open('manifest.xml') as file:
+        with self.product.open("manifest.xml") as file:
             filename = file.name
             content = file.read()
-        self.assertEqual(filename, 'manifest.xml')
+        self.assertEqual(filename, "manifest.xml")
         self.assertEqual(content, self.product_manifest)
 
     def test_properties(self):
@@ -48,8 +46,8 @@ class TestProduct(DataServiceTestCase):
         self.assertEqual(str(collection), self.collection_id)
         self.assertIsInstance(self.product.sensing_start, datetime)
         self.assertIsInstance(self.product.sensing_end, datetime)
-        self.assertTrue(self.product.satellite.startswith('MSG'))
-        self.assertEqual(self.product.instrument, 'SEVIRI')
+        self.assertTrue(self.product.satellite.startswith("MSG"))
+        self.assertEqual(self.product.instrument, "SEVIRI")
         self.assertIsInstance(self.product.size, int)
         self.assertEqual(self.product.identifier, str(self.product))
-        self.assertIn('manifest.xml', self.product.entries)
+        self.assertIn("manifest.xml", self.product.entries)

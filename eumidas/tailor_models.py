@@ -6,10 +6,7 @@ import requests
 
 
 def _none_filter(*args, **kwargs):
-    return {
-        k: v for k, v in dict(*args, **kwargs).items()
-        if v is not None
-    }
+    return {k: v for k, v in dict(*args, **kwargs).items() if v is not None}
 
 
 class AsDictMixin:
@@ -56,11 +53,7 @@ class Quicklook(AsDictMixin):
 @dataclass
 class Chain(AsDictMixin):
     __endpoint = "chains"
-    __submodels = {
-        "filter": Filter,
-        "roi": RegionOfInterest,
-        "quicklook": Quicklook
-    }
+    __submodels = {"filter": Filter, "roi": RegionOfInterest, "quicklook": Quicklook}
     id: Optional[str] = None
     product: str = None
     format: str = None

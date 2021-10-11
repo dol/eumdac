@@ -3,22 +3,22 @@ from setuptools import setup
 
 here = os.path.abspath(os.path.dirname(__file__))
 about = {}
-with open(os.path.join(here, 'eumidas', '__version__.py')) as f:
+with open(os.path.join(here, "eumidas", "__version__.py")) as f:
     exec(f.read(), about)
 
-with open("README.md", mode='r') as file:
+with open("README.md", mode="r") as file:
     readme = file.read()
 
 setup(
-    name=about['__title__'],
-    version=about['__version__'],
-    description=about['__description__'],
+    name=about["__title__"],
+    version=about["__version__"],
+    description=about["__description__"],
     long_description=readme,
-    long_description_content_type='text/markdown',
-    author=about['__author__'],
-    author_email=about['__author_email__'],
-    url=about['__url__'],
-    license=about['__license__'],
+    long_description_content_type="text/markdown",
+    author=about["__author__"],
+    author_email=about["__author_email__"],
+    url=about["__url__"],
+    license=about["__license__"],
     classifiers=[
         "Development Status :: 3 - Alpha",
         "Intended Audience :: Developers",
@@ -35,5 +35,5 @@ setup(
     package_data={"eumidas": ["endpoints.ini"]},
     python_requires=">=3.7",
     install_requires=["requests>=2.5.0"],
-    extras_require={"test": ["pytest", "pytest-cov", "responses"]}
+    extras_require={"test": ["pytest", "pytest-cov", "responses"]},
 )

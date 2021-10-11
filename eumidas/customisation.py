@@ -8,7 +8,7 @@ import requests
 
 class Customisation:
     update_margin = 0.5  # seconds
-    _creation_time_format = '%Y%m%dT%H%M%SZ'
+    _creation_time_format = "%Y%m%dT%H%M%SZ"
 
     def __init__(self, customisation_id, datatailor):
         self._id = customisation_id
@@ -42,12 +42,11 @@ class Customisation:
         if self._deleted:
             raise RuntimeError("Customisation already deleted.")
         url = self.datatailor.urls.get(
-            'tailor', 'customisation log',
-            vars={'customisation_id': self._id}
+            "tailor", "customisation log", vars={"customisation_id": self._id}
         )
         response = requests.get(url, auth=self.datatailor.token.auth)
         response.raise_for_status()
-        return response.json()['log_content']
+        return response.json()["log_content"]
 
     def _update_properties(self):
         if self._deleted:
@@ -56,8 +55,7 @@ class Customisation:
         expired = now - self._last_update > self.update_margin
         if expired:
             url = self.datatailor.urls.get(
-                'tailor', 'customisation',
-                vars={'customisation_id': self._id}
+                "tailor", "customisation", vars={"customisation_id": self._id}
             )
             response = requests.get(url, auth=self.datatailor.token.auth)
             response.raise_for_status()
@@ -67,45 +65,42 @@ class Customisation:
     @property
     def creation_time(self):
         self._update_properties()
-        return datetime.strptime(
-            self._properties['creation_time'],
-            self._creation_time_format
-        )
+        return datetime.strptime(self._properties["creation_time"], self._creation_time_format)
 
     @property
     def backend(self):
         self._update_properties()
-        return self._properties['backend_id']
+        return self._properties["backend_id"]
 
     @property
     def product_type(self):
         self._update_properties()
-        return self._properties['product_id']
+        return self._properties["product_id"]
 
     @property
     def processing_steps(self):
         self._update_properties()
-        return self._properties['required_processing_steps']
+        return self._properties["required_processing_steps"]
 
     @property
     def status(self):
         self._update_properties()
-        return self._properties['status']
+        return self._properties["status"]
 
     @property
     def progress(self):
         self._update_properties()
-        return self._properties['progress']
+        return self._properties["progress"]
 
     @property
     def duration(self):
         self._update_properties()
-        return self._properties['processing_duration']
+        return self._properties["processing_duration"]
 
     @property
     def outputs(self):
         self._update_properties()
-        return self._properties['output_products']
+        return self._properties["output_products"]
 
     @property
     def logfile(self):
@@ -117,18 +112,18 @@ class Customisation:
             raise RuntimeError("Customisation already deleted.")
         if output not in self.outputs:
             raise ValueError(f"{output} not in {self.outputs}")
-        url = self.datatailor.urls.get('tailor', 'download')
+        url = self.datatailor.urls.get("tailor", "download")
         auth = self.datatailor.token.auth
-        params = {'path': output}
+        params = {"path": output}
         with requests.get(url, auth=auth, params=params, stream=True) as response:
             response.raise_for_status()
-            response.raw.name = output.split('/')[-1]
+            response.raw.name = output.split("/")[-1]
             response.raw.decode_content = True
             yield response.raw
 
     def delete(self):
         if not self._deleted:
-            url = self.datatailor.urls.get('tailor', 'delete')
+            url = self.datatailor.urls.get("tailor", "delete")
             payload = {"uuids": [self._id]}
             auth = self.datatailor.token.auth
             response = requests.patch(url, auth=auth, json=payload)
