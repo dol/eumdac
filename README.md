@@ -30,12 +30,67 @@ If your MR passes all tests and is accepted by the reviewers, the final decissio
 
 ### Developer Notes
 
-You can avoid failing pipelines by local testing. We are using `flake8` and `pytest`, which you can already use locally.
+You can avoid failing pipelines by local testing. We are using `flake8`, `black` and `pytest`, which you can already use locally.
 
 ```bash
-pip install .[test]
-flake8 eumidas/
-pytest tests/
+pip install .[test] black flake8
+flake8 eumidas/ tests/ setup.py
+black -l 100 eumidas/ tests/ setup.py
+pytest --cov eumidas --cov-report=term-missing --full-trace
 ```
 
-Or you can use `tox` to run the entire testing pipeline.
+Or you can use `tox` and `tox-conda` to run the entire testing pipeline.
+
+### Mocking in Tests
+
+In Tests, we avoid requests hitting the real Data Services web API, because the test suite should be independent of the actual availability of the web services in order to be fast and reproducible.
+Since the actual requests are hidden behind the object methods and properties, there are two strategies.
+We can either mock the low level object doing the requests, or we can mock the responses by the web API. 
+
+For the first case, it might be useful to know, that all objects are lazy loading, which means that the instance creation will not trigger any request. Relevant request are only done on demand and populate some private attributes.
+This can be used to mock those objects by populating these private attributes with mocked values.
+
+**Example**
+```python
+# mocking the token
+credentials = ("abc", "xyz")
+token = AccessToken(credentials)
+token._access_token = "mock_token_value"
+token._expiration = time.time() + 1000
+
+assert token.access_token == "mock_token_value"
+
+# mocking a Collection
+datastore = DataStore(token)
+my_collection = Collection("MY-COLLECTION-ID", datastore)
+my_collection._properties = {
+    "title": "THE COLLECTION TITLE"
+}
+
+assert my_collection.title == "THE COLLECTION TITLE"
+```
+
+For the letter case, we use the library `responses` which allows to register predefined responses for the `requests` library and prevents unregisterred requests to pass through.
+To be more precicely, we have a custom `unittest.TestCase` implementation which has the main purpose of recording and replaying responses from the real web services. The idea is to dual-use these tests for integration tests by hitting the real endpoints and for unit tests by replaying the recorded responses.
+Still there might be some responses, which cannot be reproduced on demand from the real API, e.g. returning a 500 error code by the server when the service is down. For those cases, a test can be excluded when recording and register handcrafted responses.
+
+**Example**
+```python
+class MyTest(DataServiceTestCase):
+    def test_something(self):
+        # this is intended to hit real endpoints
+        ...
+
+    @unittest.skipIf(RECORD, "Reason for sipping, e.g. irreproducible on demand!")
+    def test_something_else(self):
+        # this should never leave the system
+        url = "https://www.foo.bar"
+        self.requests_mock.add("GET", url, json={"data": "the data"})
+        response = requests.get(url)
+        assert response.json() == {"data": "the data"}
+```
+
+Note, that in order to hit real endpoints, the environment variables `CONSUMER_KEY` and `CONSUMER_SECRET` need to be set in the test environment. For example
+```bash
+CONSUMER_KEY=abc CONSUMER_SECRET=xyz tox -e integration
+```
