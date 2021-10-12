@@ -81,7 +81,9 @@ class ReplayResponsesTestCase(unittest.TestCase):
 
     def tearDown(self):
         if RECORD:
-            self._records[self.record_key] = self.requests_mock.calls._calls
+            calls = list(self.requests_mock.calls)
+            if calls:
+                self._records[self.record_key] = calls
 
     @classmethod
     def tearDownClass(cls):
