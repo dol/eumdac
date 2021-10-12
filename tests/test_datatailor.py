@@ -1,4 +1,5 @@
 import unittest
+import time
 from unittest import mock
 
 from eumidas.token import AccessToken
@@ -65,16 +66,8 @@ class TestDataTailor(DataServiceTestCase):
 
     @unittest.skipIf(RECORD, "Only checking the interface.")
     def test_create_customisation(self):
-        self.requests_mock.add(
-            "POST",
-            self.token.urls.get("token", "token"),
-            json={
-                "access_token": "b070adda-00c8-36cd-bb8f-4f6a2d6661ce",
-                "scope": "am_application_scope default",
-                "token_type": "Bearer",
-                "expires_in": 970,
-            },
-        )
+        self.token._access_token = "b070adda-00c8-36cd-bb8f-4f6a2d6661ce"
+        self.token._expiration = time.time() + 1000
         self.requests_mock.add(
             "POST",
             self.datatailor.urls.get("tailor", "customisations"),

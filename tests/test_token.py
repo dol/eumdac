@@ -1,4 +1,5 @@
 import unittest
+import time
 from datetime import datetime
 
 from eumidas.token import AccessToken
@@ -36,18 +37,9 @@ class TestAccessToken(DataServiceTestCase):
 
     @unittest.skipIf(RECORD, "Check against changing value!")
     def test_auth(self):
-        token_url = self.token.urls.get("token", "token")
         mock_token = "1f29ecb3-5973-35d5-a7e6-ec3348c9c49a"
-        self.requests_mock.add(
-            "POST",
-            token_url,
-            json={
-                "access_token": mock_token,
-                "scope": "am_application_scope default",
-                "token_type": "Bearer",
-                "expires_in": 970,
-            },
-        )
+        self.token._access_token = mock_token
+        self.token._expiration = time.time() + 1000
         request = requests.Request("GET", "some-url")
         self.token.auth(request)
         auth_header = request.headers.get("authorization")

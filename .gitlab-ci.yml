@@ -13,8 +13,6 @@ test-long:
     reports:
       cobertura: coverage.xml
   rules:
-    - if: '$RECORD == "on"'
-      when: never
     - if: '$CI_MERGE_REQUEST_TITLE =~ /^Draft:/'
       when: never
     - if: '$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH'
@@ -31,6 +29,6 @@ test-short:
 
 test-integration:
   script:
-    - tox --recreate -e py39
+    - tox -e integration
   rules:
-    - if: '$RECORD == "on"'
+    - if: '$INTEGRATION'
