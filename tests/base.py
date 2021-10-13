@@ -4,6 +4,7 @@ import pickle
 import os
 import gzip
 import zlib
+from base64 import b64encode
 from distutils.util import strtobool
 
 import responses
@@ -101,3 +102,15 @@ class DataServiceTestCase(ReplayResponsesTestCase):
         CONSUMER_KEY or "pewh0CiBQ5Gl8BX7K2i8vww9tsr0",
         CONSUMER_SECRET or "cP58wJbenKRPaK9RKA8ODPxHmkw1",
     )
+
+    @classmethod
+    def tearDownClass(cls):
+        if RECORD:
+            key, secret = map(str.encode, cls.credentials)
+            sensitive = b64encode(key + b":" + secret)
+            xs = len(key) * b"x"
+            crossed = b64encode(xs + b":" + xs)
+            pickled = pickle.dumps(cls._records)
+            sanitized = pickled.replace(sensitive, crossed)
+            with gzip.open(cls.recordpath, mode="wb") as file:
+                file.write(sanitized)
