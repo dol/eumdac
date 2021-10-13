@@ -94,3 +94,10 @@ Note, that in order to hit real endpoints, the environment variables `CONSUMER_K
 ```bash
 CONSUMER_KEY=abc CONSUMER_SECRET=xyz tox -e integration
 ```
+Or in order to re-record the responses, run
+```bash
+# re-record everything
+RECORD=on CONSUMER_KEY=abc CONSUMER_SECRET=xyz pytest
+# re-record responses for a specific test file, e.g. token tests
+RECORD=on CONSUMER_KEY=abc CONSUMER_SECRET=xyz pytest tests/test_token.py
+```
