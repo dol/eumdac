@@ -2,10 +2,12 @@
 import re
 from datetime import datetime
 from contextlib import contextmanager
+from functools import total_ordering
 
 import requests
 
 
+@total_ordering
 class Product:
     """Product of a Collection in the Data Store
 
@@ -24,7 +26,7 @@ class Product:
     def __init__(self, collection_id, prdouct_id, datastore):
         self._id = prdouct_id
         self.datastore = datastore
-        self._collection = self.datastore.get_collection(collection_id)
+        self.collection = self.datastore.get_collection(collection_id)
 
         # properties to load on demand
         self._properties = None
@@ -35,7 +37,13 @@ class Product:
         return self._id
 
     def __repr__(self):
-        return f"{self.__class__}({self._collection._id}, {self._id})"
+        return f"{self.__class__}({self.collection._id}, {self._id})"
+
+    def __eq__(self, other):
+        return (self.collection._id, self._id) == (other.collection._id, other._id)
+
+    def __lt__(self, other):
+        return (self.collection._id, self._id) < (other.collection._id, other._id)
 
     def _ensure_properties(self):
         if self._properties is not None:
@@ -44,7 +52,7 @@ class Product:
             "datastore",
             "download product metadata",
             vars={
-                "collection_id": self._collection._id,
+                "collection_id": self.collection._id,
                 "product_id": self._id,
             },
         )
@@ -63,7 +71,7 @@ class Product:
             "datastore",
             "browse product",
             vars={
-                "collection_id": self._collection._id,
+                "collection_id": self.collection._id,
                 "product_id": self._id,
             },
         )
@@ -72,11 +80,6 @@ class Product:
         properties = response.json()["properties"]
         links = properties.pop("links")
         self._entries = [link["title"] for link in links["sip-entries"]]
-
-    @property
-    def collection(self):
-        """Reference to the Collection"""
-        return self._collection
 
     @property
     def sensing_start(self):
@@ -144,7 +147,7 @@ class Product:
             "datastore",
             "download product",
             vars={
-                "collection_id": self._collection._id,
+                "collection_id": self.collection._id,
                 "product_id": self._id,
             },
         )

@@ -2,6 +2,7 @@ import requests
 
 from eumidas.collection import Collection
 from eumidas.product import Product
+from eumidas.subscription import Subscription
 
 
 class DataStore:
@@ -9,6 +10,7 @@ class DataStore:
         self.token = token
         self.urls = token.urls
         self._collections = {}
+        self._subscriptions = {}
 
     def _load_collections(self):
         if self._collections:
@@ -26,6 +28,13 @@ class DataStore:
         self._load_collections()
         return list(self._collections.values())
 
+    @property
+    def subscriptions(self):
+        url = self.urls.get("datastore", "subscriptions")
+        response = requests.get(url, auth=self.token.auth)
+        response.raise_for_status()
+        return [Subscription.from_properties(properties, self) for properties in response.json()]
+
     def get_collection(self, collection_id):
         """collection factory"""
         self._load_collections()
@@ -34,3 +43,18 @@ class DataStore:
     def get_product(self, collection_id, product_id):
         """product factory"""
         return Product(collection_id, product_id, self)
+
+    def get_subscription(self, subscription_id):
+        """subscription factory"""
+        return Subscription(subscription_id, self)
+
+    def new_subscription(self, collection, url, area_of_interest=None):
+        """create new subscription"""
+        parameters = {"collectionId": collection._id, "url": url}
+        if area_of_interest is not None:
+            parameters["aoi"] = area_of_interest
+        subscriptions_url = self.urls.get("datastore", "subscriptions")
+        response = requests.post(subscriptions_url, json=parameters, auth=self.token.auth)
+        response.raise_for_status()
+        subscription_id = response.json()
+        return Subscription(subscription_id, self)
