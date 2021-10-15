@@ -1,9 +1,11 @@
 """Module containing the Data Store Collection class."""
 import re
+from functools import total_ordering
 
 import requests
 
 
+@total_ordering
 class Collection:
     """Collection in the Data Store
 
@@ -28,6 +30,18 @@ class Collection:
         self._geometry = None
         self._properties = None
 
+    def __str__(self):
+        return self._id
+
+    def __repr__(self):
+        return f"{self.__class__}({self._id})"
+
+    def __eq__(self, other):
+        return self._id == other._id
+
+    def __lt__(self, other):
+        return self._id < other._id
+
     def _ensure_properties(self):
         if self._properties is not None:
             return
@@ -43,12 +57,6 @@ class Collection:
         self._properties = properties
         self._properties["title"] = self._whitespaces.sub(" ", properties["title"])
         self._properties["abstract"] = self._whitespaces.sub(" ", properties["abstract"])
-
-    def __str__(self):
-        return self._id
-
-    def __repr__(self):
-        return f"{self.__class__}({self._id})"
 
     @property
     def abstract(self):

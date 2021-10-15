@@ -2,6 +2,7 @@ from datetime import datetime
 
 from eumidas.token import AccessToken
 from eumidas.datastore import DataStore
+from eumidas.product import Product
 from .base import DataServiceTestCase
 
 
@@ -28,7 +29,7 @@ class TestProduct(DataServiceTestCase):
         super().setUp()
         self.token = AccessToken(self.credentials)
         self.datastore = DataStore(token=self.token)
-        self.product = self.datastore.get_product(self.collection_id, self.product_id)
+        self.product = Product(self.collection_id, self.product_id, self.datastore)
 
     def test_string_representation(self):
         self.assertEqual(self.product_id, str(self.product))
@@ -51,3 +52,24 @@ class TestProduct(DataServiceTestCase):
         self.assertIsInstance(self.product.size, int)
         self.assertEqual(self.product.identifier, str(self.product))
         self.assertIn("manifest.xml", self.product.entries)
+
+    def test_camparison(self):
+        seviri_rss = Product(
+            "EO:EUM:DAT:MSG:MSG15-RSS",
+            "MSG2-SEVI-MSG15-0100-NA-20211013140918.098000000Z-NA",
+            self.datastore,
+        )
+        avhrr_l1 = Product(
+            "EO:EUM:DAT:METOP:AVHRRL1",
+            "AVHR_xxx_1B_M01_20211014082503Z_20211014100403Z_N_O_20211014091048Z",
+            self.datastore,
+        )
+        avhrr_l1_other = Product(
+            "EO:EUM:DAT:METOP:AVHRRL1",
+            "AVHR_xxx_1B_M01_20210206061303Z_20210206075503Z_N_O_20210206065931Z",
+            self.datastore,
+        )
+        self.assertLess(avhrr_l1, seviri_rss)
+        self.assertNotEqual(avhrr_l1, seviri_rss)
+        self.assertLess(avhrr_l1_other, avhrr_l1)
+        self.assertNotEqual(avhrr_l1_other, avhrr_l1)

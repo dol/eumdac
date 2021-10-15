@@ -2,6 +2,7 @@ from datetime import datetime
 
 from eumidas.token import AccessToken
 from eumidas.datastore import DataStore
+from eumidas.collection import Collection
 from eumidas.product import Product
 from .base import DataServiceTestCase
 
@@ -13,7 +14,7 @@ class TestCollection(DataServiceTestCase):
         super().setUp()
         self.token = AccessToken(self.credentials)
         self.datastore = DataStore(token=self.token)
-        self.collection = self.datastore.get_collection(self.collection_id)
+        self.collection = Collection(self.collection_id, self.datastore)
 
     def test_string_representation(self):
         self.assertEqual(self.collection_id, str(self.collection))
@@ -43,3 +44,9 @@ class TestCollection(DataServiceTestCase):
         ]
         self.assertEqual(product_ids, expected_product_ids)
         self.assertIsInstance(products[0], Product)
+
+    def test_camparison(self):
+        seviri_rss = Collection("EO:EUM:DAT:MSG:MSG15-RSS", self.datastore)
+        avhrr_l1 = Collection("EO:EUM:DAT:METOP:AVHRRL1", self.datastore)
+        self.assertLess(avhrr_l1, seviri_rss)
+        self.assertNotEqual(avhrr_l1, seviri_rss)
