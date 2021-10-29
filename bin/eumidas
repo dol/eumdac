@@ -125,7 +125,7 @@ def download(args, datastore):
         if args.entry is None:
             enties = [None]
         else:
-            matches = (fnmatch.filter(product.entries, pattern) for pattern in product.entries)
+            matches = (fnmatch.filter(product.entries, pattern) for pattern in args.entry)
             enties = sum(matches, [])
         for entry in enties:
             with product.open(entry=entry) as fsrc:
@@ -166,6 +166,9 @@ def cli(command_line=None):
         help="permanently set consumer key and secret and exit, see https://api.eumetsat.int/api-key",
         metavar=("ConsumerKey", "ConsumerSecret"),
         dest="credentials",
+    )
+    parser.add_argument(
+        "--debug", help="show backtrace for errors", action="store_true"
     )
 
     subparsers = parser.add_subparsers(dest="command", action=CommandAction)
@@ -262,7 +265,12 @@ def cli(command_line=None):
     parser_download.set_defaults(func=download)
     args = parser.parse_args(command_line)
     if args.command:
-        args.func(args)
+        try:
+            args.func(args)
+        except Exception as error:
+            if args.debug:
+                raise
+            parser.error(error)
     else:
         parser.print_help()
 
