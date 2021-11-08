@@ -11,6 +11,7 @@ import re
 import fnmatch
 import shutil
 from datetime import datetime
+from types import SimpleNamespace
 
 import eumidas
 
@@ -119,19 +120,25 @@ def search(args, datastore):
 @depends(factory_datastore)
 def download(args, datastore):
     collection_id = args.collection
+    if not args.product:
+        if not args.time_range:
+            raise ValueError("Please provide either products or a time-range!")
+        start, end = args.time_range
+        collection = datastore.get_collection(collection_id)
+        args.product = [str(product) for product in collection.search(start=start, end=end)]
     print(f"Output directory: {args.output_dir}")
     for product_id in args.product:
         product = datastore.get_product(collection_id, product_id)
-        if args.entry is None:
+        if args.file_pattern is None:
             enties = [None]
         else:
-            matches = (fnmatch.filter(product.entries, pattern) for pattern in args.entry)
+            matches = (fnmatch.filter(product.entries, pattern) for pattern in args.file_pattern)
             enties = sum(matches, [])
         for entry in enties:
             with product.open(entry=entry) as fsrc:
                 output = args.output_dir / fsrc.name
                 if not args.overwrite and output.is_file():
-                    print(f"Skip {fsrc.name} it alrady exists")
+                    print(f"Skip {fsrc.name} it already exists")
                     continue
                 print(f"Downloading {fsrc.name}")
                 tmp = args.output_dir / (fsrc.name + ".tmp")
@@ -200,15 +207,15 @@ def cli(command_line=None):
         "-s",
         "--start",
         type=datetime.fromisoformat,
-        help="UTC start date",
-        metavar="YYYY-MM-DD[*HH[:MM[:SS]]]",
+        help="UTC start date e.g. 2002-12-21T12:30:15",
+        metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
     )
     parser_search.add_argument(
         "-e",
         "--end",
         type=datetime.fromisoformat,
-        help="UTC end date",
-        metavar="YYYY-MM-DD[*HH[:MM[:SS]]]",
+        help="UTC end date e.g. 2002-12-21T12:30:15",
+        metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
     )
     parser_search.add_argument(
         "--bbox",
@@ -231,6 +238,13 @@ def cli(command_line=None):
         help="Max Items to return, default = %(default)s",
         default=10,
     )
+    parser_search.add_argument(
+        "--credentials",
+        nargs=2,
+        default=argparse.SUPPRESS,
+        help="consumer key and secret, see https://api.eumetsat.int/api-key",
+        metavar=("ConsumerKey", "ConsumerSecret"),
+    )
     parser_search.set_defaults(func=search)
 
     # download parser
@@ -238,7 +252,7 @@ def cli(command_line=None):
         "download", help="download product(s) from a collection"
     )
     parser_download.add_argument("-c", "--collection", help="collection ID", required=True)
-    parser_download.add_argument("-p", "--product", nargs="+", help="product ID(s)", required=True)
+    parser_download.add_argument("-p", "--product", nargs="*", help="product ID(s)")
     parser_download.add_argument(
         "-o",
         "--output-dir",
@@ -248,12 +262,19 @@ def cli(command_line=None):
         default=pathlib.Path.cwd(),
     )
     parser_download.add_argument(
-        "--entry",
+        "--file-pattern",
         nargs="+",
-        help="shell-style wildcards pattern(s) to filter product entries",
+        help="shell-style wildcard pattern(s) to filter product files",
     )
     parser_download.add_argument(
         "--overwrite", help="overwrite existing products", action="store_true"
+    )
+    parser_download.add_argument(
+        "--time-range",
+        nargs=2,
+        type=datetime.fromisoformat,
+        help="convenience search on UTC time range",
+        metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
     )
     parser_download.add_argument(
         "--credentials",

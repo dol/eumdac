@@ -38,7 +38,11 @@ class DataStore:
     def get_collection(self, collection_id):
         """collection factory"""
         self._load_collections()
-        return self._collections[collection_id]
+        try:
+            return self._collections[collection_id]
+        except KeyError as error:
+            collection_ids = list(self._collections.keys())
+            raise KeyError(f"unknown collection {collection_id}") from error
 
     def get_product(self, collection_id, product_id):
         """product factory"""
