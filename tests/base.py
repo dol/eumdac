@@ -23,7 +23,7 @@ http_methods = ["GET", "HEAD", "POST", "PUT", "DELETE", "CONNECT", "OPTIONS", "T
 
 
 class ReplayResponse(responses.Response):
-    def __init__(self, request, response, stream=False, match_headers_keys=None):
+    def __init__(self, request, response, match_headers_keys=None):
         self._request = request
         self._response = response
         super().__init__(
@@ -32,7 +32,6 @@ class ReplayResponse(responses.Response):
             body=response.content,
             status=response.status_code,
             headers=response.headers,
-            stream=stream,
         )
         if "gzip" in response.headers.get("Content-Encoding", ""):
             self.body = self._gzip_compress(self.body)
