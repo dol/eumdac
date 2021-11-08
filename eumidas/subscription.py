@@ -19,6 +19,9 @@ class Subscription:
     def __repr__(self):
         return f"{self.__class__}({self._id})"
 
+    def __eq__(self, other):
+        return isinstance(other, Subscription) and self._id == other._id
+
     def _update_properties(self):
         now = time.time()
         expired = now - self._last_update > self.update_margin
