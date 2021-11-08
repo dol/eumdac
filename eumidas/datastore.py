@@ -33,7 +33,7 @@ class DataStore:
         url = self.urls.get("datastore", "subscriptions")
         response = requests.get(url, auth=self.token.auth)
         response.raise_for_status()
-        return [Subscription.from_properties(properties, self) for properties in response.json()]
+        return [Subscription(properties["uuid"], self) for properties in response.json()]
 
     def get_collection(self, collection_id):
         """collection factory"""

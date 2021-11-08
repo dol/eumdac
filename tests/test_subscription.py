@@ -26,7 +26,8 @@ class TestSubscription(DataServiceTestCase):
         subscription_id = str(subscription)
         _subscription = self.datastore.get_subscription(subscription_id)
 
-        self.assertEqual(str(_subscription), str(subscription))
+        self.assertEqual(_subscription, subscription)
+        self.assertIn(subscription, self.datastore.subscriptions)
 
         subscription.delete()
 
