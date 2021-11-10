@@ -1,8 +1,96 @@
 """Module containing the Data Store Collection class."""
 import re
+import collections.abc
 from functools import total_ordering
 
 import requests
+
+
+class SearchResults(collections.abc.Collection):
+    _items_per_page = 100
+
+    def __init__(self, collection, query):
+        self.collection = collection
+        self._query = query
+        self._total_results = None
+
+    def __contains__(self, value):
+        # if this is used more often, maybe better
+        # implement a bisection to find the product
+        for item in self.__iter__():
+            if value == item:
+                return True
+        return False
+
+    def __iter__(self):
+        params = self._translate_query()
+        with requests.Session() as session:
+            page_json = self._load_page(params, session=session)
+            self._total_results = page_json["properties"]["totalResults"]
+            yield from self._yield_products(page_json)
+            for start_index in range(self._items_per_page, self._total_results, self._items_per_page):
+                params["si"] = start_index
+                page_json = self._load_page(params, session=session)
+                yield from self._yield_products(page_json)
+
+    def __len__(self):
+        return self.total_results
+
+    def __repr__(self):
+        return f"{self.__class__}({self.collection}; results={self.total_results})"
+
+    @property
+    def total_results(self):
+        if self._total_results is None:
+            params = self._translate_query()
+            params["c"] = 0
+            page_json = self._load_page(params)
+            self._total_results = page_json["properties"]["totalResults"]
+        return self._total_results
+
+    @property
+    def query(self):
+        return self._query.copy()
+
+    def first(self):
+        params = self._translate_query()
+        params["c"] = 1
+        page_json = self._load_page(params)
+        self._total_results = page_json["properties"]["totalResults"]
+        if self._total_results == 0:
+            raise IndexError("No results on found!")
+        return next(self._yield_products(page_json))
+
+    def _load_page(self, params, session=None):
+        url = self.collection.datastore.urls.get("datastore", "search")
+        session = session or requests
+        response = session.get(url, params=params)
+        response.raise_for_status()
+        return response.json()
+
+    def _yield_products(self, page_json):
+        collection_id = str(self.collection)
+        for feature in page_json["features"]:
+            product_id = feature["id"]
+            product = self.collection.datastore.get_product(collection_id, product_id)
+            yield product
+
+    def _translate_query(self):
+        params = {
+            "format": "json",
+            "pi": str(self.collection),
+            "si": 0,
+            "c": self._items_per_page,
+            "dtstart": self._query.get("start"),
+            "dtend": self._query.get("end"),
+            "bbox": self._query.get("bbox"),
+            "geo": self._query.get("geometry"),
+            "sat": self._query.get("satellite"),
+            "timeliness": self._query.get("timeliness"),
+            "sort": self._query.get("sort"),
+            "id": self._query.get("geo_uid"),
+        }
+        return {key: value for key, value in params.items() if value is not None}
 
 
 @total_ordering
@@ -85,7 +173,6 @@ class Collection:
         timeliness=None,
         sort=None,
         geo_uid=None,
-        limit=100,
     ):
         """Product search inside the collection
 
@@ -98,7 +185,6 @@ class Collection:
             timeliness (optional): of a given timeliness
             sort (optional): sort results by
             geo_uid (optional): ?
-            limit (optional): limit results
         """
         if hasattr(start, "isoformat"):
             start = start.isoformat()
@@ -114,41 +200,4 @@ class Collection:
             sort=sort,
             geo_uid=geo_uid,
         )
-        product_ids = self._search_products(limit, **query)
-        products = [self.datastore.get_product(self._id, product_id) for product_id in product_ids]
-        return products
-
-    def _search_products(self, limit, **query):
-        results_per_page = min(self._search_results_per_page, limit)
-        _params = {
-            "format": "json",
-            "pi": self._id,
-            "c": results_per_page,
-            "dtstart": query.get("start"),
-            "dtend": query.get("end"),
-            "bbox": query.get("bbox"),
-            "geo": query.get("geometry"),
-            "sat": query.get("satellite"),
-            "timeliness": query.get("timeliness"),
-            "sort": query.get("sort"),
-            "id": query.get("geo_uid"),
-        }
-        # drop None values
-        params = {key: value for key, value in _params.items() if value is not None}
-        url = self.datastore.urls.get("datastore", "search")
-        product_ids = []
-        with requests.Session() as session:
-            for start_index in range(0, limit, results_per_page):
-                params["si"] = start_index
-                response = session.get(url, params=params)
-                response.raise_for_status()
-                content = response.json()
-                total_results = content["properties"]["totalResults"]
-                page_results = [feature["id"] for feature in content["features"]]
-                product_ids.extend(page_results)
-                if len(product_ids) >= total_results:
-                    break
-        expected = min(total_results, limit)
-        total = len(product_ids)
-        assert expected <= total, f"Expected {expected}, but only recieved {total}"
-        return product_ids[:limit]
+        return SearchResults(self, query)

@@ -43,7 +43,8 @@ class TestCollection(DataServiceTestCase):
             "MSG4-SEVI-MSG15-0100-NA-20210101001242.979000000Z-NA",
         ]
         self.assertEqual(product_ids, expected_product_ids)
-        self.assertIsInstance(products[0], Product)
+        first, *rest = products
+        self.assertIsInstance(first, Product)
 
     def test_camparison(self):
         seviri_rss = Collection("EO:EUM:DAT:MSG:MSG15-RSS", self.datastore)
