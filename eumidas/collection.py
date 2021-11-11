@@ -14,11 +14,11 @@ class SearchResults(collections.abc.Collection):
         self._query = query
         self._total_results = None
 
-    def __contains__(self, value):
-        # if this is used more often, maybe better
-        # implement a bisection to find the product
+    def __contains__(self, product):
+        # if this is used more often, maybe better implement a bisection
+        # on page loading to find the product
         for item in self.__iter__():
-            if value == item:
+            if product == item:
                 return True
         return False
 
@@ -28,7 +28,9 @@ class SearchResults(collections.abc.Collection):
             page_json = self._load_page(params, session=session)
             self._total_results = page_json["properties"]["totalResults"]
             yield from self._yield_products(page_json)
-            for start_index in range(self._items_per_page, self._total_results, self._items_per_page):
+            for start_index in range(
+                self._items_per_page, self._total_results, self._items_per_page
+            ):
                 params["si"] = start_index
                 page_json = self._load_page(params, session=session)
                 yield from self._yield_products(page_json)
@@ -37,7 +39,7 @@ class SearchResults(collections.abc.Collection):
         return self.total_results
 
     def __repr__(self):
-        return f"{self.__class__}({self.collection}; results={self.total_results})"
+        return f"{self.__class__}({self.collection}, {self.query})"
 
     @property
     def total_results(self):
@@ -58,8 +60,12 @@ class SearchResults(collections.abc.Collection):
         page_json = self._load_page(params)
         self._total_results = page_json["properties"]["totalResults"]
         if self._total_results == 0:
-            raise IndexError("No results on found!")
+            return None
         return next(self._yield_products(page_json))
+
+    def update(self, query):
+        new_query = {**self._query, **query}
+        return SearchResults(self.collection, new_query)
 
     def _load_page(self, params, session=None):
         url = self.collection.datastore.urls.get("datastore", "search")
