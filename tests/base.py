@@ -2,6 +2,7 @@ import unittest
 import re
 import pickle
 import os
+import io
 import gzip
 import zlib
 from base64 import b64encode
@@ -23,7 +24,7 @@ http_methods = ["GET", "HEAD", "POST", "PUT", "DELETE", "CONNECT", "OPTIONS", "T
 
 
 class ReplayResponse(responses.Response):
-    def __init__(self, request, response, match_headers_keys=None):
+    def __init__(self, request, response):
         self._request = request
         self._response = response
         super().__init__(
@@ -32,6 +33,7 @@ class ReplayResponse(responses.Response):
             body=response.content,
             status=response.status_code,
             headers=response.headers,
+            match_querystring=True,
         )
         if "gzip" in response.headers.get("Content-Encoding", ""):
             self.body = self._gzip_compress(self.body)
@@ -69,6 +71,7 @@ class ReplayResponsesTestCase(unittest.TestCase):
             for method in http_methods:
                 self.requests_mock.add(responses.PassthroughResponse(method, url))
             self.requests_mock.assert_all_requests_are_fired = False
+            self.requests_mock.response_callback = self._record_streaming_response_body
         else:
             calls = self._records.get(self.record_key, responses.CallList())
             for request, response in calls:
@@ -94,6 +97,13 @@ class ReplayResponsesTestCase(unittest.TestCase):
     @property
     def record_key(self):
         return self._testMethodName
+
+    @staticmethod
+    def _record_streaming_response_body(response):
+        if not response.raw.closed:
+            content = response.content
+            response.raw = io.BytesIO(content)
+        return response
 
 
 class DataServiceTestCase(ReplayResponsesTestCase):

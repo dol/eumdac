@@ -33,7 +33,7 @@ class TestCollection(DataServiceTestCase):
 
     def test_search(self):
         products = self.collection.search(
-            start=datetime(2021, 1, 1, 0, 0, 0), end=datetime(2021, 1, 1, 1, 0, 0)
+            dtstart=datetime(2021, 1, 1, 0, 0, 0), dtend=datetime(2021, 1, 1, 1, 0, 0)
         )
         product_ids = [str(product) for product in products]
         expected_product_ids = [
@@ -43,10 +43,84 @@ class TestCollection(DataServiceTestCase):
             "MSG4-SEVI-MSG15-0100-NA-20210101001242.979000000Z-NA",
         ]
         self.assertEqual(product_ids, expected_product_ids)
-        self.assertIsInstance(products[0], Product)
+        first = products.first()
+        self.assertIsInstance(first, Product)
 
     def test_camparison(self):
         seviri_rss = Collection("EO:EUM:DAT:MSG:MSG15-RSS", self.datastore)
         avhrr_l1 = Collection("EO:EUM:DAT:METOP:AVHRRL1", self.datastore)
         self.assertLess(avhrr_l1, seviri_rss)
         self.assertNotEqual(avhrr_l1, seviri_rss)
+
+
+class TestSearchResults(DataServiceTestCase):
+    collection_id = "EO:EUM:DAT:MSG:HRSEVIRI"
+
+    def setUp(self):
+        super().setUp()
+        self.token = AccessToken(self.credentials)
+        self.datastore = DataStore(token=self.token)
+        self.collection = Collection(self.collection_id, self.datastore)
+        self.search_results = self.collection.search(
+            dtstart=datetime(2021, 1, 1, 0, 0, 0), dtend=datetime(2021, 1, 1, 1, 0, 0)
+        )
+
+    def test_string_representation(self):
+        self.assertIn(self.collection_id, repr(self.search_results))
+
+    def test_properties(self):
+        total_results = self.search_results.total_results
+        all_results = list(self.search_results)
+        self.assertEqual(total_results, len(all_results))
+
+        query = self.search_results.query
+        self.assertIn("dtstart", query)
+        self.assertIn("dtend", query)
+
+    def test_update_query(self):
+        new_results = self.search_results.update_query({"dtend": datetime(2021, 1, 1, 2, 0, 0)})
+        # check that we created a new instance
+        self.assertIsNot(self.search_results, new_results)
+
+    def test_first(self):
+        first = self.search_results.first()
+        all_products = list(self.search_results)
+        self.assertEqual(first, all_products[0])
+        self.assertIsInstance(first, Product)
+
+    def test_empty_results(self):
+        empty_results = self.collection.search(
+            dtstart=datetime(2000, 1, 1, 0, 0, 0), dtend=datetime(2000, 1, 1, 0, 0, 1)
+        )
+        first = empty_results.first()
+        self.assertIsNone(first)
+        self.assertEqual(empty_results.total_results, 0)
+        self.assertEqual(list(empty_results), [])
+
+    def test_pagination(self):
+        self.datastore.collections
+        total_results = self.search_results.total_results
+
+        self.search_results._items_per_page = total_results
+        n_calls_before = len(self.requests_mock.calls)
+        list(self.search_results)
+        n_calls_after = len(self.requests_mock.calls)
+        self.assertEqual(n_calls_after, n_calls_before + 1)
+
+        self.search_results._items_per_page = total_results // 2
+        n_calls_before = len(self.requests_mock.calls)
+        list(self.search_results)
+        n_calls_after = len(self.requests_mock.calls)
+        self.assertEqual(n_calls_after, n_calls_before + 2)
+
+    def test_results_contain_product(self):
+        first = self.search_results.first()
+        self.assertIn(first, self.search_results)
+
+        product_id = "MSG1-SEVI-MSG15-0201-NA-20040120075736.727000000Z-NA"
+        other = self.datastore.get_product(self.collection_id, product_id)
+        self.assertNotIn(other, self.search_results)
+
+    def test_invalid_search_argument(self):
+        with self.assertRaisesRegex(ValueError, r"invalid search options .*"):
+            self.collection.search(foo="bar")

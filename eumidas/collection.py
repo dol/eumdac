@@ -1,8 +1,105 @@
 """Module containing the Data Store Collection class."""
 import re
+import collections.abc
 from functools import total_ordering
+from xml.etree import ElementTree
 
 import requests
+
+
+class SearchResults(collections.abc.Collection):
+    _items_per_page = 100
+
+    def __init__(self, collection, query):
+        self.collection = collection
+        self.query = query
+        self._total_results = None
+        self._search_options = None
+
+    def __contains__(self, product):
+        # if this is used more often, maybe better implement a bisection
+        # on page loading to find the product
+        for item in self.__iter__():
+            if product == item:
+                return True
+        return False
+
+    def __iter__(self):
+        params = self._get_request_params()
+        with requests.Session() as session:
+            page_json = self._load_page(params, session=session)
+            self._total_results = page_json["properties"]["totalResults"]
+            yield from self._yield_products(page_json)
+            for start_index in range(
+                self._items_per_page, self._total_results, self._items_per_page
+            ):
+                params["si"] = start_index
+                page_json = self._load_page(params, session=session)
+                yield from self._yield_products(page_json)
+
+    def __len__(self):
+        return self.total_results
+
+    def __repr__(self):
+        return f"{self.__class__}({self.collection}, {self.query})"
+
+    @property
+    def total_results(self):
+        if self._total_results is None:
+            params = self._get_request_params()
+            params["c"] = 0
+            page_json = self._load_page(params)
+            self._total_results = page_json["properties"]["totalResults"]
+        return self._total_results
+
+    @property
+    def query(self):
+        return self._query.copy()
+
+    @query.setter
+    def query(self, query):
+        valid_keys = set(self.collection.search_options)
+        new_keys = set(query)
+        diff = new_keys.difference(valid_keys)
+        if diff:
+            raise ValueError(f"invalid search options {diff}")
+        self._query = {key: query.get(key) for key in valid_keys}
+
+    def first(self):
+        params = self._get_request_params()
+        params["c"] = 1
+        page_json = self._load_page(params)
+        self._total_results = page_json["properties"]["totalResults"]
+        if self._total_results == 0:
+            return None
+        return next(self._yield_products(page_json))
+
+    def update_query(self, query):
+        new_query = {**self._query, **query}
+        return SearchResults(self.collection, new_query)
+
+    def _load_page(self, params, session=None):
+        url = self.collection.datastore.urls.get("datastore", "search")
+        session = session or requests
+        response = session.get(url, params=params)
+        response.raise_for_status()
+        return response.json()
+
+    def _yield_products(self, page_json):
+        collection_id = str(self.collection)
+        for feature in page_json["features"]:
+            product_id = feature["id"]
+            product = self.collection.datastore.get_product(collection_id, product_id)
+            yield product
+
+    def _get_request_params(self):
+        return {
+            "format": "json",
+            "pi": str(self.collection),
+            "si": 0,
+            "c": self._items_per_page,
+            **{key: value for key, value in self._query.items() if value is not None},
+        }
 
 
 @total_ordering
@@ -29,6 +126,7 @@ class Collection:
         # properties to load on demand
         self._geometry = None
         self._properties = None
+        self._search_options = None
 
     def __str__(self):
         return self._id
@@ -75,80 +173,44 @@ class Collection:
         """Data Store ID of the collection"""
         return self._id
 
-    def search(
-        self,
-        start=None,
-        end=None,
-        bbox=None,
-        geometry=None,
-        satellite=None,
-        timeliness=None,
-        sort=None,
-        geo_uid=None,
-        limit=100,
-    ):
+    def search(self, dtstart=None, dtend=None, **other):
         """Product search inside the collection
 
         Arguments:
-            start (optional): after start date
-            end (optional): before end date
-            bbox (optional): intersecting bounding box
-            geometry (optional): with geometry
-            satellite (optional): of platform or mission
-            timeliness (optional): of a given timeliness
-            sort (optional): sort results by
-            geo_uid (optional): ?
-            limit (optional): limit results
-        """
-        if hasattr(start, "isoformat"):
-            start = start.isoformat()
-        if hasattr(end, "isoformat"):
-            end = end.isoformat()
-        query = dict(
-            start=start,
-            end=end,
-            bbox=bbox,
-            geometry=geometry,
-            satellite=satellite,
-            timeliness=timeliness,
-            sort=sort,
-            geo_uid=geo_uid,
-        )
-        product_ids = self._search_products(limit, **query)
-        products = [self.datastore.get_product(self._id, product_id) for product_id in product_ids]
-        return products
+            dtstart (optional): temporal start
+            dtend (optional): temporal end
 
-    def _search_products(self, limit, **query):
-        results_per_page = min(self._search_results_per_page, limit)
-        _params = {
-            "format": "json",
-            "pi": self._id,
-            "c": results_per_page,
-            "dtstart": query.get("start"),
-            "dtend": query.get("end"),
-            "bbox": query.get("bbox"),
-            "geo": query.get("geometry"),
-            "sat": query.get("satellite"),
-            "timeliness": query.get("timeliness"),
-            "sort": query.get("sort"),
-            "id": query.get("geo_uid"),
-        }
-        # drop None values
-        params = {key: value for key, value in _params.items() if value is not None}
-        url = self.datastore.urls.get("datastore", "search")
-        product_ids = []
-        with requests.Session() as session:
-            for start_index in range(0, limit, results_per_page):
-                params["si"] = start_index
-                response = session.get(url, params=params)
-                response.raise_for_status()
-                content = response.json()
-                total_results = content["properties"]["totalResults"]
-                page_results = [feature["id"] for feature in content["features"]]
-                product_ids.extend(page_results)
-                if len(product_ids) >= total_results:
-                    break
-        expected = min(total_results, limit)
-        total = len(product_ids)
-        assert expected <= total, f"Expected {expected}, but only recieved {total}"
-        return product_ids[:limit]
+        Note:
+            other search parameters may exist depending on the collection
+            they are listed in the search result objects query attribute.
+        """
+        if hasattr(dtstart, "isoformat"):
+            dtstart = dtstart.isoformat()
+        if hasattr(dtend, "isoformat"):
+            dtend = dtend.isoformat()
+        query = dict(dtstart=dtstart, dtend=dtend, **other)
+        return SearchResults(self, query)
+
+    @property
+    def search_options(self):
+        # self._search_options = ["dtstart", "dtend"]
+        if self._search_options is None:
+            # load remote options
+            # this lines may change when the new version of DT offers
+            # a way to load collection specific options
+            url = self.datastore.urls.get("datastore", "search")
+            response = requests.get(url)
+            response.raise_for_status()
+            root = ElementTree.fromstring(response.text)
+            (element,) = [
+                ele
+                for ele in root
+                if ele.tag.endswith("Url") and ele.get("type") == "application/json"
+            ]
+            self._search_options = {
+                e.get("name"): {"title": e.get("title"), "options": [o.get("value") for o in e]}
+                for e in element
+                # remove options controlled by SearchResults
+                if e.get("name") not in ["format", "pi", "si", "c", "id"]
+            }
+        return self._search_options
