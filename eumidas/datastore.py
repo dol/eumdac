@@ -16,7 +16,7 @@ class DataStore:
         if self._collections:
             return
         url = self.urls.get("datastore", "browse collections")
-        response = requests.get(url, params={"format": "json"})
+        response = requests.get(url, params={"format": "json"}, auth=self.token.auth)
         response.raise_for_status()
         collection_ids = [item["title"] for item in response.json()["links"]]
         self._collections = {
