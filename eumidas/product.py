@@ -127,10 +127,7 @@ class Product:
     def metadata(self):
         """Product metadata"""
         self._ensure_properties()
-        return {
-            "geometry": self._geometry.copy(),
-            "properties": self._properties.copy()
-        }
+        return {"geometry": self._geometry.copy(), "properties": self._properties.copy()}
 
     @property
     def entries(self):

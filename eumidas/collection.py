@@ -174,10 +174,7 @@ class Collection:
     def metadata(self):
         """Collection metadata"""
         self._ensure_properties()
-        return {
-            "geometry": self._geometry.copy(),
-            "properties": self._properties.copy()
-        }
+        return {"geometry": self._geometry.copy(), "properties": self._properties.copy()}
 
     def search(self, dtstart=None, dtend=None, **other):
         """Product search inside the collection
