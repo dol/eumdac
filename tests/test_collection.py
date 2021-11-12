@@ -21,15 +21,12 @@ class TestCollection(DataServiceTestCase):
         self.assertIn(self.collection_id, repr(self.collection))
 
     def test_properties(self):
-        abstract = self.collection.abstract
-        title = self.collection.title
-        identifier = self.collection.identifier
-
-        self.assertEqual(identifier, self.collection_id)
-        self.assertIsInstance(abstract, str)
-        self.assertIsInstance(title, str)
+        self.assertIsInstance(self.collection.abstract, str)
+        self.assertIsInstance(self.collection.title, str)
+        self.assertIsInstance(self.collection.metadata, dict)
+        self.assertIn("properties", self.collection.metadata)
         # check that the whitespaces have been fixed
-        self.assertNotIn("\n", abstract)
+        self.assertNotIn("\n", self.collection.abstract)
 
     def test_search(self):
         products = self.collection.search(
