@@ -122,5 +122,5 @@ class TestSearchResults(DataServiceTestCase):
         self.assertNotIn(other, self.search_results)
 
     def test_invalid_search_argument(self):
-        with self.assertRaisesRegex(ValueError, r'invalid search options .*'):
+        with self.assertRaisesRegex(ValueError, r"invalid search options .*"):
             self.collection.search(foo="bar")

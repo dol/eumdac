@@ -98,7 +98,7 @@ class SearchResults(collections.abc.Collection):
             "pi": str(self.collection),
             "si": 0,
             "c": self._items_per_page,
-            **{key: value for key, value in self._query.items() if value is not None}
+            **{key: value for key, value in self._query.items() if value is not None},
         }
 
 
@@ -173,12 +173,7 @@ class Collection:
         """Data Store ID of the collection"""
         return self._id
 
-    def search(
-        self,
-        dtstart=None,
-        dtend=None,
-        **other
-    ):
+    def search(self, dtstart=None, dtend=None, **other):
         """Product search inside the collection
 
         Arguments:
@@ -193,16 +188,12 @@ class Collection:
             dtstart = dtstart.isoformat()
         if hasattr(dtend, "isoformat"):
             dtend = dtend.isoformat()
-        query = dict(
-            dtstart=dtstart,
-            dtend=dtend,
-            **other
-        )
+        query = dict(dtstart=dtstart, dtend=dtend, **other)
         return SearchResults(self, query)
 
     @property
     def search_options(self):
-        #self._search_options = ["dtstart", "dtend"]
+        # self._search_options = ["dtstart", "dtend"]
         if self._search_options is None:
             # load remote options
             # this lines may change when the new version of DT offers
@@ -211,15 +202,13 @@ class Collection:
             response = requests.get(url)
             response.raise_for_status()
             root = ElementTree.fromstring(response.text)
-            element, = [
-                ele for ele in root 
-                if ele.tag.endswith("Url") and ele.get('type') == 'application/json'
+            (element,) = [
+                ele
+                for ele in root
+                if ele.tag.endswith("Url") and ele.get("type") == "application/json"
             ]
             self._search_options = {
-                e.get("name"): {
-                    "title": e.get("title"),
-                    "options": [o.get('value') for o in e]
-                }
+                e.get("name"): {"title": e.get("title"), "options": [o.get("value") for o in e]}
                 for e in element
                 # remove options controlled by SearchResults
                 if e.get("name") not in ["format", "pi", "si", "c", "id"]

@@ -33,7 +33,7 @@ class ReplayResponse(responses.Response):
             body=response.content,
             status=response.status_code,
             headers=response.headers,
-            match_querystring=True
+            match_querystring=True,
         )
         if "gzip" in response.headers.get("Content-Encoding", ""):
             self.body = self._gzip_compress(self.body)
@@ -71,12 +71,6 @@ class ReplayResponsesTestCase(unittest.TestCase):
             for method in http_methods:
                 self.requests_mock.add(responses.PassthroughResponse(method, url))
             self.requests_mock.assert_all_requests_are_fired = False
-            def response_callback(response):
-                if not response.raw.closed:
-                    content = response.content
-                    if len(content) > 65536:
-                        warnings.warn("mock data only keeps up to 64 kB", RuntimeWarning)
-                    response.raw = io.BytesIO(content[:65536])
             self.requests_mock.response_callback = self._record_streaming_response_body
         else:
             calls = self._records.get(self.record_key, responses.CallList())
