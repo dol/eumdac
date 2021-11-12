@@ -26,13 +26,13 @@ class TestCustomisation(DataServiceTestCase):
         # search for the last product in June 2020
         datastore = DataStore(self.token)
         hrseviri = datastore.get_collection("EO:EUM:DAT:MSG:HRSEVIRI")
-        product = hrseviri.search(end=datetime(2020, 7, 1)).first()
+        product = hrseviri.search(dtend=datetime(2020, 7, 1)).first()
         # use context manager, to automatically delete customisations at the end even
         # if an error occurs
         with self.datatailor.new_customisation(product, chain_config) as customisation:
             if not RECORD:
                 customisation.update_margin = 0
-            timeout = 400
+            timeout = 900  # needed to increase to 12 minutes, overstrained DT...
             tic = time.time()
             while time.time() - tic < timeout:
                 if RECORD:
