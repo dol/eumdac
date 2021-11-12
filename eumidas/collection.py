@@ -171,9 +171,13 @@ class Collection:
         return self._properties["title"]
 
     @property
-    def identifier(self):
-        """Data Store ID of the collection"""
-        return self._id
+    def metadata(self):
+        """Collection metadata"""
+        self._ensure_properties()
+        return {
+            "geometry": self._geometry.copy(),
+            "properties": self._properties.copy()
+        }
 
     def search(self, dtstart=None, dtend=None, **other):
         """Product search inside the collection

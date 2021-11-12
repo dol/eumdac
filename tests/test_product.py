@@ -50,7 +50,8 @@ class TestProduct(DataServiceTestCase):
         self.assertTrue(self.product.satellite.startswith("MSG"))
         self.assertEqual(self.product.instrument, "SEVIRI")
         self.assertIsInstance(self.product.size, int)
-        self.assertEqual(self.product.identifier, str(self.product))
+        self.assertIsInstance(self.product.metadata, dict)
+        self.assertIn("properties", self.product.metadata)
         self.assertIn("manifest.xml", self.product.entries)
 
     def test_camparison(self):

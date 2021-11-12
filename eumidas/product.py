@@ -124,9 +124,13 @@ class Product:
         return self._properties["productInformation"]["size"]
 
     @property
-    def identifier(self):
-        """Data Store ID of the product"""
-        return self._id
+    def metadata(self):
+        """Product metadata"""
+        self._ensure_properties()
+        return {
+            "geometry": self._geometry.copy(),
+            "properties": self._properties.copy()
+        }
 
     @property
     def entries(self):
