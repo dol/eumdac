@@ -22,3 +22,7 @@ Basic DataStore usage:
 """
 from .__version__ import __title__, __description__, __url__, __version__  # noqa
 from .__version__ import __author__, __author_email__, __license__  # noqa
+
+from .token import AccessToken  # noqa
+from .datastore import DataStore  # noqa
+from .datatailor import DataTailor  # noqa
