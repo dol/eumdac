@@ -1,8 +1,8 @@
 import unittest
 import time
 
-from eumidas.token import AccessToken
-from eumidas.datastore import DataStore
+from eumidas import AccessToken
+from eumidas import DataStore
 from eumidas.subscription import Subscription
 from eumidas.collection import Collection
 
