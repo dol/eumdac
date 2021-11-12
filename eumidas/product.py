@@ -56,7 +56,8 @@ class Product:
                 "product_id": self._id,
             },
         )
-        response = requests.get(url, params={"format": "json"})
+        auth = self.datastore.token.auth
+        response = requests.get(url, params={"format": "json"}, auth=auth)
         response.raise_for_status()
         geometry = response.json()["geometry"]
         properties = response.json()["properties"]
@@ -75,7 +76,8 @@ class Product:
                 "product_id": self._id,
             },
         )
-        response = requests.get(url, params={"format": "json"})
+        auth = self.datastore.token.auth
+        response = requests.get(url, params={"format": "json"}, auth=auth)
         response.raise_for_status()
         properties = response.json()["properties"]
         links = properties.pop("links")

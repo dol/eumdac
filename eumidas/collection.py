@@ -79,9 +79,10 @@ class SearchResults(collections.abc.Collection):
         return SearchResults(self.collection, new_query)
 
     def _load_page(self, params, session=None):
+        auth = self.collection.datastore.token.auth
         url = self.collection.datastore.urls.get("datastore", "search")
         session = session or requests
-        response = session.get(url, params=params)
+        response = session.get(url, params=params, auth=auth)
         response.raise_for_status()
         return response.json()
 
@@ -146,7 +147,8 @@ class Collection:
         url = self.datastore.urls.get(
             "datastore", "browse collection", vars={"collection_id": self._id}
         )
-        response = requests.get(url, params={"format": "json"})
+        auth = self.datastore.token.auth
+        response = requests.get(url, params={"format": "json"}, auth=auth)
         response.raise_for_status()
         geometry = response.json()["collection"]["geometry"]
         properties = response.json()["collection"]["properties"]
@@ -199,7 +201,8 @@ class Collection:
             # this lines may change when the new version of DT offers
             # a way to load collection specific options
             url = self.datastore.urls.get("datastore", "search")
-            response = requests.get(url)
+            auth = self.datastore.token.auth
+            response = requests.get(url, auth=auth)
             response.raise_for_status()
             root = ElementTree.fromstring(response.text)
             (element,) = [
@@ -211,6 +214,6 @@ class Collection:
                 e.get("name"): {"title": e.get("title"), "options": [o.get("value") for o in e]}
                 for e in element
                 # remove options controlled by SearchResults
-                if e.get("name") not in ["format", "pi", "si", "c", "id"]
+                if e.get("name") not in ["format", "pi", "si", "c", "id", "pw"]
             }
         return self._search_options
