@@ -63,6 +63,10 @@ class SearchResults(collections.abc.Collection):
         diff = new_keys.difference(valid_keys)
         if diff:
             raise ValueError(f"invalid search options {diff}")
+        if hasattr(query.get("dtstart"), "isoformat"):
+            query["dtstart"] = query["dtstart"].isoformat()
+        if hasattr(query.get("dtend"), "isoformat"):
+            query["dtend"] = query["dtend"].isoformat()
         self._query = {key: query.get(key) for key in valid_keys}
 
     def first(self):
@@ -74,7 +78,7 @@ class SearchResults(collections.abc.Collection):
             return None
         return next(self._yield_products(page_json))
 
-    def update_query(self, query):
+    def update_query(self, **query):
         new_query = {**self._query, **query}
         return SearchResults(self.collection, new_query)
 
@@ -176,27 +180,20 @@ class Collection:
         self._ensure_properties()
         return {"geometry": self._geometry.copy(), "properties": self._properties.copy()}
 
-    def search(self, dtstart=None, dtend=None, **other):
+    def search(self, **query):
         """Product search inside the collection
 
         Arguments:
-            dtstart (optional): temporal start
-            dtend (optional): temporal end
+            ...
 
         Note:
-            other search parameters may exist depending on the collection
-            they are listed in the search result objects query attribute.
+            search parameters differ depending on the collection
+            they can be listed with the property search_options
         """
-        if hasattr(dtstart, "isoformat"):
-            dtstart = dtstart.isoformat()
-        if hasattr(dtend, "isoformat"):
-            dtend = dtend.isoformat()
-        query = dict(dtstart=dtstart, dtend=dtend, **other)
         return SearchResults(self, query)
 
     @property
     def search_options(self):
-        # self._search_options = ["dtstart", "dtend"]
         if self._search_options is None:
             # load remote options
             # this lines may change when the new version of DT offers

@@ -75,7 +75,7 @@ class TestSearchResults(DataServiceTestCase):
         self.assertIn("dtend", query)
 
     def test_update_query(self):
-        new_results = self.search_results.update_query({"dtend": datetime(2021, 1, 1, 2, 0, 0)})
+        new_results = self.search_results.update_query(dtend=datetime(2021, 1, 1, 2, 0, 0))
         # check that we created a new instance
         self.assertIsNot(self.search_results, new_results)
 
