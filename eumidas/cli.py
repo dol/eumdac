@@ -10,7 +10,6 @@ import fnmatch
 import shutil
 import itertools
 from datetime import datetime
-from types import SimpleNamespace
 
 import eumidas
 
@@ -168,13 +167,14 @@ def cli(command_line=None):
         "--set-credentials",
         nargs=2,
         action=SetCredentials,
-        help="permanently set consumer key and secret and exit, see https://api.eumetsat.int/api-key",
+        help=(
+            "permanently set consumer key and secret and exit, "
+            "see https://api.eumetsat.int/api-key"
+        ),
         metavar=("ConsumerKey", "ConsumerSecret"),
         dest="credentials",
     )
-    parser.add_argument(
-        "--debug", help="show backtrace for errors", action="store_true"
-    )
+    parser.add_argument("--debug", help="show backtrace for errors", action="store_true")
 
     subparsers = parser.add_subparsers(dest="command", action=CommandAction)
 
@@ -207,7 +207,9 @@ def cli(command_line=None):
         help="search for products at the collection level",
         epilog="example: %(prog)s -s 2020-03-01 -e 2020-03-15T12:15 -c EO:EUM:DAT:MSG:CLM",
     )
-    parser_search.add_argument("-c", "--collection", nargs="+", help="collection ID(s)", required=True)
+    parser_search.add_argument(
+        "-c", "--collection", nargs="+", help="collection ID(s)", required=True
+    )
     parser_search.add_argument(
         "-s",
         "--start",
