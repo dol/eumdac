@@ -1,0 +1,6 @@
+#!/bin/python
+"""Eumetsat Data Services Client"""
+
+from eumidas.cli import cli
+
+cli()
