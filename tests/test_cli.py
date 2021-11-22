@@ -60,16 +60,17 @@ class TestCommandLineInterface(unittest.TestCase):
     @patch("eumidas.cli.load_credentials")
     @patch("eumidas.AccessToken")
     @patch("eumidas.DataStore")
-    def test_list_collections(self, mock_DataStore, mock_AccessToken, mock_load_credentials):
+    def test_describe_list_collections(
+        self, mock_DataStore, mock_AccessToken, mock_load_credentials
+    ):
         mock_load_credentials.return_value = self.credentials
         collection = MagicMock(spec=Collection)
         collection.__str__.return_value = "MockCollection"
         collection.title = "MockTitle"
         mock_DataStore.return_value.collections = [collection]
-        command_line = ["--collections"]
+        command_line = ["describe"]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
-            with self.assertRaises(CliExit):
-                self.cli(command_line)
+            self.cli(command_line)
             self.assertRegex(mock_stdout.getvalue(), "MockCollection - MockTitle")
         mock_AccessToken.assert_called_once_with(self.credentials)
         mock_DataStore.assert_called_once_with(mock_AccessToken.return_value)
@@ -111,17 +112,26 @@ class TestCommandLineInterface(unittest.TestCase):
         collection.__str__.return_value = "MockCollection"
         collection.title = "MockTitle"
         collection.abstract = "MockAbstract"
+        collection.metadata = {"properties": {"date": "2020/"}}
         mock_DataStore.return_value.get_collection.return_value = collection
         command_line = ["describe", "-c", "MockCollection"]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
             regex = re.compile(
-                f"MockCollection.*MockTitle(.*{os.linesep})+MockAbstract", re.MULTILINE
+                f"MockCollection.*MockTitle(.*{os.linesep})+Date:(.*{os.linesep})+MockAbstract",
+                re.MULTILINE,
             )
             self.assertRegex(mock_stdout.getvalue(), regex)
         mock_DataStore.return_value.get_collection.assert_called_once_with("MockCollection")
         mock_AccessToken.assert_called_once_with(self.credentials)
         mock_DataStore.assert_called_once_with(mock_AccessToken.return_value)
+
+    @patch("eumidas.cli.load_credentials")
+    def test_describe_product_without_collection(self, mock_load_credentials):
+        mock_load_credentials.return_value = self.credentials
+        command_line = ["--debug", "describe", "-p", "MockProduct"]
+        with self.assertRaisesRegex(ValueError, "Product ID requires a Collection ID!"):
+            self.cli(command_line)
 
     @patch("eumidas.cli.load_credentials")
     @patch("eumidas.AccessToken")
@@ -163,9 +173,8 @@ class TestCommandLineInterface(unittest.TestCase):
     def test_load_credentials(self, mock_DataStore, mock_AccessToken, mock_read_text):
         mock_read_text.return_value = "CONSUMER_KEY,CONSUMER_SECRET"
         mock_DataStore.return_value.collections = []
-        command_line = ["--collections"]
-        with self.assertRaises(CliExit):
-            self.cli(command_line)
+        command_line = ["describe"]
+        self.cli(command_line)
         mock_AccessToken.assert_called_once_with(("CONSUMER_KEY", "CONSUMER_SECRET"))
 
     @patch("eumidas.cli.pathlib.Path.read_text")
@@ -175,7 +184,7 @@ class TestCommandLineInterface(unittest.TestCase):
         self, mock_DataStore, mock_AccessToken, mock_read_text
     ):
         mock_read_text.side_effect = FileNotFoundError
-        command_line = ["--collections"]
+        command_line = ["describe"]
         with self.assertRaises(CliError):
             self.cli(command_line)
         self.mock_error.assert_called_once_with("No credentials found! Please set credentials!")
@@ -188,7 +197,7 @@ class TestCommandLineInterface(unittest.TestCase):
     ):
         mock_read_text.return_value = "corrupted!"
         mock_DataStore.return_value.collections = []
-        command_line = ["--collections"]
+        command_line = ["describe"]
         with self.assertRaises(CliError):
             self.cli(command_line)
         self.mock_error.assert_called_once()

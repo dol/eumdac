@@ -44,16 +44,6 @@ class SetCredentials(argparse.Action):
         parser.exit()
 
 
-class ListCollections(argparse.Action):
-    def __call__(self, parser, namespace, values, option_string=None):
-        namespace.credentials = load_credentials(parser)
-        token = eumidas.AccessToken(namespace.credentials)
-        datastore = eumidas.DataStore(token)
-        for collection in datastore.collections:
-            print(f"{collection} - {collection.title}")
-        parser.exit()
-
-
 class CommandAction(argparse._SubParsersAction):
     def __call__(self, parser, namespace, values, option_string=None):
         super().__call__(parser, namespace, values, option_string=option_string)
@@ -69,10 +59,22 @@ class CommandAction(argparse._SubParsersAction):
 def describe(args):
     token = eumidas.AccessToken(args.credentials)
     datastore = eumidas.DataStore(token)
-    if args.product is None:
+    if args.collection is None and args.product is None:
+        for collection in datastore.collections:
+            print(f"{collection} - {collection.title}")
+    elif args.collection is not None and args.product is None:
         collection = datastore.get_collection(args.collection)
+        date = collection.metadata["properties"].get("date", "/")
+        match = re.match(r"([^/]*)/([^/]*)", date)
+        start_date, end_date = match.groups()
+        start_date = start_date or "-"
+        end_date = end_date or "now"
         print(f"{collection} - {collection.title}")
+        print(f"Date: {start_date} - {end_date}")
         print(collection.abstract)
+        print(f'Licence: {"; ".join(collection.metadata["properties"].get("rights", "-"))}')
+    elif args.collection is None and args.product is not None:
+        raise ValueError("Product ID requires a Collection ID!")
     else:
         product = datastore.get_product(args.collection, args.product)
         attributes = {
@@ -157,13 +159,6 @@ def cli(command_line=None):
     parser = argparse.ArgumentParser(description=__doc__, fromfile_prefix_chars="@")
     parser.add_argument("--version", action="version", version=f"%(prog)s {eumidas.__version__}")
     parser.add_argument(
-        "--collections",
-        nargs=0,
-        action=ListCollections,
-        help="list collections and exit",
-        default=argparse.SUPPRESS,
-    )
-    parser.add_argument(
         "--set-credentials",
         nargs=2,
         action=SetCredentials,
@@ -189,7 +184,6 @@ def cli(command_line=None):
         "--collection",
         help="collection to describe",
         metavar="CollectionId",
-        required=True,
     )
     parser_describe.add_argument("-p", "--product", help="product to describe", metavar="ProductId")
     parser_describe.add_argument(
