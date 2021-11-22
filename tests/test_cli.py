@@ -32,6 +32,7 @@ class TestCommandLineInterface(unittest.TestCase):
             "argparse.ArgumentParser.error", new=MagicMock(side_effect=CliError)
         )
         self.mock_stdin = self.get_mock("eumidas.cli.sys.stdin", new_callable=mock_open())
+        self.mock_stdin.isatty.return_value = False
 
     def patch_argv(self):
         patcher = patch.object(sys, "argv", ["eumidas"])
@@ -95,7 +96,6 @@ class TestCommandLineInterface(unittest.TestCase):
             self.assertRegex(mock_stdout.getvalue(), re.escape(eumidas.__version__))
 
     def test_pipe_in(self):
-        self.mock_stdin.isatty.return_value = False
         self.mock_stdin.read.return_value = "--version"
         with patch("eumidas.cli.sys.stdout", new_callable=io.StringIO) as mock_stdout:
             with self.assertRaises(CliExit):
