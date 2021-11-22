@@ -261,7 +261,10 @@ class TestCommandLineInterface(unittest.TestCase):
             "-c",
             "MockCollection",
             "--bbox",
-            "2.0", "10.0", "10.0", "52.0",
+            "2.0",
+            "10.0",
+            "10.0",
+            "52.0",
             "--limit",
             "3",
         ]

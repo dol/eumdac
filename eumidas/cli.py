@@ -111,7 +111,7 @@ def search(args):
         limit = query.pop("limit")
         bbox = query.pop("bbox", None)
         if bbox is not None:
-            query['bbox'] = ",".join(map(str, bbox))
+            query["bbox"] = ",".join(map(str, bbox))
         products = collection.search(**query)
         if limit is not None:
             products = itertools.islice(products, limit)
