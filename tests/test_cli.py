@@ -3,18 +3,13 @@ import unittest
 import re
 import os
 import datetime
+import sys
 from unittest.mock import patch, mock_open, MagicMock
 
 import eumidas
 from eumidas.cli import cli
 from eumidas.collection import Collection
 from eumidas.product import Product
-
-
-class StreamRecorder(io.StringIO):
-    def clear(self):
-        self.seek(0)
-        self.truncate(0)
 
 
 class CliExit(Exception):
@@ -30,14 +25,18 @@ class TestCommandLineInterface(unittest.TestCase):
 
     def setUp(self):
         super().setUp()
+        self.patch_argv()
         self.cli = cli
         self.get_mock("argparse.ArgumentParser.exit", new=MagicMock(side_effect=CliExit))
         self.mock_error = self.get_mock(
             "argparse.ArgumentParser.error", new=MagicMock(side_effect=CliError)
         )
-        self.mock_stdin = self.get_mock("sys.stdin", new_callable=mock_open())
-        self.mock_stdout = self.get_mock("sys.stdout", new_callable=StreamRecorder)
-        self.mock_stderr = self.get_mock("sys.stderr", new_callable=StreamRecorder)
+        self.mock_stdin = self.get_mock("eumidas.cli.sys.stdin", new_callable=mock_open())
+
+    def patch_argv(self):
+        patcher = patch.object(sys, "argv", ["eumidas"])
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def get_mock(self, target, **kwargs):
         patcher = patch(target, **kwargs)
@@ -49,12 +48,13 @@ class TestCommandLineInterface(unittest.TestCase):
     def test_set_credentials(self, mock_path_open):
         consumer_key, consumer_secret = self.credentials
         command_line = ["--set-credentials", consumer_key, consumer_secret]
-        with self.assertRaises(CliExit):
-            self.cli(command_line)
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            with self.assertRaises(CliExit):
+                self.cli(command_line)
+            self.assertRegex(mock_stdout.getvalue(), r"Written file .*/\.eumidas/credentials")
         mock_path_open.return_value.__enter__().write.assert_called_once_with(
             f"{consumer_key},{consumer_secret}"
         )
-        self.assertRegex(self.mock_stdout.getvalue(), r"Written file .*/\.eumidas/credentials")
 
     @patch("eumidas.cli.load_credentials")
     @patch("eumidas.AccessToken")
@@ -66,30 +66,41 @@ class TestCommandLineInterface(unittest.TestCase):
         collection.title = "MockTitle"
         mock_DataStore.return_value.collections = [collection]
         command_line = ["--collections"]
-        with self.assertRaises(CliExit):
-            self.cli(command_line)
-        self.assertRegex(self.mock_stdout.getvalue(), "MockCollection - MockTitle")
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            with self.assertRaises(CliExit):
+                self.cli(command_line)
+            self.assertRegex(mock_stdout.getvalue(), "MockCollection - MockTitle")
         mock_AccessToken.assert_called_once_with(self.credentials)
         mock_DataStore.assert_called_once_with(mock_AccessToken.return_value)
 
     def test_print_help(self):
-        command_line = ["--help"]
-        with self.assertRaises(CliExit):
-            self.cli(command_line)
         regex = re.compile(f"usage: (.*{os.linesep})+Eumetsat Data Services Client", re.MULTILINE)
-        self.assertRegex(self.mock_stdout.getvalue(), regex)
+        command_line = ["--help"]
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            with self.assertRaises(CliExit):
+                self.cli(command_line)
+            self.assertRegex(mock_stdout.getvalue(), regex)
 
         # print help if no argument is given
-        self.mock_stdout.clear()
         command_line = []
-        self.cli(command_line)
-        self.assertRegex(self.mock_stdout.getvalue(), regex)
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            self.cli(command_line)
+            self.assertRegex(mock_stdout.getvalue(), regex)
 
     def test_print_version(self):
         command_line = ["--version"]
-        with self.assertRaises(CliExit):
-            self.cli(command_line)
-        self.assertRegex(self.mock_stdout.getvalue(), re.escape(eumidas.__version__))
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            with self.assertRaises(CliExit):
+                self.cli(command_line)
+            self.assertRegex(mock_stdout.getvalue(), re.escape(eumidas.__version__))
+
+    def test_pipe_in(self):
+        self.mock_stdin.isatty.return_value = False
+        self.mock_stdin.read.return_value = "--version"
+        with patch("eumidas.cli.sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            with self.assertRaises(CliExit):
+                self.cli()
+            self.assertRegex(mock_stdout.getvalue(), re.escape(eumidas.__version__))
 
     @patch("eumidas.cli.load_credentials")
     @patch("eumidas.AccessToken")
@@ -102,9 +113,10 @@ class TestCommandLineInterface(unittest.TestCase):
         collection.abstract = "MockAbstract"
         mock_DataStore.return_value.get_collection.return_value = collection
         command_line = ["describe", "-c", "MockCollection"]
-        self.cli(command_line)
-        regex = re.compile(f"MockCollection.*MockTitle(.*{os.linesep})+MockAbstract", re.MULTILINE)
-        self.assertRegex(self.mock_stdout.getvalue(), regex)
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            self.cli(command_line)
+            regex = re.compile(f"MockCollection.*MockTitle(.*{os.linesep})+MockAbstract", re.MULTILINE)
+            self.assertRegex(mock_stdout.getvalue(), regex)
         mock_DataStore.return_value.get_collection.assert_called_once_with("MockCollection")
         mock_AccessToken.assert_called_once_with(self.credentials)
         mock_DataStore.assert_called_once_with(mock_AccessToken.return_value)
@@ -134,8 +146,9 @@ class TestCommandLineInterface(unittest.TestCase):
         ]
         expected_output = os.linesep.join(expected_lines)
         command_line = ["describe", "-c", "MockCollection", "-p", "MockProduct"]
-        self.cli(command_line)
-        self.assertEqual(self.mock_stdout.getvalue(), expected_output)
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            self.cli(command_line)
+            self.assertEqual(mock_stdout.getvalue(), expected_output)
         mock_DataStore.return_value.get_product.assert_called_once_with(
             "MockCollection", "MockProduct"
         )
@@ -208,7 +221,6 @@ class TestCommandLineInterface(unittest.TestCase):
             "--limit",
             "3",
         ]
-        self.cli(command_line)
         expected_lines = [
             "MSG4-SEVI-MSGCLMK-0100-0100-20200301121500.000000000Z-NA",
             "MSG4-SEVI-MSGCLMK-0100-0100-20200301120000.000000000Z-NA",
@@ -216,4 +228,105 @@ class TestCommandLineInterface(unittest.TestCase):
             "",
         ]
         expected_output = os.linesep.join(expected_lines)
-        self.assertEqual(self.mock_stdout.getvalue(), expected_output)
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            self.cli(command_line)
+            self.assertEqual(mock_stdout.getvalue(), expected_output)
+
+    @patch("eumidas.cli.load_credentials")
+    def test_debug(self, mock_load_credentials):
+        mock_load_credentials.return_value = self.credentials
+        command_line = ["download", "-c", "MockCollection"]
+        with self.assertRaises(CliError):
+            self.cli(command_line)
+        command_line = ["--debug", "download", "-c", "MockCollection"]
+        with self.assertRaisesRegex(ValueError, "Please provide either products or a time-range!"):
+            self.cli(command_line)
+
+    @patch("pathlib.Path.rename")
+    @patch("pathlib.Path.open", new_callable=mock_open)
+    @patch("eumidas.cli.load_credentials")
+    @patch("eumidas.DataStore")
+    def test_download_product(self, mock_DataStore, mock_load_credentials, mock_path_open, mock_path_rename):
+        mock_load_credentials.return_value = self.credentials
+        mock_stream = io.BytesIO(b"ProductBytes")
+        mock_stream.name = "MockProduct.zip"
+        product = MagicMock(spec=Product)
+        product.__str__.return_value = "MockProduct"
+        product.open.return_value.__enter__.return_value = mock_stream
+        mock_DataStore.return_value.get_product.return_value = product
+        command_line = ["download", "-c", "MockCollection", "-p", "MockProduct"]
+        regex = re.compile(f"Output directory: (.*{os.linesep})+Downloading .*", re.MULTILINE)
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            self.cli(command_line)
+            self.assertRegex(mock_stdout.getvalue(), regex)
+
+    @patch("pathlib.Path.is_file")
+    @patch("eumidas.cli.load_credentials")
+    @patch("eumidas.DataStore")
+    def test_skip_download_product(self, mock_DataStore, mock_load_credentials, mock_path_is_file):
+        mock_path_is_file.return_value = True
+        mock_load_credentials.return_value = self.credentials
+        mock_stream = io.BytesIO(b"ProductBytes")
+        mock_stream.name = "MockProduct.zip"
+        product = MagicMock(spec=Product)
+        product.__str__.return_value = "MockProduct"
+        product.open.return_value.__enter__.return_value = mock_stream
+        mock_DataStore.return_value.get_product.return_value = product
+        command_line = ["download", "-c", "MockCollection", "-p", "MockProduct"]
+        regex = re.compile(f"Output directory: (.*{os.linesep})+Skip .* it already exists", re.MULTILINE)
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            self.cli(command_line)
+            self.assertRegex(mock_stdout.getvalue(), regex)
+
+    @patch("pathlib.Path.rename")
+    @patch("pathlib.Path.open", new_callable=mock_open)
+    @patch("eumidas.cli.load_credentials")
+    @patch("eumidas.DataStore")
+    def test_download_product_entry(self, mock_DataStore, mock_load_credentials, mock_path_open, mock_path_rename):
+        mock_load_credentials.return_value = self.credentials
+        mock_stream = io.BytesIO(b"ProductBytes")
+        mock_stream.name = "MockProduct.zip"
+        product = MagicMock(spec=Product)
+        product.__str__.return_value = "MockProduct"
+        product.open.return_value.__enter__.return_value = mock_stream
+        product.entries = ["MockProductEntry.nc"]
+        mock_DataStore.return_value.get_product.return_value = product
+        command_line = ["download", "-c", "MockCollection", "-p", "MockProduct", "--file-pattern", "*.nc"]
+        regex = re.compile(f"Output directory: (.*{os.linesep})+Downloading .*", re.MULTILINE)
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            self.cli(command_line)
+            self.assertRegex(mock_stdout.getvalue(), regex)
+
+    @patch("pathlib.Path.rename")
+    @patch("pathlib.Path.open", new_callable=mock_open)
+    @patch("eumidas.cli.load_credentials")
+    @patch("eumidas.DataStore")
+    def test_download_time_range(self, mock_DataStore, mock_load_credentials, mock_path_open, mock_path_rename):
+        mock_collection = MagicMock(spec=Collection)
+        mock_collection.search.return_value = [
+            "MSG4-SEVI-MSGCLMK-0100-0100-20200301121500.000000000Z-NA",
+            "MSG4-SEVI-MSGCLMK-0100-0100-20200301120000.000000000Z-NA",
+            "MSG4-SEVI-MSGCLMK-0100-0100-20200301114500.000000000Z-NA",
+            "MSG4-SEVI-MSGCLMK-0100-0100-20200301113000.000000000Z-NA",
+            "MSG4-SEVI-MSGCLMK-0100-0100-20200301111500.000000000Z-NA",
+            "MSG4-SEVI-MSGCLMK-0100-0100-20200301110000.000000000Z-NA",
+            "MSG4-SEVI-MSGCLMK-0100-0100-20200301104500.000000000Z-NA",
+            "MSG4-SEVI-MSGCLMK-0100-0100-20200301103000.000000000Z-NA",
+            "MSG4-SEVI-MSGCLMK-0100-0100-20200301101500.000000000Z-NA",
+            "MSG4-SEVI-MSGCLMK-0100-0100-20200301100000.000000000Z-NA",
+        ]
+        mock_DataStore.return_value.get_collection.return_value = mock_collection
+        mock_load_credentials.return_value = self.credentials
+        mock_stream = io.BytesIO(b"ProductBytes")
+        mock_stream.name = "MockProduct.zip"
+        product = MagicMock(spec=Product)
+        product.__str__.return_value = "MockProduct"
+        product.open.return_value.__enter__.return_value = mock_stream
+        mock_DataStore.return_value.get_product.return_value = product
+        command_line = ["download", "-c", "EO:EUM:DAT:MSG:CLM", "--time-range", "2020-03-01", "2020-03-01T12:15"]
+        regex = re.compile(f"Output directory: (.*{os.linesep})+Downloading .*", re.MULTILINE)
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            self.cli(command_line)
+            self.assertRegex(mock_stdout.getvalue(), regex)
+            
+            

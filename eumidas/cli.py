@@ -134,7 +134,7 @@ def download(args):
         for entry in enties:
             with product.open(entry=entry) as fsrc:
                 output = args.output_dir / fsrc.name
-                if not args.overwrite and output.is_file():
+                if output.is_file():
                     print(f"Skip {fsrc.name} it already exists")
                     continue
                 print(f"Downloading {fsrc.name}")
@@ -273,9 +273,6 @@ def cli(command_line=None):
         "--file-pattern",
         nargs="+",
         help="shell-style wildcard pattern(s) to filter product files",
-    )
-    parser_download.add_argument(
-        "--overwrite", help="overwrite existing products", action="store_true"
     )
     parser_download.add_argument(
         "--time-range",
