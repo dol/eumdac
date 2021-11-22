@@ -244,6 +244,31 @@ class TestCommandLineInterface(unittest.TestCase):
             self.assertEqual(mock_stdout.getvalue(), expected_output)
 
     @patch("eumidas.cli.load_credentials")
+    @patch("eumidas.AccessToken")
+    @patch("eumidas.DataStore")
+    def test_search_bbox(self, mock_DataStore, mock_AccessToken, mock_load_credentials):
+        mock_load_credentials.return_value = self.credentials
+        mock_collection = MagicMock(spec=Collection)
+        mock_collection.search.return_value = [
+            "MockProduct-a",
+            "MockProduct-b",
+            "MockProduct-c",
+            "MockProduct-d",
+        ]
+        mock_DataStore.return_value.get_collection.return_value = mock_collection
+        command_line = [
+            "search",
+            "-c",
+            "MockCollection",
+            "--bbox",
+            "2.0", "10.0", "10.0", "52.0",
+            "--limit",
+            "3",
+        ]
+        self.cli(command_line)
+        mock_collection.search.assert_called_with(bbox="2.0,10.0,10.0,52.0")
+
+    @patch("eumidas.cli.load_credentials")
     def test_debug(self, mock_load_credentials):
         mock_load_credentials.return_value = self.credentials
         command_line = ["download", "-c", "MockCollection"]

@@ -109,6 +109,9 @@ def search(args):
             key: value for key, value in vars(args).items() if key in options and value is not None
         }
         limit = query.pop("limit")
+        bbox = query.pop("bbox", None)
+        if bbox is not None:
+            query['bbox'] = ",".join(map(str, bbox))
         products = collection.search(**query)
         if limit is not None:
             products = itertools.islice(products, limit)
@@ -238,7 +241,6 @@ def cli(command_line=None):
         "--limit",
         type=int,
         help="Max Items to return, default = %(default)s",
-        default=10,
     )
     parser_search.add_argument(
         "--credentials",
