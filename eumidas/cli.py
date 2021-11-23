@@ -1,4 +1,6 @@
 """Eumetsat Data Services Client"""
+from __future__ import annotations
+
 import argparse
 import os
 import shlex
@@ -13,12 +15,22 @@ from datetime import datetime
 
 import eumidas
 
+from typing import TYPE_CHECKING
 
-def get_config_dir():
+if TYPE_CHECKING:  # pragma: no cover
+    from typing import Optional, Any, Union
+
+    if sys.version_info < (3, 9):
+        from typing import Sequence, Iterable
+    else:
+        from collections.abc import Sequence, Iterable
+
+
+def get_config_dir() -> pathlib.Path:
     return pathlib.Path(os.getenv("EUMIDAS_CONFIG_DIR", (pathlib.Path.home() / ".eumidas")))
 
 
-def load_credentials(parser):
+def load_credentials(parser: argparse.ArgumentParser) -> Iterable[str]:
     config_dir = get_config_dir()
     credentials_path = config_dir / "credentials"
     try:
@@ -32,20 +44,32 @@ def load_credentials(parser):
 
 
 class SetCredentials(argparse.Action):
-    def __call__(self, parser, namespace, values, option_string=None):
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: Union[str, Sequence[Any], None],
+        option_string: Optional[str] = None,
+    ) -> None:
         config_dir = get_config_dir()
         config_dir.mkdir(exist_ok=True)
         credentials_path = config_dir / "credentials"
         credentials_path.touch(mode=(stat.S_IRUSR | stat.S_IWUSR))
         with credentials_path.open(mode="w") as file:
-            file.write(",".join(values))
+            file.write(",".join(values))  # type: ignore[arg-type]
         namespace.credentials = values
         print(f"Written file {credentials_path}")
         parser.exit()
 
 
 class CommandAction(argparse._SubParsersAction):
-    def __call__(self, parser, namespace, values, option_string=None):
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: Union[str, Sequence[Any], None],
+        option_string: Optional[str] = None,
+    ) -> None:
         super().__call__(parser, namespace, values, option_string=option_string)
         requires_credentials = [
             command
@@ -56,7 +80,7 @@ class CommandAction(argparse._SubParsersAction):
             namespace.credentials = load_credentials(parser)
 
 
-def describe(args):
+def describe(args: argparse.Namespace) -> None:
     token = eumidas.AccessToken(args.credentials)
     datastore = eumidas.DataStore(token)
     if args.collection is None and args.product is None:
@@ -66,7 +90,7 @@ def describe(args):
         collection = datastore.get_collection(args.collection)
         date = collection.metadata["properties"].get("date", "/")
         match = re.match(r"([^/]*)/([^/]*)", date)
-        start_date, end_date = match.groups()
+        start_date, end_date = match.groups()  # type: ignore[union-attr]
         start_date = start_date or "-"
         end_date = end_date or "now"
         print(f"{collection} - {collection.title}")
@@ -89,7 +113,7 @@ def describe(args):
         print(os.linesep.join(lines))
 
 
-def search(args):
+def search(args: argparse.Namespace) -> None:
     token = eumidas.AccessToken(args.credentials)
     datastore = eumidas.DataStore(token)
     for collection in args.collection:
@@ -118,7 +142,7 @@ def search(args):
         print(os.linesep.join(map(str, products)))
 
 
-def download(args):
+def download(args: argparse.Namespace) -> None:
     token = eumidas.AccessToken(args.credentials)
     datastore = eumidas.DataStore(token)
     collection_id = args.collection
@@ -153,7 +177,7 @@ def download(args):
                 tmp.rename(output)
 
 
-def cli(command_line=None):
+def cli(command_line: Optional[Sequence[str]] = None) -> None:
     # append piped args
     if not sys.stdin.isatty():
         sys.argv.extend(shlex.split(sys.stdin.read()))
@@ -292,6 +316,6 @@ def cli(command_line=None):
         except Exception as error:
             if args.debug:
                 raise
-            parser.error(error)
+            parser.error(str(error))
     else:
         parser.print_help()
