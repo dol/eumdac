@@ -1,10 +1,26 @@
 """Module containing the Data Store Product class."""
+from __future__ import annotations
+
 import re
 from datetime import datetime
 from contextlib import contextmanager
 from functools import total_ordering
 
 import requests
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:  # pragma: no cover
+    import sys
+    from typing import Optional, Any, IO
+
+    if sys.version_info < (3, 9):
+        from typing import Mapping, MutableMapping, Generator, Pattern, Sequence
+    else:
+        from collections.abc import Mapping, MutableMapping, Generator, Sequence
+        from re import Pattern
+    from eumidas.datastore import DataStore
+    from eumidas.collection import Collection
 
 
 @total_ordering
@@ -21,31 +37,35 @@ class Product:
         datastore: Reference to the Data Store
     """
 
-    _extract_filename = re.compile(r'filename="(.*?)"')
+    _id: str
+    datastore: DataStore
+    collection: Collection
+    _properties: Optional[Mapping[str, Any]] = None
+    _geometry: Optional[Mapping[str, Any]] = None
+    _entries: Optional[Sequence[str]] = None
+    _extract_filename: Pattern[str] = re.compile(r'filename="(.*?)"')
 
-    def __init__(self, collection_id, prdouct_id, datastore):
+    def __init__(self, collection_id: str, prdouct_id: str, datastore: DataStore) -> None:
         self._id = prdouct_id
         self.datastore = datastore
         self.collection = self.datastore.get_collection(collection_id)
 
-        # properties to load on demand
-        self._properties = None
-        self._geometry = None
-        self._entries = None
-
-    def __str__(self):
+    def __str__(self) -> str:
         return self._id
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"{self.__class__}({self.collection._id}, {self._id})"
 
-    def __eq__(self, other):
-        return (self.collection._id, self._id) == (other.collection._id, other._id)
+    def __eq__(self, other: Any) -> bool:
+        return isinstance(other, self.__class__) and (self.collection._id, self._id) == (
+            other.collection._id,
+            other._id,
+        )
 
-    def __lt__(self, other):
+    def __lt__(self, other: Product) -> bool:
         return (self.collection._id, self._id) < (other.collection._id, other._id)
 
-    def _ensure_properties(self):
+    def _ensure_properties(self) -> None:
         if self._properties is not None:
             return
         url = self.datastore.urls.get(
@@ -67,7 +87,7 @@ class Product:
         self._geometry = geometry
         self._properties = properties
 
-    def _load_sip_entries(self):
+    def _load_sip_entries(self) -> None:
         url = self.datastore.urls.get(
             "datastore",
             "browse product",
@@ -84,60 +104,63 @@ class Product:
         self._entries = [link["title"] for link in links["sip-entries"]]
 
     @property
-    def sensing_start(self):
+    def sensing_start(self) -> datetime:
         """Sensing start date"""
         self._ensure_properties()
-        sensing_start, sensing_end = self._properties["date"].split("/")
+        sensing_start, sensing_end = self._properties["date"].split("/")  # type: ignore[index]
         return datetime.fromisoformat(sensing_start[:26])
 
     @property
-    def sensing_end(self):
+    def sensing_end(self) -> datetime:
         """Sensing end date"""
         self._ensure_properties()
-        sensing_start, sensing_end = self._properties["date"].split("/")
+        sensing_start, sensing_end = self._properties["date"].split("/")  # type: ignore[index]
         return datetime.fromisoformat(sensing_end[:26])
 
     @property
-    def satellite(self):
+    def satellite(self) -> str:
         """Platform or Mission related to the product"""
         self._ensure_properties()
         satellites = [
             acquisition["platform"]["platformShortName"]
-            for acquisition in self._properties["acquisitionInformation"]
+            for acquisition in self._properties["acquisitionInformation"]  # type: ignore[index]
         ]
         return ", ".join(satellites)
 
     @property
-    def instrument(self):
+    def instrument(self) -> str:
         """Instrument related to the product"""
         self._ensure_properties()
         instruments = [
             acquisition["instrument"]["instrumentShortName"]
-            for acquisition in self._properties["acquisitionInformation"]
+            for acquisition in self._properties["acquisitionInformation"]  # type: ignore[index]
         ]
         return ", ".join(instruments)
 
     @property
-    def size(self):
+    def size(self) -> int:
         """Size of the product"""
         self._ensure_properties()
-        return self._properties["productInformation"]["size"]
+        return self._properties["productInformation"]["size"]  # type: ignore[index]
 
     @property
-    def metadata(self):
+    def metadata(self) -> MutableMapping[str, Any]:
         """Product metadata"""
         self._ensure_properties()
-        return {"geometry": self._geometry.copy(), "properties": self._properties.copy()}
+        return {
+            "geometry": self._geometry.copy(),  # type: ignore[union-attr]
+            "properties": self._properties.copy(),  # type: ignore[union-attr]
+        }
 
     @property
-    def entries(self):
+    def entries(self) -> Sequence[str]:
         """Files inside the product"""
         if self._entries is None:
             self._load_sip_entries()
-        return tuple(self._entries)
+        return tuple(self._entries)  # type: ignore[arg-type]
 
     @contextmanager
-    def open(self, entry=None):
+    def open(self, entry: Optional[str] = None) -> Generator[IO[bytes], None, None]:
         """Opens a stream to download the product content.
 
         Note:
@@ -161,9 +184,8 @@ class Product:
             params = {"name": entry}
         with requests.get(url, auth=auth, params=params, stream=True) as response:
             response.raise_for_status()
-            filename = self._extract_filename.search(response.headers["Content-Disposition"]).group(
-                1
-            )
+            match = self._extract_filename.search(response.headers["Content-Disposition"])
+            filename = match.group(1)  # type: ignore[union-attr]
             response.raw.name = filename
             response.raw.decode_content = True
             yield response.raw

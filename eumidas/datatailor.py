@@ -1,4 +1,6 @@
 """Module contianing the data tailor class"""
+from __future__ import annotations
+
 import json
 
 import requests
@@ -6,9 +8,31 @@ import requests
 from eumidas.customisation import Customisation
 from eumidas.tailor_models import Filter, RegionOfInterest, Quicklook, Chain, DataTailorCRUD
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:  # pragma: no cover
+    import sys
+    from typing import Optional, Any
+    from eumidas.token import AccessToken, URLs
+    from eumidas.product import Product
+
+    if sys.version_info < (3, 9):
+        from typing import Mapping, Sequence, Iterable
+    else:
+        from collections.abc import Mapping, Sequence, Iterable
+
 
 class DataTailor:
-    def __init__(self, token):
+    token: AccessToken
+    urls: URLs
+    chains: DataTailorCRUD
+    filters: DataTailorCRUD
+    rois: DataTailorCRUD
+    quicklooks: DataTailorCRUD
+    _info: Optional[Mapping[str, Any]] = None
+    _user_info: Optional[Mapping[str, Any]] = None
+
+    def __init__(self, token: AccessToken) -> None:
         self.token = token
         self.urls = token.urls
         self.chains = DataTailorCRUD(self, Chain)
@@ -16,11 +40,8 @@ class DataTailor:
         self.rois = DataTailorCRUD(self, RegionOfInterest)
         self.quicklooks = DataTailorCRUD(self, Quicklook)
 
-        self._info = None
-        self._user_info = None
-
     @property
-    def customisations(self):
+    def customisations(self) -> Sequence[Customisation]:
         url = self.urls.get("tailor", "customisations")
         response = requests.get(url, auth=self.token.auth)
         response.raise_for_status()
@@ -28,7 +49,7 @@ class DataTailor:
         return [Customisation.from_properties(properties, self) for properties in customisations]
 
     @property
-    def info(self):
+    def info(self) -> Mapping[str, Any]:
         if self._info is None:
             url = self.urls.get("tailor", "info")
             auth = self.token.auth
@@ -38,7 +59,7 @@ class DataTailor:
         return self._info
 
     @property
-    def user_info(self):
+    def user_info(self) -> Mapping[str, Any]:
         if self._user_info is None:
             url = self.urls.get("tailor", "user info")
             auth = self.token.auth
@@ -48,21 +69,23 @@ class DataTailor:
         return self._user_info
 
     @property
-    def quota(self):
+    def quota(self) -> Mapping[str, Any]:
         url = self.urls.get("tailor", "report quota")
         auth = self.token.auth
         response = requests.get(url, auth=auth)
         response.raise_for_status()
         return response.json()
 
-    def get_customisation(self, cutomisation_id):
+    def get_customisation(self, cutomisation_id: str) -> Customisation:
         return Customisation(cutomisation_id, self)
 
-    def new_customisation(self, product, chain):
+    def new_customisation(self, product: Product, chain: Chain) -> Customisation:
         (customisation,) = self.new_customisations([product], chain)
         return customisation
 
-    def new_customisations(self, products, chain):
+    def new_customisations(
+        self, products: Iterable[Product], chain: Chain
+    ) -> Sequence[Customisation]:
         product_paths = "|||".join(
             self.urls.get(
                 "datastore",

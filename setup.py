@@ -34,6 +34,8 @@ setup(
     package_data={"eumidas": ["endpoints.ini"]},
     python_requires=">=3.7",
     install_requires=["requests>=2.5.0"],
-    extras_require={"test": ["pytest", "pytest-cov", "responses"]},
+    extras_require={
+        "test": ["mypy", "pytest", "pytest-cov", "responses", "types-requests", "types-setuptools"]
+    },
     scripts=[os.path.join("bin", "eumidas")],
 )
