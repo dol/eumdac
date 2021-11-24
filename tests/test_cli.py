@@ -10,6 +10,7 @@ import eumidas
 from eumidas.cli import cli
 from eumidas.collection import Collection
 from eumidas.product import Product
+from eumidas.subscription import Subscription
 
 
 class CliExit(Exception):
@@ -178,11 +179,7 @@ class TestCommandLineInterface(unittest.TestCase):
         mock_AccessToken.assert_called_once_with(("CONSUMER_KEY", "CONSUMER_SECRET"))
 
     @patch("eumidas.cli.pathlib.Path.read_text")
-    @patch("eumidas.AccessToken")
-    @patch("eumidas.DataStore")
-    def test_load_credentials_file_not_found(
-        self, mock_DataStore, mock_AccessToken, mock_read_text
-    ):
+    def test_load_credentials_file_not_found(self, mock_read_text):
         mock_read_text.side_effect = FileNotFoundError
         command_line = ["describe"]
         with self.assertRaises(CliError):
@@ -203,9 +200,8 @@ class TestCommandLineInterface(unittest.TestCase):
         self.mock_error.assert_called_once()
 
     @patch("eumidas.cli.load_credentials")
-    @patch("eumidas.AccessToken")
     @patch("eumidas.DataStore")
-    def test_search(self, mock_DataStore, mock_AccessToken, mock_load_credentials):
+    def test_search(self, mock_DataStore, mock_load_credentials):
         mock_load_credentials.return_value = self.credentials
         mock_collection = MagicMock(spec=Collection)
         mock_collection.search.return_value = [
@@ -244,9 +240,8 @@ class TestCommandLineInterface(unittest.TestCase):
             self.assertEqual(mock_stdout.getvalue(), expected_output)
 
     @patch("eumidas.cli.load_credentials")
-    @patch("eumidas.AccessToken")
     @patch("eumidas.DataStore")
-    def test_search_bbox(self, mock_DataStore, mock_AccessToken, mock_load_credentials):
+    def test_search_bbox(self, mock_DataStore, mock_load_credentials):
         mock_load_credentials.return_value = self.credentials
         mock_collection = MagicMock(spec=Collection)
         mock_collection.search.return_value = [
@@ -390,3 +385,61 @@ class TestCommandLineInterface(unittest.TestCase):
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
             self.assertRegex(mock_stdout.getvalue(), regex)
+
+    @patch("eumidas.cli.load_credentials")
+    @patch("eumidas.DataStore")
+    def test_subscribe_list(self, mock_DataStore, mock_load_credentials):
+        mock_load_credentials.return_value = self.credentials
+        mock_subscription = MagicMock(spec=Subscription)
+        mock_subscription.__str__.return_value = "MockSubscription"
+        mock_subscription.url = "https://example.com"
+        mock_subscription.collection = "MockCollection"
+        mock_subscription.area_of_interesst = None
+        mock_subscription.status = "ACTIVE"
+        mock_DataStore.return_value.subscriptions = [mock_subscription]
+        command_line = ["subscribe", "--list"]
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            with self.assertRaises(CliExit):
+                self.cli(command_line)
+            self.assertRegex(mock_stdout.getvalue(), r"Subscription ID: .*")
+
+    @patch("eumidas.cli.load_credentials")
+    @patch("eumidas.DataStore")
+    def test_subscribe_list_empty(self, mock_DataStore, mock_load_credentials):
+        mock_load_credentials.return_value = self.credentials
+        mock_DataStore.return_value.subscriptions = []
+        command_line = ["subscribe", "--list"]
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            with self.assertRaises(CliExit):
+                self.cli(command_line)
+            self.assertRegex(mock_stdout.getvalue(), r"no subscriptions registerred")
+
+    @patch("eumidas.cli.load_credentials")
+    @patch("eumidas.DataStore")
+    def test_subscribe_delete(self, mock_DataStore, mock_load_credentials):
+        mock_load_credentials.return_value = self.credentials
+        mock_subscription = MagicMock(spec=Subscription)
+        mock_DataStore.return_value.get_subscription.return_value = mock_subscription
+        command_line = ["subscribe", "--delete", "0123456789"]
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            with self.assertRaises(CliExit):
+                self.cli(command_line)
+            self.assertRegex(mock_stdout.getvalue(), r"deleted subscription 0123456789")
+        mock_subscription.delete.assert_called_once()
+
+    @patch("eumidas.cli.load_credentials")
+    @patch("eumidas.DataStore")
+    def test_subscribe(self, mock_DataStore, mock_load_credentials):
+        mock_load_credentials.return_value = self.credentials
+        mock_subscription = MagicMock(spec=Subscription)
+        mock_subscription.__str__.return_value = "MockSubscription"
+        mock_subscription.url = "https://example.com"
+        mock_subscription.collection = "MockCollection"
+        mock_subscription.area_of_interesst = None
+        mock_subscription.status = "ACTIVE"
+        mock_DataStore.return_value.new_subscription.return_value = mock_subscription
+        command_line = ["subscribe", "-c", "MockCollection", "-u", "https://example.com"]
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            self.cli(command_line)
+            self.assertRegex(mock_stdout.getvalue(), r"Subscription ID: .*")
+        mock_DataStore.return_value.new_subscription.assert_called_once()
