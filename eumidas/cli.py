@@ -62,6 +62,51 @@ class SetCredentials(argparse.Action):
         parser.exit()
 
 
+class ListSubscriptions(argparse.Action):
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: Union[str, Sequence[Any], None],
+        option_string: Optional[str] = None,
+    ) -> None:
+        credentials = load_credentials(parser)
+        token = eumidas.AccessToken(credentials)
+        datastore = eumidas.DataStore(token)
+        subscriptions = datastore.subscriptions
+        if not subscriptions:
+            print("no subscriptions registerred")
+            parser.exit()
+        for subscription in datastore.subscriptions:
+            lines = [
+                f"Subscription ID: {subscription}",
+                f"\tListener: {subscription.url}",
+                f"\tCollection: {subscription.collection}",
+                f"\tArea of Interesst: {subscription.area_of_interesst}",
+                f"\tStatus: {subscription.status}",
+            ]
+            print(os.linesep.join(lines))
+        parser.exit()
+
+
+class DeleteSubscription(argparse.Action):
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: Union[str, Sequence[Any], None],
+        option_string: Optional[str] = None,
+    ) -> None:
+        credentials = load_credentials(parser)
+        token = eumidas.AccessToken(credentials)
+        datastore = eumidas.DataStore(token)
+        for subscription_id in values:  # type: ignore[union-attr]
+            subscription = datastore.get_subscription(subscription_id)
+            subscription.delete()
+            print(f"deleted subscription {subscription_id}")
+        parser.exit()
+
+
 class CommandAction(argparse._SubParsersAction):
     def __call__(
         self,
@@ -175,6 +220,24 @@ def download(args: argparse.Namespace) -> None:
                     # just check fsrc.getheader("Content-Length")
                     shutil.copyfileobj(fsrc, fdst)
                 tmp.rename(output)
+
+
+def subscribe(args: argparse.Namespace) -> None:
+    token = eumidas.AccessToken(args.credentials)
+    datastore = eumidas.DataStore(token)
+    collection = datastore.get_collection(args.collection)
+    subscription = datastore.new_subscription(
+        collection, args.url, area_of_interest=args.area_of_interest
+    )
+    lines = [
+        "Created new subscription",
+        f"Subscription ID: {subscription}",
+        f"\tListener: {subscription.url}",
+        f"\tCollection: {subscription.collection}",
+        f"\tArea of Interesst: {subscription.area_of_interesst}",
+        f"\tStatus: {subscription.status}",
+    ]
+    print(os.linesep.join(lines))
 
 
 def cli(command_line: Optional[Sequence[str]] = None) -> None:
@@ -309,6 +372,38 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         metavar=("ConsumerKey", "ConsumerSecret"),
     )
     parser_download.set_defaults(func=download)
+
+    # subscribe parser
+    parser_subscribe = subparsers.add_parser(
+        "subscribe", help="subscribe a server for a collection"
+    )
+    parser_subscribe.add_argument("-c", "--collection", help="collection ID", required=True)
+    parser_subscribe.add_argument(
+        "-u", "--url", help="public URL of the listener server", required=True
+    )
+    parser_subscribe.add_argument(
+        "--area-of-interest",
+        help="area of interest, a custom geomtery in a EPSG:4326 decimal degrees.",
+    )
+    parser_subscribe.add_argument(
+        "--list", help="list subscriptions and exit", action=ListSubscriptions, nargs=0
+    )
+    parser_subscribe.add_argument(
+        "--delete",
+        help="delete subscription(s) and exit",
+        action=DeleteSubscription,
+        nargs="+",
+        metavar="SubscriptionId",
+    )
+    parser_subscribe.add_argument(
+        "--credentials",
+        nargs=2,
+        default=argparse.SUPPRESS,
+        help="consumer key and secret, see https://api.eumetsat.int/api-key",
+        metavar=("ConsumerKey", "ConsumerSecret"),
+    )
+    parser_subscribe.set_defaults(func=subscribe)
+
     args = parser.parse_args(command_line)
     if args.command:
         try:
