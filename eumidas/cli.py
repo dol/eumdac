@@ -163,7 +163,7 @@ def search(args: argparse.Namespace) -> None:
     datastore = eumidas.DataStore(token)
     for collection in args.collection:
         collection = datastore.get_collection(collection)
-        query = {
+        _query = {
             "dtstart": args.dtstart,
             "dtend": args.dtend,
             "bbox": args.bbox,
@@ -171,6 +171,7 @@ def search(args: argparse.Namespace) -> None:
             "sat": args.sat,
             "sort": args.sort,
         }
+        query = {key: value for key, value in _query.items() if value is not None}
         limit = args.limit
         bbox = query.pop("bbox", None)
         if bbox is not None:
