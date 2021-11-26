@@ -163,21 +163,15 @@ def search(args: argparse.Namespace) -> None:
     datastore = eumidas.DataStore(token)
     for collection in args.collection:
         collection = datastore.get_collection(collection)
-        options = [
-            "dtstart",
-            "dtend",
-            "bbox",
-            "geometry",
-            "satellite",
-            "timeliness",
-            "sort",
-            "geo_uid",
-            "limit",
-        ]
         query = {
-            key: value for key, value in vars(args).items() if key in options and value is not None
+            "dtstart": args.dtstart,
+            "dtend": args.dtend,
+            "bbox": args.bbox,
+            "geo": args.geo,
+            "sat": args.sat,
+            "sort": args.sort,
         }
-        limit = query.pop("limit")
+        limit = args.limit
         bbox = query.pop("bbox", None)
         if bbox is not None:
             query["bbox"] = ",".join(map(str, bbox))
@@ -196,7 +190,7 @@ def download(args: argparse.Namespace) -> None:
             raise ValueError("Please provide either products or a time-range!")
         start, end = args.time_range
         collection = datastore.get_collection(collection_id)
-        args.product = [str(product) for product in collection.search(start=start, end=end)]
+        args.product = [str(product) for product in collection.search(dtstart=start, dtend=end)]
     print(f"Output directory: {args.output_dir}")
     for product_id in args.product:
         product = datastore.get_product(collection_id, product_id)
