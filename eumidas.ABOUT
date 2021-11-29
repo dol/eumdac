@@ -1,0 +1,52 @@
+# Component information
+name:           eumidas
+description:    EUMIDAS is the EUMETSAT Integrated Data Access Service library. 
+                It provides simple access to the EUMETSAT data of all satellite
+                missions.
+copyright:      2021 EUMETSAT
+license_spdx:   MIT
+home_url:       
+date:           2021-11-29
+ 
+# Package IPR documentation
+license_text_file: LICENCE.txt
+ 
+# File(s) associated to this component
+
+about_resource: AUTHORS.txt
+about_resource: LICENSE.txt
+about_resource: README.md
+about_resource: mypy.ini
+about_resource: setup.py
+about_resource: tox.ini
+about_resource: ./bin/eumidas
+about_resource: ./eumidas/__init__.py
+about_resource: ./eumidas/__version__.py
+about_resource: ./eumidas/cli.py
+about_resource: ./eumidas/collection.py
+about_resource: ./eumidas/customisation.py
+about_resource: ./eumidas/datastore.py
+about_resource: ./eumidas/datatailor.py
+about_resource: ./eumidas/endpoints.ini
+about_resource: ./eumidas/product.py
+about_resource: ./eumidas/subscription.py
+about_resource: ./eumidas/tailor_models.py
+about_resource: ./eumidas/token.py
+about_resource: ./tests/__init__.py
+about_resource: ./tests/base.py
+about_resource: ./tests/test_cli.py
+about_resource: ./tests/test_collection.py
+about_resource: ./tests/test_customisation.py
+about_resource: ./tests/test_datastore.py
+about_resource: ./tests/test_datatailor.py
+about_resource: ./tests/test_product.py
+about_resource: ./tests/test_subscription.py
+about_resource: ./tests/test_token.py
+about_resource: ./tests/data/test_collection.TestCollection.pickle.gz
+about_resource: ./tests/data/test_collection.TestSearchResults.pickle.gz
+about_resource: ./tests/data/test_customisation.TestCustomisation.pickle.gz
+about_resource: ./tests/data/test_datastore.TestDataStore.pickle.gz
+about_resource: ./tests/data/test_datatailor.TestDataTailor.pickle.gz
+about_resource: ./tests/data/test_product.TestProduct.pickle.gz
+about_resource: ./tests/data/test_subscription.TestSubscription.pickle.gz
+about_resource: ./tests/data/test_token.TestAccessToken.pickle.gz
