@@ -1,34 +1,54 @@
 # eumidas
 
-EUMETSAT integrated data access services library
+**eumidas**, the **EUM**ETSAT **I**ntegrated **D**ata **A**ccess **S**ervices library is a python library designed to facilitate interaction with EUMETSAT big data services through python code implementations and a command line interface (cli).
 
-**eumidas** is a python library to seamlessly interact with the EUMETSAT Data Services from within client code.
+## License
+ 
+This code is licensed under an MIT license. See file LICENSE.txt for details on the usage and distribution terms. No dependencies are distributed as part of this package.
 
+All product names, logos, and brands are property of their respective owners. All company, product and service names used in this website are for identification purposes only
+
+## Authors
+* [**Carlos Horn**](mailto://ops@eumetsat.int) - [EUMETSAT](http://www.eumetsat.int)
+* [**Ben Loveday**](mailto://ops@eumetsat.int) - [EUMETSAT](http://www.eumetsat.int)
+
+Please see the AUTHORS.txt file for more information.
+
+## Prerequisites
+ 
+You will need a python environment to run the library implementation of this code. We recommend that you install the latest Anaconda Python distribution for your operating system (https://www.anaconda.com/).
+ 
+## Dependencies
+requests,   2.26.0, Apache-2.0,     https://anaconda.org/conda-forge/requests  \
+responses,  0.16.0, Apache-2.0,     https://anaconda.org/conda-forge/responses  \
+setuptools, 58.0.4, MIT,            https://anaconda.org/conda-forge/setuptools  
 
 ## Installing eumidas
 
+To install from souce via our pubic mirror, your should run;
+
 ```bash
-git clone git@gitlab.eumetsat.int:Horn/eumidas.git
+git clone https://gitlab.eumetsat.int/eumetlab/data-services/eumidas.git
 cd eumidas
 pip install .
 ```
 
-## Contributing
+In addition, eumidas will shortly be available on both the eumetsat Conda channel and via Pypi.
 
-If you feel like something is missing, should work differently or you find a bug in **eumidas**, plese open an issue
-on gitlab https://gitlab.eumetsat.int/Horn/eumidas/-/issues and select the respective template for feature requests,
-change requests, or bug reports and fill out the sections.
+## Developer Notes
 
-If you would like to propose an implementation for an issue, please get in contact with the project maintainer to become a
-developer on the gitlab project. Create a new branch with a meaningfull name relating the branch with the issue, e.g. `feature_download_progress_indicator`. If you want to get feedback or discuss design choices of your implementation, while
-the branch is still under active development, you can already create a *Draft* merge request. 
-Any implementation related conversation should take place in corresponding merge requests.
-A *Draft* MR will already enable gitlab to run style checks and simplified unit testing on your work. Once, your development reaches a certain degree of maturity, where the implementation actually solves the issue, you can remove the *Draft* status. This enables enhanced code testing and signalizes the maintainer, that the branch is ready for review.
-If the reviewers ask for larger changes, you can always change the MR back to *Draft* for the implementation.
+Please note that the points in this section are only relevant if you can access the development repository. They do not apply to access via the public mirror (https://gitlab.eumetsat.int/eumetlab/data-services/eumidas.git).
 
-If your MR passes all tests and is accepted by the reviewers, the final decission on when or at all to merge is on the maintainer (product owner). Please be aware, that there could be merge conflicts with other MRs or simply just other solution candidates.
+### Contributing
 
-### Developer Notes
+If you feel like something is missing, should work differently or you find a bug in **eumidas**, plese open an issue on gitlab https://gitlab.eumetsat.int/dso/dso_usr_sup/eumidas-/issues and select the 
+respective template for feature requests, change requests, or bug reports and fill out the sections.
+
+If you would like to propose an implementation for an issue, please get in contact with the project maintainer to become a developer on the gitlab project. Create a new branch with a meaningful name relating the branch with the issue, e.g. `feature_download_progress_indicator`. If you want to get feedback or discuss design choices of your implementation, while the branch is still under active development, you can already create a *Draft* merge request. Any implementation related conversation should take place in corresponding merge requests.
+
+A *Draft* MR will already enable gitlab to run style checks and simplified unit testing on your work. Once, your development reaches a certain degree of maturity, where the implementation actually solves the issue, you can remove the *Draft* status. This enables enhanced code testing and signals the maintainer, that the branch is ready for review. If the reviewers ask for larger changes, you can always change the MR back to *Draft* for the implementation.
+
+If your MR passes all tests and is accepted by the reviewers, the final decision on when or at all to merge is on the maintainer (product owner). Please be aware, that there could be merge conflicts with other MRs or simply just other solution candidates.
 
 You can avoid failing pipelines by local testing. We are using `flake8`, `black` and `pytest`, which you can already use locally.
 
@@ -43,12 +63,10 @@ Or you can use `tox` and `tox-conda` to run the entire testing pipeline.
 
 ### Mocking in Tests
 
-In Tests, we avoid requests hitting the real Data Services web API, because the test suite should be independent of the actual availability of the web services in order to be fast and reproducible.
-Since the actual requests are hidden behind the object methods and properties, there are two strategies.
-We can either mock the low level object doing the requests, or we can mock the responses by the web API. 
+In Tests, we avoid requests hitting the real Data Services web API, because the test suite should be independent of the actual availability of the web services in order to be fast and reproducible. Since the actual requests are hidden behind the object methods and properties, there are two strategies. We can either mock the low level object doing the requests, or we can mock the responses by the web API. 
 
-For the first case, it might be useful to know, that all objects are lazy loading, which means that the instance creation will not trigger any request. Relevant request are only done on demand and populate some private attributes.
-This can be used to mock those objects by populating these private attributes with mocked values.
+For the first case, it might be useful to know, that all objects are lazy loading, which means that the instance creation will not trigger any request. Relevant request are only done on demand and populate some private attributes. This can be used to mock those objects by populating these private attributes 
+with mocked values.
 
 **Example**
 ```python
@@ -70,9 +88,7 @@ my_collection._properties = {
 assert my_collection.title == "THE COLLECTION TITLE"
 ```
 
-For the letter case, we use the library `responses` which allows to register predefined responses for the `requests` library and prevents unregisterred requests to pass through.
-To be more precicely, we have a custom `unittest.TestCase` implementation which has the main purpose of recording and replaying responses from the real web services. The idea is to dual-use these tests for integration tests by hitting the real endpoints and for unit tests by replaying the recorded responses.
-Still there might be some responses, which cannot be reproduced on demand from the real API, e.g. returning a 500 error code by the server when the service is down. For those cases, a test can be excluded when recording and register handcrafted responses.
+For the letter case, we use the library `responses` which allows to register predefined responses for the `requests` library and prevents unregistered requests to pass through. To be more precise, we have a custom `unittest.TestCase` implementation which has the main purpose of recording and replaying responses from the real web services. The idea is to dual-use these tests for integration tests by hitting the real endpoints and for unit tests by replaying the recorded responses. Still there might be some responses, which cannot be reproduced on demand from the real API, e.g. returning a 500 error code by the server when the service is down. For those cases, a test can be excluded when recording and register handcrafted responses.
 
 **Example**
 ```python
@@ -90,7 +106,8 @@ class MyTest(DataServiceTestCase):
         assert response.json() == {"data": "the data"}
 ```
 
-Note, that in order to hit real endpoints, the environment variables `CONSUMER_KEY` and `CONSUMER_SECRET` need to be set in the test environment. For example
+Note, that in order to hit real endpoints, the environment variables `CONSUMER_KEY` and `CONSUMER_SECRET` need to be set in the test environment. For example;
+
 ```bash
 CONSUMER_KEY=abc CONSUMER_SECRET=xyz tox -e integration
 ```
