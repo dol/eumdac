@@ -19,9 +19,9 @@ Please see the AUTHORS.txt file for more information.
 You will need a python environment to run the library implementation of this code. We recommend that you install the latest Anaconda Python distribution for your operating system (https://www.anaconda.com/).
  
 ## Dependencies
-requests,   ver. 2.26.0, Licence: Apache-2.0 (LICENSE_APACHE_v2.txt), Copyright 2014 Kenneth Reitz,   info: https://anaconda.org/conda-forge/requests  \
-responses,  ver. 0.16.0, Licence: Apache-2.0 (LICENSE_APACHE_v2.txt), Copyright 2015 David Cramer ,   info: https://anaconda.org/conda-forge/responses  \
-setuptools, ver. 58.0.4, Licence: MIT (LICENSE_MIT.txt),              Copyright 2020 Jason R. Coombs, info: https://anaconda.org/conda-forge/setuptools  
+requests,   ver. 2.26.0, License: Apache-2.0 (LICENSE_APACHE_v2.txt), Copyright 2014 Kenneth Reitz,   info: https://anaconda.org/conda-forge/requests  \
+responses,  ver. 0.16.0, License: Apache-2.0 (LICENSE_APACHE_v2.txt), Copyright 2015 David Cramer ,   info: https://anaconda.org/conda-forge/responses  \
+setuptools, ver. 58.0.4, License: MIT (LICENSE_MIT.txt),              Copyright 2020 Jason R. Coombs, info: https://anaconda.org/conda-forge/setuptools  
 
 ## Installing eumidas
 
