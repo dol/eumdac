@@ -4,7 +4,7 @@
 
 ## License
  
-This code is licensed under an MIT license. See file LICENSE.txt for details on the usage and distribution terms. No dependencies are distributed as part of this package.
+This code is licensed under an MIT license. See file LICENSE_MIT.txt for details on the usage and distribution terms. No dependencies are distributed as part of this package.
 
 All product names, logos, and brands are property of their respective owners. All company, product and service names used in this website are for identification purposes only
 
@@ -19,9 +19,9 @@ Please see the AUTHORS.txt file for more information.
 You will need a python environment to run the library implementation of this code. We recommend that you install the latest Anaconda Python distribution for your operating system (https://www.anaconda.com/).
  
 ## Dependencies
-requests,   2.26.0, Apache-2.0,     https://anaconda.org/conda-forge/requests  \
-responses,  0.16.0, Apache-2.0,     https://anaconda.org/conda-forge/responses  \
-setuptools, 58.0.4, MIT,            https://anaconda.org/conda-forge/setuptools  
+requests,   ver. 2.26.0, Licence: Apache-2.0 (LICENSE_APACHE_v2.txt), Copyright 2014 Kenneth Reitz,   info: https://anaconda.org/conda-forge/requests  \
+responses,  ver. 0.16.0, Licence: Apache-2.0 (LICENSE_APACHE_v2.txt), Copyright 2015 David Cramer ,   info: https://anaconda.org/conda-forge/responses  \
+setuptools, ver. 58.0.4, Licence: MIT (LICENSE_MIT.txt),              Copyright 2020 Jason R. Coombs, info: https://anaconda.org/conda-forge/setuptools  
 
 ## Installing eumidas
 
