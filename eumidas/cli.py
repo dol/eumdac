@@ -414,6 +414,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     if args.command:
         try:
             args.func(args)
+        except KeyboardInterrupt:
+            # Ignoring KeyboardInterrupts to allow for clean CTRL+C-ing
+            pass
         except Exception as error:
             if args.debug:
                 raise
