@@ -44,6 +44,11 @@ class Product:
     _geometry: Optional[Mapping[str, Any]] = None
     _entries: Optional[Sequence[str]] = None
     _extract_filename: Pattern[str] = re.compile(r'filename="(.*?)"')
+    _extract_sensing_time: Pattern[str] = re.compile(
+        r"(?P<start>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3,6})?)?"
+        r"\d*Z?[\\/]+"
+        r"(?P<end>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3,6})?)?"
+    )
 
     def __init__(self, collection_id: str, prdouct_id: str, datastore: DataStore) -> None:
         self._id = prdouct_id
@@ -104,18 +109,30 @@ class Product:
         self._entries = [link["title"] for link in links["sip-entries"]]
 
     @property
-    def sensing_start(self) -> datetime:
+    def sensing_start(self) -> datetime or bool:  # type: ignore[valid-type]
         """Sensing start date"""
         self._ensure_properties()
-        sensing_start, sensing_end = self._properties["date"].split("/")  # type: ignore[index]
-        return datetime.fromisoformat(sensing_start[:26])
+        sensing_time = self._extract_sensing_time.search(  # type: ignore[union-attr]
+            self._properties["date"]  # type: ignore[index]
+        ).groupdict()
+        sensing_start = sensing_time["start"]
+        if sensing_start is None:
+            return False
+        else:
+            return datetime.fromisoformat(sensing_start)
 
     @property
-    def sensing_end(self) -> datetime:
+    def sensing_end(self) -> datetime or bool:  # type: ignore[valid-type]
         """Sensing end date"""
         self._ensure_properties()
-        sensing_start, sensing_end = self._properties["date"].split("/")  # type: ignore[index]
-        return datetime.fromisoformat(sensing_end[:26])
+        sensing_time = self._extract_sensing_time.search(  # type: ignore[union-attr]
+            self._properties["date"]  # type: ignore[index]
+        ).groupdict()
+        sensing_end = sensing_time["end"]
+        if sensing_end is None:
+            return False
+        else:
+            return datetime.fromisoformat(sensing_end)
 
     @property
     def satellite(self) -> str:

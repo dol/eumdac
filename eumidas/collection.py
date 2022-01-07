@@ -106,7 +106,7 @@ class SearchResults:
         auth = self.collection.datastore.token.auth
         url = self.collection.datastore.urls.get("datastore", "search")
         client = session or requests
-        response = client.get(url, params=params, auth=auth)  # type: ignore[union-attr]
+        response = client.get(url, params=params, auth=auth)
         response.raise_for_status()
         return response.json()
 

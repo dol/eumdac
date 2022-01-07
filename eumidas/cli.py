@@ -107,7 +107,7 @@ class DeleteSubscription(argparse.Action):
         parser.exit()
 
 
-class CommandAction(argparse._SubParsersAction):
+class CommandAction(argparse._SubParsersAction):  # type: ignore[type-arg]
     def __call__(
         self,
         parser: argparse.ArgumentParser,
@@ -149,8 +149,12 @@ def describe(args: argparse.Namespace) -> None:
         attributes = {
             "Mission": product.satellite,
             "Instrument": product.instrument,
-            "Sensing Start": f"{product.sensing_start.isoformat(timespec='milliseconds')}Z",
-            "Sensing End": f"{product.sensing_end.isoformat(timespec='milliseconds')}Z",
+            "Sensing Start": "none"
+            if (product.sensing_start is False)
+            else f"{product.sensing_start.isoformat(timespec='milliseconds')}Z",
+            "Sensing End": "none"
+            if (product.sensing_end is False)
+            else f"{product.sensing_end.isoformat(timespec='milliseconds')}Z",
             "Size": f"{product.size} KB",
         }
         print(f"{product.collection} - {product}")
