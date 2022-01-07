@@ -12,6 +12,7 @@ import fnmatch
 import shutil
 import itertools
 from datetime import datetime
+from requests.exceptions import HTTPError
 import warnings
 
 import eumidas
@@ -52,14 +53,30 @@ class SetCredentials(argparse.Action):
         values: Union[str, Sequence[Any], None],
         option_string: Optional[str] = None,
     ) -> None:
+        token = eumidas.AccessToken(values)
         config_dir = get_config_dir()
         config_dir.mkdir(exist_ok=True)
         credentials_path = config_dir / "credentials"
         credentials_path.touch(mode=(stat.S_IRUSR | stat.S_IWUSR))
-        with credentials_path.open(mode="w") as file:
-            file.write(",".join(values))  # type: ignore[arg-type]
-        namespace.credentials = values
-        print(f"Written file {credentials_path}")
+
+        try:
+            print(f"Credentials are correct. Token was generated: {token}")
+            try:
+                with credentials_path.open(mode="w") as file:
+                    file.write(",".join(values))  # type: ignore[arg-type]
+                namespace.credentials = values
+                print(f"Credentials are written to file {credentials_path}")
+            except OSError:
+                print("Credentials could not written to file.")
+        except HTTPError as e:
+            if e.response.status_code == 401:
+                print(
+                    "Credentials are not correct. "
+                    "Get your personal credentials at https://api.eumetsat.int/api-key"
+                )
+            else:
+                print(f"Token API responses with a {e.response.status_code} error.")
+
         parser.exit()
 
 
