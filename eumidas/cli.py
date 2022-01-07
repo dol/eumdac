@@ -12,6 +12,7 @@ import fnmatch
 import shutil
 import itertools
 from datetime import datetime
+import warnings
 
 import eumidas
 
@@ -111,7 +112,7 @@ class CommandAction(argparse._SubParsersAction):
     def __call__(
         self,
         parser: argparse.ArgumentParser,
-        namespace: argparse.Namespace,
+        namespace: argparse.Namespace,  # type: ignore[type-arg]
         values: Union[str, Sequence[Any], None],
         option_string: Optional[str] = None,
     ) -> None:
@@ -176,9 +177,18 @@ def search(args: argparse.Namespace) -> None:
         bbox = query.pop("bbox", None)
         if bbox is not None:
             query["bbox"] = ",".join(map(str, bbox))
-        products = collection.search(**query)
-        if limit is not None:
-            products = itertools.islice(products, limit)
+        products_query = collection.search(**query)
+        products = itertools.islice(products_query, limit)
+        products_count = len(products_query)
+
+        if products_count > limit and limit == 10:
+            # show the warning only when more then 10 products
+            # can be shown and limit keyword is not used.
+            warnings.warn(
+                f"By default, only 10 of {products_count} products are displayed."
+                "Please use --limit to increase the number of products if necessary.",
+                UserWarning,
+            )
         print(os.linesep.join(map(str, products)))
 
 
@@ -323,6 +333,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--limit",
         type=int,
         help="Max Items to return, default = %(default)s",
+        default=10,
     )
     parser_search.add_argument(
         "--credentials",
