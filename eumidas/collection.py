@@ -65,7 +65,7 @@ class SearchResults:
             params = self._get_request_params()
             params["c"] = 0
             page_json = self._load_page(params)
-            self._total_results = page_json["properties"]["totalResults"]
+            self._total_results = int(page_json["properties"]["totalResults"])
         return self._total_results
 
     @property
@@ -106,7 +106,7 @@ class SearchResults:
         auth = self.collection.datastore.token.auth
         url = self.collection.datastore.urls.get("datastore", "search")
         client = session or requests
-        response = client.get(url, params=params, auth=auth)  # type: ignore[union-attr]
+        response = client.get(url, params=params, auth=auth)
         response.raise_for_status()
         return response.json()
 
