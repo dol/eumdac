@@ -1,4 +1,4 @@
-"""Eumetsat Data Services Client"""
+"""EUMETSAT Data Access Client"""
 from __future__ import annotations
 
 import argparse
@@ -15,7 +15,7 @@ from datetime import datetime
 from requests.exceptions import HTTPError
 import warnings
 
-import eumidas
+import eumdac
 
 from typing import TYPE_CHECKING
 
@@ -29,7 +29,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 def get_config_dir() -> pathlib.Path:
-    return pathlib.Path(os.getenv("EUMIDAS_CONFIG_DIR", (pathlib.Path.home() / ".eumidas")))
+    return pathlib.Path(os.getenv("EUMDAC_CONFIG_DIR", (pathlib.Path.home() / ".eumdac")))
 
 
 def load_credentials(parser: argparse.ArgumentParser) -> Iterable[str]:
@@ -53,7 +53,7 @@ class SetCredentials(argparse.Action):
         values: Union[str, Sequence[Any], None],
         option_string: Optional[str] = None,
     ) -> None:
-        token = eumidas.AccessToken(values)
+        token = eumdac.AccessToken(values)  # type: ignore[arg-type]
         config_dir = get_config_dir()
         config_dir.mkdir(exist_ok=True)
         credentials_path = config_dir / "credentials"
@@ -89,8 +89,8 @@ class ListSubscriptions(argparse.Action):
         option_string: Optional[str] = None,
     ) -> None:
         credentials = load_credentials(parser)
-        token = eumidas.AccessToken(credentials)
-        datastore = eumidas.DataStore(token)
+        token = eumdac.AccessToken(credentials)
+        datastore = eumdac.DataStore(token)
         subscriptions = datastore.subscriptions
         if not subscriptions:
             print("no subscriptions registerred")
@@ -116,8 +116,8 @@ class DeleteSubscription(argparse.Action):
         option_string: Optional[str] = None,
     ) -> None:
         credentials = load_credentials(parser)
-        token = eumidas.AccessToken(credentials)
-        datastore = eumidas.DataStore(token)
+        token = eumdac.AccessToken(credentials)
+        datastore = eumdac.DataStore(token)
         for subscription_id in values:  # type: ignore[union-attr]
             subscription = datastore.get_subscription(subscription_id)
             subscription.delete()
@@ -129,7 +129,7 @@ class CommandAction(argparse._SubParsersAction):  # type: ignore[type-arg]
     def __call__(
         self,
         parser: argparse.ArgumentParser,
-        namespace: argparse.Namespace,  # type: ignore[type-arg]
+        namespace: argparse.Namespace,
         values: Union[str, Sequence[Any], None],
         option_string: Optional[str] = None,
     ) -> None:
@@ -144,8 +144,8 @@ class CommandAction(argparse._SubParsersAction):  # type: ignore[type-arg]
 
 
 def describe(args: argparse.Namespace) -> None:
-    token = eumidas.AccessToken(args.credentials)
-    datastore = eumidas.DataStore(token)
+    token = eumdac.AccessToken(args.credentials)
+    datastore = eumdac.DataStore(token)
     if args.collection is None and args.product is None:
         for collection in datastore.collections:
             print(f"{collection} - {collection.title}")
@@ -181,8 +181,8 @@ def describe(args: argparse.Namespace) -> None:
 
 
 def search(args: argparse.Namespace) -> None:
-    token = eumidas.AccessToken(args.credentials)
-    datastore = eumidas.DataStore(token)
+    token = eumdac.AccessToken(args.credentials)
+    datastore = eumdac.DataStore(token)
     for collection in args.collection:
         collection = datastore.get_collection(collection)
         _query = {
@@ -214,8 +214,8 @@ def search(args: argparse.Namespace) -> None:
 
 
 def download(args: argparse.Namespace) -> None:
-    token = eumidas.AccessToken(args.credentials)
-    datastore = eumidas.DataStore(token)
+    token = eumdac.AccessToken(args.credentials)
+    datastore = eumdac.DataStore(token)
     collection_id = args.collection
     if not args.product:
         if not args.time_range:
@@ -249,8 +249,8 @@ def download(args: argparse.Namespace) -> None:
 
 
 def subscribe(args: argparse.Namespace) -> None:
-    token = eumidas.AccessToken(args.credentials)
-    datastore = eumidas.DataStore(token)
+    token = eumdac.AccessToken(args.credentials)
+    datastore = eumdac.DataStore(token)
     collection = datastore.get_collection(args.collection)
     subscription = datastore.new_subscription(
         collection, args.url, area_of_interest=args.area_of_interest
@@ -273,7 +273,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     # main parser
     parser = argparse.ArgumentParser(description=__doc__, fromfile_prefix_chars="@")
-    parser.add_argument("--version", action="version", version=f"%(prog)s {eumidas.__version__}")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {eumdac.__version__}")
     parser.add_argument(
         "--set-credentials",
         nargs=2,

@@ -1,6 +1,6 @@
-# eumidas
+# eumdac
 
-**eumidas**, the **EUM**ETSAT **I**ntegrated **D**ata **A**ccess **S**ervices library is a python library designed to facilitate interaction with EUMETSAT big data services through python code implementations and a command line interface (cli).
+**EUMDAC**, the **EUM**ETSAT **D**ata **A**ccess **C**lient is a python library designed to facilitate interaction with EUMETSAT big data services through python code implementations and a command line interface (cli).
 
 ## License
  
@@ -24,25 +24,25 @@ requests,   ver. 2.26.0, License: Apache-2.0 (LICENSE_APACHE_v2.txt), Copyright 
 responses,  ver. 0.16.0, License: Apache-2.0 (LICENSE_APACHE_v2.txt), Copyright 2015 David Cramer,    info: https://anaconda.org/conda-forge/responses  \
 setuptools, ver. 58.0.4, License: MIT (LICENSE_MIT.txt),              Copyright 2020 Jason R. Coombs, info: https://anaconda.org/conda-forge/setuptools  
 
-## Installing eumidas
+## Installing eumdac
 
 To install from souce via our pubic mirror, your should run;
 
 ```bash
-git clone https://gitlab.eumetsat.int/eumetlab/data-services/eumidas.git
-cd eumidas
+git clone https://gitlab.eumetsat.int/eumetlab/data-services/eumdac.git
+cd eumdac
 pip install .
 ```
 
-In addition, eumidas will shortly be available on both the eumetsat Conda channel and via Pypi.
+In addition, eumdac will shortly be available on both the eumetsat Conda channel and via Pypi.
 
 ## Developer Notes
 
-Please note that the points in this section are only relevant if you can access the development repository. They do not apply to access via the public mirror (https://gitlab.eumetsat.int/eumetlab/data-services/eumidas.git).
+Please note that the points in this section are only relevant if you can access the development repository. They do not apply to access via the public mirror (https://gitlab.eumetsat.int/eumetlab/data-services/eumdac.git).
 
 ### Contributing
 
-If you feel like something is missing, should work differently or you find a bug in **eumidas**, plese open an issue on gitlab https://gitlab.eumetsat.int/dso/dso_usr_sup/eumidas-/issues and select the 
+If you feel like something is missing, should work differently or you find a bug in **eumdac**, plese open an issue on gitlab https://gitlab.eumetsat.int/dso/dso_usr_sup/eumdac-/issues and select the 
 respective template for feature requests, change requests, or bug reports and fill out the sections.
 
 If you would like to propose an implementation for an issue, please get in contact with the project maintainer to become a developer on the gitlab project. Create a new branch with a meaningful name relating the branch with the issue, e.g. `feature_download_progress_indicator`. If you want to get feedback or discuss design choices of your implementation, while the branch is still under active development, you can already create a *Draft* merge request. Any implementation related conversation should take place in corresponding merge requests.
@@ -55,9 +55,9 @@ You can avoid failing pipelines by local testing. We are using `flake8`, `black`
 
 ```bash
 pip install .[test] black flake8
-flake8 eumidas/ tests/ setup.py
-black -l 100 eumidas/ tests/ setup.py
-pytest --cov eumidas --cov-report=term-missing --full-trace
+flake8 eumdac/ tests/ setup.py
+black -l 100 eumdac/ tests/ setup.py
+pytest --cov eumdac --cov-report=term-missing --full-trace
 ```
 
 Or you can use `tox` and `tox-conda` to run the entire testing pipeline.

@@ -26,3 +26,6 @@ htmlcov/
 # jupyter notebook
 *.ipynb
 .ipynb_checkpoints/
+
+# IDE config
+.idea/

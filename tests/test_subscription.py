@@ -1,10 +1,10 @@
 import unittest
 import time
 
-from eumidas import AccessToken
-from eumidas import DataStore
-from eumidas.subscription import Subscription
-from eumidas.collection import Collection
+from eumdac import AccessToken
+from eumdac import DataStore
+from eumdac.subscription import Subscription
+from eumdac.collection import Collection
 
 from .base import DataServiceTestCase, RECORD
 

@@ -5,16 +5,16 @@ import json
 
 import requests
 
-from eumidas.customisation import Customisation
-from eumidas.tailor_models import Filter, RegionOfInterest, Quicklook, Chain, DataTailorCRUD
+from eumdac.customisation import Customisation
+from eumdac.tailor_models import Filter, RegionOfInterest, Quicklook, Chain, DataTailorCRUD
 
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
     import sys
     from typing import Optional, Any
-    from eumidas.token import AccessToken, URLs
-    from eumidas.product import Product
+    from eumdac.token import AccessToken, URLs
+    from eumdac.product import Product
 
     if sys.version_info < (3, 9):
         from typing import Mapping, Sequence, Iterable

@@ -2,7 +2,7 @@ import unittest
 import time
 from datetime import datetime
 
-from eumidas.token import AccessToken
+from eumdac.token import AccessToken
 from .base import DataServiceTestCase, RECORD
 
 import requests

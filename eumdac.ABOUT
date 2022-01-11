@@ -1,6 +1,6 @@
 # Component information
-name:           eumidas
-description:    EUMIDAS is the EUMETSAT Integrated Data Access Service library. 
+name:           eumdac
+description:    EUMDAC is the EUMETSAT Data Access Client.
                 It provides simple access to the EUMETSAT data of all satellite
                 missions.
 copyright:      2021 EUMETSAT
@@ -19,19 +19,19 @@ about_resource: README.md
 about_resource: mypy.ini
 about_resource: setup.py
 about_resource: tox.ini
-about_resource: ./bin/eumidas
-about_resource: ./eumidas/__init__.py
-about_resource: ./eumidas/__version__.py
-about_resource: ./eumidas/cli.py
-about_resource: ./eumidas/collection.py
-about_resource: ./eumidas/customisation.py
-about_resource: ./eumidas/datastore.py
-about_resource: ./eumidas/datatailor.py
-about_resource: ./eumidas/endpoints.ini
-about_resource: ./eumidas/product.py
-about_resource: ./eumidas/subscription.py
-about_resource: ./eumidas/tailor_models.py
-about_resource: ./eumidas/token.py
+about_resource: ./bin/eumdac
+about_resource: ./eumdac/__init__.py
+about_resource: ./eumdac/__version__.py
+about_resource: ./eumdac/cli.py
+about_resource: ./eumdac/collection.py
+about_resource: ./eumdac/customisation.py
+about_resource: ./eumdac/datastore.py
+about_resource: ./eumdac/datatailor.py
+about_resource: ./eumdac/endpoints.ini
+about_resource: ./eumdac/product.py
+about_resource: ./eumdac/subscription.py
+about_resource: ./eumdac/tailor_models.py
+about_resource: ./eumdac/token.py
 about_resource: ./tests/__init__.py
 about_resource: ./tests/base.py
 about_resource: ./tests/test_cli.py

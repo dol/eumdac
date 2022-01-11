@@ -26,7 +26,7 @@ if TYPE_CHECKING:  # pragma: no cover
 class URLs(ConfigParser):
     def __init__(self, inifile: Optional[str] = None) -> None:
         super().__init__()
-        self.read(inifile or resource_filename("eumidas", "endpoints.ini"))
+        self.read(inifile or resource_filename("eumdac", "endpoints.ini"))
 
     def get(  # type: ignore[override]
         self,

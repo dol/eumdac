@@ -2,7 +2,7 @@ import os
 from setuptools import setup
 
 about = {}
-with open(os.path.join("eumidas", "__version__.py")) as f:
+with open(os.path.join("eumdac", "__version__.py")) as f:
     exec(f.read(), about)
 
 with open("README.md", mode="r") as file:
@@ -30,12 +30,12 @@ setup(
         "Programming Language :: Python :: Implementation :: PyPy",
         "Operating System :: OS Independent",
     ],
-    packages=["eumidas"],
-    package_data={"eumidas": ["endpoints.ini"]},
+    packages=["eumdac"],
+    package_data={"eumdac": ["endpoints.ini"]},
     python_requires=">=3.7",
     install_requires=["requests>=2.5.0"],
     extras_require={
         "test": ["mypy", "pytest", "pytest-cov", "responses", "types-requests", "types-setuptools"]
     },
-    scripts=[os.path.join("bin", "eumidas")],
+    scripts=[os.path.join("bin", "eumdac")],
 )

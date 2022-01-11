@@ -3,8 +3,8 @@ Eumidas Library
 ~~~~~~~~~~~~~~~
 Eumidas is a Python library to simplify the access to Eumetsat Data Services.
 Basic DataStore usage:
-   >>> from eumidas.token import AccessToken
-   >>> from eumidas.datastore import DataStore
+   >>> from eumdac.token import AccessToken
+   >>> from eumdac.datastore import DataStore
    >>> consumer_key = 'my-consumer-key'
    >>> consumer_secret = 'my-consumer-secret'
    >>> credentials = (consumer_key, consumer_secret)

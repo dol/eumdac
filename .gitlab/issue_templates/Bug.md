@@ -22,7 +22,7 @@
 <!-- Please provide a minimal example to reproduce the bug. -->
 
 ```python
-import eumidas
+import eumdac
 # code goes here
 ```
 

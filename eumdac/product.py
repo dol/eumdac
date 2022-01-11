@@ -19,8 +19,8 @@ if TYPE_CHECKING:  # pragma: no cover
     else:
         from collections.abc import Mapping, MutableMapping, Generator, Sequence
         from re import Pattern
-    from eumidas.datastore import DataStore
-    from eumidas.collection import Collection
+    from eumdac.datastore import DataStore
+    from eumdac.collection import Collection
 
 
 @total_ordering
