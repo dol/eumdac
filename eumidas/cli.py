@@ -12,6 +12,8 @@ import fnmatch
 import shutil
 import itertools
 from datetime import datetime
+from requests.exceptions import HTTPError
+import warnings
 
 import eumidas
 
@@ -51,14 +53,30 @@ class SetCredentials(argparse.Action):
         values: Union[str, Sequence[Any], None],
         option_string: Optional[str] = None,
     ) -> None:
+        token = eumidas.AccessToken(values)
         config_dir = get_config_dir()
         config_dir.mkdir(exist_ok=True)
         credentials_path = config_dir / "credentials"
         credentials_path.touch(mode=(stat.S_IRUSR | stat.S_IWUSR))
-        with credentials_path.open(mode="w") as file:
-            file.write(",".join(values))  # type: ignore[arg-type]
-        namespace.credentials = values
-        print(f"Written file {credentials_path}")
+
+        try:
+            print(f"Credentials are correct. Token was generated: {token}")
+            try:
+                with credentials_path.open(mode="w") as file:
+                    file.write(",".join(values))  # type: ignore[arg-type]
+                namespace.credentials = values
+                print(f"Credentials are written to file {credentials_path}")
+            except OSError:
+                print("Credentials could not written to file.")
+        except HTTPError as e:
+            if e.response.status_code == 401:
+                print(
+                    "Credentials are not correct. "
+                    "Get your personal credentials at https://api.eumetsat.int/api-key"
+                )
+            else:
+                print(f"Token API responses with a {e.response.status_code} error.")
+
         parser.exit()
 
 
@@ -111,7 +129,7 @@ class CommandAction(argparse._SubParsersAction):  # type: ignore[type-arg]
     def __call__(
         self,
         parser: argparse.ArgumentParser,
-        namespace: argparse.Namespace,
+        namespace: argparse.Namespace,  # type: ignore[type-arg]
         values: Union[str, Sequence[Any], None],
         option_string: Optional[str] = None,
     ) -> None:
@@ -180,9 +198,18 @@ def search(args: argparse.Namespace) -> None:
         bbox = query.pop("bbox", None)
         if bbox is not None:
             query["bbox"] = ",".join(map(str, bbox))
-        products = collection.search(**query)
-        if limit is not None:
-            products = itertools.islice(products, limit)
+        products_query = collection.search(**query)
+        products = itertools.islice(products_query, limit)
+        products_count = len(products_query)
+
+        if products_count > limit and limit == 10:
+            # show the warning only when more then 10 products
+            # can be shown and limit keyword is not used.
+            warnings.warn(
+                f"By default, only 10 of {products_count} products are displayed."
+                "Please use --limit to increase the number of products if necessary.",
+                UserWarning,
+            )
         print(os.linesep.join(map(str, products)))
 
 
@@ -327,6 +354,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--limit",
         type=int,
         help="Max Items to return, default = %(default)s",
+        default=10,
     )
     parser_search.add_argument(
         "--credentials",
@@ -407,6 +435,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     if args.command:
         try:
             args.func(args)
+        except KeyboardInterrupt:
+            # Ignoring KeyboardInterrupts to allow for clean CTRL+C-ing
+            pass
         except Exception as error:
             if args.debug:
                 raise

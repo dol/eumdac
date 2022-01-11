@@ -76,10 +76,7 @@ class Product:
         url = self.datastore.urls.get(
             "datastore",
             "download product metadata",
-            vars={
-                "collection_id": self.collection._id,
-                "product_id": self._id,
-            },
+            vars={"collection_id": self.collection._id, "product_id": self._id},
         )
         auth = self.datastore.token.auth
         response = requests.get(url, params={"format": "json"}, auth=auth)
@@ -96,10 +93,7 @@ class Product:
         url = self.datastore.urls.get(
             "datastore",
             "browse product",
-            vars={
-                "collection_id": self.collection._id,
-                "product_id": self._id,
-            },
+            vars={"collection_id": self.collection._id, "product_id": self._id},
         )
         auth = self.datastore.token.auth
         response = requests.get(url, params={"format": "json"}, auth=auth)
@@ -189,10 +183,7 @@ class Product:
         url = self.datastore.urls.get(
             "datastore",
             "download product",
-            vars={
-                "collection_id": self.collection._id,
-                "product_id": self._id,
-            },
+            vars={"collection_id": self.collection._id, "product_id": self._id},
         )
         auth = self.datastore.token.auth
         params = None

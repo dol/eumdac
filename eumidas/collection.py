@@ -65,7 +65,7 @@ class SearchResults:
             params = self._get_request_params()
             params["c"] = 0
             page_json = self._load_page(params)
-            self._total_results = page_json["properties"]["totalResults"]
+            self._total_results = int(page_json["properties"]["totalResults"])
         return self._total_results
 
     @property

@@ -80,6 +80,7 @@ class Chain(AsDictMixin):
     quicklook: Union[None, dict, Quicklook] = None  # type: ignore[type-arg]
     resample_method: Optional[str] = None
     resample_resolution: Optional[list] = None  # type: ignore[type-arg]
+    compression: Optional[dict] = None
 
     def __post_init__(self) -> None:
         for name, Model in self.__submodels.items():
