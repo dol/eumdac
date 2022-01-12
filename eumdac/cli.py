@@ -13,7 +13,6 @@ import shutil
 import itertools
 from datetime import datetime
 from requests.exceptions import HTTPError
-import warnings
 
 import eumdac
 
@@ -203,13 +202,10 @@ def search(args: argparse.Namespace) -> None:
         products_count = len(products_query)
 
         if products_count > limit and limit == 10:
-            # show the warning only when more then 10 products
-            # can be shown and limit keyword is not used.
-            warnings.warn(
-                f"By default, only 10 of {products_count} products are displayed."
-                "Please use --limit to increase the number of products if necessary.",
-                UserWarning,
-            )
+            # show a warning through stderr only when more than 10 
+            # products would be shown and limit keyword is not used.
+            print(f"By default, only 10 of {products_count} products are displayed.", file=sys.stderr)
+            print("Please use --limit to increase the number of products if necessary.", file=sys.stderr)
         print(os.linesep.join(map(str, products)))
 
 
