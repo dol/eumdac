@@ -9,8 +9,8 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:  # pragma: no cover
     import sys
     from typing import Any
-    from eumidas.datastore import DataStore
-    from eumidas.collection import Collection
+    from eumdac.datastore import DataStore
+    from eumdac.collection import Collection
 
     if sys.version_info < (3, 9):
         from typing import Mapping

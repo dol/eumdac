@@ -1,8 +1,8 @@
 from datetime import datetime
 
-from eumidas.token import AccessToken
-from eumidas.datastore import DataStore
-from eumidas.product import Product
+from eumdac.token import AccessToken
+from eumdac.datastore import DataStore
+from eumdac.product import Product
 from .base import DataServiceTestCase
 
 
