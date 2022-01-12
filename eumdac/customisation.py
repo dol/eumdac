@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:  # pragma: no cover
     import sys
     from typing import Optional, Any, IO, Type
-    from eumidas.datatailor import DataTailor
+    from eumdac.datatailor import DataTailor
     from types import TracebackType
 
     if sys.version_info < (3, 9):

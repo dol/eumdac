@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import requests
 
-from eumidas.collection import Collection
-from eumidas.product import Product
-from eumidas.subscription import Subscription
-from eumidas.token import AccessToken, URLs
+from eumdac.collection import Collection
+from eumdac.product import Product
+from eumdac.subscription import Subscription
+from eumdac.token import AccessToken, URLs
 
 from typing import TYPE_CHECKING
 

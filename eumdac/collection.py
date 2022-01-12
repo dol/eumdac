@@ -18,8 +18,8 @@ if TYPE_CHECKING:  # pragma: no cover
     else:
         from collections.abc import Mapping, MutableMapping, Generator
         from re import Pattern
-    from eumidas.datastore import DataStore
-    from eumidas.product import Product
+    from eumdac.datastore import DataStore
+    from eumdac.product import Product
 
 
 class SearchResults:

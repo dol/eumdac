@@ -2,10 +2,10 @@ import unittest
 import time
 from unittest import mock
 
-from eumidas.token import AccessToken
-from eumidas.datatailor import DataTailor
-from eumidas.customisation import Customisation
-from eumidas.tailor_models import Chain, Filter, RegionOfInterest, Quicklook
+from eumdac.token import AccessToken
+from eumdac.datatailor import DataTailor
+from eumdac.customisation import Customisation
+from eumdac.tailor_models import Chain, Filter, RegionOfInterest, Quicklook
 
 from .base import DataServiceTestCase, RECORD
 

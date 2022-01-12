@@ -1,6 +1,6 @@
-from eumidas.token import AccessToken
-from eumidas.datastore import DataStore
-from eumidas.collection import Collection
+from eumdac.token import AccessToken
+from eumdac.datastore import DataStore
+from eumdac.collection import Collection
 
 from .base import DataServiceTestCase
 

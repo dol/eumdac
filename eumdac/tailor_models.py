@@ -16,7 +16,7 @@ if TYPE_CHECKING:  # pragma: no cover
         from typing import MutableMapping, Sequence
     else:
         from collections.abc import MutableMapping, Sequence
-    from eumidas.datatailor import DataTailor
+    from eumdac.datatailor import DataTailor
 
 
 def _none_filter(*args: Any, **kwargs: Any) -> MutableMapping[str, Any]:
@@ -80,7 +80,7 @@ class Chain(AsDictMixin):
     quicklook: Union[None, dict, Quicklook] = None  # type: ignore[type-arg]
     resample_method: Optional[str] = None
     resample_resolution: Optional[list] = None  # type: ignore[type-arg]
-    compression: Optional[dict] = None
+    compression: Optional[dict] = None  # type: ignore[type-arg]
 
     def __post_init__(self) -> None:
         for name, Model in self.__submodels.items():

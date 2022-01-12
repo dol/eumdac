@@ -5,11 +5,11 @@ import shutil
 import unittest
 from datetime import datetime
 
-from eumidas.token import AccessToken
-from eumidas.datastore import DataStore
-from eumidas.tailor_models import Chain
-from eumidas.datatailor import DataTailor
-from eumidas.customisation import Customisation
+from eumdac.token import AccessToken
+from eumdac.datastore import DataStore
+from eumdac.tailor_models import Chain
+from eumdac.datatailor import DataTailor
+from eumdac.customisation import Customisation
 
 from .base import DataServiceTestCase, RECORD
 
