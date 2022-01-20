@@ -1,6 +1,6 @@
 # EUMDAS - EUMETSAT Data Access Client
 
-**EUMDAC** is the **EUM**ETSAT **D**ata **A**ccess **C**lientIt provides simple access to the EUMETSAT data of all satellite missions. As a Python library, it comes with many methods and helpers to use EUMETSATs APIs and services, like Data Store and Data Tailor. It also provides a variety of useful command line utilities for data search, translation and processing.
+**EUMDAC** is the **EUM**ETSAT **D**ata **A**ccess **C**lient. It provides simple access to the EUMETSAT data of all satellite missions. As a Python library, it comes with many methods and helpers to use EUMETSATs APIs and services, like Data Store and Data Tailor. It also provides a variety of useful command line utilities for data search, translation and processing.
 
 Check the [EUMDAC knowledge base](https://eumetsatspace.atlassian.net/wiki/spaces/EUMDAC/overview) for more information on installing and using the CLI and library.
 
