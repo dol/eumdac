@@ -1,3 +1,4 @@
+from importlib.metadata import entry_points
 import os
 from setuptools import setup
 
@@ -19,7 +20,7 @@ setup(
     url=about["__url__"],
     license=about["__license__"],
     classifiers=[
-        "Development Status :: 3 - Alpha",
+        "Development Status :: 5 - Production/Stable",
         "Intended Audience :: Developers",
         "Programming Language :: Python",
         "Programming Language :: Python :: 3",
@@ -37,5 +38,9 @@ setup(
     extras_require={
         "test": ["mypy", "pytest", "pytest-cov", "responses", "types-requests", "types-setuptools"]
     },
-    scripts=[os.path.join("bin", "eumdac")],
+    entry_points={
+        'console_scripts': [
+            'eumdac=eumdac.cli:cli'
+        ]
+    }
 )
