@@ -13,6 +13,7 @@ import shutil
 import itertools
 from datetime import datetime
 from requests.exceptions import HTTPError
+import requests 
 
 import eumdac
 
@@ -209,6 +210,28 @@ class CustomisationDelete(argparse.Action):
                 print(f"Customisation {customisation_id} has been deleted.")
             except requests.exceptions.HTTPError as exception:
                 print(f"Customisation {customisation_id} could not be deleted.")
+        parser.exit()
+
+
+class CustomisationKill(argparse.Action):
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: Union[str, Sequence[Any], None],
+        option_string: Optional[str] = None,
+    ):
+        credentials = load_credentials(parser)
+        token = eumdac.AccessToken(credentials)
+        datatailor = eumdac.DataTailor(token)
+
+        for customisation_id in values:  # type: ignore[union-attr]
+            customisation = datatailor.get_customisation(customisation_id)
+            try:
+                customisation.kill()
+                print(f"Customisation {customisation_id} has been killed.")
+            except requests.exceptions.HTTPError as exception:
+                print(f"Customisation {customisation_id} is already killed or Customisation ID is not existing.")
         parser.exit()
 
 
@@ -545,6 +568,13 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--delete",
         help="delete customisation and exit",
         action=CustomisationDelete,
+        nargs="+",
+        metavar="CustomisationId",
+    )
+    parser_tailor.add_argument(
+        "--kill",
+        help="kill customisation and exit",
+        action=CustomisationKill,
         nargs="+",
         metavar="CustomisationId",
     )
