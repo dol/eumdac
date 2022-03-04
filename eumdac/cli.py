@@ -262,6 +262,34 @@ class CustomisationClean(argparse.Action):
         parser.exit()
 
 
+class CustomisationDownload(argparse.Action):
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        args: argparse.Namespace,
+        values: Union[str, Sequence[Any], None],
+        option_string: Optional[str] = None,
+    ) -> None:
+        credentials = load_credentials(parser)
+        token = eumdac.AccessToken(credentials)
+        print(f"Output directory: {args.output_dir}")
+        for customisation_id in values:  # type: ignore[union-attr]
+            url = "https://api.eumetsat.int/epcs/customisations/" + customisation_id
+            response = requests.get(url, headers={'Authorization': 'Bearer {}'.format(token)})
+            results = response.json()[customisation_id]['output_products']
+
+            for result in results:
+                url = "https://api.eumetsat.int/epcs/download?path=" + result
+                response = requests.get(url, headers={'Authorization': 'Bearer {}'.format(token)})
+                output = args.output_dir / result
+                if (response.status_code == 200):
+                    open(os.path.join(os.getcwd(), os.path.basename(result)), 'wb').write(response.content)
+                    print(f"{result} has been downloaded.")
+                else:
+                    print(f"{result} couldn't be downloaded.")
+        parser.exit()
+
+
 class CommandAction(argparse._SubParsersAction):  # type: ignore[type-arg]
     def __call__(
         self,
@@ -611,6 +639,21 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         action=CustomisationClean,
         nargs="+",
         metavar="CustomisationId",
+    )
+    parser_tailor.add_argument(
+        "--download",
+        help="download the customisation",
+        action=CustomisationDownload,
+        nargs="+",
+        metavar="CustomisationId",
+    )
+    parser_tailor.add_argument(
+        "-o",
+        "--output-dir",
+        type=pathlib.Path,
+        help="path to output directory, default CWD",
+        metavar="DIR",
+        default=pathlib.Path.cwd(),
     )
 
     args = parser.parse_args(command_line)
