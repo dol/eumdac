@@ -124,6 +124,32 @@ class DeleteSubscription(argparse.Action):
         parser.exit()
 
 
+class ListCustomizations(argparse.Action):
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: Union[str, Sequence[Any], None],
+        option_string: Optional[str] = None,
+    ) -> None:
+        credentials = load_credentials(parser)
+        token = eumdac.AccessToken(credentials)
+        datatailor = eumdac.DataTailor(token)
+        customisations = datatailor.customisations
+        if not customisations:
+            print("no customisations")
+            parser.exit()
+        for customisation in datatailor.customisations:
+            lines = [
+                f"Customisation ID: {str(customisation)}",
+                f"\tStatus: {customisation.status}",
+                f"\tProduct: {customisation.product_type}",
+                f"\tCreation time: {customisation.creation_time}",
+            ]
+            print(os.linesep.join(lines))
+        parser.exit()
+
+
 class CommandAction(argparse._SubParsersAction):  # type: ignore[type-arg]
     def __call__(
         self,
@@ -260,6 +286,11 @@ def subscribe(args: argparse.Namespace) -> None:
         f"\tStatus: {subscription.status}",
     ]
     print(os.linesep.join(lines))
+
+
+def tailor(args: argparse.Namespace) -> None:
+    token = eumdac.AccessToken(args.credentials)
+    datastore = eumdac.DataStore(token)
 
 
 def cli(command_line: Optional[Sequence[str]] = None) -> None:
@@ -426,6 +457,14 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         metavar=("ConsumerKey", "ConsumerSecret"),
     )
     parser_subscribe.set_defaults(func=subscribe)
+
+    # tailor parser
+    parser_tailor = subparsers.add_parser(
+        "tailor", help="tailoring product(s) from collection"
+    )
+    parser_tailor.add_argument(
+        "--list", help="list customisations and exit", action=ListCustomizations, nargs=0
+    )
 
     args = parser.parse_args(command_line)
     if args.command:

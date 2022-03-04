@@ -22,6 +22,7 @@ MANIFEST
 .tox/
 coverage.xml
 htmlcov/
+chain.yaml
 
 # jupyter notebook
 *.ipynb
@@ -29,3 +30,5 @@ htmlcov/
 
 # IDE config
 .idea/
+.vscode
+.vscode/bookmarks.json
