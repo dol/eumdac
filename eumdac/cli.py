@@ -150,6 +150,30 @@ class ListCustomizations(argparse.Action):
         parser.exit()
 
 
+class CustomisationStatus(argparse.Action):
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: Union[str, Sequence[Any], None],
+        option_string: Optional[str] = None,
+    ) -> None:
+        credentials = load_credentials(parser)
+        token = eumdac.AccessToken(credentials)
+        datatailor = eumdac.DataTailor(token)
+        for customisation_id in values:  # type: ignore[union-attr]
+            customisation = datatailor.get_customisation(customisation_id)
+            lines = [
+                f"Customisation ID: {str(customisation)}",
+                f"\tStatus: {customisation.status}",
+                f"\tProgress: {customisation.progress}%",
+                f"\tProduct: {customisation.product_type}",
+                f"\tCreation time: {customisation.creation_time}",
+            ]
+            print(os.linesep.join(lines))
+        parser.exit()
+
+
 class CommandAction(argparse._SubParsersAction):  # type: ignore[type-arg]
     def __call__(
         self,
@@ -464,6 +488,13 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     parser_tailor.add_argument(
         "--list", help="list customisations and exit", action=ListCustomizations, nargs=0
+    )
+    parser_tailor.add_argument(
+        "--status",
+        help="get status of customisation and exit",
+        action=CustomisationStatus,
+        nargs="+",
+        metavar="CustomisationId",
     )
 
     args = parser.parse_args(command_line)
