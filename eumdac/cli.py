@@ -174,6 +174,23 @@ class CustomisationStatus(argparse.Action):
         parser.exit()
 
 
+class CustomisationLog(argparse.Action):
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: Union[str, Sequence[Any], None],
+        option_string: Optional[str] = None,
+    ) -> None:
+        credentials = load_credentials(parser)
+        token = eumdac.AccessToken(credentials)
+        datatailor = eumdac.DataTailor(token)
+        for customisation_id in values:  # type: ignore[union-attr]
+            customisation = datatailor.get_customisation(customisation_id)
+            print(customisation.logfile)
+        parser.exit()
+
+
 class CommandAction(argparse._SubParsersAction):  # type: ignore[type-arg]
     def __call__(
         self,
@@ -493,6 +510,13 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--status",
         help="get status of customisation and exit",
         action=CustomisationStatus,
+        nargs="+",
+        metavar="CustomisationId",
+    )
+    parser_tailor.add_argument(
+        "--log",
+        help="get log of customisation and exit",
+        action=CustomisationLog,
         nargs="+",
         metavar="CustomisationId",
     )
