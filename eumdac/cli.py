@@ -191,6 +191,27 @@ class CustomisationLog(argparse.Action):
         parser.exit()
 
 
+class CustomisationDelete(argparse.Action):
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: Union[str, Sequence[Any], None],
+        option_string: Optional[str] = None,
+    ) -> None:
+        credentials = load_credentials(parser)
+        token = eumdac.AccessToken(credentials)
+        datatailor = eumdac.DataTailor(token)
+        for customisation_id in values:  # type: ignore[union-attr]
+            customisation = datatailor.get_customisation(customisation_id)
+            try:
+                customisation.delete()
+                print(f"Customisation {customisation_id} has been deleted.")
+            except requests.exceptions.HTTPError as exception:
+                print(f"Customisation {customisation_id} could not be deleted.")
+        parser.exit()
+
+
 class CommandAction(argparse._SubParsersAction):  # type: ignore[type-arg]
     def __call__(
         self,
@@ -517,6 +538,13 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--log",
         help="get log of customisation and exit",
         action=CustomisationLog,
+        nargs="+",
+        metavar="CustomisationId",
+    )
+    parser_tailor.add_argument(
+        "--delete",
+        help="delete customisation and exit",
+        action=CustomisationDelete,
         nargs="+",
         metavar="CustomisationId",
     )
