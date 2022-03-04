@@ -13,7 +13,8 @@ import shutil
 import itertools
 from datetime import datetime
 from requests.exceptions import HTTPError
-import requests 
+import requests
+import yaml
 
 import eumdac
 
@@ -429,8 +430,24 @@ def subscribe(args: argparse.Namespace) -> None:
 
 
 def tailor(args: argparse.Namespace) -> None:
+    from eumdac.tailor_models import Chain
     token = eumdac.AccessToken(args.credentials)
     datastore = eumdac.DataStore(token)
+    datatailor = eumdac.DataTailor(token)
+    collection_id = args.collection
+    product_ids = args.product
+    chain_file = args.chain
+    if not args.collection or not args.product or not args.chain:
+        raise ValueError("Please provide collection ID, product ID and a chain file!")
+    with open(chain_file, 'r') as file:
+        chain = yaml.safe_load(file)
+    chain = Chain(**chain)
+    products = [datastore.get_product(collection_id, product_id) for product_id in product_ids]
+    try:
+        customisation = datatailor.new_customisations(products, chain=chain)
+        print(f"Customisation(s) has been started.")
+    except requests.exceptions.HTTPError as exception:
+        print(f"Customisation(s) could not be started.")
 
 
 def cli(command_line: Optional[Sequence[str]] = None) -> None:
@@ -655,6 +672,21 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         metavar="DIR",
         default=pathlib.Path.cwd(),
     )
+    parser_tailor.add_argument("-c", "--collection", help="collection ID")
+    parser_tailor.add_argument("-p", "--product", nargs="+", help="product ID(s)")
+    parser_tailor.add_argument(
+        "--credentials",
+        nargs=2,
+        default=argparse.SUPPRESS,
+        help="consumer key and secret, see https://api.eumetsat.int/api-key",
+        metavar=("ConsumerKey", "ConsumerSecret"),
+    )
+    parser_tailor.add_argument(
+        "--chain",
+        help="define a chain for customisation",
+        metavar="chain",
+    )
+    parser_tailor.set_defaults(func=tailor)
 
     args = parser.parse_args(command_line)
     if args.command:
