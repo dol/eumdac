@@ -262,7 +262,7 @@ class CustomisationClean(argparse.Action):
                 print(f"Customisation {customisation_id} could not be deleted.")
         parser.exit()
 
-
+# TODO: To be removed
 class CustomisationDownload(argparse.Action):
     def __call__(
         self,
@@ -428,8 +428,13 @@ def subscribe(args: argparse.Namespace) -> None:
     ]
     print(os.linesep.join(lines))
 
+def tailor_command_dispatcher(args: argparse.Namespace) -> None:
+    if (args.download):
+        tailor_download(args)
+    # elif (args.status)
+    else: tailor_post_job(args)
 
-def tailor(args: argparse.Namespace) -> None:
+def tailor_post_job(args: argparse.Namespace) -> None:
     from eumdac.tailor_models import Chain
     token = eumdac.AccessToken(args.credentials)
     datastore = eumdac.DataStore(token)
@@ -437,6 +442,7 @@ def tailor(args: argparse.Namespace) -> None:
     collection_id = args.collection
     product_ids = args.product
     chain_file = args.chain
+    
     if not args.collection or not args.product or not args.chain:
         raise ValueError("Please provide collection ID, product ID and a chain file!")
     with open(chain_file, 'r') as file:
@@ -449,6 +455,39 @@ def tailor(args: argparse.Namespace) -> None:
     except requests.exceptions.HTTPError as exception:
         print(f"Customisation(s) could not be started.")
 
+def tailor_download(args: argparse.Namespace) -> None:
+    token = eumdac.AccessToken(args.credentials)
+    print(f"Output directory: {args.output_dir}")
+    customisation_ids = args.download
+    for customisation_id in customisation_ids:  # type: ignore[union-attr]
+        url = "https://api.eumetsat.int/epcs/customisations/" + customisation_id
+        response = requests.get(url, headers={'Authorization': 'Bearer {}'.format(token)})
+        if (response.status_code == 200):
+            results = response.json()[customisation_id]['output_products']
+            print(f"Downloading {len(results)} output products")
+            # Create output path if it does not exist
+            if (not os.path.exists(args.output_dir)):
+                print(f"Output directory {args.output_dir} does not exist. It will be created.")
+                os.makedirs(args.output_dir)
+            # Download all the output files into the output path
+            for result in results:
+                print("Downloading " +  os.path.basename(result))
+                url = "https://api.eumetsat.int/epcs/download?path=" + result
+                response = requests.get(url, headers={'Authorization': 'Bearer {}'.format(token)})
+                output = args.output_dir
+                if (response.status_code == 200):
+                    product_path = os.path.join(output, os.path.basename(result))
+                    open(product_path, 'wb').write(response.content)
+                    print(f"{os.path.basename(result)} has been downloaded.")
+                else:
+                    print(f"{os.path.basename(result)} couldn't be downloaded:")
+                    print(response.text)
+        elif (response.status_code >= 400 and response.status_code < 500):
+            print(f"{customisation_id} does not seem to be a valid job id. See below:")
+            print(response.text)
+        elif (response.status_code >= 500):
+            print("There was an issue on server side, see below:")
+            print(response.text)
 
 def cli(command_line: Optional[Sequence[str]] = None) -> None:
     # append piped args
@@ -659,9 +698,8 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     parser_tailor.add_argument(
         "--download",
-        help="download the customisation",
-        action=CustomisationDownload,
         nargs="+",
+        help="download the customisation",        
         metavar="CustomisationId",
     )
     parser_tailor.add_argument(
@@ -686,8 +724,8 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="define a chain for customisation",
         metavar="chain",
     )
-    parser_tailor.set_defaults(func=tailor)
-
+    parser_tailor.set_defaults(func=tailor_command_dispatcher)
+    
     args = parser.parse_args(command_line)
     if args.command:
         try:
