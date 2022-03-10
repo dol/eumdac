@@ -23,6 +23,7 @@ MANIFEST
 coverage.xml
 htmlcov/
 chain.yaml
+data/
 
 # jupyter notebook
 *.ipynb
@@ -32,3 +33,4 @@ chain.yaml
 .idea/
 .vscode
 .vscode/bookmarks.json
+patch-force-local-eumdac-import.patch
