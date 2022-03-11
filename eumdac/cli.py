@@ -311,25 +311,30 @@ def tailor_list_customisations(args: argparse.Namespace) -> None:
 def tailor_show_status(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
     datatailor = eumdac.DataTailor(token)
-    print ("{:<10} {:<8} {:<10} {:<20}".format('Job ID','Status','Product','Creation Time'))
-    print ("{:<10} {:<8} {:<10} {:<20}".format('----------','--------','----------','--------------------'))
-    for customisation_id in args.job_ids:
-        try:
+    if (args.verbose):
+        print ("{:<10} {:<8} {:<10} {:<20}".format('Job ID','Status','Product','Creation Time'))
+        print ("{:<10} {:<8} {:<10} {:<20}".format('----------','--------','----------','--------------------'))
+        for customisation_id in args.job_ids:
+            try:
+                customisation = datatailor.get_customisation(customisation_id)
+                lines = [
+                    str(customisation),
+                    customisation.status,
+                    customisation.product_type,
+                    str(customisation.creation_time),
+                ]
+                print ("{:<10} {:<8} {:<10} {:<20}".format( lines[0], lines[1], lines[2], lines[3]))
+            except requests.exceptions.HTTPError as exception:
+                if (exception.response.status_code >= 400 and exception.response.status_code < 500):
+                    print(f"{customisation_id} does not seem to be a valid job id. See below:")
+                    print(exception.response.text)
+                elif (exception.response.status_code >= 500):
+                    print("There was an issue on server side. See below:")
+                    print(exception.response.text)
+    else:
+        for customisation_id in args.job_ids:
             customisation = datatailor.get_customisation(customisation_id)
-            lines = [
-                str(customisation),
-                customisation.status,
-                customisation.product_type,
-                str(customisation.creation_time),
-            ]
-            print ("{:<10} {:<8} {:<10} {:<20}".format( lines[0], lines[1], lines[2], lines[3]))
-        except requests.exceptions.HTTPError as exception:
-            if (exception.response.status_code >= 400 and exception.response.status_code < 500):
-                print(f"{customisation_id} does not seem to be a valid job id. See below:")
-                print(exception.response.text)
-            elif (exception.response.status_code >= 500):
-                print("There was an issue on server side. See below:")
-                print(exception.response.text)
+            print(customisation.status)
 
 def tailor_get_log(args: argparse.Namespace):
     token = eumdac.AccessToken(args.credentials)
@@ -649,6 +654,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     
     tailor_status_parser = tailor_subparsers.add_parser("status", description="(DESC) Gets the status of one (or more) customisations", help="Get status of customisation")
     tailor_status_parser.add_argument('job_ids', metavar="Customisation ID", type=str, nargs="+")
+    tailor_status_parser.add_argument('-v', '--verbose', help="Show all details of customisation", action="store_true")
     tailor_status_parser.set_defaults(func=tailor_show_status)
 
     tailor_log_parser = tailor_subparsers.add_parser("log", help="Get the log of a customisation")
