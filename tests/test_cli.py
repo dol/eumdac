@@ -395,7 +395,7 @@ class TestCommandLineInterface(unittest.TestCase):
         mock_subscription.__str__.return_value = "MockSubscription"
         mock_subscription.url = "https://example.com"
         mock_subscription.collection = "MockCollection"
-        mock_subscription.area_of_interesst = None
+        mock_subscription.area_of_interest = None
         mock_subscription.status = "ACTIVE"
         mock_DataStore.return_value.subscriptions = [mock_subscription]
         command_line = ["subscribe", "--list"]
@@ -436,7 +436,7 @@ class TestCommandLineInterface(unittest.TestCase):
         mock_subscription.__str__.return_value = "MockSubscription"
         mock_subscription.url = "https://example.com"
         mock_subscription.collection = "MockCollection"
-        mock_subscription.area_of_interesst = None
+        mock_subscription.area_of_interest = None
         mock_subscription.status = "ACTIVE"
         mock_DataStore.return_value.new_subscription.return_value = mock_subscription
         command_line = ["subscribe", "-c", "MockCollection", "-u", "https://example.com"]

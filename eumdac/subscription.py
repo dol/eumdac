@@ -65,7 +65,7 @@ class Subscription:
         return self.datastore.get_collection(collection_id)
 
     @property
-    def area_of_interesst(self) -> Any:
+    def area_of_interest(self) -> Any:
         self._update_properties()
         return self._properties["aoi"]
 
