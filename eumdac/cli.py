@@ -223,27 +223,43 @@ def subscribe_create_subscriptions(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
     datastore = eumdac.DataStore(token)
     collection = datastore.get_collection(args.collection)
-    subscription = datastore.new_subscription(
-        collection, args.url, area_of_interest=args.area_of_interest
-    )
-    print ("{:<40} {:<8} {:<25} {:<20} {:<20}".format('Subscription ID','Status','Collection','Area of interest','Listener URL'))
-    print ("{:<40} {:<8} {:<25} {:<20} {:<20}".format('----------------------------------------','--------','-------------------------','--------------------','--------------------'))
-    lines = [
-        str(subscription),
-        str(subscription.status),
-        str(subscription.collection),
-        str(subscription.area_of_interest),
-        str(subscription.url),
-    ]
-    print ("{:<40} {:<8} {:<25} {:<20} {:<20}".format( lines[0], lines[1], lines[2], lines[3], lines[4]))
+    try:
+        subscription = datastore.new_subscription(
+            collection, args.url, area_of_interest=args.area_of_interest
+        )
+        print ("{:<40} {:<8} {:<25} {:<20} {:<20}".format('Subscription ID','Status','Collection','Area of interest','Listener URL'))
+        print ("{:<40} {:<8} {:<25} {:<20} {:<20}".format('----------------------------------------','--------','-------------------------','--------------------','--------------------'))
+        lines = [
+            str(subscription),
+            str(subscription.status),
+            str(subscription.collection),
+            str(subscription.area_of_interest),
+            str(subscription.url),
+        ]
+        print ("{:<40} {:<8} {:<25} {:<20} {:<20}".format( lines[0], lines[1], lines[2], lines[3], lines[4]))
+    except requests.exceptions.HTTPError as exception:
+        if (exception.response.status_code >= 400 and exception.response.status_code < 500):
+            print(f"Please provide a correct collection and URL. See below:")
+            print(exception.response.text)
+        elif (exception.response.status_code >= 500):
+            print("There was an issue on server side. See below:")
+            print(exception.response.text)
 
 def subscribe_delete_subscriptions(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
     datastore = eumdac.DataStore(token)
     for subscription_id in args.sub_ids:  # type: ignore[union-attr]
-            subscription = datastore.get_subscription(subscription_id)
-            subscription.delete()
-            print(f"Deleted subscription {subscription_id}")
+            try:
+                subscription = datastore.get_subscription(subscription_id)
+                subscription.delete()
+                print(f"Deleted subscription {subscription_id}")
+            except requests.exceptions.HTTPError as exception:
+                if (exception.response.status_code >= 400 and exception.response.status_code < 500):
+                    print(f"Subscription ID does not seem to be a valid. See below:")
+                    print(exception.response.text)
+                elif (exception.response.status_code >= 500):
+                    print("There was an issue on server side. See below:")
+                    print(exception.response.text)
     
 
 def tailor_post_job(args: argparse.Namespace) -> None:
