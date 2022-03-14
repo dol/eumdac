@@ -81,50 +81,6 @@ class SetCredentials(argparse.Action):
 
         parser.exit()
 
-
-class ListSubscriptions(argparse.Action):
-    def __call__(
-        self,
-        parser: argparse.ArgumentParser,
-        namespace: argparse.Namespace,
-        values: Union[str, Sequence[Any], None],
-        option_string: Optional[str] = None,
-    ) -> None:
-        credentials = load_credentials(parser)
-        token = eumdac.AccessToken(credentials)
-        datastore = eumdac.DataStore(token)
-        subscriptions = datastore.subscriptions
-        if not subscriptions:
-            print("no subscriptions registerred")
-            parser.exit()
-        for subscription in datastore.subscriptions:
-            lines = [
-                f"Subscription ID: {subscription}",
-                f"\tListener: {subscription.url}",
-                f"\tCollection: {subscription.collection}",
-                f"\tArea of Interesst: {subscription.area_of_interesst}",
-                f"\tStatus: {subscription.status}",
-            ]
-            print(os.linesep.join(lines))
-        parser.exit()
-
-class DeleteSubscription(argparse.Action):
-    def __call__(
-        self,
-        parser: argparse.ArgumentParser,
-        namespace: argparse.Namespace,
-        values: Union[str, Sequence[Any], None],
-        option_string: Optional[str] = None,
-    ) -> None:
-        credentials = load_credentials(parser)
-        token = eumdac.AccessToken(credentials)
-        datastore = eumdac.DataStore(token)
-        for subscription_id in values:  # type: ignore[union-attr]
-            subscription = datastore.get_subscription(subscription_id)
-            subscription.delete()
-            print(f"deleted subscription {subscription_id}")
-        parser.exit()
-
 class CommandAction(argparse._SubParsersAction):  # type: ignore[type-arg]
     def __call__(
         self,
@@ -244,8 +200,23 @@ def download(args: argparse.Namespace) -> None:
                     shutil.copyfileobj(fsrc, fdst)
                 tmp.rename(output)
 
+def subscribe_list_subscriptions(args: argparse.Namespace) -> None:
+    token = eumdac.AccessToken(args.credentials)
+    datastore = eumdac.DataStore(token)
+    subscriptions = datastore.subscriptions
+    if not subscriptions:
+        print("no subscriptions registerred")
+    for subscription in datastore.subscriptions:
+        lines = [
+            f"Subscription ID: {subscription}",
+            f"\tListener: {subscription.url}",
+            f"\tCollection: {subscription.collection}",
+            f"\tArea of Interesst: {subscription.area_of_interesst}",
+            f"\tStatus: {subscription.status}",
+        ]
+        print(os.linesep.join(lines))
 
-def subscribe(args: argparse.Namespace) -> None:
+def subscribe_create_subscriptions(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
     datastore = eumdac.DataStore(token)
     collection = datastore.get_collection(args.collection)
@@ -261,6 +232,15 @@ def subscribe(args: argparse.Namespace) -> None:
         f"\tStatus: {subscription.status}",
     ]
     print(os.linesep.join(lines))
+
+def subscribe_delete_subscriptions(args: argparse.Namespace) -> None:
+    token = eumdac.AccessToken(args.credentials)
+    datastore = eumdac.DataStore(token)
+    for subscription_id in args.sub_ids:  # type: ignore[union-attr]
+            subscription = datastore.get_subscription(subscription_id)
+            subscription.delete()
+            print(f"Deleted subscription {subscription_id}")
+    
 
 def tailor_post_job(args: argparse.Namespace) -> None:
     from eumdac.tailor_models import Chain
@@ -601,24 +581,28 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     parser_subscribe = subparsers.add_parser(
         "subscribe", help="subscribe a server for a collection"
     )
-    parser_subscribe.add_argument("-c", "--collection", help="collection ID", required=True)
-    parser_subscribe.add_argument(
+
+    subscribe_subparsers = parser_subscribe.add_subparsers(dest="subscribe-command")
+
+    subscribe_list_parser = subscribe_subparsers.add_parser("list", description="List subscriptions from Data Store", help="List subscriptions from Data Store")
+    subscribe_list_parser.set_defaults(func=subscribe_list_subscriptions)
+
+    subscribe_create_parser = subscribe_subparsers.add_parser("create", description="Create a new subscription for Data Store", help="Create a new subscription for Data Store")
+    subscribe_create_parser.add_argument("-c", "--collection", help="collection ID", required=True)
+    subscribe_create_parser.add_argument(
         "-u", "--url", help="public URL of the listener server", required=True
     )
-    parser_subscribe.add_argument(
+    subscribe_create_parser.add_argument(
         "--area-of-interest",
         help="area of interest, a custom geomtery in a EPSG:4326 decimal degrees.",
     )
-    parser_subscribe.add_argument(
-        "--list", help="list subscriptions and exit", action=ListSubscriptions, nargs=0
-    )
-    parser_subscribe.add_argument(
-        "--delete",
-        help="delete subscription(s) and exit",
-        action=DeleteSubscription,
-        nargs="+",
-        metavar="SubscriptionId",
-    )
+    subscribe_create_parser.set_defaults(func=subscribe_create_subscriptions)
+
+    subscribe_delete_parser = subscribe_subparsers.add_parser("delete", description="Delete subscriptions from Data Store", help="Delete subscriptions from Data Store")
+    subscribe_delete_parser.add_argument(
+        "sub_ids", help="Subscription ID", type=str, nargs="+")
+    subscribe_delete_parser.set_defaults(func=subscribe_delete_subscriptions)
+
     parser_subscribe.add_argument(
         "--credentials",
         nargs=2,
@@ -626,7 +610,6 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="consumer key and secret, see https://api.eumetsat.int/api-key",
         metavar=("ConsumerKey", "ConsumerSecret"),
     )
-    parser_subscribe.set_defaults(func=subscribe)
 
     # tailor parser
     parser_tailor = subparsers.add_parser(
