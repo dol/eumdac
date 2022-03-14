@@ -206,15 +206,18 @@ def subscribe_list_subscriptions(args: argparse.Namespace) -> None:
     subscriptions = datastore.subscriptions
     if not subscriptions:
         print("no subscriptions registerred")
-    for subscription in datastore.subscriptions:
-        lines = [
-            f"Subscription ID: {subscription}",
-            f"\tListener: {subscription.url}",
-            f"\tCollection: {subscription.collection}",
-            f"\tArea of Interesst: {subscription.area_of_interesst}",
-            f"\tStatus: {subscription.status}",
-        ]
-        print(os.linesep.join(lines))
+    else:
+        print ("{:<40} {:<8} {:<25} {:<20} {:<20}".format('Subscription ID','Status','Collection','Area of interest','Listener URL'))
+        print ("{:<40} {:<8} {:<25} {:<20} {:<20}".format('----------------------------------------','--------','-------------------------','--------------------','--------------------'))
+        for subscription in datastore.subscriptions:
+            lines = [
+                str(subscription),
+                str(subscription.status),
+                str(subscription.collection),
+                str(subscription.area_of_interest),
+                str(subscription.url),
+            ]
+            print ("{:<40} {:<8} {:<25} {:<20} {:<20}".format( lines[0], lines[1], lines[2], lines[3], lines[4]))
 
 def subscribe_create_subscriptions(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
@@ -223,15 +226,16 @@ def subscribe_create_subscriptions(args: argparse.Namespace) -> None:
     subscription = datastore.new_subscription(
         collection, args.url, area_of_interest=args.area_of_interest
     )
+    print ("{:<40} {:<8} {:<25} {:<20} {:<20}".format('Subscription ID','Status','Collection','Area of interest','Listener URL'))
+    print ("{:<40} {:<8} {:<25} {:<20} {:<20}".format('----------------------------------------','--------','-------------------------','--------------------','--------------------'))
     lines = [
-        "Created new subscription",
-        f"Subscription ID: {subscription}",
-        f"\tListener: {subscription.url}",
-        f"\tCollection: {subscription.collection}",
-        f"\tArea of Interesst: {subscription.area_of_interesst}",
-        f"\tStatus: {subscription.status}",
+        str(subscription),
+        str(subscription.status),
+        str(subscription.collection),
+        str(subscription.area_of_interest),
+        str(subscription.url),
     ]
-    print(os.linesep.join(lines))
+    print ("{:<40} {:<8} {:<25} {:<20} {:<20}".format( lines[0], lines[1], lines[2], lines[3], lines[4]))
 
 def subscribe_delete_subscriptions(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
