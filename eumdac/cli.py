@@ -335,8 +335,16 @@ def tailor_show_status(args: argparse.Namespace) -> None:
                     print(exception.response.text)
     else:
         for customisation_id in args.job_ids:
-            customisation = datatailor.get_customisation(customisation_id)
-            print(customisation.status)
+            try:
+                customisation = datatailor.get_customisation(customisation_id)
+                print(customisation.status)
+            except requests.exceptions.HTTPError as exception:
+                if (exception.response.status_code >= 400 and exception.response.status_code < 500):
+                    print(f"{customisation_id} does not seem to be a valid job id. See below:")
+                    print(exception.response.text)
+                elif (exception.response.status_code >= 500):
+                    print("There was an issue on server side. See below:")
+                    print(exception.response.text)
 
 def tailor_get_log(args: argparse.Namespace):
     token = eumdac.AccessToken(args.credentials)
