@@ -373,10 +373,10 @@ def tailor_cancel_jobs(args: argparse.Namespace) -> None:
         customisation = datatailor.get_customisation(customisation_id)
         try:
             customisation.kill()
-            print(f"Customisation {customisation_id} has been canceled.")
+            print(f"Customisation {customisation_id} has been cancelled.")
         except requests.exceptions.HTTPError as exception:
             if (exception.response.status_code >= 400 and exception.response.status_code < 500):
-                print(f"{customisation_id} is already canceled or job id is invalid. See below:")
+                print(f"{customisation_id} is already cancelled or job id is invalid. See below:")
                 print(exception.response.text)
             elif (exception.response.status_code >= 500):
                 print("There was an issue on server side. See below:")
@@ -406,10 +406,10 @@ def tailor_clear_jobs(args: argparse.Namespace) -> None:
         try:
             if (customisation.status == 'QUEUED' or customisation.status == 'RUNNING' or customisation.status == 'INACTIVE'):
                 customisation.kill()
-                print(f"Customisation {customisation_id} has been canceled.")
+                print(f"Customisation {customisation_id} has been cancelled.")
         except requests.exceptions.HTTPError as exception:
             if (exception.response.status_code >= 400 and exception.response.status_code < 500):
-                print(f"{customisation_id} is already canceled or job id is invalid. See below:")
+                print(f"{customisation_id} is already cancelled or job id is invalid. See below:")
                 print(exception.response.text)
             elif (exception.response.status_code >= 500):
                 print("There was an issue on server side. See below:")
