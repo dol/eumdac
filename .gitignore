@@ -24,6 +24,7 @@ coverage.xml
 htmlcov/
 chain.yaml
 data/
+chain.yml
 
 # jupyter notebook
 *.ipynb
