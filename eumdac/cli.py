@@ -163,8 +163,8 @@ def search(args: argparse.Namespace) -> None:
             # products would be shown and limit keyword is not used.
             print(f"By default, only 10 of {products_count} products are displayed.", file=sys.stderr)
             print("Please use --limit to increase the number of products if necessary.", file=sys.stderr)
-            if products_count > 10000:
-                print("Notice: Due to a limitations of the EUMETSATs DataStore APIs you can't get more then 10.000 items with one request. If you need more than 10.000 items, please split your requests.")
+        if products_count > 10000:
+            print("Notice: Due to a limitations of the EUMETSATs DataStore APIs you can't get more then 10.000 items with one request. If you need more than 10.000 items, please split your requests.", file=sys.stderr)
         print(os.linesep.join(map(str, products)))
 
 
