@@ -69,11 +69,11 @@ class SetCredentials(argparse.Action):
                 namespace.credentials = values
                 print(f"Credentials are written to file {credentials_path}")
             except OSError:
-                print("Credentials could not written to file.")
+                print("Credentials could not be written to {credentials_path}. Please review your configuration.")
         except HTTPError as e:
             if e.response.status_code == 401:
                 print(
-                    "Credentials are not correct. "
+                    "The provided credentials are not valid. ",
                     "Get your personal credentials at https://api.eumetsat.int/api-key"
                 )
             else:
@@ -245,11 +245,9 @@ def subscribe_create_subscriptions(args: argparse.Namespace) -> None:
         print ("{:<40} {:<8} {:<25} {:<20} {:<20}".format( lines[0], lines[1], lines[2], lines[3], lines[4]))
     except requests.exceptions.HTTPError as exception:
         if (exception.response.status_code >= 400 and exception.response.status_code < 500):
-            print(f"Please provide a correct collection and URL. See below:")
-            print(exception.response.text)
+            report_request_error(exception.response, f"Please provide a correct collection and URL. See below:")
         elif (exception.response.status_code >= 500):
-            print("There was an issue on server side. See below:")
-            print(exception.response.text)
+            report_request_error(exception.response, "There was an issue on server side. See below:")
 
 def subscribe_delete_subscriptions(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
@@ -261,11 +259,9 @@ def subscribe_delete_subscriptions(args: argparse.Namespace) -> None:
                 print(f"Deleted subscription {subscription_id}")
             except requests.exceptions.HTTPError as exception:
                 if (exception.response.status_code >= 400 and exception.response.status_code < 500):
-                    print(f"Subscription ID does not seem to be a valid. See below:")
-                    print(exception.response.text)
+                    report_request_error(exception.response, f"Subscription ID does not seem to be a valid. See below:")
                 elif (exception.response.status_code >= 500):
-                    print("There was an issue on server side. See below:")
-                    print(exception.response.text)
+                    report_request_error(exception.response, "There was an issue on server side. See below:")
     
 
 def tailor_post_job(args: argparse.Namespace) -> None:
@@ -290,29 +286,30 @@ def tailor_post_job(args: argparse.Namespace) -> None:
         print(jobidsToStr)
     except requests.exceptions.HTTPError as exception:
         if (exception.response.status_code >= 400 and exception.response.status_code < 500):
-            print(f"Collection ID and/or Product ID does not seem to be a valid. See below:")
-            print(exception.response.text)
+            report_request_error(exception.response, f"Collection ID and/or Product ID does not seem to be a valid. See below:")
         elif (exception.response.status_code >= 500):
-            print("There was an issue on server side. See below:")
-            print(exception.response.text)
+            report_request_error(exception.response, "There was an issue on server side. See below:")
 
 def tailor_list_customisations(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
     datatailor = eumdac.DataTailor(token)
-    customisations = datatailor.customisations
-    if not customisations:
-        print("no customisations")
-    else:
-        print ("{:<10} {:<8} {:<10} {:<20}".format('Job ID','Status','Product','Creation Time'))
-        print ("{:<10} {:<8} {:<10} {:<20}".format('----------','--------','----------','--------------------'))
-        for customisation in datatailor.customisations:
-            lines = [
-                str(customisation),
-                customisation.status,
-                customisation.product_type,
-                str(customisation.creation_time),
-            ]
-            print ("{:<10} {:<8} {:<10} {:<20}".format( lines[0], lines[1], lines[2], lines[3]))
+    try:
+        customisations = datatailor.customisations
+        if not customisations:
+            print("No customisations available", file=sys.stderr)
+        else:
+            print ("{:<10} {:<8} {:<10} {:<20}".format('Job ID','Status','Product','Creation Time'))
+            print ("{:<10} {:<8} {:<10} {:<20}".format('----------','--------','----------','--------------------'))
+            for customisation in datatailor.customisations:
+                lines = [
+                    str(customisation),
+                    customisation.status,
+                    customisation.product_type,
+                    str(customisation.creation_time),
+                ]
+                print ("{:<10} {:<8} {:<10} {:<20}".format( lines[0], lines[1], lines[2], lines[3]))
+    except requests.exceptions.HTTPError as exception:
+        report_request_error(exception.response)
 
 def tailor_show_status(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
@@ -332,11 +329,9 @@ def tailor_show_status(args: argparse.Namespace) -> None:
                 print ("{:<10} {:<8} {:<10} {:<20}".format( lines[0], lines[1], lines[2], lines[3]))
             except requests.exceptions.HTTPError as exception:
                 if (exception.response.status_code >= 400 and exception.response.status_code < 500):
-                    print(f"{customisation_id} does not seem to be a valid job id. See below:")
-                    print(exception.response.text)
+                    report_request_error(exception.response, f"{customisation_id} does not seem to be a valid job id. See below:")
                 elif (exception.response.status_code >= 500):
-                    print("There was an issue on server side. See below:")
-                    print(exception.response.text)
+                    report_request_error(exception.response, "There was an issue on server side. See below:")
     else:
         for customisation_id in args.job_ids:
             try:
@@ -344,11 +339,9 @@ def tailor_show_status(args: argparse.Namespace) -> None:
                 print(customisation.status)
             except requests.exceptions.HTTPError as exception:
                 if (exception.response.status_code >= 400 and exception.response.status_code < 500):
-                    print(f"{customisation_id} does not seem to be a valid job id. See below:")
-                    print(exception.response.text)
+                    report_request_error(exception.response, f"{customisation_id} does not seem to be a valid job id. See below:")
                 elif (exception.response.status_code >= 500):
-                    print("There was an issue on server side. See below:")
-                    print(exception.response.text)
+                    report_request_error(exception.response, "There was an issue on server side. See below:")
 
 def tailor_get_log(args: argparse.Namespace):
     token = eumdac.AccessToken(args.credentials)
@@ -358,11 +351,9 @@ def tailor_get_log(args: argparse.Namespace):
         print(customisation.logfile)
     except requests.exceptions.HTTPError as exception:
         if (exception.response.status_code >= 400 and exception.response.status_code < 500):
-            print(f"{args.job_id} does not seem to be a valid job id. See below:")
-            print(exception.response.text)
+            report_request_error(exception.response, f"{args.job_id} does not seem to be a valid job id. See below:")
         elif (exception.response.status_code >= 500):
-            print("There was an issue on server side. See below:")
-            print(exception.response.text)
+            report_request_error(exception.response, "There was an issue on server side. See below:")
 
 def tailor_delete_jobs(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
@@ -374,8 +365,7 @@ def tailor_delete_jobs(args: argparse.Namespace) -> None:
             print(f"Customisation {customisation_id} has been deleted.")
         except requests.exceptions.HTTPError as exception:
             if (exception.response.status_code >= 400):
-                print(f"{customisation_id} does not seem to be a valid job id or there was an issue on server side. See below:")
-                print(exception.response.text)
+                report_request_error(exception.response, f"{customisation_id} does not seem to be a valid job id or there was an issue on server side. See below:")
 
 def tailor_cancel_jobs(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
@@ -388,11 +378,9 @@ def tailor_cancel_jobs(args: argparse.Namespace) -> None:
             print(f"Customisation {customisation_id} has been cancelled.")
         except requests.exceptions.HTTPError as exception:
             if (exception.response.status_code >= 400 and exception.response.status_code < 500):
-                print(f"{customisation_id} is already cancelled or job id is invalid. See below:")
-                print(exception.response.text)
+                report_request_error(exception.response, f"{customisation_id} is already cancelled or job id is invalid. See below:")
             elif (exception.response.status_code >= 500):
-                print("There was an issue on server side. See below:")
-                print(exception.response.text)
+                report_request_error(exception.response, "There was an issue on server side. See below:")
 
 def tailor_clear_jobs(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
@@ -421,18 +409,14 @@ def tailor_clear_jobs(args: argparse.Namespace) -> None:
                 print(f"Customisation {customisation_id} has been cancelled.")
         except requests.exceptions.HTTPError as exception:
             if (exception.response.status_code >= 400 and exception.response.status_code < 500):
-                print(f"{customisation_id} is already cancelled or job id is invalid. See below:")
-                print(exception.response.text)
+                report_request_error(exception.response, f"{customisation_id} is already cancelled or job id is invalid. See below:")
             elif (exception.response.status_code >= 500):
-                print("There was an issue on server side. See below:")
-                print(exception.response.text)
+                report_request_error(exception.response, "There was an issue on server side. See below:")
         try:
             customisation.delete()
             print(f"Customisation {customisation_id} has been deleted.")
         except requests.exceptions.HTTPError as exception:
-            if (exception.response.status_code >= 400):
-                print(f"{customisation_id} does not seem to be a valid job id or there was an issue on server side. See below:")
-                print(exception.response.text)
+            report_request_error(exception.response, f"{customisation_id} does not seem to be a valid job id or there was an issue on server side. See below:")
 
 def tailor_download(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
@@ -461,14 +445,29 @@ def tailor_download(args: argparse.Namespace) -> None:
                 open(product_path, 'wb').write(response.content)
                 print(f"{os.path.basename(result)} has been downloaded.")
             else:
-                print(f"{os.path.basename(result)} couldn't be downloaded:")
-                print(response.text)
+                report_request_error(response, f"{os.path.basename(result)} couldn't be downloaded:")
     elif (response.status_code >= 400 and response.status_code < 500):
-        print(f"{customisation_id} does not seem to be a valid job id. See below:")
-        print(response.text)
+        report_request_error(response, f"{customisation_id} does not seem to be a valid job id. See below:")
     elif (response.status_code >= 500):
-        print("There was an issue on server side. See below:")
-        print(response.text)
+        report_request_error(response)
+
+def report_request_error(response: requests.Response, message: str = None):
+    if response is None:
+        if not message:
+            print("An unexpected error has occurred.")
+        else:
+            print(message)
+        return
+    
+    if (message == None):
+        if (response.status_code >= 400 and response.status_code < 500):
+            message = "The provided inputs were not accepted by the server. See below:"
+        elif (response.status_code >= 500):
+            message = "There was an issue on server side. See below:"
+        else:
+            message = "An error occurred. See below:"
+    print(message)
+    print(f"{response.status_code} - {response.text}")
 
 class TailorHelpAction(argparse.Action):
         def __call__(self, parser, *args, **kwargs):
