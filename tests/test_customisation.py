@@ -141,7 +141,7 @@ class TestCustomisation(DataServiceTestCase):
         self.requests_mock.add(
             "GET",
             url,
-            json={customisation_id: {"output_products": ["file.nc", "file.xml", "file.png"],}},
+            json={customisation_id: {"output_products": ["file.nc", "file.xml", "file.png"]}},
         )
         self.token._expiration = time.time() + 1000
         self.token._access_token = "token"
