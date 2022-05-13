@@ -1,4 +1,7 @@
-from importlib.metadata import entry_points
+try:
+    from importlib.metadata import entry_points
+except ImportError:
+    from importlib_metadata import entry_points
 import os
 from setuptools import setup
 
@@ -38,9 +41,5 @@ setup(
     extras_require={
         "test": ["mypy", "pytest", "pytest-cov", "responses", "types-requests", "types-setuptools"]
     },
-    entry_points={
-        'console_scripts': [
-            'eumdac=eumdac.cli:cli'
-        ]
-    }
+    entry_points={"console_scripts": ["eumdac=eumdac.cli:cli"]},
 )
