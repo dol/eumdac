@@ -124,7 +124,7 @@ class DeleteSubscription(argparse.Action):
         parser.exit()
 
 
-class CommandAction(argparse._SubParsersAction):
+class CommandAction(argparse._SubParsersAction):  # type: ignore
     def __call__(
         self,
         parser: argparse.ArgumentParser,
