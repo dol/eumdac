@@ -105,8 +105,10 @@ class SearchResults:
     ) -> MutableMapping[str, Any]:
         auth = self.collection.datastore.token.auth
         url = self.collection.datastore.urls.get("datastore", "search")
-        client = session or requests
-        response = client.get(url, params=params, auth=auth)
+        if session is None:
+            response = requests.get(url, params=params, auth=auth)
+        else:
+            response = session.get(url, params=params, auth=auth)
         response.raise_for_status()
         return response.json()
 
