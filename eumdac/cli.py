@@ -16,6 +16,7 @@ from datetime import datetime
 from requests.exceptions import HTTPError
 import requests
 import yaml
+import time
 
 import eumdac
 
@@ -173,29 +174,41 @@ def search(args: argparse.Namespace) -> None:
 
 
 def download(args: argparse.Namespace) -> None:
-    token = eumdac.AccessToken(args.credentials)
+    try:
+        token = eumdac.AccessToken(args.credentials)
+    except requests.exceptions.HTTPError as exception:
+        if (exception.response.status_code >= 400 and exception.response.status_code < 500):
+            print(f"Token couldn't be generated. See below:")
+            print(exception)
+        elif (exception.response.status_code >= 500):
+            try:
+                time.sleep(2000)
+                token = eumdac.AccessToken(args.credentials)
+            except requests.exceptions.HTTPError as exception:
+                time.sleep(2000)
+                token = eumdac.AccessToken(args.credentials)
+    try:
+        datastore = eumdac.DataStore(token)
+    except requests.exceptions.HTTPError as exception:
+        if (exception.response.status_code >= 400 and exception.response.status_code < 500):
+            print(f"Failed authorization with Data Store API. See below:")
+            print(exception)
+        elif (exception.response.status_code >= 500):
+            try:
+                time.sleep(2000)
+                datastore = eumdac.DataStore(token)
+            except requests.exceptions.HTTPError as exception:
+                time.sleep(2000)
+                datastore = eumdac.DataStore(token)
     datastore = eumdac.DataStore(token)
     collection_id = args.collection
-    if not args.product:
-        if not args.time_range:
-            raise ValueError("Please provide either products or a time-range!")
-        start, end = args.time_range
-        collection = datastore.get_collection(collection_id)
-        args.product = [str(product) for product in collection.search(dtstart=start, dtend=end)]
-    print(f"Output directory: {args.output_dir}")
-    for product_id in args.product:
-        product = datastore.get_product(collection_id, product_id)
-        if args.file_pattern is None:
-            enties = [None]
-        else:
-            matches = (fnmatch.filter(product.entries, pattern) for pattern in args.file_pattern)
-            enties = sum(matches, [])
-        for entry in enties:
-            with product.open(entry=entry) as fsrc:
-                output = args.output_dir / fsrc.name
-                if output.is_file():
-                    print(f"Skip {fsrc.name} it already exists")
-                    continue
+
+    def download_product(product):
+        with product.open(entry=entry) as fsrc:
+            output = args.output_dir / fsrc.name
+            if output.is_file():
+                print(f"Skip {fsrc.name} it already exists")
+            else:
                 print(f"Downloading {fsrc.name}")
                 tmp = args.output_dir / (fsrc.name + ".tmp")
                 with tmp.open(mode="wb") as fdst:
@@ -205,6 +218,47 @@ def download(args: argparse.Namespace) -> None:
                     # just check fsrc.getheader("Content-Length")
                     shutil.copyfileobj(fsrc, fdst)
                 tmp.rename(output)
+
+    if not args.product:
+        if not args.time_range:
+            raise ValueError("Please provide either products or a time-range!")
+        start, end = args.time_range
+        collection = datastore.get_collection(collection_id)
+        args.product = [str(product) for product in collection.search(dtstart=start, dtend=end)]
+    print(f"Output directory: {args.output_dir}")
+    for product_id in args.product:
+        try:
+            product = datastore.get_product(collection_id, product_id)
+        except requests.exceptions.HTTPError as exception:
+            if (exception.response.status_code >= 400 and exception.response.status_code < 500):
+                print(f"Product ID doesn't exist. See below:")
+                print(exception)
+            elif (exception.response.status_code >= 500):
+                try:
+                    time.sleep(2000)
+                    product = datastore.get_product(collection_id, product_id)
+                except requests.exceptions.HTTPError as exception:
+                    time.sleep(2000)
+                    product = datastore.get_product(collection_id, product_id)
+        if args.file_pattern is None:
+            enties = [None]
+        else:
+            matches = (fnmatch.filter(product.entries, pattern) for pattern in args.file_pattern)
+            enties = sum(matches, [])
+        for entry in enties:
+            try:
+                download_product(product)
+            except requests.exceptions.HTTPError as exception:
+                if (exception.response.status_code >= 400 and exception.response.status_code < 500):
+                    print(f"Product ID doesn't exist. See below:")
+                    print(exception)
+                elif (exception.response.status_code >= 500):
+                    try:
+                        time.sleep(2000)
+                        download_product(product)
+                    except requests.exceptions.HTTPError as exception:
+                        time.sleep(2000)
+                        download_product(product)
 
 def subscribe_list_subscriptions(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
