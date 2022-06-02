@@ -1,4 +1,4 @@
-from importlib.metadata import entry_points
+from importlib.metadata import entry_points  # noqa: F401
 import os
 from setuptools import setup
 
