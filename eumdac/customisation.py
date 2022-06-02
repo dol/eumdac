@@ -155,7 +155,8 @@ class Customisation:
 
     def kill(self) -> None:
         if not self._killed:
-            url = self.datatailor.urls.get("tailor", "customisation", vars={"customisation_id": self._id})
+            url = self.datatailor.urls.get(
+                "tailor", "customisation", vars={"customisation_id": self._id})
             auth = self.datatailor.token.auth
             response = requests.put(url, json={"status": "killed"}, auth=auth)
             response.raise_for_status()

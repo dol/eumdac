@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-from ast import arg
 import os
 import shlex
 import sys
@@ -70,7 +69,8 @@ class SetCredentials(argparse.Action):
                 namespace.credentials = values
                 print(f"Credentials are written to file {credentials_path}")
             except OSError:
-                print("Credentials could not be written to {credentials_path}. Please review your configuration.")
+                print("Credentials could not be written to {credentials_path}. \
+                    Please review your configuration.")
         except HTTPError as e:
             if e.response.status_code == 401:
                 print(
@@ -81,6 +81,7 @@ class SetCredentials(argparse.Action):
                 print(f"Token API responses with a {e.response.status_code} error.")
 
         parser.exit()
+
 
 class CommandAction(argparse._SubParsersAction):  # type: ignore[type-arg]
     def __call__(
@@ -160,15 +161,19 @@ def search(args: argparse.Namespace) -> None:
         products_count = len(products_query)
 
         if products_count > limit and limit == 10:
-            # show a warning through stderr only when more than 10 
+            # show a warning through stderr only when more than 10
             # products would be shown and limit keyword is not used.
-            print(f"By default, only 10 of {products_count} products are displayed.", file=sys.stderr)
-            print("Please use --limit to increase the number of products if necessary.", file=sys.stderr)
-        
+            print(f"By default, only 10 of {products_count} \
+                products are displayed.", file=sys.stderr)
+            print("Please use --limit to increase the number \
+                of products if necessary.", file=sys.stderr)
+
         if products_count > 10000:
-            print("Notice: EUMETSATs DataStore APIs allow a maximum of 10.000 items in a single request. If more than 10.000 items are needed, please split your requests.", file=sys.stderr)
-        
-        for product in products: 
+            print("Notice: EUMETSATs DataStore APIs allow a maximum \
+                of 10.000 items in a single request. If more than 10.000 items \
+                are needed, please split your requests.", file=sys.stderr)
+
+        for product in products:
             CRLF = '\r\n'
             print(str(product).replace(CRLF, '-'))
 
@@ -178,26 +183,26 @@ def download(args: argparse.Namespace) -> None:
         token = eumdac.AccessToken(args.credentials)
     except requests.exceptions.HTTPError as exception:
         if (exception.response.status_code >= 400 and exception.response.status_code < 500):
-            print(f"Token couldn't be generated. See below:")
+            print("Token couldn't be generated. See below:")
             print(exception)
         elif (exception.response.status_code >= 500):
             try:
                 time.sleep(2000)
                 token = eumdac.AccessToken(args.credentials)
-            except requests.exceptions.HTTPError as exception:
+            except requests.exceptions.HTTPError:
                 time.sleep(2000)
                 token = eumdac.AccessToken(args.credentials)
     try:
         datastore = eumdac.DataStore(token)
     except requests.exceptions.HTTPError as exception:
         if (exception.response.status_code >= 400 and exception.response.status_code < 500):
-            print(f"Failed authorization with Data Store API. See below:")
+            print("Failed authorization with Data Store API. See below:")
             print(exception)
         elif (exception.response.status_code >= 500):
             try:
                 time.sleep(2000)
                 datastore = eumdac.DataStore(token)
-            except requests.exceptions.HTTPError as exception:
+            except requests.exceptions.HTTPError:
                 time.sleep(2000)
                 datastore = eumdac.DataStore(token)
     datastore = eumdac.DataStore(token)
@@ -231,13 +236,13 @@ def download(args: argparse.Namespace) -> None:
             product = datastore.get_product(collection_id, product_id)
         except requests.exceptions.HTTPError as exception:
             if (exception.response.status_code >= 400 and exception.response.status_code < 500):
-                print(f"Product ID doesn't exist. See below:")
+                print("Product ID doesn't exist. See below:")
                 print(exception)
             elif (exception.response.status_code >= 500):
                 try:
                     time.sleep(2000)
                     product = datastore.get_product(collection_id, product_id)
-                except requests.exceptions.HTTPError as exception:
+                except requests.exceptions.HTTPError:
                     time.sleep(2000)
                     product = datastore.get_product(collection_id, product_id)
         if args.file_pattern is None:
@@ -250,15 +255,16 @@ def download(args: argparse.Namespace) -> None:
                 download_product(product)
             except requests.exceptions.HTTPError as exception:
                 if (exception.response.status_code >= 400 and exception.response.status_code < 500):
-                    print(f"Product ID doesn't exist. See below:")
+                    print("Product ID doesn't exist. See below:")
                     print(exception)
                 elif (exception.response.status_code >= 500):
                     try:
                         time.sleep(2000)
                         download_product(product)
-                    except requests.exceptions.HTTPError as exception:
+                    except requests.exceptions.HTTPError:
                         time.sleep(2000)
                         download_product(product)
+
 
 def subscribe_list_subscriptions(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
@@ -267,8 +273,11 @@ def subscribe_list_subscriptions(args: argparse.Namespace) -> None:
     if not subscriptions:
         print("no subscriptions registerred")
     else:
-        print ("{:<40} {:<8} {:<25} {:<20} {:<20}".format('Subscription ID','Status','Collection','Area of interest','Listener URL'))
-        print ("{:<40} {:<8} {:<25} {:<20} {:<20}".format('----------------------------------------','--------','-------------------------','--------------------','--------------------'))
+        print("{:<40} {:<8} {:<25} {:<20} {:<20}".format(
+            'Subscription ID', 'Status', 'Collection', 'Area of interest', 'Listener URL'))
+        print("{:<40} {:<8} {:<25} {:<20} {:<20}".format(
+            '----------------------------------------', '--------', '-------------------------',
+            '--------------------', '--------------------'))
         for subscription in datastore.subscriptions:
             lines = [
                 str(subscription),
@@ -277,7 +286,9 @@ def subscribe_list_subscriptions(args: argparse.Namespace) -> None:
                 str(subscription.area_of_interest),
                 str(subscription.url),
             ]
-            print ("{:<40} {:<8} {:<25} {:<20} {:<20}".format( lines[0], lines[1], lines[2], lines[3], lines[4]))
+            print("{:<40} {:<8} {:<25} {:<20} {:<20}".format(
+                lines[0], lines[1], lines[2], lines[3], lines[4]))
+
 
 def subscribe_create_subscriptions(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
@@ -287,8 +298,11 @@ def subscribe_create_subscriptions(args: argparse.Namespace) -> None:
         subscription = datastore.new_subscription(
             collection, args.url, area_of_interest=args.area_of_interest
         )
-        print ("{:<40} {:<8} {:<25} {:<20} {:<20}".format('Subscription ID','Status','Collection','Area of interest','Listener URL'))
-        print ("{:<40} {:<8} {:<25} {:<20} {:<20}".format('----------------------------------------','--------','-------------------------','--------------------','--------------------'))
+        print("{:<40} {:<8} {:<25} {:<20} {:<20}".format(
+            'Subscription ID', 'Status', 'Collection', 'Area of interest', 'Listener URL'))
+        print("{:<40} {:<8} {:<25} {:<20} {:<20}".format(
+            '----------------------------------------', '--------', '-------------------------',
+            '--------------------', '--------------------'))
         lines = [
             str(subscription),
             str(subscription.status),
@@ -296,27 +310,33 @@ def subscribe_create_subscriptions(args: argparse.Namespace) -> None:
             str(subscription.area_of_interest),
             str(subscription.url),
         ]
-        print ("{:<40} {:<8} {:<25} {:<20} {:<20}".format( lines[0], lines[1], lines[2], lines[3], lines[4]))
+        print("{:<40} {:<8} {:<25} {:<20} {:<20}".format(
+            lines[0], lines[1], lines[2], lines[3], lines[4]))
     except requests.exceptions.HTTPError as exception:
         if (exception.response.status_code >= 400 and exception.response.status_code < 500):
-            report_request_error(exception.response, f"Please provide a correct collection and URL. See below:")
+            report_request_error(
+                exception.response, "Please provide a correct collection and URL. See below:")
         elif (exception.response.status_code >= 500):
-            report_request_error(exception.response, "There was an issue on server side. See below:")
+            report_request_error(
+                exception.response, "There was an issue on server side. See below:")
+
 
 def subscribe_delete_subscriptions(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
     datastore = eumdac.DataStore(token)
     for subscription_id in args.sub_ids:  # type: ignore[union-attr]
-            try:
-                subscription = datastore.get_subscription(subscription_id)
-                subscription.delete()
-                print(f"Deleted subscription {subscription_id}")
-            except requests.exceptions.HTTPError as exception:
-                if (exception.response.status_code >= 400 and exception.response.status_code < 500):
-                    report_request_error(exception.response, f"Subscription ID does not seem to be a valid. See below:")
-                elif (exception.response.status_code >= 500):
-                    report_request_error(exception.response, "There was an issue on server side. See below:")
-    
+        try:
+            subscription = datastore.get_subscription(subscription_id)
+            subscription.delete()
+            print(f"Deleted subscription {subscription_id}")
+        except requests.exceptions.HTTPError as exception:
+            if (exception.response.status_code >= 400 and exception.response.status_code < 500):
+                report_request_error(
+                    exception.response, "Subscription ID does not seem to be a valid. See below:")
+            elif (exception.response.status_code >= 500):
+                report_request_error(
+                    exception.response, "There was an issue on server side. See below:")
+
 
 def tailor_post_job(args: argparse.Namespace) -> None:
     from eumdac.tailor_models import Chain
@@ -326,7 +346,7 @@ def tailor_post_job(args: argparse.Namespace) -> None:
     collection_id = args.collection
     product_ids = args.product
     chain_file = args.chain
-    
+
     if not args.collection or not args.product or not args.chain:
         raise ValueError("Please provide collection ID, product ID and a chain file!")
     with open(chain_file, 'r') as file:
@@ -336,13 +356,17 @@ def tailor_post_job(args: argparse.Namespace) -> None:
     try:
         customisation = datatailor.new_customisations(products, chain=chain)
         jobidsToStr = '\n'.join([str(jobid) for jobid in customisation])
-        print(f"Customisation(s) has been started.")
+        print("Customisation(s) has been started.")
         print(jobidsToStr)
     except requests.exceptions.HTTPError as exception:
         if (exception.response.status_code >= 400 and exception.response.status_code < 500):
-            report_request_error(exception.response, f"Collection ID and/or Product ID does not seem to be a valid. See below:")
+            report_request_error(exception.response,
+                                 "Collection ID and/or Product ID does not seem to be a valid.\
+                                    See below:")
         elif (exception.response.status_code >= 500):
-            report_request_error(exception.response, "There was an issue on server side. See below:")
+            report_request_error(
+                exception.response, "There was an issue on server side. See below:")
+
 
 def tailor_list_customisations(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
@@ -352,8 +376,10 @@ def tailor_list_customisations(args: argparse.Namespace) -> None:
         if not customisations:
             print("No customisations available", file=sys.stderr)
         else:
-            print ("{:<10} {:<8} {:<10} {:<20}".format('Job ID','Status','Product','Creation Time'))
-            print ("{:<10} {:<8} {:<10} {:<20}".format('----------','--------','----------','--------------------'))
+            print("{:<10} {:<8} {:<10} {:<20}".format(
+                'Job ID', 'Status', 'Product', 'Creation Time'))
+            print("{:<10} {:<8} {:<10} {:<20}".format(
+                '----------', '--------', '----------', '--------------------'))
             for customisation in datatailor.customisations:
                 lines = [
                     str(customisation),
@@ -361,16 +387,20 @@ def tailor_list_customisations(args: argparse.Namespace) -> None:
                     customisation.product_type,
                     str(customisation.creation_time),
                 ]
-                print ("{:<10} {:<8} {:<10} {:<20}".format( lines[0], lines[1], lines[2], lines[3]))
+                print("{:<10} {:<8} {:<10} {:<20}".format(
+                    lines[0], lines[1], lines[2], lines[3]))
     except requests.exceptions.HTTPError as exception:
         report_request_error(exception.response)
+
 
 def tailor_show_status(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
     datatailor = eumdac.DataTailor(token)
     if (args.verbose):
-        print ("{:<10} {:<8} {:<10} {:<20}".format('Job ID','Status','Product','Creation Time'))
-        print ("{:<10} {:<8} {:<10} {:<20}".format('----------','--------','----------','--------------------'))
+        print("{:<10} {:<8} {:<10} {:<20}"
+              .format('Job ID', 'Status', 'Product', 'Creation Time'))
+        print("{:<10} {:<8} {:<10} {:<20}"
+              .format('----------', '--------', '----------', '--------------------'))
         for customisation_id in args.job_ids:
             try:
                 customisation = datatailor.get_customisation(customisation_id)
@@ -380,12 +410,15 @@ def tailor_show_status(args: argparse.Namespace) -> None:
                     customisation.product_type,
                     str(customisation.creation_time),
                 ]
-                print ("{:<10} {:<8} {:<10} {:<20}".format( lines[0], lines[1], lines[2], lines[3]))
+                print("{:<10} {:<8} {:<10} {:<20}".format(lines[0], lines[1], lines[2], lines[3]))
             except requests.exceptions.HTTPError as exception:
                 if (exception.response.status_code >= 400 and exception.response.status_code < 500):
-                    report_request_error(exception.response, f"{customisation_id} does not seem to be a valid job id. See below:")
+                    report_request_error(
+                        exception.response,
+                        f"{customisation_id} does not seem to be a valid job id. See below:")
                 elif (exception.response.status_code >= 500):
-                    report_request_error(exception.response, "There was an issue on server side. See below:")
+                    report_request_error(
+                        exception.response, "There was an issue on server side. See below:")
     else:
         for customisation_id in args.job_ids:
             try:
@@ -393,9 +426,13 @@ def tailor_show_status(args: argparse.Namespace) -> None:
                 print(customisation.status)
             except requests.exceptions.HTTPError as exception:
                 if (exception.response.status_code >= 400 and exception.response.status_code < 500):
-                    report_request_error(exception.response, f"{customisation_id} does not seem to be a valid job id. See below:")
+                    report_request_error(
+                        exception.response,
+                        f"{customisation_id} does not seem to be a valid job id. See below:")
                 elif (exception.response.status_code >= 500):
-                    report_request_error(exception.response, "There was an issue on server side. See below:")
+                    report_request_error(
+                        exception.response, "There was an issue on server side. See below:")
+
 
 def tailor_get_log(args: argparse.Namespace):
     token = eumdac.AccessToken(args.credentials)
@@ -405,9 +442,13 @@ def tailor_get_log(args: argparse.Namespace):
         print(customisation.logfile)
     except requests.exceptions.HTTPError as exception:
         if (exception.response.status_code >= 400 and exception.response.status_code < 500):
-            report_request_error(exception.response, f"{args.job_id} does not seem to be a valid job id. See below:")
+            report_request_error(
+                exception.response,
+                f"{args.job_id} does not seem to be a valid job id. See below:")
         elif (exception.response.status_code >= 500):
-            report_request_error(exception.response, "There was an issue on server side. See below:")
+            report_request_error(
+                exception.response, "There was an issue on server side. See below:")
+
 
 def tailor_delete_jobs(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
@@ -419,7 +460,11 @@ def tailor_delete_jobs(args: argparse.Namespace) -> None:
             print(f"Customisation {customisation_id} has been deleted.")
         except requests.exceptions.HTTPError as exception:
             if (exception.response.status_code >= 400):
-                report_request_error(exception.response, f"{customisation_id} does not seem to be a valid job id or there was an issue on server side. See below:")
+                report_request_error(
+                    exception.response,
+                    f"{customisation_id} does not seem to be a valid job id or\
+                        there was an issue on server side. See below:")
+
 
 def tailor_cancel_jobs(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
@@ -432,23 +477,27 @@ def tailor_cancel_jobs(args: argparse.Namespace) -> None:
             print(f"Customisation {customisation_id} has been cancelled.")
         except requests.exceptions.HTTPError as exception:
             if (exception.response.status_code >= 400 and exception.response.status_code < 500):
-                report_request_error(exception.response, f"{customisation_id} is already cancelled or job id is invalid. See below:")
+                report_request_error(
+                    exception.response,
+                    f"{customisation_id} is already cancelled or job id is invalid. See below:")
             elif (exception.response.status_code >= 500):
-                report_request_error(exception.response, "There was an issue on server side. See below:")
+                report_request_error(
+                    exception.response, "There was an issue on server side. See below:")
+
 
 def tailor_clear_jobs(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
     datatailor = eumdac.DataTailor(token)
-    
+
     jobs_to_clean = args.job_ids
 
     if (args.all and len(args.job_ids) > 0):
-        print(f"All flag provided. Ignoring the provided customization IDs and clearing all jobs")
+        print("All flag provided. Ignoring the provided customization IDs and clearing all jobs")
 
     if (args.all):
         # Fetch all job ids
         jobs_to_clean = datatailor.customisations
-        
+
     for customisation in jobs_to_clean:  # type: ignore[union-attr]
         # If we are provided a job id, get the customisation
         if isinstance(customisation, str):
@@ -458,19 +507,28 @@ def tailor_clear_jobs(args: argparse.Namespace) -> None:
             customisation_id = customisation._id
 
         try:
-            if (customisation.status == 'QUEUED' or customisation.status == 'RUNNING' or customisation.status == 'INACTIVE'):
+            if (customisation.status == 'QUEUED' or
+               customisation.status == 'RUNNING' or
+               customisation.status == 'INACTIVE'):
                 customisation.kill()
                 print(f"Customisation {customisation_id} has been cancelled.")
         except requests.exceptions.HTTPError as exception:
             if (exception.response.status_code >= 400 and exception.response.status_code < 500):
-                report_request_error(exception.response, f"{customisation_id} is already cancelled or job id is invalid. See below:")
+                report_request_error(
+                    exception.response,
+                    f"{customisation_id} is already cancelled or job id is invalid. See below:")
             elif (exception.response.status_code >= 500):
-                report_request_error(exception.response, "There was an issue on server side. See below:")
+                report_request_error(
+                    exception.response, "There was an issue on server side. See below:")
         try:
             customisation.delete()
             print(f"Customisation {customisation_id} has been deleted.")
         except requests.exceptions.HTTPError as exception:
-            report_request_error(exception.response, f"{customisation_id} does not seem to be a valid job id or there was an issue on server side. See below:")
+            report_request_error(
+                exception.response,
+                f"{customisation_id} does not seem to be a valid job id or\
+                    there was an issue on server side. See below:")
+
 
 def tailor_download(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
@@ -480,17 +538,17 @@ def tailor_download(args: argparse.Namespace) -> None:
     response = requests.get(url, headers={'Authorization': 'Bearer {}'.format(token)})
     if (response.status_code == 200):
         results = response.json()[customisation_id]['output_products']
-        
+
         # Create output path if it does not exist
         print(f"Output directory: {os.path.abspath(args.output_dir)}")
         if (not os.path.exists(args.output_dir)):
             print(f"Output directory {args.output_dir} does not exist. It will be created.")
             os.makedirs(args.output_dir)
-        
+
         # Download all the output files into the output path
         print(f"Downloading {len(results)} output products")
         for result in results:
-            print("Downloading " +  os.path.basename(result))
+            print("Downloading " + os.path.basename(result))
             url = "https://api.eumetsat.int/epcs/download?path=" + result
             response = requests.get(url, headers={'Authorization': 'Bearer {}'.format(token)})
             output = args.output_dir
@@ -499,11 +557,14 @@ def tailor_download(args: argparse.Namespace) -> None:
                 open(product_path, 'wb').write(response.content)
                 print(f"{os.path.basename(result)} has been downloaded.")
             else:
-                report_request_error(response, f"{os.path.basename(result)} couldn't be downloaded:")
+                report_request_error(
+                    response, f"{os.path.basename(result)} couldn't be downloaded:")
     elif (response.status_code >= 400 and response.status_code < 500):
-        report_request_error(response, f"{customisation_id} does not seem to be a valid job id. See below:")
+        report_request_error(
+            response, f"{customisation_id} does not seem to be a valid job id. See below:")
     elif (response.status_code >= 500):
         report_request_error(response)
+
 
 def report_request_error(response: requests.Response, message: str = None):
     if response is None:
@@ -512,8 +573,8 @@ def report_request_error(response: requests.Response, message: str = None):
         else:
             print(message)
         return
-    
-    if (message == None):
+
+    if message is None:
         if (response.status_code >= 400 and response.status_code < 500):
             message = "The provided inputs were not accepted by the server. See below:"
         elif (response.status_code >= 500):
@@ -523,13 +584,15 @@ def report_request_error(response: requests.Response, message: str = None):
     print(message)
     print(f"{response.status_code} - {response.text}")
 
+
 class TailorHelpAction(argparse.Action):
-        def __call__(self, parser, *args, **kwargs):
-            # Print the help if the command has 2 args,
-            # meaning it's just $ eumdac tailor
-            if (len(sys.argv) == 2):
-                parser.print_help()
-                parser.exit()
+    def __call__(self, parser, *args, **kwargs):
+        # Print the help if the command has 2 args,
+        # meaning it's just $ eumdac tailor
+        if (len(sys.argv) == 2):
+            parser.print_help()
+            parser.exit()
+
 
 def cli(command_line: Optional[Sequence[str]] = None) -> None:
     # append piped args
@@ -671,10 +734,14 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     subscribe_subparsers = parser_subscribe.add_subparsers(dest="subscribe-command")
 
-    subscribe_list_parser = subscribe_subparsers.add_parser("list", description="List subscriptions from Data Store", help="List subscriptions from Data Store")
+    subscribe_list_parser = subscribe_subparsers.add_parser(
+        "list", description="List subscriptions from Data Store",
+        help="List subscriptions from Data Store")
     subscribe_list_parser.set_defaults(func=subscribe_list_subscriptions)
 
-    subscribe_create_parser = subscribe_subparsers.add_parser("create", description="Create a new subscription for Data Store", help="Create a new subscription for Data Store")
+    subscribe_create_parser = subscribe_subparsers.add_parser(
+        "create", description="Create a new subscription for Data Store",
+        help="Create a new subscription for Data Store")
     subscribe_create_parser.add_argument("-c", "--collection", help="collection ID", required=True)
     subscribe_create_parser.add_argument(
         "-u", "--url", help="public URL of the listener server", required=True
@@ -685,7 +752,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     subscribe_create_parser.set_defaults(func=subscribe_create_subscriptions)
 
-    subscribe_delete_parser = subscribe_subparsers.add_parser("delete", description="Delete subscriptions from Data Store", help="Delete subscriptions from Data Store")
+    subscribe_delete_parser = subscribe_subparsers.add_parser(
+        "delete", description="Delete subscriptions from Data Store",
+        help="Delete subscriptions from Data Store")
     subscribe_delete_parser.add_argument(
         "sub_ids", help="Subscription ID", type=str, nargs="+")
     subscribe_delete_parser.set_defaults(func=subscribe_delete_subscriptions)
@@ -700,16 +769,17 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     # tailor parser
     parser_tailor = subparsers.add_parser(
-        "tailor", 
+        "tailor",
         description="Manage Data Tailor customisations",
         help="tailoring product(s) from collection"
     )
-    parser_tailor.add_argument(dest="print_help", nargs=0, action=TailorHelpAction, help=argparse.SUPPRESS)
-    
-
+    parser_tailor.add_argument(
+        dest="print_help", nargs=0, action=TailorHelpAction, help=argparse.SUPPRESS)
     tailor_subparsers = parser_tailor.add_subparsers(dest="tailor-command")
 
-    tailor_post_parser = tailor_subparsers.add_parser("post", description="Posts a new customisation job into Data Tailor", help="Posts a new customisation job into Data Tailor")
+    tailor_post_parser = tailor_subparsers.add_parser(
+        "post", description="Posts a new customisation job into Data Tailor",
+        help="Posts a new customisation job into Data Tailor")
     tailor_post_parser.add_argument("-c", "--collection", help="collection ID")
     tailor_post_parser.add_argument("-p", "--product", nargs="+", help="product ID(s)")
     tailor_post_parser.add_argument(
@@ -721,31 +791,43 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     tailor_list_parser = tailor_subparsers.add_parser("list", help="list customisations")
     tailor_list_parser.set_defaults(func=tailor_list_customisations)
-    
-    tailor_status_parser = tailor_subparsers.add_parser("status", description="(DESC) Gets the status of one (or more) customisations", help="Get status of customisation")
+
+    tailor_status_parser = tailor_subparsers.add_parser(
+        "status", description="(DESC) Gets the status of one (or more) customisations",
+        help="Get status of customisation")
     tailor_status_parser.add_argument('job_ids', metavar="Customisation ID", type=str, nargs="+")
-    tailor_status_parser.add_argument('-v', '--verbose', help="Show all details of customisation", action="store_true")
+    tailor_status_parser.add_argument('-v', '--verbose',
+                                      help="Show all details of customisation", action="store_true")
     tailor_status_parser.set_defaults(func=tailor_show_status)
 
     tailor_log_parser = tailor_subparsers.add_parser("log", help="Get the log of a customisation")
-    tailor_log_parser.add_argument('job_id', metavar="Customisation ID", type=str, help="Customisation ID")
+    tailor_log_parser.add_argument('job_id', metavar="Customisation ID", type=str,
+                                   help="Customisation ID")
     tailor_log_parser.set_defaults(func=tailor_get_log)
 
-    tailor_delete_parser = tailor_subparsers.add_parser("delete", description="Delete finished customisations", help="Delete finished customisations")
+    tailor_delete_parser = tailor_subparsers.add_parser(
+        "delete", description="Delete finished customisations",
+        help="Delete finished customisations")
     tailor_delete_parser.add_argument('job_ids', metavar="Customisation ID", type=str, nargs="+")
     tailor_delete_parser.set_defaults(func=tailor_delete_jobs)
 
-    tailor_cancel_parser = tailor_subparsers.add_parser("cancel", description="Cancel QUEUED, RUNNING or INACTIVE customisations", help="Cancel QUEUED, RUNNING or INACTIVE customisations")
+    tailor_cancel_parser = tailor_subparsers.add_parser(
+        "cancel", description="Cancel QUEUED, RUNNING or INACTIVE customisations",
+        help="Cancel QUEUED, RUNNING or INACTIVE customisations")
     tailor_cancel_parser.add_argument('job_ids', metavar="Customisation ID", type=str, nargs="+")
     tailor_cancel_parser.set_defaults(func=tailor_cancel_jobs)
 
-    tailor_clean_parser = tailor_subparsers.add_parser("clean", description="Remove customisations in any state", help="Remove customisations in any state")
+    tailor_clean_parser = tailor_subparsers.add_parser(
+        "clean", description="Remove customisations in any state",
+        help="Remove customisations in any state")
     tailor_clean_parser.add_argument('job_ids', metavar="Customisation ID", type=str, nargs="*")
     tailor_clean_parser.add_argument('--all', help="Clean all customisations", action="store_true")
     tailor_clean_parser.set_defaults(func=tailor_clear_jobs)
 
-    tailor_download_parser = tailor_subparsers.add_parser("download", help="Download the output of a customisation")
-    tailor_download_parser.add_argument('job_id', metavar="Customisation ID", type=str, help="Customisation ID")
+    tailor_download_parser = tailor_subparsers.add_parser(
+        "download", help="Download the output of a customisation")
+    tailor_download_parser.add_argument(
+        'job_id', metavar="Customisation ID", type=str, help="Customisation ID")
     tailor_download_parser.add_argument(
         "-o",
         "--output-dir",
@@ -755,7 +837,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         default=pathlib.Path.cwd(),
     )
     tailor_download_parser.set_defaults(func=tailor_download)
-    
+
     parser_tailor.add_argument(
         "--credentials",
         nargs=2,
@@ -763,7 +845,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="consumer key and secret, see https://api.eumetsat.int/api-key",
         metavar=("ConsumerKey", "ConsumerSecret"),
     )
-    
+
     args = parser.parse_args(command_line)
     if args.command:
         try:
