@@ -139,15 +139,8 @@ class TestCustomisation(DataServiceTestCase):
         url = self.datatailor.urls.get(
             "tailor", "customisation", vars={"customisation_id": customisation_id}
         )
-        self.requests_mock.add(
-            "GET",
-            url,
-            json={
-                customisation_id: {
-                    "output_products": ["file.nc", "file.xml", "file.png"],
-                }
-            },
-        )
+        json_response = {customisation_id: {"output_products": ["file.nc", "file.xml", "file.png"]}}
+        self.requests_mock.add("GET", url, json=json_response)
         self.token._expiration = time.time() + 1000
         self.token._access_token = "token"
         customisation_id = "abcdef123"

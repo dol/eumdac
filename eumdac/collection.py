@@ -210,8 +210,8 @@ class Collection:
         """Product type"""
         self._ensure_properties()
         auth = self.datastore.token._access_token
-        url = 'https://api.eumetsat.int/epcs/0.1.0/products'
-        response = requests.get(url, headers={'Authorization': 'Bearer {}'.format(auth)})
+        url = "https://api.eumetsat.int/epcs/0.1.0/products"
+        response = requests.get(url, headers={"Authorization": "Bearer {}".format(auth)})
         api_response = json.loads(response.text)
 
         collection_ids = [i["pn_id"] for i in api_response["data"]]
