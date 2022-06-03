@@ -206,7 +206,7 @@ class Collection:
         }
 
     @property
-    def product_type(self) -> str:
+    def product_type(self) -> Optional[str]:
         """Product type"""
         self._ensure_properties()
         auth = self.datastore.token._access_token
@@ -220,12 +220,12 @@ class Collection:
 
         for key, value in product_types_dict.items():
             if type(value) == list:
-                for id in value:
-                    if self._id == id:
-                        return key
+                if self._id in value:
+                    return key
             else:
                 if self._id == value:
                     return key
+        return None
 
     def search(self, **query: Any) -> SearchResults:
         """Product search inside the collection
