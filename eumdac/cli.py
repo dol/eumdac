@@ -1,5 +1,4 @@
 """EUMETSAT Data Access Client"""
-# mypy: ignore-errors
 from __future__ import annotations
 
 import argparse
@@ -24,6 +23,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
     from typing import Optional, Any, Union
+    from eumdac.product import Product
 
     if sys.version_info < (3, 9):
         from typing import Sequence, Iterable
@@ -220,7 +220,7 @@ def download(args: argparse.Namespace) -> None:
     datastore = eumdac.DataStore(token)
     collection_id = args.collection
 
-    def download_product(product):
+    def download_product(product: Product) -> None:
         with product.open(entry=entry) as fsrc:
             output = args.output_dir / fsrc.name
             if output.is_file():
@@ -362,7 +362,7 @@ def subscribe_create_subscriptions(args: argparse.Namespace) -> None:
 def subscribe_delete_subscriptions(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
     datastore = eumdac.DataStore(token)
-    for subscription_id in args.sub_ids:  # type: ignore[union-attr]
+    for subscription_id in args.sub_ids:
         try:
             subscription = datastore.get_subscription(subscription_id)
             subscription.delete()
@@ -487,7 +487,7 @@ def tailor_show_status(args: argparse.Namespace) -> None:
                     )
 
 
-def tailor_get_log(args: argparse.Namespace):
+def tailor_get_log(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
     datatailor = eumdac.DataTailor(token)
     try:
@@ -507,7 +507,7 @@ def tailor_get_log(args: argparse.Namespace):
 def tailor_delete_jobs(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
     datatailor = eumdac.DataTailor(token)
-    for customisation_id in args.job_ids:  # type: ignore[union-attr]
+    for customisation_id in args.job_ids:
         customisation = datatailor.get_customisation(customisation_id)
         try:
             customisation.delete()
@@ -525,7 +525,7 @@ def tailor_cancel_jobs(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
     datatailor = eumdac.DataTailor(token)
 
-    for customisation_id in args.job_ids:  # type: ignore[union-attr]
+    for customisation_id in args.job_ids:
         customisation = datatailor.get_customisation(customisation_id)
         try:
             customisation.kill()
@@ -555,7 +555,7 @@ def tailor_clear_jobs(args: argparse.Namespace) -> None:
         # Fetch all job ids
         jobs_to_clean = datatailor.customisations
 
-    for customisation in jobs_to_clean:  # type: ignore[union-attr]
+    for customisation in jobs_to_clean:
         # If we are provided a job id, get the customisation
         if isinstance(customisation, str):
             customisation_id = customisation
@@ -630,7 +630,7 @@ def tailor_download(args: argparse.Namespace) -> None:
         report_request_error(response)
 
 
-def report_request_error(response: requests.Response, message: str = None):
+def report_request_error(response: requests.Response, message: Optional[str] = None) -> None:
     if response is None:
         if not message:
             print("An unexpected error has occurred.")
@@ -650,7 +650,7 @@ def report_request_error(response: requests.Response, message: str = None):
 
 
 class TailorHelpAction(argparse.Action):
-    def __call__(self, parser, *args, **kwargs):
+    def __call__(self, parser: argparse.ArgumentParser, *args: Any, **kwargs: Any) -> None:
         # Print the help if the command has 2 args,
         # meaning it's just $ eumdac tailor
         if len(sys.argv) == 2:
