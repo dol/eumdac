@@ -688,10 +688,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         epilog="example: %(prog)s -c EO:EUM:DAT:MSG:HRSEVIRI",
     )
     parser_describe.add_argument(
-        "-c",
-        "--collection",
-        help="collection to describe",
-        metavar="CollectionId",
+        "-c", "--collection", help="collection to describe", metavar="CollectionId"
     )
     parser_describe.add_argument("-p", "--product", help="product to describe", metavar="ProductId")
     parser_describe.add_argument(
@@ -743,10 +740,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     parser_search.add_argument("--satellite", help="filter by satellite", dest="sat")
     parser_search.add_argument("--sort", help="sort results")
     parser_search.add_argument(
-        "--limit",
-        type=int,
-        help="Max Items to return, default = %(default)s",
-        default=10,
+        "--limit", type=int, help="Max Items to return, default = %(default)s", default=10
     )
     parser_search.add_argument(
         "--credentials",
@@ -771,9 +765,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         default=pathlib.Path.cwd(),
     )
     parser_download.add_argument(
-        "--file-pattern",
-        nargs="+",
-        help="shell-style wildcard pattern(s) to filter product files",
+        "--file-pattern", nargs="+", help="shell-style wildcard pattern(s) to filter product files"
     )
     parser_download.add_argument(
         "--time-range",

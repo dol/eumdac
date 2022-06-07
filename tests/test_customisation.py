@@ -111,10 +111,7 @@ class TestCustomisation(DataServiceTestCase):
 
     @unittest.skipIf(RECORD, "Test Failure")
     def test_cannot_fails_when_deleted(self):
-        self.requests_mock.add(
-            "PATCH",
-            self.datatailor.urls.get("tailor", "delete"),
-        )
+        self.requests_mock.add("PATCH", self.datatailor.urls.get("tailor", "delete"))
         self.token._expiration = time.time() + 1000
         self.token._access_token = "token"
         customisation_id = "abcdef123"
@@ -139,8 +136,11 @@ class TestCustomisation(DataServiceTestCase):
         url = self.datatailor.urls.get(
             "tailor", "customisation", vars={"customisation_id": customisation_id}
         )
-        json_response = {customisation_id: {"output_products": ["file.nc", "file.xml", "file.png"]}}
-        self.requests_mock.add("GET", url, json=json_response)
+        self.requests_mock.add(
+            "GET",
+            url,
+            json={customisation_id: {"output_products": ["file.nc", "file.xml", "file.png"]}},
+        )
         self.token._expiration = time.time() + 1000
         self.token._access_token = "token"
         customisation_id = "abcdef123"
