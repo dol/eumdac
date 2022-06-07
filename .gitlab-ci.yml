@@ -1,13 +1,16 @@
-# use miniconda3 docker image, for simple access to various python versions with tox-conda
-image: continuumio/miniconda3
-
-before_script:
-  - source /opt/conda/bin/activate
-  - python -V
-  - pip install tox tox-conda
+stages:
+  - unit_testing
+  - integration_testing
+  - distribution
 
 test-long:
+  stage: unit_testing
+  # use miniconda3 docker image, for simple access to various python versions with tox-conda
+  image: continuumio/miniconda3
   script:
+    - source /opt/conda/bin/activate
+    - python -V
+    - pip install tox tox-conda
     - tox --recreate
   artifacts:
     reports:
@@ -17,9 +20,16 @@ test-long:
       when: never
     - if: '$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    - if: '$CI_PIPELINE_SOURCE == $CI_PIPELINE_SOURCE'
 
 test-short:
+  stage: unit_testing
+  # use miniconda3 docker image, for simple access to various python versions with tox-conda
+  image: continuumio/miniconda3
   script:
+    - source /opt/conda/bin/activate
+    - python -V
+    - pip install tox tox-conda
     - tox -e linters,py39
   rules:
     - if: '$CI_MERGE_REQUEST_TITLE =~ /^Draft:/'
@@ -28,7 +38,60 @@ test-short:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
 
 test-integration:
+  stage: integration_testing
+  # use miniconda3 docker image, for simple access to various python versions with tox-conda
+  image: continuumio/miniconda3
   script:
+    - source /opt/conda/bin/activate
+    - python -V
+    - pip install tox tox-conda
     - tox -e integration
   rules:
     - if: '$INTEGRATION'
+
+build-win-exec:
+  stage: distribution
+  # This Job must be executed by a Windows Gitlab Runner, and that explains the 'Windows' tag below.
+  tags:
+    - Windows
+  
+  script:
+    - Get-Host
+    - conda --version
+    - conda info --envs
+    - conda activate EUMDAC-py39
+    - conda info --envs
+    - python --version
+    - pyinstaller --version
+    - pip install .
+    - pyinstaller bin\eumdac --add-data "eumdac\endpoints.ini;eumdac" --onefile
+    - copy .\dist\eumdac.exe .
+  
+  artifacts:
+    name: "eumdac-win"
+    paths: [ eumdac.exe ]
+
+  when: manual # This setting turns a job into a manual one
+
+build-linux-exec:
+  stage: distribution
+  image: python:3.9
+  script:
+    - echo "Manual Job to create a Linux executable of EUMDAC"
+    # Installation of the missing dependencies and verirfication of the version of all relevant dependencies
+    - python --version
+    - git --version
+    - pip --version
+    - pip install pyinstaller
+    - pyinstaller --version
+    # Install EUMDAC
+    - pip install .
+    # Create the EUMDAC executable
+    - pyinstaller bin/eumdac --add-data "eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli
+    - mv eumdac eumdac-renamed
+    # Rename the executable from 'eumdac.cli' to 'eumdac'
+    - mv dist/eumdac.cli eumdac
+  artifacts:
+    name: "eumdac-linux"
+    paths: [ eumdac ]
+  when: manual # This setting turns a job into a manual one

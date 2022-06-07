@@ -5,10 +5,12 @@ import os
 import io
 import gzip
 import zlib
+import urllib
 from base64 import b64encode
 from distutils.util import strtobool
 
 import responses
+from responses import matchers
 
 
 CONSUMER_KEY = os.getenv("CONSUMER_KEY")
@@ -27,13 +29,14 @@ class ReplayResponse(responses.Response):
     def __init__(self, request, response):
         self._request = request
         self._response = response
+        parsed_url = urllib.parse.urlparse(request.url)
         super().__init__(
             request.method,
             request.url,
             body=response.content,
             status=response.status_code,
             headers=response.headers,
-            match_querystring=True,
+            match=[matchers.query_string_matcher(parsed_url.query)],
         )
         if "gzip" in response.headers.get("Content-Encoding", ""):
             self.body = self._gzip_compress(self.body)
