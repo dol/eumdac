@@ -1,4 +1,4 @@
-from importlib.metadata import entry_points
+from importlib.metadata import entry_points  # noqa: F401
 import os
 from setuptools import setup
 
@@ -34,13 +34,9 @@ setup(
     packages=["eumdac"],
     package_data={"eumdac": ["endpoints.ini"]},
     python_requires=">=3.7",
-    install_requires=["requests>=2.5.0"],
+    install_requires=["requests>=2.5.0", "pyyaml"],
     extras_require={
         "test": ["mypy", "pytest", "pytest-cov", "responses", "types-requests", "types-setuptools"]
     },
-    entry_points={
-        'console_scripts': [
-            'eumdac=eumdac.cli:cli'
-        ]
-    }
+    entry_points={"console_scripts": ["eumdac=eumdac.cli:cli"]},
 )

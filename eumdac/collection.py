@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from functools import total_ordering
 from xml.etree import ElementTree
+import json
 
 import requests
 
@@ -203,6 +204,28 @@ class Collection:
             "geometry": self._geometry.copy(),  # type: ignore[union-attr]
             "properties": self._properties.copy(),  # type: ignore[union-attr]
         }
+
+    @property
+    def product_type(self) -> Optional[str]:
+        """Product type"""
+        self._ensure_properties()
+        auth = self.datastore.token._access_token
+        url = "https://api.eumetsat.int/epcs/0.1.0/products"
+        response = requests.get(url, headers={"Authorization": "Bearer {}".format(auth)})
+        api_response = json.loads(response.text)
+
+        collection_ids = [i["pn_id"] for i in api_response["data"]]
+        product_types = [i["id"] for i in api_response["data"]]
+        product_types_dict = dict(zip(product_types, collection_ids))
+
+        for key, value in product_types_dict.items():
+            if type(value) == list:
+                if self._id in value:
+                    return key
+            else:
+                if self._id == value:
+                    return key
+        return None
 
     def search(self, **query: Any) -> SearchResults:
         """Product search inside the collection

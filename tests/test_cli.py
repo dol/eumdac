@@ -395,24 +395,22 @@ class TestCommandLineInterface(unittest.TestCase):
         mock_subscription.__str__.return_value = "MockSubscription"
         mock_subscription.url = "https://example.com"
         mock_subscription.collection = "MockCollection"
-        mock_subscription.area_of_interesst = None
+        mock_subscription.area_of_interest = None
         mock_subscription.status = "ACTIVE"
         mock_DataStore.return_value.subscriptions = [mock_subscription]
-        command_line = ["subscribe", "--list"]
+        command_line = ["subscribe", "list"]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
-            with self.assertRaises(CliExit):
-                self.cli(command_line)
-            self.assertRegex(mock_stdout.getvalue(), r"Subscription ID: .*")
+            self.cli(command_line)
+            self.assertRegex(mock_stdout.getvalue(), r"Subscription ID .*")
 
     @patch("eumdac.cli.load_credentials")
     @patch("eumdac.DataStore")
     def test_subscribe_list_empty(self, mock_DataStore, mock_load_credentials):
         mock_load_credentials.return_value = self.credentials
         mock_DataStore.return_value.subscriptions = []
-        command_line = ["subscribe", "--list"]
+        command_line = ["subscribe", "list"]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
-            with self.assertRaises(CliExit):
-                self.cli(command_line)
+            self.cli(command_line)
             self.assertRegex(mock_stdout.getvalue(), r"no subscriptions registerred")
 
     @patch("eumdac.cli.load_credentials")
@@ -421,11 +419,10 @@ class TestCommandLineInterface(unittest.TestCase):
         mock_load_credentials.return_value = self.credentials
         mock_subscription = MagicMock(spec=Subscription)
         mock_DataStore.return_value.get_subscription.return_value = mock_subscription
-        command_line = ["subscribe", "--delete", "0123456789"]
+        command_line = ["subscribe", "delete", "0123456789"]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
-            with self.assertRaises(CliExit):
-                self.cli(command_line)
-            self.assertRegex(mock_stdout.getvalue(), r"deleted subscription 0123456789")
+            self.cli(command_line)
+            self.assertRegex(mock_stdout.getvalue(), r"Deleted subscription 0123456789")
         mock_subscription.delete.assert_called_once()
 
     @patch("eumdac.cli.load_credentials")
@@ -436,11 +433,11 @@ class TestCommandLineInterface(unittest.TestCase):
         mock_subscription.__str__.return_value = "MockSubscription"
         mock_subscription.url = "https://example.com"
         mock_subscription.collection = "MockCollection"
-        mock_subscription.area_of_interesst = None
+        mock_subscription.area_of_interest = None
         mock_subscription.status = "ACTIVE"
         mock_DataStore.return_value.new_subscription.return_value = mock_subscription
-        command_line = ["subscribe", "-c", "MockCollection", "-u", "https://example.com"]
+        command_line = ["subscribe", "create", "-c", "MockCollection", "-u", "https://example.com"]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
-            self.assertRegex(mock_stdout.getvalue(), r"Subscription ID: .*")
+            self.assertRegex(mock_stdout.getvalue(), r"Subscription ID .*")
         mock_DataStore.return_value.new_subscription.assert_called_once()
