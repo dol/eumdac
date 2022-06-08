@@ -53,7 +53,7 @@ class TestSubscription(DataServiceTestCase):
         subscription._last_update = time.time()
         self.assertIsInstance(subscription.url, str)
         self.assertIsInstance(subscription.collection, Collection)
-        self.assertIsInstance(subscription.area_of_interesst, str)
+        self.assertIsInstance(subscription.area_of_interest, str)
         self.assertIsInstance(subscription.status, str)
 
     @unittest.skipIf(RECORD, "Not doing any request!")

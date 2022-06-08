@@ -33,7 +33,7 @@ setup(
     packages=["eumdac"],
     package_data={"eumdac": ["endpoints.ini"]},
     python_requires=">=3.7",
-    install_requires=["requests>=2.5.0"],
+    install_requires=["requests>=2.5.0", "pyyaml"],
     extras_require={
         "test": ["mypy", "pytest", "pytest-cov", "responses", "types-requests", "types-setuptools"]
     },
