@@ -71,14 +71,12 @@ class SetCredentials(argparse.Action):
                 print(f"Credentials are written to file {credentials_path}")
             except OSError:
                 print(
-                    "Credentials could not be written to {credentials_path}. \
-                    Please review your configuration."
+                    "Credentials could not be written to {credentials_path}. Please review your configuration."
                 )
         except HTTPError as e:
             if e.response.status_code == 401:
                 print(
-                    "The provided credentials are not valid. ",
-                    "Get your personal credentials at https://api.eumetsat.int/api-key",
+                    "The provided credentials are not valid. Get your personal credentials at https://api.eumetsat.int/api-key",
                 )
             else:
                 print(f"Token API responses with a {e.response.status_code} error.")
@@ -167,21 +165,17 @@ def search(args: argparse.Namespace) -> None:
             # show a warning through stderr only when more than 10
             # products would be shown and limit keyword is not used.
             print(
-                f"By default, only 10 of {products_count} \
-                products are displayed.",
+                f"By default, only 10 of {products_count} products are displayed.",
                 file=sys.stderr,
             )
             print(
-                "Please use --limit to increase the number \
-                of products if necessary.",
+                "Please use --limit to increase the number of products if necessary.",
                 file=sys.stderr,
             )
 
         if products_count > 10000:
             print(
-                "Notice: EUMETSATs DataStore APIs allow a maximum \
-                of 10.000 items in a single request. If more than 10.000 items \
-                are needed, please split your requests.",
+                "Notice: EUMETSATs DataStore APIs allow a maximum of 10.000 items in a single request. If more than 10.000 items are needed, please split your requests.",
                 file=sys.stderr,
             )
 
@@ -403,8 +397,7 @@ def tailor_post_job(args: argparse.Namespace) -> None:
         if exception.response.status_code >= 400 and exception.response.status_code < 500:
             report_request_error(
                 exception.response,
-                "Collection ID and/or Product ID does not seem to be a valid.\
-                                    See below:",
+                "Collection ID and/or Product ID does not seem to be a valid. See below:",
             )
         elif exception.response.status_code >= 500:
             report_request_error(
@@ -516,8 +509,7 @@ def tailor_delete_jobs(args: argparse.Namespace) -> None:
             if exception.response.status_code >= 400:
                 report_request_error(
                     exception.response,
-                    f"{customisation_id} does not seem to be a valid job id or\
-                        there was an issue on server side. See below:",
+                    f"{customisation_id} does not seem to be a valid job id or there was an issue on server side. See below:",
                 )
 
 
@@ -587,8 +579,7 @@ def tailor_clear_jobs(args: argparse.Namespace) -> None:
         except requests.exceptions.HTTPError as exception:
             report_request_error(
                 exception.response,
-                f"{customisation_id} does not seem to be a valid job id or\
-                    there was an issue on server side. See below:",
+                f"{customisation_id} does not seem to be a valid job id or there was an issue on server side. See below:",
             )
 
 
