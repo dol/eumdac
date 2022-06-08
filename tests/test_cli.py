@@ -411,7 +411,7 @@ class TestCommandLineInterface(unittest.TestCase):
         command_line = ["subscribe", "list"]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
-            self.assertRegex(mock_stdout.getvalue(), r"no subscriptions registerred")
+            self.assertRegex(mock_stdout.getvalue(), r"No subscriptions registered")
 
     @patch("eumdac.cli.load_credentials")
     @patch("eumdac.DataStore")
