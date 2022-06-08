@@ -4,11 +4,10 @@ EUMETSAT
 # List of development authors
 Carlos Horn
 Ben Loveday
-
-# Contributory authors
 Niklas Jordan
-Rafa de la Hoz
+Paulo Carmo
 Joaquin Rodriguez Guerra 
+Rafa de la Hoz
 
 # Support
 
