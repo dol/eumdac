@@ -277,7 +277,7 @@ def subscribe_list_subscriptions(args: argparse.Namespace) -> None:
     datastore = eumdac.DataStore(token)
     subscriptions = datastore.subscriptions
     if not subscriptions:
-        print("no subscriptions registerred")
+        print("No subscriptions registered")
     else:
         print(
             "{:<40} {:<8} {:<25} {:<20} {:<20}".format(
