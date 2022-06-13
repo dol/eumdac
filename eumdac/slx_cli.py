@@ -56,34 +56,34 @@ def main():
         products = [product_id]
 
     products = [datastore.get_product(collection_id, p_id) for p_id in products]
-    print(args)
 
     if chain:
+        n_products = len(products)
+        n_processed = 0
         # we need to create and manage datatailor jobs
         with open(chain, "r") as file:
             chain = yaml.safe_load(file)
         chain = Chain(**chain)
         for products in next_n(products, 3):
+            n_processed += len(products)
             customizations = datatailor.new_customisations(products, chain)
-            print(customizations)
+            print(
+                f"Processing next {len(products)} products ({n_processed} / {n_products}): {[str(x) for x in customizations]}"
+            )
             while True:
-                if all(
-                    (
-                        x.status in ["FAILED", "KILLED", "DONE"]
-                        for x in customizations
-                        if not x._deleted
-                    )
-                ):
-                    break
-                for customization in customizations:
-                    if customization.status == "DONE":
+                states = {x: x.status for x in customizations}
+                for customization, status in states.items():
+                    if status == "DONE":
                         print(f"Downloading {customization}")
                         tailor_download(customization, output_dir, token)
-                        customization.delete()
-            for customization in (x for x in customizations if not x._deleted):
-                if customization.status == "DONE":
-                    continue
-                print(f"Unexpected status for {customization}: {customization.status}")
+                if all((x in ["FAILED", "KILLED", "DONE"] for x in states.values())):
+                    break
+            for customization in (x for x in customizations):
+                if customization.status != "DONE":
+                    print(
+                        f"Unexpected status for {customization}: {customization.status}"
+                    )
+                customization.delete()
 
     else:
         # plain download
