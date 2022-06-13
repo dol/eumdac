@@ -14,6 +14,7 @@ Options:
 import shutil
 import sys
 import logging
+import yaml
 
 from datetime import datetime
 from dateutil.parser import parse
@@ -25,7 +26,7 @@ import eumdac
 from eumdac.collection import Collection
 from eumdac.product import Product
 from eumdac.cli import load_credentials
-
+from eumdac.tailor_models import Chain
 
 def main():
     args = docopt(__doc__)
@@ -34,10 +35,13 @@ def main():
     output_dir = Path(args["--output_dir"])
     start = args["<start>"]
     stop = args["<stop>"]
+    chain = args["--chain"]
 
     token = eumdac.AccessToken(load_credentials(None))
     datastore = eumdac.DataStore(token)
+    datatailor = eumdac.DataTailor(token)
     collection = datastore.get_collection(collection_id)
+
     if all((start, stop)):
         try:
             # TODO: currently using parse it can parse a lot of formats
@@ -51,10 +55,35 @@ def main():
         products = [product_id]
 
     products = [datastore.get_product(collection_id, p_id) for p_id in products]
-
     print(args)
-    output_dir.mkdir(exist_ok=True)
-    download(datastore, products, output_dir)
+
+    if chain:
+        # we need to create and manage datatailor jobs
+        with open(chain, "r") as file:
+            chain = yaml.safe_load(file)
+        chain = Chain(**chain)
+
+        for product in products:
+            customization = datatailor.new_customisation(product, chain)
+            while True:
+                status = customization.status
+                if status == 'FAILED' or status == 'KILLED' or status == 'DONE':
+                    print(customization.logfile)
+                    
+                    if status == 'DONE':
+                        # download results
+                        tailor_download(customization, output_dir, token)
+
+                    print(f'Deleting customization {customization._id} with state: {status}')
+                    customization.delete()
+                    break
+                else:
+                    print(status)
+
+    else:
+        # plain download
+        output_dir.mkdir(exist_ok=True)
+        download(datastore, products, output_dir)
 
 
 def download(datastore, products, output_dir):
@@ -79,6 +108,29 @@ def download_product(product, entry, output_dir) -> None:
                 shutil.copyfileobj(fsrc, fdst)
             tmp.rename(output)
 
+def tailor_download(customisation, output_dir, token) -> None:
+    import requests
+    import os
+    results = customisation.outputs
+    # Create output path if it does not exist
+    print(f"Output directory: {os.path.abspath(output_dir)}")
+    if not os.path.exists(output_dir):
+        print(f"Output directory {output_dir} does not exist. It will be created.")
+        os.makedirs(output_dir)
+
+    # Download all the output files into the output path
+    print(f"Downloading {len(results)} output products")
+    for result in results:
+        print("Downloading " + os.path.basename(result))
+        url = "https://api.eumetsat.int/epcs/download?path=" + result
+        response = requests.get(url, headers={"Authorization": "Bearer {}".format(token)})
+        output = output_dir
+        if response.status_code == 200:
+            product_path = os.path.join(output, os.path.basename(result))
+            open(product_path, "wb").write(response.content)
+            print(f"{os.path.basename(result)} has been downloaded.")
+        else:
+            print(f"{os.path.basename(result)} couldn't be downloaded: {response}")
 
 if __name__ == '__main__':
     main()
