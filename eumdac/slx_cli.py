@@ -28,6 +28,7 @@ from eumdac.product import Product
 from eumdac.cli import load_credentials
 from eumdac.tailor_models import Chain
 
+
 def main():
     args = docopt(__doc__)
     collection_id = args["--collection"]
@@ -62,28 +63,43 @@ def main():
         with open(chain, "r") as file:
             chain = yaml.safe_load(file)
         chain = Chain(**chain)
-
-        for product in products:
-            customization = datatailor.new_customisation(product, chain)
+        for products in next_n(products, 3):
+            customizations = datatailor.new_customisations(products, chain)
+            print(customizations)
             while True:
-                status = customization.status
-                if status == 'FAILED' or status == 'KILLED' or status == 'DONE':
-                    print(customization.logfile)
-                    
-                    if status == 'DONE':
-                        # download results
-                        tailor_download(customization, output_dir, token)
-
-                    print(f'Deleting customization {customization._id} with state: {status}')
-                    customization.delete()
+                if all(
+                    (
+                        x.status in ["FAILED", "KILLED", "DONE"]
+                        for x in customizations
+                        if not x._deleted
+                    )
+                ):
                     break
-                else:
-                    print(status)
+                for customization in customizations:
+                    if customization.status == "DONE":
+                        print(f"Downloading {customization}")
+                        tailor_download(customization, output_dir, token)
+                        customization.delete()
+            for customization in (x for x in customizations if not x._deleted):
+                if customization.status == "DONE":
+                    continue
+                print(f"Unexpected status for {customization}: {customization.status}")
 
     else:
         # plain download
         output_dir.mkdir(exist_ok=True)
         download(datastore, products, output_dir)
+
+
+def next_n(iterable, n):
+    ret = []
+    for i in iterable:
+        ret.append(i)
+        if len(ret) == n:
+            yield ret
+            ret = []
+    if ret:
+        yield ret
 
 
 def download(datastore, products, output_dir):
@@ -108,9 +124,11 @@ def download_product(product, entry, output_dir) -> None:
                 shutil.copyfileobj(fsrc, fdst)
             tmp.rename(output)
 
+
 def tailor_download(customisation, output_dir, token) -> None:
     import requests
     import os
+
     results = customisation.outputs
     # Create output path if it does not exist
     print(f"Output directory: {os.path.abspath(output_dir)}")
@@ -123,7 +141,9 @@ def tailor_download(customisation, output_dir, token) -> None:
     for result in results:
         print("Downloading " + os.path.basename(result))
         url = "https://api.eumetsat.int/epcs/download?path=" + result
-        response = requests.get(url, headers={"Authorization": "Bearer {}".format(token)})
+        response = requests.get(
+            url, headers={"Authorization": "Bearer {}".format(token)}
+        )
         output = output_dir
         if response.status_code == 200:
             product_path = os.path.join(output, os.path.basename(result))
@@ -131,6 +151,7 @@ def tailor_download(customisation, output_dir, token) -> None:
             print(f"{os.path.basename(result)} has been downloaded.")
         else:
             print(f"{os.path.basename(result)} couldn't be downloaded: {response}")
+
 
 if __name__ == '__main__':
     main()
