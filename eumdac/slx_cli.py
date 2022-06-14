@@ -11,25 +11,26 @@ Options:
   --chain=<chain>
   -o <out_dir> --output_dir=<out_dir>
 """
-import shutil
-import sys
 import logging
 import multiprocessing
+import os
 import random
+import requests
+import shutil
+import sys
 import time
 import yaml
 
 from copy import deepcopy
 from datetime import datetime
 from dateutil.parser import parse
+from docopt import docopt
 from pathlib import Path
 
-from docopt import docopt
-
 import eumdac
+from eumdac.cli import load_credentials
 from eumdac.collection import Collection
 from eumdac.product import Product
-from eumdac.cli import load_credentials
 from eumdac.tailor_models import Chain
 
 
@@ -115,8 +116,6 @@ class ManagedCustomisation(multiprocessing.Process):
         super().__init__()
 
     def tailor_download(self, customisation, output_dir, token) -> None:
-        import requests
-        import os
 
         results = customisation.outputs
         # Create output path if it does not exist
