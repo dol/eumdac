@@ -138,7 +138,7 @@ class Customisation:
         if self._deleted:
             raise CustomisationError("Customisation already deleted.")
         if output not in self.outputs:
-            raise CustomisationError(f"{output} not in {self.outputs}")
+            raise ValueError(f"{output} not in {self.outputs}")
         url = self.datatailor.urls.get("tailor", "download")
         auth = self.datatailor.token.auth
         params = {"path": output}
