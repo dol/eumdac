@@ -12,7 +12,7 @@ Options:
   -o <out_dir> --output_dir=<out_dir>
 """
 import logging
-import multiprocessing
+import threading
 import os
 import random
 import requests
@@ -32,6 +32,7 @@ from eumdac.cli import load_credentials
 from eumdac.collection import Collection
 from eumdac.product import Product
 from eumdac.tailor_models import Chain
+from eumdac.errors import EumdacError
 
 
 def main():
@@ -88,7 +89,7 @@ def main():
                     )
                     managed_customisations.append(managed_customisation)
                     managed_customisation.start()
-                except Exception as e:
+                except EumdacError as e:
                     print(f'Could not process product {current_product}: {e}')
                     # if we already started customisations, wait for a random one
                     if len(managed_customisations) > 0:
@@ -106,7 +107,7 @@ def main():
         download(datastore, products, output_dir)
 
 
-class ManagedCustomisation(multiprocessing.Process):
+class ManagedCustomisation(threading.Thread):
     def __init__(self, customisation, output_dir, token):
         self._customisation = customisation
         self._token = token
@@ -116,7 +117,6 @@ class ManagedCustomisation(multiprocessing.Process):
         super().__init__()
 
     def tailor_download(self, customisation, output_dir, token) -> None:
-
         results = customisation.outputs
         # Create output path if it does not exist
         print(f"Output directory: {os.path.abspath(output_dir)}")
@@ -157,7 +157,7 @@ class ManagedCustomisation(multiprocessing.Process):
                     break
                 else:
                     time.sleep(1)
-            except Exception as e:
+            except EumdacError as e:
                 self.result = "FAILED"
                 self.log = e
                 return
