@@ -1,6 +1,6 @@
 """slx_dt
 Usage:
-    slx_dt -c <collection_id> ((--time-range <start> <stop>) | -p <product_id>) --output_dir=<out_dir> [--chain=<chain>]
+    slx_dt -c <collection_id> ((--time-range <start> <stop>) | (-p <product_id>)...) --output_dir=<out_dir> [--chain=<chain>]
 
 Options:
   -h --help     Show this screen.
@@ -37,7 +37,7 @@ from eumdac.errors import EumdacError
 def main():
     args = docopt(__doc__)
     collection_id = args["--collection"]
-    product_id = args["--product"]
+    product_ids = args["--product"]
     output_dir = Path(args["--output_dir"])
     start = args["<start>"]
     stop = args["<stop>"]
@@ -57,7 +57,7 @@ def main():
             logging.error("Please provide valid start and stop time")
             sys.exit(1)
     else:
-        products = [product_id]
+        products = product_ids
 
     products = [datastore.get_product(collection_id, p_id) for p_id in products]
 
