@@ -183,8 +183,10 @@ def resume(order_file, token, output_dir):
                 cust = datatailor.get_customisation(p_info["customisation"])
                 states = tailor_download(cust, output_dir, token)
                 if not all((x == "DOWNLOADED" for x in states)):
+                    print("Not all products were downloaded successfully")
                     products.append(datastore.get_product(p_info["col_id"], p_id))
             except EumdacError:
+                print("Not all products were downloaded successfully")
                 products.append(datastore.get_product(p_info["col_id"], p_id))
             continue
         products.append(datastore.get_product(p_info["col_id"], p_id))
