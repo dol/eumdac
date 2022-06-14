@@ -71,7 +71,7 @@ def main():
         products = [datastore.get_product(collection_id, p_id) for p_id in product_ids]
 
     if chain:
-        with chain.open("r") as file:
+        with chain.open("r", encoding="utf8") as file:
             chain = yaml.safe_load(file)
         chain = Chain(**chain)
         process_customizations(chain, products, token, output_dir)
@@ -83,7 +83,7 @@ def main():
 
 def process_customizations(chain, products, token, output_dir):
     datatailor = eumdac.DataTailor(token)
-    products_new = [x for x in products]
+    products_new = list(products)
     products_handled = []
     managed_customisations = []
     remaining_retries = 5
@@ -111,8 +111,8 @@ def process_customizations(chain, products, token, output_dir):
                     f"Started customisation {customisation} "
                     f"({len(managed_customisations)} / {len(products)})"
                 )
-            except EumdacError as e:
-                print(f'Could not process product {current_product}: {e}')
+            except EumdacError as exc:
+                print(f'Could not process product {current_product}: {exc}')
                 # if we already started customisations, wait for a random one
                 if len(managed_customisations) > 0:
                     random.choice(managed_customisations).join()
@@ -144,12 +144,12 @@ def initialize_order_file(order_file, chain, products):
 
 def update_order_file(order_file, customisation_id, product_id, status):
     with open_locked(order_file, "r+") as orf:
-        d = yaml.safe_load(orf)
-        d["products_to_process"][product_id]["state"] = status
-        d["products_to_process"][product_id]["customisation"] = customisation_id
+        order = yaml.safe_load(orf)
+        order["products_to_process"][product_id]["state"] = status
+        order["products_to_process"][product_id]["customisation"] = customisation_id
         orf.seek(0)
         orf.truncate()
-        yaml.dump(d, orf)
+        yaml.dump(order, orf)
 
 
 @contextmanager
@@ -234,7 +234,7 @@ class ManagedCustomisation(threading.Thread):
             self._customisation._id,
             self._product._id,
             "DOWNLOADED"
-            if all([x == "DOWNLOADED" for x in states])
+            if all((x == "DOWNLOADED" for x in states))
             else "DOWNLOAD ERROR",
         )
 
@@ -254,11 +254,10 @@ class ManagedCustomisation(threading.Thread):
                     self.log = deepcopy(self._customisation.logfile)
                     self._customisation.delete()
                     break
-                else:
-                    time.sleep(1)
-            except EumdacError as e:
+                time.sleep(1)
+            except EumdacError as exc:
                 self.result = "FAILED"
-                self.log = e
+                self.log = exc
                 return
 
 
