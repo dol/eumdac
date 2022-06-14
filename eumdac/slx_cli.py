@@ -164,17 +164,6 @@ class ManagedCustomisation(multiprocessing.Process):
                 return
 
 
-def next_n(iterable, n):
-    ret = []
-    for i in iterable:
-        ret.append(i)
-        if len(ret) == n:
-            yield ret
-            ret = []
-    if ret:
-        yield ret
-
-
 def download(datastore, products, output_dir):
     for product in products:
         for entry in product.entries:
