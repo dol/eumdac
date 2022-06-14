@@ -112,12 +112,13 @@ def process_customizations(chain, products, token, output_dir):
                     f"({len(managed_customisations)} / {len(products)})"
                 )
             except EumdacError as exc:
-                print(f'Could not process product {current_product}: {exc}')
                 # if we already started customisations, wait for a random one
                 if len(managed_customisations) > 0:
                     random.choice(managed_customisations).join()
                 else:
                     remaining_retries -= 1
+                    if remaining_retries < 1:
+                        print("Error retry limit reached")
                     time.sleep(5)
     # wait for all customisations to finish
     for managed_customisation in managed_customisations:
