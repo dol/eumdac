@@ -1,13 +1,12 @@
 """slx_dt
 Usage:
-    slx_dt -c <collection_id> ((--time-range <start> <stop>) | -p <product_id>) --output_dir=<out_dir>   [--area-of-interest=<aoi>] [--chain=<chain>]
+    slx_dt -c <collection_id> ((--time-range <start> <stop>) | -p <product_id>) --output_dir=<out_dir> [--chain=<chain>]
 
 Options:
   -h --help     Show this screen.
   --version     Show version.
   -c <collection_id> --collection=<collection_id>
   -p <product_id> --product=<product_id>
-  --area_of_interest=<aoi>
   --chain=<chain>
   -o <out_dir> --output_dir=<out_dir>
 """
