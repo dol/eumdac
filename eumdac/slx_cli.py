@@ -178,9 +178,9 @@ def resume(order_file, token, output_dir):
             except CustomisationError:
                 pass
             continue
-        if p_info["state"] == "DONE":
+        if p_info["state"] in ["DONE", "QUEUED", "RUNNING"]:
             try:
-                print(f"Downloading {p_info['customisation']}")
+                print(f"Try to download {p_info['customisation']}")
                 cust = datatailor.get_customisation(p_info["customisation"])
                 states = tailor_download(cust, output_dir, token)
                 if not all((x == "DOWNLOADED" for x in states)):
