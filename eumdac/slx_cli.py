@@ -46,7 +46,6 @@ def main():
 
     token = eumdac.AccessToken(load_credentials(None))
     datastore = eumdac.DataStore(token)
-    datatailor = eumdac.DataTailor(token)
     collection = datastore.get_collection(collection_id)
 
     if all((start, stop)):
@@ -64,47 +63,56 @@ def main():
     products = [datastore.get_product(collection_id, p_id) for p_id in products]
 
     if chain:
-        # we need to create and manage datatailor jobs
-        with open(chain, "r") as file:
-            chain = yaml.safe_load(file)
-        chain = Chain(**chain)
-
-        products_new = products[:]
-        products_handled = []
-        managed_customisations = []
-        remaining_retries = 5
-
-        print(f"Downloading {len(products_new)} products")
-
-        # start all customisations
-        while len(products_new) > 0 and remaining_retries > 0:
-            products_new = [x for x in products_new if x not in products_handled]
-            if len(products_new) > 0:
-                current_product = products_new[0]
-                try:
-                    customisation = datatailor.new_customisation(current_product, chain)
-                    products_handled.append(current_product)
-                    managed_customisation = ManagedCustomisation(
-                        customisation, output_dir, token
-                    )
-                    managed_customisations.append(managed_customisation)
-                    managed_customisation.start()
-                except EumdacError as e:
-                    print(f'Could not process product {current_product}: {e}')
-                    # if we already started customisations, wait for a random one
-                    if len(managed_customisations) > 0:
-                        random.choice(managed_customisations).join()
-                    else:
-                        remaining_retries -= 1
-                        time.sleep(5)
-        # wait for all customisations to finish
-        for managed_customisation in managed_customisations:
-            managed_customisation.join()
-
+        process_customizations(chain, products, token, output_dir)
     else:
         # plain download
         output_dir.mkdir(exist_ok=True)
         download(datastore, products, output_dir)
+
+
+def process_customizations(chain, products, token, output_dir):
+    datatailor = eumdac.DataTailor(token)
+
+    # we need to create and manage datatailor jobs
+    with open(chain, "r") as file:
+        chain = yaml.safe_load(file)
+    chain = Chain(**chain)
+
+    products_new = products[:]
+    products_handled = []
+    managed_customisations = []
+    remaining_retries = 5
+
+    print(f"Processing {len(products_new)} products")
+
+    # start all customisations
+    while len(products_new) > 0 and remaining_retries > 0:
+        products_new = [x for x in products_new if x not in products_handled]
+        if len(products_new) > 0:
+            current_product = products_new[0]
+            try:
+                customisation = datatailor.new_customisation(current_product, chain)
+                products_handled.append(current_product)
+                managed_customisation = ManagedCustomisation(
+                    customisation, output_dir, token
+                )
+                managed_customisations.append(managed_customisation)
+                managed_customisation.start()
+                print(
+                    f"Started customisation {customisation} "
+                    f"({len(managed_customisations)} / {len(products)})"
+                )
+            except EumdacError as e:
+                print(f'Could not process product {current_product}: {e}')
+                # if we already started customisations, wait for a random one
+                if len(managed_customisations) > 0:
+                    random.choice(managed_customisations).join()
+                else:
+                    remaining_retries -= 1
+                    time.sleep(5)
+    # wait for all customisations to finish
+    for managed_customisation in managed_customisations:
+        managed_customisation.join()
 
 
 class ManagedCustomisation(threading.Thread):
@@ -125,7 +133,6 @@ class ManagedCustomisation(threading.Thread):
             os.makedirs(output_dir)
 
         # Download all the output files into the output path
-        print(f"Downloading {len(results)} output results")
         for result in results:
             print("Downloading " + os.path.basename(result))
             url = "https://api.eumetsat.int/epcs/download?path=" + result
