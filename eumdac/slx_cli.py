@@ -33,9 +33,6 @@ from eumdac.cli import load_credentials
 from eumdac.tailor_models import Chain
 
 
-
-
-
 def main():
     args = docopt(__doc__)
     collection_id = args["--collection"]
@@ -74,7 +71,7 @@ def main():
         products_handled = []
         managed_customisations = []
         remaining_retries = 5
-        
+
         print(f"Downloading {len(products_new)} products")
 
         # start all customisations
@@ -85,7 +82,9 @@ def main():
                 try:
                     customisation = datatailor.new_customisation(current_product, chain)
                     products_handled.append(current_product)
-                    managed_customisation = ManagedCustomisation(customisation, output_dir, token)
+                    managed_customisation = ManagedCustomisation(
+                        customisation, output_dir, token
+                    )
                     managed_customisations.append(managed_customisation)
                     managed_customisation.start()
                 except Exception as e:
@@ -114,7 +113,7 @@ class ManagedCustomisation(multiprocessing.Process):
         self.result = 'IN_PROGRESS'
         self.log = ""
         super().__init__()
-    
+
     def tailor_download(self, customisation, output_dir, token) -> None:
         import requests
         import os
@@ -143,13 +142,15 @@ class ManagedCustomisation(multiprocessing.Process):
                 print(f"{os.path.basename(result)} couldn't be downloaded: {response}")
 
     def run(self):
-        while(True):
+        while True:
             try:
                 status = deepcopy(self._customisation.status)
                 if status in ["FAILED", "KILLED", "DONE"]:
                     # customisation is finished, results can be retrieved
                     if status == "DONE":
-                        self.tailor_download(self._customisation, self._output_dir, self._token)
+                        self.tailor_download(
+                            self._customisation, self._output_dir, self._token
+                        )
 
                     self.result = status
                     self.log = deepcopy(self._customisation.logfile)
@@ -161,9 +162,6 @@ class ManagedCustomisation(multiprocessing.Process):
                 self.result = "FAILED"
                 self.log = e
                 return
-
-
-
 
 
 def next_n(iterable, n):
@@ -198,7 +196,6 @@ def download_product(product, entry, output_dir) -> None:
                 # just check fsrc.getheader("Content-Length")
                 shutil.copyfileobj(fsrc, fdst)
             tmp.rename(output)
-
 
 
 if __name__ == '__main__':
