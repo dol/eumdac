@@ -181,7 +181,6 @@ def resume(order_file, token, output_dir):
         if p_info["state"] in ["DONE", "QUEUED", "RUNNING"]:
             try:
                 print(f"Try to download {p_info['customisation']}")
-                cust = datatailor.get_customisation(p_info["customisation"])
                 states = tailor_download(cust, output_dir, token)
                 if not all((x == "DOWNLOADED" for x in states)):
                     print("Not all products were downloaded successfully")
