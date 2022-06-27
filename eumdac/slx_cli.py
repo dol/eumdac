@@ -25,6 +25,7 @@ import yaml
 
 from copy import deepcopy
 from contextlib import contextmanager
+from collections import defaultdict
 from datetime import datetime
 from dateutil.parser import parse
 from docopt import docopt
@@ -157,10 +158,17 @@ def update_order_file(order_file, customisation_id, product_id, status):
 def open_locked(filename, mode):
     """open a file that is locked by fcntl, so that only one process / thread can
     access it at a time"""
+    try:
+        locks = open_locked.locks
+    except AttributeError:
+        open_locked.locks = defaultdict(lambda: threading.Lock())
+        locks = open_locked.locks
+
+    lock = locks[Path(filename).resolve()]
+
     with open(filename, mode, encoding="utf8") as fobj:
-        fcntl.flock(fobj, fcntl.LOCK_EX)
-        yield fobj
-        fcntl.flock(fobj, fcntl.LOCK_UN)
+        with lock:
+            yield fobj
 
 
 def resume(order_file, token, output_dir):
