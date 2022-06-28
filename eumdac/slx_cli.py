@@ -12,7 +12,6 @@ Options:
   -o <out_dir> --output_dir=<out_dir>
   -r <order_file> --resume=<order_file>
 """
-import fcntl
 import logging
 import threading
 import os
@@ -89,7 +88,7 @@ def process_customizations(chain, products, token, output_dir):
     managed_customisations = []
     remaining_retries = 5
 
-    order_file = Path(f"order_{datetime.now().isoformat(timespec='seconds')}.yml")
+    order_file = Path(f"order_{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}.yml")
     order_file = output_dir / order_file
     initialize_order_file(order_file, chain, products)
 
