@@ -1,7 +1,8 @@
 """slx_dt
 Usage:
     slx_dt -c <collection_id> ((--time-range <start> <stop>) | (-p <product_id>)...) --output_dir=<out_dir> [--chain=<chain>]
-    slx_dt --resume <resume_file> --output_dir=<out_dir>
+    slx_dt --resume <order_name> --output_dir=<out_dir>
+    slx_dt --list-orders
 
 Options:
   -h --help     Show this screen.
@@ -10,7 +11,8 @@ Options:
   -p <product_id> --product=<product_id>
   --chain=<chain>
   -o <out_dir> --output_dir=<out_dir>
-  -r <order_file> --resume=<order_file>
+  -r <order_name> --resume=<order_name>
+  -l --list-orders
 """
 import logging
 import threading
@@ -36,17 +38,26 @@ from eumdac.collection import Collection
 from eumdac.product import Product
 from eumdac.tailor_models import Chain
 from eumdac.errors import EumdacError, DataTailorError, CustomisationError
+from eumdac.cli import get_config_dir
 
 
 def main():
     args = docopt(__doc__)
-    order_file = args["--resume"]
+    if args["--list-orders"]:
+        filenames = list(all_order_filenames())
+        print(f"Found {len(filenames)} order(s):")
+        for filename in filenames:
+            print(f"\t{filename.stem}")
+        sys.exit(0)
+
+    order_name = args["--resume"]
     output_dir = Path(args["--output_dir"])
     output_dir.mkdir(exist_ok=True)
     token = eumdac.AccessToken(load_credentials(None))
 
-    if order_file:
-        resume(Path(order_file), token, output_dir)
+    if order_name:
+        order_file = get_order_dir() / Path(f"{order_name}.yml")
+        resume(order_file, token, output_dir)
         sys.exit(0)
 
     collection_id = args["--collection"]
@@ -74,23 +85,53 @@ def main():
         with chain.open("r", encoding="utf8") as file:
             chain = yaml.safe_load(file)
         chain = Chain(**chain)
-        process_customizations(chain, products, token, output_dir)
+
+        order_file = new_order_filename()
+        initialize_order_file(order_file, chain, products)
+
+        process_customizations(chain, products, token, output_dir, order_file)
     else:
         # plain download
         output_dir.mkdir(exist_ok=True)
         download(datastore, products, output_dir)
 
 
-def process_customizations(chain, products, token, output_dir):
+def get_order_dir():
+    order_dir = get_config_dir() / "orders"
+    order_dir.mkdir(exist_ok=True, parents=True)
+    return order_dir
+
+
+def all_order_filenames():
+    order_prefix = f"{datetime.now().strftime('%Y-%m-%d#')}"
+    order_dir = get_order_dir()
+    return order_dir.glob(f"{order_prefix}*.yml")
+
+
+def new_order_filename():
+    import re
+
+    order_prefix = f"{datetime.now().strftime('%Y-%m-%d#')}"
+
+    all_filenames = list(all_order_filenames())
+    if len(all_filenames) < 1:
+        return get_order_dir() / Path(f"{order_prefix}1.yml")
+
+    max_order_filename = max(all_filenames)
+    if max_order_filename is None:
+        return get_order_dir() / Path(f"{order_prefix}1.yml")
+
+    regex_match = re.match(".*#([\d]*).yml", max_order_filename.name)
+    highest_existing_number = regex_match[1]
+    return get_order_dir() / Path(f"{order_prefix}{int(highest_existing_number)+1}.yml")
+
+
+def process_customizations(chain, products, token, output_dir, order_file):
     datatailor = eumdac.DataTailor(token)
     products_new = list(products)
     products_handled = []
     managed_customisations = []
     remaining_retries = 5
-
-    order_file = Path(f"order_{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}.yml")
-    order_file = output_dir / order_file
-    initialize_order_file(order_file, chain, products)
 
     print(f"Processing {len(products_new)} products")
 
@@ -188,7 +229,16 @@ def resume(order_file, token, output_dir):
         if p_info["state"] in ["DONE", "QUEUED", "RUNNING"]:
             try:
                 print(f"Try to download {p_info['customisation']}")
+                cust = datatailor.get_customisation(p_info["customisation"])
                 states = tailor_download(cust, output_dir, token)
+                update_order_file(
+                    order_file,
+                    cust._id,
+                    p_id,
+                    "DOWNLOADED"
+                    if all((x == "DOWNLOADED" for x in states))
+                    else "DOWNLOAD ERROR",
+                )
                 if not all((x == "DOWNLOADED" for x in states)):
                     print("Not all products were downloaded successfully")
                     products.append(datastore.get_product(p_info["col_id"], p_id))
@@ -197,7 +247,7 @@ def resume(order_file, token, output_dir):
                 products.append(datastore.get_product(p_info["col_id"], p_id))
             continue
         products.append(datastore.get_product(p_info["col_id"], p_id))
-    process_customizations(chain, products, token, output_dir)
+    process_customizations(chain, products, token, output_dir, order_file)
 
 
 def tailor_download(customisation, output_dir, token) -> None:
@@ -230,7 +280,7 @@ class ManagedCustomisation(threading.Thread):
         self._output_dir = output_dir
         self._product = product
         self._order_file = order_file
-        self.result = 'IN_PROGRESS'
+        self.result = "IN_PROGRESS"
         self.log = ""
         super().__init__()
 
@@ -291,5 +341,5 @@ def download_product(product, entry, output_dir) -> None:
             tmp.rename(output)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
