@@ -1,7 +1,8 @@
 """slx_dt
 Usage:
     slx_dt -c <collection_id> ((--time-range <start> <stop>) | (-p <product_id>)...) --output_dir=<out_dir> [--chain=<chain>]
-    slx_dt --resume <order_name> --output_dir=<out_dir>
+    slx_dt --resume=<order_name> --output_dir=<out_dir>
+    slx_dt --resume-latest --output_dir=<out_dir>
     slx_dt --list-orders
 
 Options:
@@ -12,6 +13,7 @@ Options:
   --chain=<chain>
   -o <out_dir> --output_dir=<out_dir>
   -r <order_name> --resume=<order_name>
+  --resume-latest 
   -l --list-orders
 """
 import logging
@@ -45,7 +47,7 @@ def main():
     args = docopt(__doc__)
     if args["--list-orders"]:
         filenames = list(all_order_filenames())
-        print(f"Found {len(filenames)} order(s):")
+        print(f"Found {len(filenames)} order(s)")
         for filename in filenames:
             print(f"\t{filename.stem}")
         sys.exit(0)
@@ -59,6 +61,18 @@ def main():
         order_file = get_order_dir() / Path(f"{order_name}.yml")
         resume(order_file, token, output_dir)
         sys.exit(0)
+
+    if args["--resume-latest"]:
+        filenames = list(all_order_filenames())
+        if len(filenames) > 0:
+            order_file = max(filenames)
+            print(f"Resuming {Path(order_file).stem}")
+            resume(order_file, token, output_dir)
+            sys.exit(0)
+        else:
+            print("No order file found.")
+            sys.exit(0)
+
 
     collection_id = args["--collection"]
     product_ids = args["--product"]
@@ -102,10 +116,9 @@ def get_order_dir():
     return order_dir
 
 
-def all_order_filenames():
-    order_prefix = f"{datetime.now().strftime('%Y-%m-%d#')}"
+def all_order_filenames(prefix=''):
     order_dir = get_order_dir()
-    return order_dir.glob(f"{order_prefix}*.yml")
+    return order_dir.glob(f"{prefix}*.yml")
 
 
 def new_order_filename():
@@ -113,7 +126,7 @@ def new_order_filename():
 
     order_prefix = f"{datetime.now().strftime('%Y-%m-%d#')}"
 
-    all_filenames = list(all_order_filenames())
+    all_filenames = list(all_order_filenames(order_prefix))
     if len(all_filenames) < 1:
         return get_order_dir() / Path(f"{order_prefix}1.yml")
 
