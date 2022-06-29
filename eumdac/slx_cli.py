@@ -147,6 +147,13 @@ def process_customizations(chain, products, token, output_dir, order_file):
     remaining_retries = 5
 
     print(f"Processing {len(products_new)} products")
+    print(f"using options:")
+    chain_dict = chain.asdict()
+    max_strlen = len(max(chain_dict.keys(), key=len))
+    for k, v in chain_dict.items():
+        if not k.startswith('_') and v is not None:
+            leading_column_text = f"{k.ljust(max_strlen)}:"
+            print(f"{leading_column_text}\t{v}")
 
     # start all customisations
     while len(products_new) > 0 and remaining_retries > 0:
