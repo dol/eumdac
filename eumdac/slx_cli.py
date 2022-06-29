@@ -4,6 +4,7 @@ Usage:
     slx_dt --resume=<order_name> --output_dir=<out_dir>
     slx_dt --resume-latest --output_dir=<out_dir>
     slx_dt --repeat=<order_name> --output_dir=<out_dir>
+    slx_dt --status=<order_name>
     slx_dt --list-orders
 
 Options:
@@ -16,6 +17,7 @@ Options:
   -r <order_name> --resume=<order_name>
   --repeat=<order_name>
   --resume-latest 
+  --status=<order_name>
   -l --list-orders
 """
 import logging
@@ -52,6 +54,12 @@ def main():
         print(f"Found {len(filenames)} order(s)")
         for filename in filenames:
             print(f"\t{filename.stem}")
+        sys.exit(0)
+
+    status_order_name = args["--status"]
+    if status_order_name:
+        order_file = get_order_dir() / Path(f"{status_order_name}.yml")
+        status(order_file)
         sys.exit(0)
 
     resume_order_name = args["--resume"]
@@ -287,6 +295,14 @@ def resume(order_file, token, output_dir):
         products.append(datastore.get_product(p_info["col_id"], p_id))
     process_customizations(chain, products, token, output_dir, order_file)
 
+def status(order_file):
+    with order_file.open("r") as orf:
+        order = yaml.safe_load(orf)
+
+    pid_max_len = len(max(order["products_to_process"].keys(), key=len))
+    for p_id, p_info in order["products_to_process"].items():
+        p_id_str = f"{p_id}".ljust(pid_max_len)
+        print(f"{p_id_str}:\t{p_info['state']}")
 
 def tailor_download(customisation, output_dir, token) -> None:
     results = customisation.outputs
