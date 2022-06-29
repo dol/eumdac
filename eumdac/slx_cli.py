@@ -3,6 +3,7 @@ Usage:
     slx_dt -c <collection_id> ((--time-range <start> <stop>) | (-p <product_id>)...) --output_dir=<out_dir> [--chain=<chain>]
     slx_dt --resume=<order_name> --output_dir=<out_dir>
     slx_dt --resume-latest --output_dir=<out_dir>
+    slx_dt --repeat=<order_name> --output_dir=<out_dir>
     slx_dt --list-orders
 
 Options:
@@ -13,6 +14,7 @@ Options:
   --chain=<chain>
   -o <out_dir> --output_dir=<out_dir>
   -r <order_name> --resume=<order_name>
+  --repeat=<order_name>
   --resume-latest 
   -l --list-orders
 """
@@ -52,14 +54,19 @@ def main():
             print(f"\t{filename.stem}")
         sys.exit(0)
 
-    order_name = args["--resume"]
+    resume_order_name = args["--resume"]
+    repeat_order_name = args["--repeat"]
     output_dir = Path(args["--output_dir"])
     output_dir.mkdir(exist_ok=True)
     token = eumdac.AccessToken(load_credentials(None))
 
-    if order_name:
-        order_file = get_order_dir() / Path(f"{order_name}.yml")
+    if resume_order_name:
+        order_file = get_order_dir() / Path(f"{resume_order_name}.yml")
         resume(order_file, token, output_dir)
+        sys.exit(0)
+    if repeat_order_name:
+        order_file = get_order_dir() / Path(f"{repeat_order_name}.yml")
+        repeat(order_file, token, output_dir)
         sys.exit(0)
 
     if args["--resume-latest"]:
@@ -229,6 +236,17 @@ def open_locked(filename, mode):
     with open(filename, mode, encoding="utf8") as fobj:
         with lock:
             yield fobj
+
+
+def repeat(order_file, token, output_dir):
+    with order_file.open("r") as orf:
+        order = yaml.safe_load(orf)
+    datastore = eumdac.DataStore(token)
+    chain = Chain(**order["chain"])
+    products = []
+    for p_id, p_info in order["products_to_process"].items():
+        products.append(datastore.get_product(p_info["col_id"], p_id))
+    process_customizations(chain, products, token, output_dir, order_file)
 
 
 def resume(order_file, token, output_dir):
