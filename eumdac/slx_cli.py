@@ -16,7 +16,7 @@ Options:
   -o <out_dir> --output_dir=<out_dir>
   -r <order_name> --resume=<order_name>
   --repeat=<order_name>
-  --resume-latest 
+  --resume-latest
   --status=<order_name>
   -l --list-orders
 """
@@ -88,7 +88,6 @@ def main():
             print("No order file found.")
             sys.exit(0)
 
-
     collection_id = args["--collection"]
     product_ids = args["--product"]
     start = args["<start>"]
@@ -149,7 +148,7 @@ def new_order_filename():
     if max_order_filename is None:
         return get_order_dir() / Path(f"{order_prefix}1.yml")
 
-    regex_match = re.match(".*#([\d]*).yml", max_order_filename.name)
+    regex_match = re.match(r".*#([\d]*).yml", max_order_filename.name)
     highest_existing_number = regex_match[1]
     return get_order_dir() / Path(f"{order_prefix}{int(highest_existing_number)+1}.yml")
 
@@ -295,6 +294,7 @@ def resume(order_file, token, output_dir):
         products.append(datastore.get_product(p_info["col_id"], p_id))
     process_customizations(chain, products, token, output_dir, order_file)
 
+
 def status(order_file):
     with order_file.open("r") as orf:
         order = yaml.safe_load(orf)
@@ -303,6 +303,7 @@ def status(order_file):
     for p_id, p_info in order["products_to_process"].items():
         p_id_str = f"{p_id}".ljust(pid_max_len)
         print(f"{p_id_str}:\t{p_info['state']}")
+
 
 def tailor_download(customisation, output_dir, token) -> None:
     results = customisation.outputs
@@ -328,15 +329,33 @@ def tailor_download(customisation, output_dir, token) -> None:
 
 
 class ManagedCustomisation(threading.Thread):
-    def __init__(self, customisation, output_dir, token, product, order_file):
+    def __init__(
+        self,
+        customisation,
+        output_dir,
+        token,
+        product,
+        order_file,
+        initial_state="QUEUED",
+    ):
         self._customisation = customisation
         self._token = token
         self._output_dir = output_dir
         self._product = product
         self._order_file = order_file
-        self.result = "IN_PROGRESS"
         self.log = ""
         super().__init__()
+        self._state = initial_state
+        self._state_transitions = {
+            "QUEUED": ["RUNNING", "INACTIVE", "KILLED"],
+            "RUNNING": ["INACTIVE", "DONE", "FAILED", "KILLED"],
+            "DONE": ["DOWNLOADED"],
+            "DOWNLOADED": ["BREAK"],
+            "DOWNLOAD_ERROR": ["BREAK"],
+            "KILLED": ["BREAK"],
+            "FAILED": ["BREAK"],
+            "BREAK": [],
+        }
 
     def tailor_download(self) -> None:
         states = tailor_download(self._customisation, self._output_dir, self._token)
@@ -351,25 +370,79 @@ class ManagedCustomisation(threading.Thread):
 
     def run(self):
         while True:
-            try:
-                status = deepcopy(self._customisation.status)
-                update_order_file(
-                    self._order_file, self._customisation._id, self._product._id, status
-                )
-                if status in ["FAILED", "KILLED", "DONE"]:
-                    # customisation is finished, results can be retrieved
-                    if status == "DONE":
-                        self.tailor_download()
+            if self._state == "QUEUED":
+                self.queued_behaviour()
+            if self._state == "RUNNING":
+                self.running_behaviour()
+            if self._state == "DONE":
+                self.done_behaviour()
+            if self._state == "DOWNLOADED":
+                self.downloaded_behaviour()
+            if self._state == "DOWNLOAD_ERROR":
+                self.download_error_behaviour()
+            if self._state == "KILLED":
+                self.killed_behaviour()
+            if self._state == "FAILED":
+                self.failed_behaviour()
+            if self._state == "BREAK":
+                break
 
-                    self.result = status
-                    self.log = deepcopy(self._customisation.logfile)
-                    self._customisation.delete()
-                    break
-                time.sleep(1)
-            except EumdacError as exc:
-                self.result = "FAILED"
-                self.log = exc
-                return
+    def queued_behaviour(self):
+        # do we have to wait and restart this somehow??
+        try:
+            status = deepcopy(self._customisation.status)
+            self.transition(status)
+        except EumdacError as exc:
+            self.log = exc
+            self.transition("FAILED")
+
+    def running_behaviour(self):
+        time.sleep(1)
+        try:
+            status = deepcopy(self._customisation.status)
+            self.transition(status)
+        except EumdacError as exc:
+            self.log = exc
+            self.transition("FAILED")
+
+    def done_behaviour(self):
+        self.tailor_download()
+        states = tailor_download(self._customisation, self._output_dir, self._token)
+        if all((x == "DOWNLOADED" for x in states)):
+            self.transition("DOWNLOADED")
+        else:
+            self.transition("DOWNLOAD_ERROR")
+
+    def downloaded_behaviour(self):
+        self.log = deepcopy(self._customisation.logfile)
+        self._customisation.delete()
+        self.transition("BREAK")
+
+    def download_error_behaviour(self):
+        self.log = deepcopy(self._customisation.logfile)
+        self.transition("BREAK")
+
+    def killed_behaviour(self):
+        pass
+
+    def failed_behaviour(self):
+        pass
+
+    def transition(self, new_state):
+        if new_state not in self._state_transitions[self._state]:
+            raise InvalidStateTransition(
+                "Tried to transition from state {self._state} to {new_state}, "
+                "which is not allowed"
+            )
+        if new_state != "BREAK":
+            update_order_file(
+                self._order_file, self._customisation._id, self._product._id, new_state
+            )
+        self._state = new_state
+
+
+class InvalidStateTransition(Exception):
+    pass
 
 
 def download(datastore, products, output_dir):
