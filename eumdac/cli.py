@@ -1,5 +1,6 @@
 """EUMETSAT Data Access Client"""
 from __future__ import annotations
+from .__version__ import __title__, __documentation__, __version__  # noqa
 
 import argparse
 import os
@@ -588,7 +589,14 @@ def tailor_download(args: argparse.Namespace) -> None:
     # for customisation_id in customisation_ids:  # type: ignore[union-attr]
     customisation_id = args.job_id
     url = "https://api.eumetsat.int/epcs/customisations/" + customisation_id
-    response = requests.get(url, headers={"Authorization": "Bearer {}".format(token)})
+    response = requests.get(
+        url,
+        headers={
+            "Authorization": "Bearer {}".format(token),
+            "referer": __documentation__,
+            "User-Agent": str(__title__ + "/" + __version__),
+        },
+    )
     if response.status_code == 200:
         results = response.json()[customisation_id]["output_products"]
 
@@ -603,7 +611,14 @@ def tailor_download(args: argparse.Namespace) -> None:
         for result in results:
             print("Downloading " + os.path.basename(result))
             url = "https://api.eumetsat.int/epcs/download?path=" + result
-            response = requests.get(url, headers={"Authorization": "Bearer {}".format(token)})
+            response = requests.get(
+                url,
+                headers={
+                    "Authorization": "Bearer {}".format(token),
+                    "referer": __documentation__,
+                    "User-Agent": str(__title__ + "/" + __version__),
+                },
+            )
             output = args.output_dir
             if response.status_code == 200:
                 product_path = os.path.join(output, os.path.basename(result))

@@ -2,6 +2,7 @@
 __title__ = "eumdac"
 __description__ = "EUMETSAT Data Access Client"
 __url__ = "https://gitlab.eumetsat.int/eumetlab/data-services/eumdac"
+__documentation__ = "https://eumetsatspace.atlassian.net/wiki/spaces/EUMDAC"
 __version__ = "1.2.0"
 __author__ = "EUMETSAT"
 __author_email__ = "ops@eumetsat.int"
