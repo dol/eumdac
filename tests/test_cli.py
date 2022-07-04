@@ -156,7 +156,7 @@ class TestCommandLineInterface(unittest.TestCase):
             "Sensing Start: 2020-01-01T00:00:00.000Z",
             "Sensing End: 2020-01-02T00:00:00.000Z",
             "Size: 123456 KB",
-            ""
+            "",
         ]
         expected_output = "\n".join(expected_lines)
         command_line = ["describe", "-c", "MockCollection", "-p", "MockProduct"]
@@ -310,9 +310,7 @@ class TestCommandLineInterface(unittest.TestCase):
         product.open.return_value.__enter__.return_value = mock_stream
         mock_DataStore.return_value.get_product.return_value = product
         command_line = ["download", "-c", "MockCollection", "-p", "MockProduct"]
-        regex = re.compile(
-            f"Output directory: (.*(\r)?\n)+Skip .* it already exists", re.MULTILINE
-        )
+        regex = re.compile(f"Output directory: (.*(\r)?\n)+Skip .* it already exists", re.MULTILINE)
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
             self.assertRegex(mock_stdout.getvalue(), regex)

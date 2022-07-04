@@ -134,7 +134,9 @@ def describe(args: argparse.Namespace) -> None:
             else f"{product.sensing_end.isoformat(timespec='milliseconds')}Z",
             "Size": f"{product.size} KB",
         }
-        lines = [f"{product.collection} - {product}"] + [f"{key}: {value}" for key, value in attributes.items()]
+        lines = [f"{product.collection} - {product}"] + [
+            f"{key}: {value}" for key, value in attributes.items()
+        ]
         print("\n".join(lines))
 
 
