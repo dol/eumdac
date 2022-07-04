@@ -152,6 +152,11 @@ def search(args: argparse.Namespace) -> None:
             "geo": args.geo,
             "sat": args.sat,
             "sort": args.sort,
+            "cycle": args.cycle,
+            "orbit": args.orbit,
+            "relorbit": args.relorbit,
+            "title": args.filename,
+            "timeliness": args.timeliness,
         }
         query = {key: value for key, value in _query.items() if value is not None}
         limit = args.limit
@@ -728,6 +733,36 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--geometry",
         help="filter by geometry, a custom geomtery in a EPSG:4326 decimal degrees.",
         dest="geo",
+    )
+    parser_search.add_argument(
+        "--cycle",
+        help="filter by cycle number, must be a positive integer.",
+        dest="cycle",
+        type=int,
+    )
+    parser_search.add_argument(
+        "--orbit",
+        help="filter by orbit number, must be a positive integer.",
+        dest="orbit",
+        type=int,
+    )
+    parser_search.add_argument(
+        "--relorbit",
+        help="filter by relative orbit number, must be a positive integer.",
+        dest="relorbit",
+        type=int,
+    )
+    parser_search.add_argument(
+        "--filename",
+        help="Can be used to define a wildcard search on the product title (product identifier), use set notation as OR and space as AND operator between multiple search terms.",
+        dest="filename",
+        type=str,
+    )
+    parser_search.add_argument(
+        "--timeliness",
+        help="filter by timeliness",
+        dest="timeliness",
+        choices=['NT', 'NR', 'ST']
     )
     parser_search.add_argument("--satellite", help="filter by satellite", dest="sat")
     parser_search.add_argument("--sort", help="sort results")
