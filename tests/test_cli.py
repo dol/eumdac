@@ -78,7 +78,7 @@ class TestCommandLineInterface(unittest.TestCase):
         mock_DataStore.assert_called_once_with(mock_AccessToken.return_value)
 
     def test_print_help(self):
-        regex = re.compile(f"usage: (.*{os.linesep})+EUMETSAT Data Access Client", re.MULTILINE)
+        regex = re.compile(f"usage: (.*(\r)?\n)+EUMETSAT Data Access Client", re.MULTILINE)
         command_line = ["--help"]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             with self.assertRaises(CliExit):
@@ -120,7 +120,7 @@ class TestCommandLineInterface(unittest.TestCase):
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
             regex = re.compile(
-                f"MockCollection.*MockTitle(.*{os.linesep})+Date:(.*{os.linesep})+MockAbstract",
+                f"MockCollection.*MockTitle(.*(\r)?\n)+Date:(.*(\r)?\n)+MockAbstract",
                 re.MULTILINE,
             )
             self.assertRegex(mock_stdout.getvalue(), regex)
@@ -156,9 +156,9 @@ class TestCommandLineInterface(unittest.TestCase):
             "Sensing Start: 2020-01-01T00:00:00.000Z",
             "Sensing End: 2020-01-02T00:00:00.000Z",
             "Size: 123456 KB",
-            "",
+            ""
         ]
-        expected_output = os.linesep.join(expected_lines)
+        expected_output = "\n".join(expected_lines)
         command_line = ["describe", "-c", "MockCollection", "-p", "MockProduct"]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
@@ -235,7 +235,7 @@ class TestCommandLineInterface(unittest.TestCase):
             "MSG4-SEVI-MSGCLMK-0100-0100-20200301114500.000000000Z-NA",
             "",
         ]
-        expected_output = os.linesep.join(expected_lines)
+        expected_output = "\n".join(expected_lines)
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
             self.assertEqual(mock_stdout.getvalue(), expected_output)
@@ -292,7 +292,7 @@ class TestCommandLineInterface(unittest.TestCase):
         product.open.return_value.__enter__.return_value = mock_stream
         mock_DataStore.return_value.get_product.return_value = product
         command_line = ["download", "-c", "MockCollection", "-p", "MockProduct"]
-        regex = re.compile(f"Output directory: (.*{os.linesep})+Downloading .*", re.MULTILINE)
+        regex = re.compile(f"Output directory: (.*(\r)?\n)+Downloading .*", re.MULTILINE)
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
             self.assertRegex(mock_stdout.getvalue(), regex)
@@ -311,7 +311,7 @@ class TestCommandLineInterface(unittest.TestCase):
         mock_DataStore.return_value.get_product.return_value = product
         command_line = ["download", "-c", "MockCollection", "-p", "MockProduct"]
         regex = re.compile(
-            f"Output directory: (.*{os.linesep})+Skip .* it already exists", re.MULTILINE
+            f"Output directory: (.*(\r)?\n)+Skip .* it already exists", re.MULTILINE
         )
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
@@ -341,7 +341,7 @@ class TestCommandLineInterface(unittest.TestCase):
             "--file-pattern",
             "*.nc",
         ]
-        regex = re.compile(f"Output directory: (.*{os.linesep})+Downloading .*", re.MULTILINE)
+        regex = re.compile(f"Output directory: (.*(\r)?\n)+Downloading .*", re.MULTILINE)
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
             self.assertRegex(mock_stdout.getvalue(), regex)
@@ -382,7 +382,7 @@ class TestCommandLineInterface(unittest.TestCase):
             "2020-03-01",
             "2020-03-01T12:15",
         ]
-        regex = re.compile(f"Output directory: (.*{os.linesep})+Downloading .*", re.MULTILINE)
+        regex = re.compile(f"Output directory: (.*(\r)?\n)+Downloading .*", re.MULTILINE)
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
             self.assertRegex(mock_stdout.getvalue(), regex)
