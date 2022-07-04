@@ -134,9 +134,10 @@ def describe(args: argparse.Namespace) -> None:
             else f"{product.sensing_end.isoformat(timespec='milliseconds')}Z",
             "Size": f"{product.size} KB",
         }
-        print(f"{product.collection} - {product}")
-        lines = [f"{key}: {value}" for key, value in attributes.items()]
-        print(os.linesep.join(lines))
+        lines = [f"{product.collection} - {product}"] + [
+            f"{key}: {value}" for key, value in attributes.items()
+        ]
+        print("\n".join(lines))
 
 
 def search(args: argparse.Namespace) -> None:
