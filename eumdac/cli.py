@@ -759,10 +759,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         type=str,
     )
     parser_search.add_argument(
-        "--timeliness",
-        help="filter by timeliness",
-        dest="timeliness",
-        choices=['NT', 'NR', 'ST']
+        "--timeliness", help="filter by timeliness", dest="timeliness", choices=["NT", "NR", "ST"]
     )
     parser_search.add_argument("--satellite", help="filter by satellite", dest="sat")
     parser_search.add_argument("--sort", help="sort results")
