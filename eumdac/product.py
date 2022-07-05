@@ -1,5 +1,6 @@
 """Module containing the Data Store Product class."""
 from __future__ import annotations
+from .__version__ import __title__, __documentation__, __version__  # noqa
 
 import re
 from datetime import datetime
@@ -79,7 +80,15 @@ class Product:
             vars={"collection_id": self.collection._id, "product_id": self._id},
         )
         auth = self.datastore.token.auth
-        response = requests.get(url, params={"format": "json"}, auth=auth)
+        response = requests.get(
+            url,
+            params={"format": "json"},
+            auth=auth,
+            headers={
+                "referer": __documentation__,
+                "User-Agent": str(__title__ + "/" + __version__),
+            },
+        )
         response.raise_for_status()
         geometry = response.json()["geometry"]
         properties = response.json()["properties"]
@@ -96,7 +105,15 @@ class Product:
             vars={"collection_id": self.collection._id, "product_id": self._id},
         )
         auth = self.datastore.token.auth
-        response = requests.get(url, params={"format": "json"}, auth=auth)
+        response = requests.get(
+            url,
+            params={"format": "json"},
+            auth=auth,
+            headers={
+                "referer": __documentation__,
+                "User-Agent": str(__title__ + "/" + __version__),
+            },
+        )
         response.raise_for_status()
         properties = response.json()["properties"]
         links = properties.pop("links")
@@ -190,7 +207,16 @@ class Product:
         if entry is not None:
             url += "/entry"
             params = {"name": entry}
-        with requests.get(url, auth=auth, params=params, stream=True) as response:
+        with requests.get(
+            url,
+            auth=auth,
+            params=params,
+            stream=True,
+            headers={
+                "referer": __documentation__,
+                "User-Agent": str(__title__ + "/" + __version__),
+            },
+        ) as response:
             response.raise_for_status()
             match = self._extract_filename.search(response.headers["Content-Disposition"])
             filename = match.group(1)  # type: ignore[union-attr]
