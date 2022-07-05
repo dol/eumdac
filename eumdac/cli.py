@@ -641,7 +641,7 @@ def report_request_error(response: requests.Response, message: Optional[str] = N
     print(f"{response.status_code} - {response.text}")
 
 
-class TailorHelpAction(argparse.Action):
+class PrintHelpAction(argparse.Action):
     def __call__(self, parser: argparse.ArgumentParser, *args: Any, **kwargs: Any) -> None:
         # Print the help if the command has 2 args,
         # meaning it's just $ eumdac tailor
@@ -779,6 +779,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     parser_subscribe = subparsers.add_parser(
         "subscribe", help="subscribe a server for a collection"
     )
+    parser_subscribe.add_argument(
+        dest="print_help", nargs=0, action=PrintHelpAction, help=argparse.SUPPRESS
+    )
 
     subscribe_subparsers = parser_subscribe.add_subparsers(dest="subscribe-command")
 
@@ -827,7 +830,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="tailoring product(s) from collection",
     )
     parser_tailor.add_argument(
-        dest="print_help", nargs=0, action=TailorHelpAction, help=argparse.SUPPRESS
+        dest="print_help", nargs=0, action=PrintHelpAction, help=argparse.SUPPRESS
     )
     tailor_subparsers = parser_tailor.add_subparsers(dest="tailor-command")
 
