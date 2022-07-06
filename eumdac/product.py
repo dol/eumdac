@@ -155,6 +155,12 @@ class Product:
         return self._properties["productInformation"]["size"]  # type: ignore[index]
 
     @property
+    def timeliness(self) -> int:
+        """Timeliness of the product"""
+        self._ensure_properties()
+        return self._properties["productInformation"]["timeliness"]  # type: ignore[index]
+
+    @property
     def metadata(self) -> MutableMapping[str, Any]:
         """Product metadata"""
         self._ensure_properties()
