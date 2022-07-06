@@ -336,7 +336,7 @@ class TestCommandLineInterface(unittest.TestCase):
             "MockCollection",
             "-p",
             "MockProduct",
-            "--file-pattern",
+            "--entry",
             "*.nc",
         ]
         regex = re.compile(f"Output directory: (.*(\r)?\n)+Downloading .*", re.MULTILINE)
