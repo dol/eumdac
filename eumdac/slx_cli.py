@@ -24,6 +24,7 @@ import logging
 import threading
 import os
 import random
+import re
 import requests
 import shutil
 import sys
@@ -80,7 +81,7 @@ def main():
     if args["--resume-latest"]:
         filenames = list(all_order_filenames())
         if len(filenames) > 0:
-            order_file = max(filenames)
+            order_file = latest_order_file()
             print(f"Resuming {Path(order_file).stem}")
             resume(order_file, token, output_dir)
             sys.exit(0)
@@ -129,28 +130,40 @@ def get_order_dir():
     order_dir.mkdir(exist_ok=True, parents=True)
     return order_dir
 
+def highest_number_in_order_filenames(file_paths):
+    number_pattern = re.compile(r".*#([\d]*).yml")
+    order_numbers = [int(number_pattern.findall(fname.name)[0]) for fname in file_paths]
+    return max(order_numbers)
+
+def highest_prefix_in_order_filenames(file_paths):
+    return max([fpath.stem.split('#')[0] for fpath in file_paths])
 
 def all_order_filenames(prefix=''):
     order_dir = get_order_dir()
-    return order_dir.glob(f"{prefix}*.yml")
+    glob = f"*.yml"
+    if len(prefix) > 0:
+        glob = f"{prefix}#*.yml"
 
+    return order_dir.glob(glob)
+
+def latest_order_file():
+    filepaths = all_order_filenames()
+    prefix = highest_prefix_in_order_filenames(filepaths)
+    filepaths = all_order_filenames(prefix)
+    number = highest_number_in_order_filenames(filepaths)
+    return get_order_dir() / Path(f"{prefix}#{number}.yml")
 
 def new_order_filename():
-    import re
-
-    order_prefix = f"{datetime.now().strftime('%Y-%m-%d#')}"
+    order_prefix = f"{datetime.now().strftime('%Y-%m-%d')}"
 
     all_filenames = list(all_order_filenames(order_prefix))
+
     if len(all_filenames) < 1:
-        return get_order_dir() / Path(f"{order_prefix}1.yml")
+        return get_order_dir() / Path(f"{order_prefix}#1.yml")
 
-    max_order_filename = max(all_filenames)
-    if max_order_filename is None:
-        return get_order_dir() / Path(f"{order_prefix}1.yml")
+    highest_existing_number = highest_number_in_order_filenames(order_prefix, all_filenames)
 
-    regex_match = re.match(r".*#([\d]*).yml", max_order_filename.name)
-    highest_existing_number = regex_match[1]
-    return get_order_dir() / Path(f"{order_prefix}{int(highest_existing_number)+1}.yml")
+    return get_order_dir() / Path(f"{order_prefix}#{int(highest_existing_number)+1}.yml")
 
 
 def process_customizations(chain, products, token, output_dir, order_file):
@@ -347,8 +360,8 @@ class ManagedCustomisation(threading.Thread):
         super().__init__()
         self._state = initial_state
         self._state_transitions = {
-            "QUEUED": ["RUNNING", "INACTIVE", "KILLED"],
-            "RUNNING": ["INACTIVE", "DONE", "FAILED", "KILLED"],
+            "QUEUED": ["QUEUED", "RUNNING", "INACTIVE", "KILLED"],
+            "RUNNING": ["RUNNING", "INACTIVE", "DONE", "FAILED", "KILLED"],
             "DONE": ["DOWNLOADED"],
             "DOWNLOADED": ["BREAK"],
             "DOWNLOAD_ERROR": ["BREAK"],
@@ -413,6 +426,18 @@ class ManagedCustomisation(threading.Thread):
         else:
             self.transition("DOWNLOAD_ERROR")
 
+    def killed_behaviour(self):
+        # TODO: check for existence of killed status in order tracking file
+        self.log = deepcopy(self._customisation.logfile)
+        self._customisation.delete()
+        self.transition("BREAK")
+
+    def failed_behaviour(self):
+        # TODO: check for existence of failed status in order tracking file
+        self.log = deepcopy(self._customisation.logfile)
+        self._customisation.delete()
+        self.transition("BREAK")
+
     def downloaded_behaviour(self):
         self.log = deepcopy(self._customisation.logfile)
         self._customisation.delete()
@@ -421,12 +446,6 @@ class ManagedCustomisation(threading.Thread):
     def download_error_behaviour(self):
         self.log = deepcopy(self._customisation.logfile)
         self.transition("BREAK")
-
-    def killed_behaviour(self):
-        pass
-
-    def failed_behaviour(self):
-        pass
 
     def transition(self, new_state):
         if new_state not in self._state_transitions[self._state]:
