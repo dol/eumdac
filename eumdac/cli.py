@@ -220,21 +220,42 @@ def download(args: argparse.Namespace) -> None:
     datastore = eumdac.DataStore(token)
     collection_id = args.collection
 
-    def download_product(product: Product) -> None:
+    def download_product(product: Product, args: argparse.Namespace) -> None:
         with product.open(entry=entry) as fsrc:
-            output = args.output_dir / fsrc.name
-            if output.is_file():
-                print(f"Skip {fsrc.name} it already exists")
+            if args.entry is None:
+                output = args.output_dir / fsrc.name
+                print(type(output))
+                if output.is_file():
+                    print(f"Skip {fsrc.name} it already exists")
+                else:
+                    print(f"Downloading {fsrc.name}")
+                    tmp = args.output_dir / (fsrc.name + ".tmp")
+                    with tmp.open(mode="wb") as fdst:
+                        # note: currently, there is no content-length header
+                        # in the data store http response, so it is not simple to
+                        # build a progress bar. In case it is added in future,
+                        # just check fsrc.getheader("Content-Length")
+                        shutil.copyfileobj(fsrc, fdst)
+                    tmp.rename(output)
             else:
-                print(f"Downloading {fsrc.name}")
-                tmp = args.output_dir / (fsrc.name + ".tmp")
-                with tmp.open(mode="wb") as fdst:
-                    # note: currently, there is no content-length header
-                    # in the data store http response, so it is not simple to
-                    # build a progress bar. In case it is added in future,
-                    # just check fsrc.getheader("Content-Length")
-                    shutil.copyfileobj(fsrc, fdst)
-                tmp.rename(output)
+                # If --entry is used, a directory for each product will
+                # be generated, in which the desired files will be downloaded.
+                path = pathlib.Path(args.output_dir, str(product_id))
+                if not os.path.exists(path):
+                    os.mkdir(path)
+                output = path / fsrc.name
+                if output.is_file():
+                    print(f"Skip {fsrc.name} it already exists")
+                else:
+                    print(f"Downloading {str(product_id)}/{fsrc.name}")
+                    tmp = path / (fsrc.name + ".tmp")
+                    with tmp.open(mode="wb") as fdst:
+                        # note: currently, there is no content-length header
+                        # in the data store http response, so it is not simple to
+                        # build a progress bar. In case it is added in future,
+                        # just check fsrc.getheader("Content-Length")
+                        shutil.copyfileobj(fsrc, fdst)
+                    tmp.rename(output)
 
     if not args.product:
         if not args.time_range:
@@ -264,7 +285,7 @@ def download(args: argparse.Namespace) -> None:
             enties = sum(matches, [])
         for entry in enties:
             try:
-                download_product(product)
+                download_product(product, args)
             except requests.exceptions.HTTPError as exception:
                 if exception.response.status_code >= 400 and exception.response.status_code < 500:
                     print("Product ID doesn't exist. See below:")
