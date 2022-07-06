@@ -131,7 +131,7 @@ def get_order_dir():
     return order_dir
 
 def highest_number_in_order_filenames(file_paths):
-    number_pattern = re.compile(r".*#([\d]*).yml")
+    number_pattern = re.compile(r".*#([\d]+).yml")
     order_numbers = [int(number_pattern.findall(fname.name)[0]) for fname in file_paths]
     return max(order_numbers)
 
