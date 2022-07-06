@@ -257,10 +257,10 @@ def download(args: argparse.Namespace) -> None:
                 except requests.exceptions.HTTPError:
                     time.sleep(2000)
                     product = datastore.get_product(collection_id, product_id)
-        if args.file_pattern is None:
+        if args.entry is None:
             enties = [None]
         else:
-            matches = (fnmatch.filter(product.entries, pattern) for pattern in args.file_pattern)
+            matches = (fnmatch.filter(product.entries, pattern) for pattern in args.entry)
             enties = sum(matches, [])
         for entry in enties:
             try:
@@ -789,7 +789,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         default=pathlib.Path.cwd(),
     )
     parser_download.add_argument(
-        "--file-pattern", nargs="+", help="shell-style wildcard pattern(s) to filter product files"
+        "--entry", nargs="+", help="shell-style wildcard pattern(s) to filter product files"
     )
     parser_download.add_argument(
         "--time-range",
