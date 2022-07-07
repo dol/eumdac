@@ -293,10 +293,10 @@ def download(args: argparse.Namespace) -> None:
                 elif exception.response.status_code >= 500:
                     try:
                         time.sleep(2000)
-                        download_product(product)
+                        download_product(product, args)
                     except requests.exceptions.HTTPError:
                         time.sleep(2000)
-                        download_product(product)
+                        download_product(product, args)
 
 
 def subscribe_list_subscriptions(args: argparse.Namespace) -> None:
