@@ -412,9 +412,12 @@ class TestCommandLineInterface(unittest.TestCase):
             "--time-range",
             "2020-03-01",
             "2020-03-01T12:15",
-            "--output-dir", "path/to/download"
+            "--output-dir",
+            "path/to/download",
         ]
-        regex = re.compile(f"Output directory: (.*?path.+to.+download.*?(\r)?\n)+Downloading .*", re.MULTILINE)
+        regex = re.compile(
+            f"Output directory: (.*?path.+to.+download.*?(\r)?\n)+Downloading .*", re.MULTILINE
+        )
         # Make sure the target path doesn't exist
         if os.path.isdir("path/to/download"):
             os.removedirs("path/to/download")
@@ -425,7 +428,6 @@ class TestCommandLineInterface(unittest.TestCase):
         # Clean up afterwards
         if os.path.isdir("path/to/download"):
             os.removedirs("path/to/download")
-
 
     @patch("eumdac.cli.load_credentials")
     @patch("eumdac.DataStore")
