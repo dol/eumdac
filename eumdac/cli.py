@@ -245,7 +245,7 @@ def download(args: argparse.Namespace) -> None:
                     os.mkdir(path)
                 output = path / fsrc.name
                 if output.is_file():
-                    print(f"Skip {fsrc.name} it already exists")
+                    print(f"Skip {str(product_id)}/{fsrc.name} it already exists")
                 else:
                     print(f"Downloading {str(product_id)}/{fsrc.name}")
                     tmp = path / (fsrc.name + ".tmp")
