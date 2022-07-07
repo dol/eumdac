@@ -146,10 +146,10 @@ def highest_number_in_order_filenames(file_paths):
 
 
 def highest_prefix_in_order_filenames(file_paths):
-    return max([fpath.stem.split('#')[0] for fpath in file_paths])
+    return max([fpath.stem.split("#")[0] for fpath in file_paths])
 
 
-def all_order_filenames(prefix=''):
+def all_order_filenames(prefix=""):
     order_dir = get_order_dir()
     glob = f"*.yml"
     if len(prefix) > 0:
@@ -183,31 +183,50 @@ def new_order_filename():
 
 def process_customizations(managed_customisations, max_workers=10):
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        retries = 0
         future_to_cust = {
             executor.submit(cust.run): cust for cust in managed_customisations
         }
-        logger.info(f"Scheduling to process {len(future_to_cust)} products")
-        for future in concurrent.futures.as_completed(future_to_cust):
-            managed_customisation = future_to_cust[future]
-            try:
-                future.result()
-            except CustomisationError:
-                # TODO: Is this catch too broad??
-                # Customization limit reached -> try again
-                logger.info("Retrying {managed_customisation}")
-                executor.submit(managed_customisation.run)
-            except Exception as exc:
-                # TODO: retry here?
-                logger.error(f"{managed_customisation} failed. {exc}")
-                continue
-            if managed_customisation.exit_state != "DOWNLOADED":
-                # TODO: retry here?
-                logger.error(
-                    f"{managed_customisation} no success: "
-                    f"{managed_customisation.exit_state}"
-                )
-                continue
-            logger.info(f"{managed_customisation} success.")
+        while True:
+            logger.info(f"Scheduling to process {len(future_to_cust)} products")
+            completed_futures = concurrent.futures.as_completed(future_to_cust)
+
+            futures_to_retry = {}
+            for future in completed_futures:
+                managed_customisation = future_to_cust[future]
+
+                try:
+                    future.result()
+                except (CustomisationError, DataTailorError):
+                    # TODO: Is this catch too broad??
+                    # communication can fail for customization creation
+                    # (in datatailor) or while accessing customization status
+                    # Customization limit reached -> try again
+                    logger.info("Retrying {managed_customisation}")
+                    futures_to_retry[
+                        executor.submit(managed_customisation.run)
+                    ] = managed_customisation
+                except Exception as exc:
+                    # TODO: retry here?
+                    logger.error(f"{managed_customisation} failed. {exc}")
+                    continue
+                if managed_customisation.exit_state != "DOWNLOADED":
+                    # TODO: retry here?
+                    logger.error(
+                        f"{managed_customisation} no success: "
+                        f"{managed_customisation.exit_state}"
+                    )
+                    continue
+                logger.info(f"{managed_customisation} success.")
+            if futures_to_retry:
+                if retries < 3:
+                    future_to_cust = futures_to_retry
+                    retries += 1
+                else:
+                    logger.error("Maximum number of retries reached: Giving up.")
+                    break
+            else:
+                break
 
 
 #  def process_customizations(chain, products, token, output_dir, order_file):
@@ -344,7 +363,7 @@ def status(order_file):
         print(f"{p_id_str}:\t{p_info['state']}")
 
 
-def tailor_download(customisation, output_dir, token) -> None:
+def tailor_download(customisation, output_dir, token):
     results = customisation.outputs
 
     # Download all the output files into the output path
