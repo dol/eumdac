@@ -29,6 +29,17 @@
                 "cred2"
             ],
             "justMyCode": true
+        },
+        {
+            "name": "Download with -o",
+            "type": "python",
+            "request": "launch",
+            "program": "bin/eumdac",
+            "console": "internalConsole",
+            "args": [
+                "download", "-c", "EO:EUM:DAT:MSG:HRSEVIRI", "--time-range", "2022-05-01", "2022-05-01T05", "-o", "temp/dod/dsa"
+            ],
+            "justMyCode": true
         }
     ]
 }

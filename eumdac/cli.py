@@ -258,11 +258,11 @@ def download(args: argparse.Namespace) -> None:
                     time.sleep(2000)
                     product = datastore.get_product(collection_id, product_id)
         if args.file_pattern is None:
-            enties = [None]
+            entries = [None]
         else:
             matches = (fnmatch.filter(product.entries, pattern) for pattern in args.file_pattern)
-            enties = sum(matches, [])
-        for entry in enties:
+            entries = sum(matches, [])
+        for entry in entries:
             try:
                 download_product(product)
             except requests.exceptions.HTTPError as exception:
