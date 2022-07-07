@@ -385,6 +385,48 @@ class TestCommandLineInterface(unittest.TestCase):
             self.cli(command_line)
             self.assertRegex(mock_stdout.getvalue(), regex)
 
+    @patch("pathlib.Path.rename")
+    @patch("pathlib.Path.open", new_callable=mock_open)
+    @patch("eumdac.cli.load_credentials")
+    @patch("eumdac.DataStore")
+    def test_download_output_dir(
+        self, mock_DataStore, mock_load_credentials, mock_path_open, mock_path_rename
+    ):
+        mock_collection = MagicMock(spec=Collection)
+        mock_collection.search.return_value = [
+            "MSG4-SEVI-MSGCLMK-0100-0100-20200301121500.000000000Z-NA",
+            "MSG4-SEVI-MSGCLMK-0100-0100-20200301120000.000000000Z-NA",
+        ]
+        mock_DataStore.return_value.get_collection.return_value = mock_collection
+        mock_load_credentials.return_value = self.credentials
+        mock_stream = io.BytesIO(b"ProductBytes")
+        mock_stream.name = "MockProduct.zip"
+        product = MagicMock(spec=Product)
+        product.__str__.return_value = "MockProduct"
+        product.open.return_value.__enter__.return_value = mock_stream
+        mock_DataStore.return_value.get_product.return_value = product
+        command_line = [
+            "download",
+            "-c",
+            "EO:EUM:DAT:MSG:CLM",
+            "--time-range",
+            "2020-03-01",
+            "2020-03-01T12:15",
+            "--output-dir", "path/to/download"
+        ]
+        regex = re.compile(f"Output directory: (.*?path.+to.+download.*?(\r)?\n)+Downloading .*", re.MULTILINE)
+        # Make sure the target path doesn't exist
+        if os.path.isdir("path/to/download"):
+            os.removedirs("path/to/download")
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            self.cli(command_line)
+            self.assertRegex(mock_stdout.getvalue(), regex)
+            self.assertTrue(os.path.isdir("path/to/download"), "Output path was not created")
+        # Clean up afterwards
+        if os.path.isdir("path/to/download"):
+            os.removedirs("path/to/download")
+
+
     @patch("eumdac.cli.load_credentials")
     @patch("eumdac.DataStore")
     def test_subscribe_list(self, mock_DataStore, mock_load_credentials):
