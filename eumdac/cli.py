@@ -238,11 +238,11 @@ def download(args: argparse.Namespace) -> None:
         start, end = args.time_range
         collection = datastore.get_collection(collection_id)
         args.product = [str(product) for product in collection.search(dtstart=start, dtend=end)]
-    
+
     # Create specified output directory and report
     os.makedirs(args.output_dir, exist_ok=True)
     print(f"Output directory: {os.path.abspath(args.output_dir)}")
-    
+
     for product_id in args.product:
         try:
             product = datastore.get_product(collection_id, product_id)
