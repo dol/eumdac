@@ -20,35 +20,40 @@ Options:
   --status=<order_name>
   -l --list-orders
 """
-import logging
-import threading
+import concurrent
 import os
 import random
 import re
 import requests
 import shutil
 import sys
+import threading
 import time
 import yaml
 
-from copy import deepcopy
-from contextlib import contextmanager
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from copy import deepcopy
 from datetime import datetime
-from dateutil.parser import parse
-from docopt import docopt
 from pathlib import Path
 
+from loguru import logger
+from dateutil.parser import parse
+from docopt import docopt
+
 import eumdac
+
+from eumdac.cli import get_config_dir
 from eumdac.cli import load_credentials
 from eumdac.collection import Collection
+from eumdac.errors import EumdacError, DataTailorError, CustomisationError
 from eumdac.product import Product
 from eumdac.tailor_models import Chain
-from eumdac.errors import EumdacError, DataTailorError, CustomisationError
-from eumdac.cli import get_config_dir
 
 
 def main():
+    logger.info("Eumdac start")
     args = docopt(__doc__)
     if args["--list-orders"]:
         filenames = list(all_order_filenames())
@@ -93,32 +98,35 @@ def main():
     product_ids = args["--product"]
     start = args["<start>"]
     stop = args["<stop>"]
-    chain = Path(args["--chain"])
 
     datastore = eumdac.DataStore(token)
     collection = datastore.get_collection(collection_id)
 
     if all((start, stop)):
         try:
-            # TODO: currently using parse it can parse a lot of formats
+            # TODO: currently using parse, as it can parse a lot of formats
             start = parse(start)
             stop = parse(stop)
             products = collection.search(dtstart=start, dtend=stop)
         except TypeError:
-            logging.error("Please provide valid start and stop time")
+            logger.error("Please provide valid start and stop time")
             sys.exit(1)
     else:
         products = [datastore.get_product(collection_id, p_id) for p_id in product_ids]
 
-    if chain:
+    if args["--chain"]:
+        chain = Path(args["--chain"])
         with chain.open("r", encoding="utf8") as file:
             chain = yaml.safe_load(file)
         chain = Chain(**chain)
 
         order_file = new_order_filename()
         initialize_order_file(order_file, chain, products)
-
-        process_customizations(chain, products, token, output_dir, order_file)
+        managed_customisations = [
+            ManagedCustomisation(chain, output_dir, token, p, order_file)
+            for p in products
+        ]
+        process_customizations(managed_customisations)
     else:
         # plain download
         output_dir.mkdir(exist_ok=True)
@@ -130,13 +138,16 @@ def get_order_dir():
     order_dir.mkdir(exist_ok=True, parents=True)
     return order_dir
 
+
 def highest_number_in_order_filenames(file_paths):
     number_pattern = re.compile(r".*#([\d]+).yml")
     order_numbers = [int(number_pattern.findall(fname.name)[0]) for fname in file_paths]
     return max(order_numbers)
 
+
 def highest_prefix_in_order_filenames(file_paths):
     return max([fpath.stem.split('#')[0] for fpath in file_paths])
+
 
 def all_order_filenames(prefix=''):
     order_dir = get_order_dir()
@@ -146,6 +157,7 @@ def all_order_filenames(prefix=''):
 
     return order_dir.glob(glob)
 
+
 def latest_order_file():
     filepaths = all_order_filenames()
     prefix = highest_prefix_in_order_filenames(filepaths)
@@ -153,64 +165,99 @@ def latest_order_file():
     number = highest_number_in_order_filenames(filepaths)
     return get_order_dir() / Path(f"{prefix}#{number}.yml")
 
+
 def new_order_filename():
     order_prefix = f"{datetime.now().strftime('%Y-%m-%d')}"
 
     all_filenames = list(all_order_filenames(order_prefix))
 
     if len(all_filenames) < 1:
-        return get_order_dir() / Path(f"{order_prefix}#1.yml")
+        return get_order_dir() / Path(f"{order_prefix}#{1:04d}.yml")
 
-    highest_existing_number = highest_number_in_order_filenames(order_prefix, all_filenames)
+    highest_existing_number = highest_number_in_order_filenames(all_filenames)
 
-    return get_order_dir() / Path(f"{order_prefix}#{int(highest_existing_number)+1}.yml")
+    return get_order_dir() / Path(
+        f"{order_prefix}#{int(highest_existing_number)+1:04d}.yml"
+    )
 
 
-def process_customizations(chain, products, token, output_dir, order_file):
-    datatailor = eumdac.DataTailor(token)
-    products_new = list(products)
-    products_handled = []
-    managed_customisations = []
-    remaining_retries = 5
-
-    print(f"Processing {len(products_new)} products")
-    print(f"using options:")
-    chain_dict = chain.asdict()
-    max_strlen = len(max(chain_dict.keys(), key=len))
-    for k, v in chain_dict.items():
-        if not k.startswith('_') and v is not None:
-            leading_column_text = f"{k.ljust(max_strlen)}:"
-            print(f"{leading_column_text}\t{v}")
-
-    # start all customisations
-    while len(products_new) > 0 and remaining_retries > 0:
-        products_new = [x for x in products_new if x not in products_handled]
-        if len(products_new) > 0:
-            current_product = products_new[0]
+def process_customizations(managed_customisations, max_workers=10):
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        future_to_cust = {
+            executor.submit(cust.run): cust for cust in managed_customisations
+        }
+        logger.info(f"Scheduling to process {len(future_to_cust)} products")
+        for future in concurrent.futures.as_completed(future_to_cust):
+            managed_customisation = future_to_cust[future]
             try:
-                customisation = datatailor.new_customisation(current_product, chain)
-                products_handled.append(current_product)
-                managed_customisation = ManagedCustomisation(
-                    customisation, output_dir, token, current_product, order_file
+                future.result()
+            except CustomisationError:
+                # TODO: Is this catch too broad??
+                # Customization limit reached -> try again
+                logger.info("Retrying {managed_customisation}")
+                executor.submit(managed_customisation.run)
+            except Exception as exc:
+                # TODO: retry here?
+                logger.error(f"{managed_customisation} failed. {exc}")
+                continue
+            if managed_customisation.exit_state != "DOWNLOADED":
+                # TODO: retry here?
+                logger.error(
+                    f"{managed_customisation} no success: "
+                    f"{managed_customisation.exit_state}"
                 )
-                managed_customisations.append(managed_customisation)
-                managed_customisation.start()
-                print(
-                    f"Started customisation {customisation} "
-                    f"({len(managed_customisations)} / {len(products)})"
-                )
-            except EumdacError as exc:
-                # if we already started customisations, wait for a random one
-                if len(managed_customisations) > 0:
-                    random.choice(managed_customisations).join()
-                else:
-                    remaining_retries -= 1
-                    if remaining_retries < 1:
-                        print("Error retry limit reached")
-                    time.sleep(5)
-    # wait for all customisations to finish
-    for managed_customisation in managed_customisations:
-        managed_customisation.join()
+                continue
+            logger.info(f"{managed_customisation} success.")
+
+
+#  def process_customizations(chain, products, token, output_dir, order_file):
+#  datatailor = eumdac.DataTailor(token)
+#  products_new = list(products)
+#  products_handled = []
+#  managed_customisations = []
+#  remaining_retries = 5
+
+#  print(f"Processing {len(products_new)} products")
+#  print(f"using options:")
+#  chain_dict = chain.asdict()
+#  max_strlen = len(max(chain_dict.keys(), key=len))
+#  for k, v in chain_dict.items():
+#  if not k.startswith('_') and v is not None:
+#  leading_column_text = f"{k.ljust(max_strlen)}:"
+#  print(f"{leading_column_text}\t{v}")
+
+#  # start all customisations
+#  while len(products_new) > 0 and remaining_retries > 0:
+#  products_new = [x for x in products_new if x not in products_handled]
+#  if len(products_new) > 0:
+#  current_product = products_new[0]
+#  try:
+#  products_handled.append(current_product)
+#  managed_customisation = ManagedCustomisation(
+#  chain,
+#  output_dir,
+#  token,
+#  current_product,
+#  order_file,
+#  )
+#  managed_customisations.append(managed_customisation)
+#  managed_customisation.start()
+#  print(
+#  f"Started customisation {customisation} "
+#  f"({len(managed_customisations)} / {len(products)})"
+#  )
+#  except EumdacError as exc:
+#  # if we already started customisations, wait for a random one
+#  if len(managed_customisations) > 0:
+#  random.choice(managed_customisations).join()
+#  else:
+#  remaining_retries -= 1
+#  if remaining_retries < 1:
+#  print("Error retry limit reached")
+#  time.sleep(5)
+#  # wait for all customisations to finish
+#  for managed_customisation in managed_customisations:
+#  managed_customisation.join()
 
 
 def initialize_order_file(order_file, chain, products):
@@ -231,10 +278,16 @@ def initialize_order_file(order_file, chain, products):
         )
 
 
-def update_order_file(order_file, customisation_id, product_id, status):
+def update_order_file(
+    order_file, customisation_id, product_id, status, download_states=None
+):
     with open_locked(order_file, "r+") as orf:
         order = yaml.safe_load(orf)
         order["products_to_process"][product_id]["state"] = status
+        if download_states:
+            order["products_to_process"][product_id][
+                "download_states"
+            ] = download_states
         order["products_to_process"][product_id]["customisation"] = customisation_id
         orf.seek(0)
         orf.truncate()
@@ -266,7 +319,8 @@ def repeat(order_file, token, output_dir):
     products = []
     for p_id, p_info in order["products_to_process"].items():
         products.append(datastore.get_product(p_info["col_id"], p_id))
-    process_customizations(chain, products, token, output_dir, order_file)
+        # TODO: use new process_customizations
+    #  process_customizations(chain, products, token, output_dir, order_file)
 
 
 def resume(order_file, token, output_dir):
@@ -275,37 +329,9 @@ def resume(order_file, token, output_dir):
     datastore = eumdac.DataStore(token)
     chain = Chain(**order["chain"])
     datatailor = eumdac.DataTailor(token)
-    products = []
+    customisations = []
     for p_id, p_info in order["products_to_process"].items():
-        if p_info["state"] == "DOWNLOADED":
-            try:
-                cust = datatailor.get_customisation(p_info["customisation"])
-                cust.delete()
-            except CustomisationError:
-                pass
-            continue
-        if p_info["state"] in ["DONE", "QUEUED", "RUNNING"]:
-            try:
-                print(f"Try to download {p_info['customisation']}")
-                cust = datatailor.get_customisation(p_info["customisation"])
-                states = tailor_download(cust, output_dir, token)
-                update_order_file(
-                    order_file,
-                    cust._id,
-                    p_id,
-                    "DOWNLOADED"
-                    if all((x == "DOWNLOADED" for x in states))
-                    else "DOWNLOAD ERROR",
-                )
-                if not all((x == "DOWNLOADED" for x in states)):
-                    print("Not all products were downloaded successfully")
-                    products.append(datastore.get_product(p_info["col_id"], p_id))
-            except EumdacError:
-                print("Not all products were downloaded successfully")
-                products.append(datastore.get_product(p_info["col_id"], p_id))
-            continue
-        products.append(datastore.get_product(p_info["col_id"], p_id))
-    process_customizations(chain, products, token, output_dir, order_file)
+        customisation = ManagedCustomisation.from_order(p_id, p_info, output_dir, token)
 
 
 def status(order_file):
@@ -320,38 +346,39 @@ def status(order_file):
 
 def tailor_download(customisation, output_dir, token) -> None:
     results = customisation.outputs
-    # Create output path if it does not exist
-    print(f"Output directory: {os.path.abspath(output_dir)}")
 
     # Download all the output files into the output path
-    states = ["NOPE"] * len(results)
-    for idx, result in enumerate(results):
-        print("Downloading " + os.path.basename(result))
+    states = {result: "OUTSTANDING" for result in results}
+    for result in results:
+        logger.info("Downloading " + os.path.basename(result))
         url = "https://api.eumetsat.int/epcs/download?path=" + result
+        # TODO: We use requests here directly. Can we use API somehow?
         response = requests.get(url, headers={"Authorization": f"Bearer {token}"})
         output = output_dir
         if response.status_code == 200:
             product_path = os.path.join(output, os.path.basename(result))
             with open(product_path, "wb") as prod_obj:
                 prod_obj.write(response.content)
-            print(f"{os.path.basename(result)} has been downloaded.")
-            states[idx] = "DOWNLOADED"
+            logger.info(f"{os.path.basename(result)} has been downloaded.")
+            states[result] = "DOWNLOADED"
         else:
-            print(f"{os.path.basename(result)} couldn't be downloaded: {response}")
+            logger.error(
+                f"{os.path.basename(result)} couldn't be downloaded: {response}"
+            )
     return states
 
 
-class ManagedCustomisation(threading.Thread):
+class ManagedCustomisation:
     def __init__(
         self,
-        customisation,
+        chain,
         output_dir,
         token,
         product,
         order_file,
-        initial_state="QUEUED",
+        initial_state="UNPROCESSED",
     ):
-        self._customisation = customisation
+        self._chain = chain
         self._token = token
         self._output_dir = output_dir
         self._product = product
@@ -359,10 +386,12 @@ class ManagedCustomisation(threading.Thread):
         self.log = ""
         super().__init__()
         self._state = initial_state
+        self.exit_state = "INVALID"
         self._state_transitions = {
+            "UNPROCESSED": ["QUEUED", "FAILED"],
             "QUEUED": ["QUEUED", "RUNNING", "INACTIVE", "KILLED"],
             "RUNNING": ["RUNNING", "INACTIVE", "DONE", "FAILED", "KILLED"],
-            "DONE": ["DOWNLOADED"],
+            "DONE": ["DOWNLOADED", "DOWNLOAD_ERROR"],
             "DOWNLOADED": ["BREAK"],
             "DOWNLOAD_ERROR": ["BREAK"],
             "KILLED": ["BREAK"],
@@ -370,19 +399,27 @@ class ManagedCustomisation(threading.Thread):
             "BREAK": [],
         }
 
-    def tailor_download(self) -> None:
-        states = tailor_download(self._customisation, self._output_dir, self._token)
-        update_order_file(
-            self._order_file,
-            self._customisation._id,
-            self._product._id,
-            "DOWNLOADED"
-            if all((x == "DOWNLOADED" for x in states))
-            else "DOWNLOAD ERROR",
-        )
+    @classmethod
+    def from_order(cls, p_id, p_info, output_dir, token):
+        #  initial_state_lookup = {
+        #  "QUEUED": "QUEUED",
+        #  "RUNNING": "RUNNING",
+        #  "DONE": "DONE",
+        #  "DOWNLOADED": "DOWNLOADED",
+        #  "DOWNLOAD_ERROR": "DONE",
+        #  "KILLED": "BREAK",
+        #  "FAILED": "QUEUED",
+        #  }
+        # TODO: finish this method
+        customisation = ManagedCustomisation.from_order(p_id, p_info, output_dir, token)
+
+    def __str__(self):
+        return f"ManagedCustomisation({self._product})"
 
     def run(self):
         while True:
+            if self._state == "UNPROCESSED":
+                self.unprocessed_behaviour()
             if self._state == "QUEUED":
                 self.queued_behaviour()
             if self._state == "RUNNING":
@@ -399,13 +436,22 @@ class ManagedCustomisation(threading.Thread):
                 self.failed_behaviour()
             if self._state == "BREAK":
                 break
+            if self._state not in self._state_transitions.keys():
+                self.exit_state = f"INVALID_STATE: {self._state}"
+                break
+
+    def unprocessed_behaviour(self):
+        logger.info(f"Starting {self._product}")
+        datatailor = eumdac.DataTailor(self._token)
+        self._customisation = datatailor.new_customisation(self._product, self._chain)
+        self.transition("QUEUED")
 
     def queued_behaviour(self):
         # do we have to wait and restart this somehow??
         try:
             status = deepcopy(self._customisation.status)
             self.transition(status)
-        except EumdacError as exc:
+        except CustomisationError as exc:
             self.log = exc
             self.transition("FAILED")
 
@@ -414,50 +460,69 @@ class ManagedCustomisation(threading.Thread):
         try:
             status = deepcopy(self._customisation.status)
             self.transition(status)
-        except EumdacError as exc:
+        except CustomisationError as exc:
             self.log = exc
             self.transition("FAILED")
 
     def done_behaviour(self):
-        self.tailor_download()
         states = tailor_download(self._customisation, self._output_dir, self._token)
-        if all((x == "DOWNLOADED" for x in states)):
+        logger.info(f"States after download: {states}")
+        download_success = all((x == "DOWNLOADED" for x in states.values()))
+        if download_success:
             self.transition("DOWNLOADED")
         else:
-            self.transition("DOWNLOAD_ERROR")
+            self.transition("DOWNLOAD_ERROR", states)
 
     def killed_behaviour(self):
         # TODO: check for existence of killed status in order tracking file
         self.log = deepcopy(self._customisation.logfile)
-        self._customisation.delete()
+        self.delete_customisation()
         self.transition("BREAK")
 
     def failed_behaviour(self):
         # TODO: check for existence of failed status in order tracking file
         self.log = deepcopy(self._customisation.logfile)
-        self._customisation.delete()
+        self.delete_customisation()
         self.transition("BREAK")
 
     def downloaded_behaviour(self):
         self.log = deepcopy(self._customisation.logfile)
-        self._customisation.delete()
+        self.delete_customisation()
         self.transition("BREAK")
 
     def download_error_behaviour(self):
         self.log = deepcopy(self._customisation.logfile)
         self.transition("BREAK")
 
-    def transition(self, new_state):
+    def transition(self, new_state, download_states=None):
+        if self._state != new_state:
+            logger.info(f"{self}: State change: {self._state} -> {new_state}")
         if new_state not in self._state_transitions[self._state]:
             raise InvalidStateTransition(
-                "Tried to transition from state {self._state} to {new_state}, "
+                f"Tried to transition from state {self._state} to {new_state}, "
                 "which is not allowed"
             )
-        if new_state != "BREAK":
+        if new_state not in ("BREAK", "DOWNLOAD_ERROR"):
             update_order_file(
                 self._order_file, self._customisation._id, self._product._id, new_state
             )
+        if new_state == "DOWNLOAD_ERROR":
+            update_order_file(
+                self._order_file,
+                self._customisation._id,
+                self._product._id,
+                new_state,
+                download_states,
+            )
+        if new_state == "BREAK":
+            self.exit_state = self._state
         self._state = new_state
+
+    def delete_customisation(self):
+        try:
+            self._customisation.delete()
+        except CustomisationError:
+            logger.warn(f"Failed to delete {self._customisation._id}")
 
 
 class InvalidStateTransition(Exception):
