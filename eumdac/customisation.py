@@ -9,7 +9,7 @@ from contextlib import contextmanager
 import requests
 
 from typing import TYPE_CHECKING
-from eumdac.errors import CustomisationError, eumdac_raise_for_status
+from eumdac.errors import CustomisationError, AlreadyDeletedCustomisationError, UnableToGetCustomisationError, eumdac_raise_for_status
 
 if TYPE_CHECKING:  # pragma: no cover
     if sys.version_info < (3, 9):
@@ -64,7 +64,7 @@ class Customisation:
 
     def _update_properties(self) -> None:
         if self._deleted:
-            raise CustomisationError("Customisation already deleted.")
+            raise AlreadyDeletedCustomisationError("Customisation already deleted.")
         now = time.time()
         expired = now - self._last_update > self.update_margin
         if expired or self._properties is None:
@@ -73,7 +73,7 @@ class Customisation:
             )
             response = requests.get(url, auth=self.datatailor.token.auth)
             eumdac_raise_for_status(
-                "Failed to get customisation", response, CustomisationError
+                "Failed to get customisation", response, UnableToGetCustomisationError
             )
             self._properties = response.json()[self._id]
             self._last_update = now

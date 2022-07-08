@@ -18,3 +18,9 @@ class DataTailorError(EumdacError):
 
 class CustomisationError(EumdacError):
     pass
+
+class AlreadyDeletedCustomisationError(CustomisationError):
+    pass
+
+class UnableToGetCustomisationError(CustomisationError):
+    pass
