@@ -47,7 +47,7 @@ import eumdac
 from eumdac.cli import get_config_dir
 from eumdac.cli import load_credentials
 from eumdac.collection import Collection
-from eumdac.errors import EumdacError, DataTailorError, CustomisationError
+from eumdac.errors import EumdacError, DataTailorError, CustomisationError, UnableToGetCustomisationError
 from eumdac.product import Product
 from eumdac.tailor_models import Chain
 
@@ -163,7 +163,7 @@ def latest_order_file():
     prefix = highest_prefix_in_order_filenames(filepaths)
     filepaths = all_order_filenames(prefix)
     number = highest_number_in_order_filenames(filepaths)
-    return get_order_dir() / Path(f"{prefix}#{number}.yml")
+    return get_order_dir() / Path(f"{prefix}#{number:04d}.yml")
 
 
 def new_order_filename():
@@ -343,6 +343,17 @@ def repeat(order_file, token, output_dir):
 
 
 def resume(order_file, token, output_dir):
+    initial_state_lookup = {
+        "UNPROCESSED": "UNPROCESSED",
+        "QUEUED": "QUEUED",
+        "RUNNING": "RUNNING",
+        "DONE": "DONE",
+        "DOWNLOADED": "DOWNLOADED",
+        "DOWNLOAD_ERROR": "DONE",
+        "KILLED": "UNPROCESSED",
+        "FAILED": "UNPROCESSED",
+    }
+
     with order_file.open("r") as orf:
         order = yaml.safe_load(orf)
     datastore = eumdac.DataStore(token)
@@ -350,8 +361,16 @@ def resume(order_file, token, output_dir):
     datatailor = eumdac.DataTailor(token)
     customisations = []
     for p_id, p_info in order["products_to_process"].items():
-        customisation = ManagedCustomisation.from_order(p_id, p_info, output_dir, token)
+        resume_state = initial_state_lookup[state]
+        customisation = ManagedCustomisation(chain=chain, output_dir=output_dir, token=token, product=product,
+                                        order_file=order_file, initial_state=resume_state)
+        if resume_state in ['DOWNLOAD_ERROR']:
+            for result_file, download_state in p_info["download_states"]:
+                if not (output_dir / result_file).exists():
 
+
+        customisations.append(customisation)
+    process_customizations(customisations)
 
 def status(order_file):
     with order_file.open("r") as orf:
@@ -408,7 +427,7 @@ class ManagedCustomisation:
         self.exit_state = "INVALID"
         self._state_transitions = {
             "UNPROCESSED": ["QUEUED", "FAILED"],
-            "QUEUED": ["QUEUED", "RUNNING", "INACTIVE", "KILLED"],
+            "QUEUED": ["QUEUED", "RUNNING", "INACTIVE", "KILLED", "FAILED"],
             "RUNNING": ["RUNNING", "INACTIVE", "DONE", "FAILED", "KILLED"],
             "DONE": ["DOWNLOADED", "DOWNLOAD_ERROR"],
             "DOWNLOADED": ["BREAK"],
@@ -417,20 +436,6 @@ class ManagedCustomisation:
             "FAILED": ["BREAK"],
             "BREAK": [],
         }
-
-    @classmethod
-    def from_order(cls, p_id, p_info, output_dir, token):
-        #  initial_state_lookup = {
-        #  "QUEUED": "QUEUED",
-        #  "RUNNING": "RUNNING",
-        #  "DONE": "DONE",
-        #  "DOWNLOADED": "DOWNLOADED",
-        #  "DOWNLOAD_ERROR": "DONE",
-        #  "KILLED": "BREAK",
-        #  "FAILED": "QUEUED",
-        #  }
-        # TODO: finish this method
-        customisation = ManagedCustomisation.from_order(p_id, p_info, output_dir, token)
 
     def __str__(self):
         return f"ManagedCustomisation({self._product})"
@@ -488,7 +493,7 @@ class ManagedCustomisation:
         logger.info(f"States after download: {states}")
         download_success = all((x == "DOWNLOADED" for x in states.values()))
         if download_success:
-            self.transition("DOWNLOADED")
+            self.transition("DOWNLOADED", states)
         else:
             self.transition("DOWNLOAD_ERROR", states)
 
@@ -521,18 +526,14 @@ class ManagedCustomisation:
                 f"Tried to transition from state {self._state} to {new_state}, "
                 "which is not allowed"
             )
-        if new_state not in ("BREAK", "DOWNLOAD_ERROR"):
-            update_order_file(
-                self._order_file, self._customisation._id, self._product._id, new_state
-            )
-        if new_state == "DOWNLOAD_ERROR":
-            update_order_file(
-                self._order_file,
-                self._customisation._id,
-                self._product._id,
-                new_state,
-                download_states,
-            )
+
+        update_order_file(
+            self._order_file,
+            self._customisation._id,
+            self._product._id,
+            new_state,
+            download_states,
+        )
         if new_state == "BREAK":
             self.exit_state = self._state
         self._state = new_state
