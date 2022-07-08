@@ -95,3 +95,11 @@ build-linux-exec:
     name: "eumdac-linux"
     paths: [ eumdac ]
   when: manual # This setting turns a job into a manual one
+
+build-mac-binary:
+  stage: distribution
+  tags:
+    - macos
+  script:
+    - echo "Manual Job to create a MacOS executable of EUMDAC"
+  when: manual
