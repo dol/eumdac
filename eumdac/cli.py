@@ -224,7 +224,6 @@ def download(args: argparse.Namespace) -> None:
         with product.open(entry=entry) as fsrc:
             if args.entry is None:
                 output = args.output_dir / fsrc.name
-                print(type(output))
                 if output.is_file():
                     print(f"Skip {fsrc.name} it already exists")
                 else:
