@@ -31,11 +31,11 @@ import threading
 import time
 import yaml
 
-from collections import defaultdict
+from collections import defaultdict, namedtuple
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from copy import deepcopy
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from loguru import logger
@@ -47,7 +47,12 @@ import eumdac
 from eumdac.cli import get_config_dir
 from eumdac.cli import load_credentials
 from eumdac.collection import Collection
-from eumdac.errors import EumdacError, DataTailorError, CustomisationError, UnableToGetCustomisationError
+from eumdac.errors import (
+    EumdacError,
+    DataTailorError,
+    CustomisationError,
+    UnableToGetCustomisationError,
+)
 from eumdac.product import Product
 from eumdac.tailor_models import Chain
 
@@ -73,6 +78,7 @@ def main():
     output_dir = Path(args["--output_dir"])
     output_dir.mkdir(exist_ok=True)
     token = eumdac.AccessToken(load_credentials(None))
+    datatailor = eumdac.DataTailor(token)
 
     if resume_order_name:
         order_file = get_order_dir() / Path(f"{resume_order_name}.yml")
@@ -119,18 +125,61 @@ def main():
         with chain.open("r", encoding="utf8") as file:
             chain = yaml.safe_load(file)
         chain = Chain(**chain)
+        executor = ThreadPoolExecutor(max_workers=3)
+        for customisation in add_customisations(
+            products, add_func=lambda x: datatailor.new_customisation(x, chain)
+        ):
+            future = executor.submit(WaitForSuccess(customisation).run)
+            if future.done():
+                pass # TODO:
+            try:
+                future.result()
+            except Exception as exc:
+                logger.error(f"{wait_for_success_cust} failed. {exc}")
+                ret["error_custs"].append(
+                    {"cust": wait_for_success_cust.customisation, "reason": exc}
+                )
+                continue
 
-        order_file = new_order_filename()
-        initialize_order_file(order_file, chain, products)
-        managed_customisations = [
-            ManagedCustomisation(chain, output_dir, token, p, order_file)
-            for p in products
-        ]
-        process_customizations(managed_customisations)
+            logger.info(
+                f"{wait_for_success_cust.customisation} processed and ready to download."
+            )
+            try:
+                download_func(wait_for_success_cust.customisation)
+                ret["successful_custs"].append(wait_for_success_cust.customisation)
+            except Exception as exc:
+                logger.error(f"{wait_for_success_cust} failed. {exc}")
+                ret["download_error_custs"].append(
+                    {"cust": wait_for_success_cust.customisation, "reason": exc}
+                )
+                continue
     else:
         # plain download
         output_dir.mkdir(exist_ok=True)
         download(datastore, products, output_dir)
+
+
+def add_customisations(products, add_func, max_retries=10, wait=timedelta(seconds=5.0)):
+    if not products:
+        return
+    retries = 0
+    products = iter(products)
+    product = next(products)
+    while True:
+        if retries >= max_retries:
+            raise CustomisationError(
+                f"Could not add customisation after {retries} retries"
+            )
+        try:
+            yield add_func(product)
+            try:
+                product = next(products)
+            except StopIteration:
+                break
+            retries = 0
+        except CustomisationError:
+            time.sleep(wait.total_seconds())
+            retries += 1
 
 
 def get_order_dir():
@@ -181,52 +230,43 @@ def new_order_filename():
     )
 
 
-def process_customizations(managed_customisations, max_workers=10):
-    with ThreadPoolExecutor(max_workers=max_workers) as executor:
-        retries = 0
-        future_to_cust = {
-            executor.submit(cust.run): cust for cust in managed_customisations
+def tailor_download(customisation, output_dir, token):
+    results = customisation.outputs
+
+    # Download all the output files into the output path
+    states = {result: "OUTSTANDING" for result in results}
+    for result in results:
+        logger.info("Downloading " + os.path.basename(result))
+        url = "https://api.eumetsat.int/epcs/download?path=" + result
+        # TODO: We use requests here directly. Can we use API somehow?
+        response = requests.get(url, headers={"Authorization": f"Bearer {token}"})
+        output = output_dir
+        if response.status_code == 200:
+            product_path = os.path.join(output, os.path.basename(result))
+            with open(product_path, "wb") as prod_obj:
+                prod_obj.write(response.content)
+            logger.info(f"{os.path.basename(result)} has been downloaded.")
+            states[result] = "DOWNLOADED"
+        else:
+            logger.error(
+                f"{os.path.basename(result)} couldn't be downloaded: {response}"
+            )
+    return states
+
+
+def process_customisation(
+    wait_for_success_custs, download_func=tailor_download 
+):
+    future_to_cust = {
+            executor.submit(cust.run): cust for cust in wait_for_success_custs
         }
-        while True:
-            logger.info(f"Scheduling to process {len(future_to_cust)} products")
-            completed_futures = concurrent.futures.as_completed(future_to_cust)
+        logger.info(f"Scheduling to process {len(future_to_cust)} products")
+        completed_futures = concurrent.futures.as_completed(future_to_cust)
 
-            futures_to_retry = {}
-            for future in completed_futures:
-                managed_customisation = future_to_cust[future]
+        for future in completed_futures:
+            wait_for_success_cust = future_to_cust[future]
 
-                try:
-                    future.result()
-                except (CustomisationError, DataTailorError):
-                    # TODO: Is this catch too broad??
-                    # communication can fail for customization creation
-                    # (in datatailor) or while accessing customization status
-                    # Customization limit reached -> try again
-                    logger.info("Retrying {managed_customisation}")
-                    futures_to_retry[
-                        executor.submit(managed_customisation.run)
-                    ] = managed_customisation
-                except Exception as exc:
-                    # TODO: retry here?
-                    logger.error(f"{managed_customisation} failed. {exc}")
-                    continue
-                if managed_customisation.exit_state != "DOWNLOADED":
-                    # TODO: retry here?
-                    logger.error(
-                        f"{managed_customisation} no success: "
-                        f"{managed_customisation.exit_state}"
-                    )
-                    continue
-                logger.info(f"{managed_customisation} success.")
-            if futures_to_retry:
-                if retries < 3:
-                    future_to_cust = futures_to_retry
-                    retries += 1
-                else:
-                    logger.error("Maximum number of retries reached: Giving up.")
-                    break
-            else:
-                break
+    return ret
 
 
 #  def process_customizations(chain, products, token, output_dir, order_file):
@@ -362,15 +402,16 @@ def resume(order_file, token, output_dir):
     customisations = []
     for p_id, p_info in order["products_to_process"].items():
         resume_state = initial_state_lookup[state]
-        customisation = ManagedCustomisation(chain=chain, output_dir=output_dir, token=token, product=product,
-                                        order_file=order_file, initial_state=resume_state)
+        # TODO: create customisation
+        customisation = WaitForSuccess(customisation)
         if resume_state in ['DOWNLOAD_ERROR']:
             for result_file, download_state in p_info["download_states"]:
                 if not (output_dir / result_file).exists():
-
+                    pass
 
         customisations.append(customisation)
     process_customizations(customisations)
+
 
 def status(order_file):
     with order_file.open("r") as orf:
@@ -382,170 +423,103 @@ def status(order_file):
         print(f"{p_id_str}:\t{p_info['state']}")
 
 
-def tailor_download(customisation, output_dir, token):
-    results = customisation.outputs
-
-    # Download all the output files into the output path
-    states = {result: "OUTSTANDING" for result in results}
-    for result in results:
-        logger.info("Downloading " + os.path.basename(result))
-        url = "https://api.eumetsat.int/epcs/download?path=" + result
-        # TODO: We use requests here directly. Can we use API somehow?
-        response = requests.get(url, headers={"Authorization": f"Bearer {token}"})
-        output = output_dir
-        if response.status_code == 200:
-            product_path = os.path.join(output, os.path.basename(result))
-            with open(product_path, "wb") as prod_obj:
-                prod_obj.write(response.content)
-            logger.info(f"{os.path.basename(result)} has been downloaded.")
-            states[result] = "DOWNLOADED"
-        else:
-            logger.error(
-                f"{os.path.basename(result)} couldn't be downloaded: {response}"
-            )
-    return states
+State = namedtuple("State", "name log")
 
 
-class ManagedCustomisation:
+class WaitForSuccess:
     def __init__(
         self,
-        chain,
-        output_dir,
-        token,
-        product,
-        order_file,
-        initial_state="UNPROCESSED",
+        customisation,  # customisation has to exist on server
+        timeout=600,
+        polling_interval=1.0,
     ):
-        self._chain = chain
-        self._token = token
-        self._output_dir = output_dir
-        self._product = product
-        self._order_file = order_file
-        self.log = ""
         super().__init__()
-        self._state = initial_state
-        self.exit_state = "INVALID"
+        self.customisation = customisation
+        self.state = State("QUEUED", self.get_latest_log())
+        self.terminated = False
         self._state_transitions = {
-            "UNPROCESSED": ["QUEUED", "FAILED"],
-            "QUEUED": ["QUEUED", "RUNNING", "INACTIVE", "KILLED", "FAILED"],
-            "RUNNING": ["RUNNING", "INACTIVE", "DONE", "FAILED", "KILLED"],
-            "DONE": ["DOWNLOADED", "DOWNLOAD_ERROR"],
-            "DOWNLOADED": ["BREAK"],
-            "DOWNLOAD_ERROR": ["BREAK"],
-            "KILLED": ["BREAK"],
-            "FAILED": ["BREAK"],
-            "BREAK": [],
+            "QUEUED": ["QUEUED", "RUNNING", "DONE"],
+            "RUNNING": ["RUNNING", "DONE"],
+            "DONE": [],
         }
+        self.timeout = timeout
+        self.state_timer = None
+        self.timeout_condition = threading.Condition()
+        self.windup_timer()
+        self.polling_interval = polling_interval
 
     def __str__(self):
-        return f"ManagedCustomisation({self._product})"
+        return f"ManagedCustomisation({str(self.customisation)})"
 
     def run(self):
-        while True:
-            if self._state == "UNPROCESSED":
-                self.unprocessed_behaviour()
-            if self._state == "QUEUED":
-                self.queued_behaviour()
-            if self._state == "RUNNING":
-                self.running_behaviour()
-            if self._state == "DONE":
-                self.done_behaviour()
-            if self._state == "DOWNLOADED":
-                self.downloaded_behaviour()
-            if self._state == "DOWNLOAD_ERROR":
-                self.download_error_behaviour()
-            if self._state == "KILLED":
-                self.killed_behaviour()
-            if self._state == "FAILED":
-                self.failed_behaviour()
-            if self._state == "BREAK":
-                break
-            if self._state not in self._state_transitions.keys():
-                self.exit_state = f"INVALID_STATE: {self._state}"
-                break
+        while not self.terminated:
+            self.step()
+            with self.timeout_condition:
+                timeout = self.timeout_condition.wait(self.polling_interval)
+                if timeout:
+                    raise CustomisationTimeoutError(
+                        f"{self.customisation._id} timed out"
+                    )
 
-    def unprocessed_behaviour(self):
-        logger.info(f"Starting {self._product}")
-        datatailor = eumdac.DataTailor(self._token)
-        self._customisation = datatailor.new_customisation(self._product, self._chain)
-        self.transition("QUEUED")
-
-    def queued_behaviour(self):
-        # do we have to wait and restart this somehow??
-        try:
-            status = deepcopy(self._customisation.status)
-            self.transition(status)
-        except CustomisationError as exc:
-            self.log = exc
-            self.transition("FAILED")
-
-    def running_behaviour(self):
-        time.sleep(1)
-        try:
-            status = deepcopy(self._customisation.status)
-            self.transition(status)
-        except CustomisationError as exc:
-            self.log = exc
-            self.transition("FAILED")
-
-    def done_behaviour(self):
-        states = tailor_download(self._customisation, self._output_dir, self._token)
-        logger.info(f"States after download: {states}")
-        download_success = all((x == "DOWNLOADED" for x in states.values()))
-        if download_success:
-            self.transition("DOWNLOADED", states)
-        else:
-            self.transition("DOWNLOAD_ERROR", states)
-
-    def killed_behaviour(self):
-        # TODO: check for existence of killed status in order tracking file
-        self.log = deepcopy(self._customisation.logfile)
-        self.delete_customisation()
-        self.transition("BREAK")
-
-    def failed_behaviour(self):
-        # TODO: check for existence of failed status in order tracking file
-        self.log = deepcopy(self._customisation.logfile)
-        self.delete_customisation()
-        self.transition("BREAK")
-
-    def downloaded_behaviour(self):
-        self.log = deepcopy(self._customisation.logfile)
-        self.delete_customisation()
-        self.transition("BREAK")
-
-    def download_error_behaviour(self):
-        self.log = deepcopy(self._customisation.logfile)
-        self.transition("BREAK")
-
-    def transition(self, new_state, download_states=None):
-        if self._state != new_state:
-            logger.info(f"{self}: State change: {self._state} -> {new_state}")
-        if new_state not in self._state_transitions[self._state]:
-            raise InvalidStateTransition(
-                f"Tried to transition from state {self._state} to {new_state}, "
-                "which is not allowed"
+    def step(self):
+        if self.state.name in ["QUEUED", "RUNNING"]:
+            self.transition(self.customisation.status)
+            return
+        if self.state.name == "DONE":
+            if self.state_timer:
+                self.state_timer.cancel()
+            self.terminated = True
+            return
+        if self.state.name not in self._state_transitions.keys():
+            self.state_timer.cancel()
+            raise InvalidStateTransitionError(
+                "Unexpected State: {self.state.name})",
+                old_state=self.state,
+                new_state=State(self.state.name, self.get_latest_log()),
             )
 
-        update_order_file(
-            self._order_file,
-            self._customisation._id,
-            self._product._id,
-            new_state,
-            download_states,
-        )
-        if new_state == "BREAK":
-            self.exit_state = self._state
-        self._state = new_state
+    def transition(self, new_state, extra_info={}):
+        if self.state.name != new_state:
+            logger.info(f"{self}: State change: {self.state} -> {new_state}")
+        if new_state not in self._state_transitions[self.state.name]:
+            self.state_timer.cancel()
+            raise InvalidStateTransitionError(
+                f"Tried to transition from state {self.state} to {new_state}, "
+                "which is not expected",
+                old_state=self.state,
+                new_state=State(new_state, self.get_latest_log()),
+            )
+        if self.state.name != new_state:
+            if self.state_timer:
+                self.state_timer.cancel()
+            self.windup_timer()
+            self.state = State(new_state, self.get_latest_log())
 
-    def delete_customisation(self):
+    def windup_timer(self):
+        if self.state_timer:
+            self.state_timer.cancel()
+        self.state_timer = threading.Timer(self.timeout, self.on_timeout)
+        self.state_timer.start()
+
+    def on_timeout(self):
+        with self.timeout_condition:
+            self.timeout_condition.notify_all()
+
+    def get_latest_log(self):
         try:
-            self._customisation.delete()
-        except CustomisationError:
-            logger.warn(f"Failed to delete {self._customisation._id}")
+            return self.customisation.logfile
+        except UnableToGetCustomisationError:
+            return "Unable to get logs"
 
 
-class InvalidStateTransition(Exception):
+class InvalidStateTransitionError(Exception):
+    def __init__(self, msg, old_state, new_state):
+        self.old_state = old_state
+        self.new_state = new_state
+        super().__init__(msg)
+
+
+class CustomisationTimeoutError(Exception):
     pass
 
 
