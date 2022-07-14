@@ -125,61 +125,108 @@ def main():
         with chain.open("r", encoding="utf8") as file:
             chain = yaml.safe_load(file)
         chain = Chain(**chain)
-        executor = ThreadPoolExecutor(max_workers=3)
-        for customisation in add_customisations(
-            products, add_func=lambda x: datatailor.new_customisation(x, chain)
-        ):
-            future = executor.submit(WaitForSuccess(customisation).run)
-            if future.done():
-                pass # TODO:
-            try:
-                future.result()
-            except Exception as exc:
-                logger.error(f"{wait_for_success_cust} failed. {exc}")
-                ret["error_custs"].append(
-                    {"cust": wait_for_success_cust.customisation, "reason": exc}
-                )
-                continue
 
-            logger.info(
-                f"{wait_for_success_cust.customisation} processed and ready to download."
-            )
+        customisation_futures = []
+        download_states_futures = []
+
+        failed_customisations = []
+        succeeded_customisations = []
+
+        succeeded_downloads = []
+        failed_downloads = []
+
+        server_state_executor = ThreadPoolExecutor(max_workers=3)
+        client_state_executor = ThreadPoolExecutor(max_workers=3)
+        for product in products:
+            customisation_futures.append(server_state_executor.submit(wait_for_done_customisation, datatailor, product, chain))
+
+        while customisation_futures:
+            done_concurrent_futures = []
+            not_done_concurrent_futures = customisation_futures
             try:
-                download_func(wait_for_success_cust.customisation)
-                ret["successful_custs"].append(wait_for_success_cust.customisation)
-            except Exception as exc:
-                logger.error(f"{wait_for_success_cust} failed. {exc}")
-                ret["download_error_custs"].append(
-                    {"cust": wait_for_success_cust.customisation, "reason": exc}
+                done_concurrent_futures, not_done_concurrent_futures = concurrent.futures.wait(customisation_futures, return_when=concurrent.futures.FIRST_COMPLETED, timeout=None)
+                for future in done_concurrent_futures:
+                    customisation_futures.remove(future)
+            except concurrent.futures.TimeoutError:
+                # TODO: handle global timeout for all customisations
+                pass
+
+            # at this point done_concurrent_futures contain all finished customisations
+            # now check if they failed and submit a task to download the result if success
+            for done_future in done_concurrent_futures:
+                try:
+                    completed_customisation = done_future.result()
+                except CustomisationTimeoutError as te:
+                    logger.error(f"{completed_customisation} timed out: {te}")
+                    failed_customisations.append(completed_customisation)
+                    continue
+                except Exception as exc:
+                    logger.error(f"{completed_customisation} failed: {exc}")
+                    failed_customisations.append(completed_customisation)
+                    continue
+
+                logger.info(
+                    f"{completed_customisation} processed and ready to download."
                 )
-                continue
+
+                # submit to client_state_executor
+                download_states_futures.append(client_state_executor.submit(tailor_download, completed_customisation, output_dir, token))
+
+        while download_states_futures:
+                done_download_states_futures = []
+                not_done_download_states_futures = []
+                try:
+                    done_download_states_futures, not_done_download_states_futures = concurrent.futures.wait(download_states_futures)
+                    for future in done_download_states_futures:
+                        download_states_futures.remove(future)
+                except concurrent.futures.TimeoutError:
+                    # TODO: handle global timeout for all customisations
+                    pass
+
+                handle_done_downloaded_futures(done_download_states_futures, succeeded_downloads, failed_downloads)
+        handle_done_downloaded_futures(done_download_states_futures, succeeded_downloads, failed_downloads)
+
     else:
         # plain download
         output_dir.mkdir(exist_ok=True)
         download(datastore, products, output_dir)
 
 
-def add_customisations(products, add_func, max_retries=10, wait=timedelta(seconds=5.0)):
-    if not products:
+def handle_done_downloaded_futures(download_states_futures, succeeded_downloads, failed_downloads):
+    for current_download_states_future in download_states_futures:
+        try:
+            current_customisation, state_result_tuples = current_download_states_future.result()
+            # TODO: write states and outputs
+            succeeded_downloads.append(current_customisation)
+            current_customisation.delete()
+        except Exception as exc:
+            logger.error(f"{current_download_states_future} failed. {exc}")
+            failed_downloads.append(current_customisation)  # ?
+            current_customisation.delete()
+            continue
+
+def wait_for_done_customisation(datatailor, product, chain):
+    customisation = add_customisation(product, add_func=lambda x: datatailor.new_customisation(x, chain))
+    WaitForSuccess(customisation).run()
+    return customisation
+
+
+def add_customisation(product, add_func, max_retries=10, wait=timedelta(seconds=5.0)):
+    if not product:
         return
     retries = 0
-    products = iter(products)
-    product = next(products)
     while True:
         if retries >= max_retries:
             raise CustomisationError(
                 f"Could not add customisation after {retries} retries"
             )
         try:
-            yield add_func(product)
-            try:
-                product = next(products)
-            except StopIteration:
-                break
+            return add_func(product)
             retries = 0
-        except CustomisationError:
-            time.sleep(wait.total_seconds())
+        except (CustomisationError, DataTailorError):
             retries += 1
+            logger.warning(f"Could not create customisation. Retry: {retries}")
+            time.sleep(wait.total_seconds())
 
 
 def get_order_dir():
@@ -251,20 +298,20 @@ def tailor_download(customisation, output_dir, token):
             logger.error(
                 f"{os.path.basename(result)} couldn't be downloaded: {response}"
             )
-    return states
+    return customisation, zip(states, results)
 
 
 def process_customisation(
     wait_for_success_custs, download_func=tailor_download 
 ):
     future_to_cust = {
-            executor.submit(cust.run): cust for cust in wait_for_success_custs
-        }
-        logger.info(f"Scheduling to process {len(future_to_cust)} products")
-        completed_futures = concurrent.futures.as_completed(future_to_cust)
+        executor.submit(cust.run): cust for cust in wait_for_success_custs
+    }
+    logger.info(f"Scheduling to process {len(future_to_cust)} products")
+    completed_futures = concurrent.futures.as_completed(future_to_cust)
 
-        for future in completed_futures:
-            wait_for_success_cust = future_to_cust[future]
+    for future in completed_futures:
+        wait_for_success_cust = future_to_cust[future]
 
     return ret
 
@@ -480,7 +527,7 @@ class WaitForSuccess:
 
     def transition(self, new_state, extra_info={}):
         if self.state.name != new_state:
-            logger.info(f"{self}: State change: {self.state} -> {new_state}")
+            logger.info(f"{self}: State change: {self.state.name} -> {new_state}")
         if new_state not in self._state_transitions[self.state.name]:
             self.state_timer.cancel()
             raise InvalidStateTransitionError(
