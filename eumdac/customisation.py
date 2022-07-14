@@ -123,7 +123,7 @@ class Customisation:
     @property
     def logfile(self) -> str:
         if self._deleted:
-            raise CustomisationError("Customisation already deleted.")
+            raise AlreadyDeletedCustomisationError("Customisation already deleted.")
         url = self.datatailor.urls.get(
             "tailor", "customisation log", vars={"customisation_id": self._id}
         )
@@ -136,7 +136,7 @@ class Customisation:
     @contextmanager
     def stream_output(self, output: str) -> Generator[IO[bytes], None, None]:
         if self._deleted:
-            raise CustomisationError("Customisation already deleted.")
+            raise AlreadyDeletedCustomisationError("Customisation already deleted.")
         if output not in self.outputs:
             raise ValueError(f"{output} not in {self.outputs}")
         url = self.datatailor.urls.get("tailor", "download")
