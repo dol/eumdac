@@ -4,11 +4,9 @@ from eumdac.slx_cli import (
     WaitForSuccess,
     InvalidStateTransitionError,
     CustomisationTimeoutError,
-    process_customizations,
-    add_customisations,
     CustomisationError,
 )
-
+from eumdac.slx_cli import add_customisation
 
 class FakeCustomisation:
     def __init__(self, states_to_return, cid=None):
@@ -70,36 +68,36 @@ class DownloadSpy:
         return {out: "DOWNLOADED" for out in customisation.outputs}
 
 
-def test_process_customizations():
-    spy = DownloadSpy()
-    out = process_customizations(
-        [
-            WaitForSuccess(x, polling_interval=0, timeout=0.1)
-            for x in [
-                FakeCustomisation(["RUNNING", "DONE"], 1),
-                FakeCustomisation(["QUEUED", "RUNNING", "DONE"], 2),
-                FakeCustomisation(["QUEUED", "QUEUED", "QUEUED", "RUNNING", "DONE"], 3),
-                FakeCustomisation(
-                    [
-                        "QUEUED",
-                        "QUEUED",
-                        "QUEUED",
-                        "RUNNING",
-                        "RUNNING",
-                        "RUNNING",
-                        "DONE",
-                        "DONE",
-                    ],
-                    4,
-                ),
-            ]
-        ],
-        download_func=spy.fake_download,
-    )
-    assert [1, 2, 3, 4] == list(sorted(spy.calls))
-    assert len(out["successful_custs"]) == 4
-    assert len(out["error_custs"]) == 0
-    assert len(out["download_error_custs"]) == 0
+# def test_process_customizations():
+#     spy = DownloadSpy()
+#     out = process_customizations(
+#         [
+#             WaitForSuccess(x, polling_interval=0, timeout=0.1)
+#             for x in [
+#                 FakeCustomisation(["RUNNING", "DONE"], 1),
+#                 FakeCustomisation(["QUEUED", "RUNNING", "DONE"], 2),
+#                 FakeCustomisation(["QUEUED", "QUEUED", "QUEUED", "RUNNING", "DONE"], 3),
+#                 FakeCustomisation(
+#                     [
+#                         "QUEUED",
+#                         "QUEUED",
+#                         "QUEUED",
+#                         "RUNNING",
+#                         "RUNNING",
+#                         "RUNNING",
+#                         "DONE",
+#                         "DONE",
+#                     ],
+#                     4,
+#                 ),
+#             ]
+#         ],
+#         download_func=spy.fake_download,
+#     )
+#     assert [1, 2, 3, 4] == list(sorted(spy.calls))
+#     assert len(out["successful_custs"]) == 4
+#     assert len(out["error_custs"]) == 0
+#     assert len(out["download_error_custs"]) == 0
 
 
 class FakeAdd:
@@ -116,7 +114,7 @@ class FakeAdd:
         return FakeCustomisation([])
 
 
-def test_add_customisations_server_processing_limit_reached_2_times():
+def test_add_customisation_server_processing_limit_reached_2_times():
     output = []
     products = [
         "product",
@@ -124,15 +122,14 @@ def test_add_customisations_server_processing_limit_reached_2_times():
         ("exception", 2),
         "product",
     ]
-    for x in add_customisations(
-        products, add_func=FakeAdd().func, max_retries=3, wait=timedelta(seconds=0.0)
-    ):
+    for x in [add_customisation(
+        product, add_func=FakeAdd().func, max_retries=3, wait=timedelta(seconds=0.0)) for product in products]:
         output.append(x)
     expected = 4
     assert expected == len(output)
 
 
-def test_add_customisations_server_processing_limit_reached_3_times_fails():
+def test_add_customisation_server_processing_limit_reached_3_times_fails():
     output = []
     products = [
         "product",
@@ -141,10 +138,6 @@ def test_add_customisations_server_processing_limit_reached_3_times_fails():
         "product",
     ]
     with pytest.raises(CustomisationError):
-        for x in add_customisations(
-            products,
-            add_func=FakeAdd().func,
-            max_retries=3,
-            wait=timedelta(seconds=0.0),
-        ):
+        for x in [add_customisation(
+        product, add_func=FakeAdd().func, max_retries=3, wait=timedelta(seconds=0.0)) for product in products]:
             output.append(x)
