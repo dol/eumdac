@@ -110,12 +110,18 @@ build-mac-binary:
     - pyinstaller --version
     # Install EUMDAC
     - pip3 install .
-    # Create the EUMDAC executable
-    - pyinstaller bin/eumdac --add-data "eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli
-    - mv eumdac eumdac-renamed
+    # Create the EUMDAC x86_64 executable
+    - pyinstaller bin/eumdac --add-data "eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli --target_architecture=x86_64
     # Rename the executable from 'eumdac.cli' to 'eumdac'
-    - mv dist/eumdac.cli eumdac
+    - mkdir dist/x86_64/
+    - mv dist/eumdac.cli dist/x86_64/eumdac
+    - rm -r build dist *.spec
+    # Create the EUMDAC arm64 executable
+    - pyinstaller bin/eumdac --add-data "eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli --target_architecture=arm64
+    # Rename the executable from 'eumdac.cli' to 'eumdac'
+    - mkdir dist/arm64/
+    - mv dist/eumdac.cli dist/arm64/eumdac
   artifacts:
-    name: "eumdac-macos"
-    paths: [ eumdac ]
+    name: "eumdac-macos-x86_64"
+    paths: [ dist/x86_64/eumdac, dist/arm64/eumdac ]
   when: manual
