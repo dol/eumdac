@@ -138,13 +138,24 @@ def main():
         server_state_executor = ThreadPoolExecutor(max_workers=3)
         client_state_executor = ThreadPoolExecutor(max_workers=3)
         for product in products:
-            customisation_futures.append(server_state_executor.submit(wait_for_done_customisation, datatailor, product, chain))
+            customisation_futures.append(
+                server_state_executor.submit(
+                    wait_for_done_customisation, datatailor, product, chain
+                )
+            )
 
         while customisation_futures:
             done_concurrent_futures = []
             not_done_concurrent_futures = customisation_futures
             try:
-                done_concurrent_futures, not_done_concurrent_futures = concurrent.futures.wait(customisation_futures, return_when=concurrent.futures.FIRST_COMPLETED, timeout=None)
+                (
+                    done_concurrent_futures,
+                    not_done_concurrent_futures,
+                ) = concurrent.futures.wait(
+                    customisation_futures,
+                    return_when=concurrent.futures.FIRST_COMPLETED,
+                    timeout=None,
+                )
                 for future in done_concurrent_futures:
                     customisation_futures.remove(future)
             except concurrent.futures.TimeoutError:
@@ -170,21 +181,32 @@ def main():
                 )
 
                 # submit to client_state_executor
-                download_states_futures.append(client_state_executor.submit(tailor_download, completed_customisation, output_dir, token))
+                download_states_futures.append(
+                    client_state_executor.submit(
+                        tailor_download, completed_customisation, output_dir, token
+                    )
+                )
 
         while download_states_futures:
-                done_download_states_futures = []
-                not_done_download_states_futures = []
-                try:
-                    done_download_states_futures, not_done_download_states_futures = concurrent.futures.wait(download_states_futures)
-                    for future in done_download_states_futures:
-                        download_states_futures.remove(future)
-                except concurrent.futures.TimeoutError:
-                    # TODO: handle global timeout for all customisations
-                    pass
+            done_download_states_futures = []
+            not_done_download_states_futures = []
+            try:
+                (
+                    done_download_states_futures,
+                    not_done_download_states_futures,
+                ) = concurrent.futures.wait(download_states_futures)
+                for future in done_download_states_futures:
+                    download_states_futures.remove(future)
+            except concurrent.futures.TimeoutError:
+                # TODO: handle global timeout for all customisations
+                pass
 
-                handle_done_downloaded_futures(done_download_states_futures, succeeded_downloads, failed_downloads)
-        handle_done_downloaded_futures(done_download_states_futures, succeeded_downloads, failed_downloads)
+            handle_done_downloaded_futures(
+                done_download_states_futures, succeeded_downloads, failed_downloads
+            )
+        handle_done_downloaded_futures(
+            done_download_states_futures, succeeded_downloads, failed_downloads
+        )
 
     else:
         # plain download
@@ -192,10 +214,15 @@ def main():
         download(datastore, products, output_dir)
 
 
-def handle_done_downloaded_futures(download_states_futures, succeeded_downloads, failed_downloads):
+def handle_done_downloaded_futures(
+    download_states_futures, succeeded_downloads, failed_downloads
+):
     for current_download_states_future in download_states_futures:
         try:
-            current_customisation, state_result_tuples = current_download_states_future.result()
+            (
+                current_customisation,
+                state_result_tuples,
+            ) = current_download_states_future.result()
             # TODO: write states and outputs
             succeeded_downloads.append(current_customisation)
             current_customisation.delete()
@@ -205,8 +232,11 @@ def handle_done_downloaded_futures(download_states_futures, succeeded_downloads,
             current_customisation.delete()
             continue
 
+
 def wait_for_done_customisation(datatailor, product, chain):
-    customisation = add_customisation(product, add_func=lambda x: datatailor.new_customisation(x, chain))
+    customisation = add_customisation(
+        product, add_func=lambda x: datatailor.new_customisation(x, chain)
+    )
     WaitForSuccess(customisation).run()
     return customisation
 
@@ -301,9 +331,7 @@ def tailor_download(customisation, output_dir, token):
     return customisation, zip(states, results)
 
 
-def process_customisation(
-    wait_for_success_custs, download_func=tailor_download 
-):
+def process_customisation(wait_for_success_custs, download_func=tailor_download):
     future_to_cust = {
         executor.submit(cust.run): cust for cust in wait_for_success_custs
     }
@@ -451,7 +479,7 @@ def resume(order_file, token, output_dir):
         resume_state = initial_state_lookup[state]
         # TODO: create customisation
         customisation = WaitForSuccess(customisation)
-        if resume_state in ['DOWNLOAD_ERROR']:
+        if resume_state in ["DOWNLOAD_ERROR"]:
             for result_file, download_state in p_info["download_states"]:
                 if not (output_dir / result_file).exists():
                     pass
