@@ -11,6 +11,7 @@ test-long:
     - source /opt/conda/bin/activate
     - python -V
     - pip install tox tox-conda
+    - mkdir ~/.eumdac
     - echo "$CONSUMER_KEY,$CONSUMER_SECRET" > ~/.eumdac/credentials
     - tox --recreate
   artifacts:
