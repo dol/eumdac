@@ -4,7 +4,7 @@ from eumdac.token import AccessToken
 from eumdac.datastore import DataStore
 from eumdac.collection import Collection
 from eumdac.product import Product
-from .base import DataServiceTestCase
+from .base import INTEGRATION_TESTING, DataServiceTestCase
 
 
 class TestCollection(DataServiceTestCase):
@@ -49,6 +49,8 @@ class TestCollection(DataServiceTestCase):
         self.assertLess(avhrr_l1, seviri_rss)
         self.assertNotEqual(avhrr_l1, seviri_rss)
 
+    def test_product_type(self):
+        self.assertEqual(self.collection.product_type, "HRSEVIRI")
 
 class TestSearchResults(DataServiceTestCase):
     collection_id = "EO:EUM:DAT:MSG:HRSEVIRI"
@@ -121,3 +123,9 @@ class TestSearchResults(DataServiceTestCase):
     def test_invalid_search_argument(self):
         with self.assertRaisesRegex(ValueError, r"invalid search options .*"):
             self.collection.search(foo="bar")
+
+    def test_search_no_starttime(self):
+        results=self.collection.search(dtend=datetime(2021, 1, 1, 1, 0, 0))
+
+    def test_search_no_endtime(self):
+        results=self.collection.search(dtstart=datetime(2000, 1, 1, 0, 0, 0))
