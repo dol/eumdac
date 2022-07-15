@@ -52,6 +52,7 @@ class TestCollection(DataServiceTestCase):
     def test_product_type(self):
         self.assertEqual(self.collection.product_type, "HRSEVIRI")
 
+
 class TestSearchResults(DataServiceTestCase):
     collection_id = "EO:EUM:DAT:MSG:HRSEVIRI"
 
@@ -125,7 +126,7 @@ class TestSearchResults(DataServiceTestCase):
             self.collection.search(foo="bar")
 
     def test_search_no_starttime(self):
-        results=self.collection.search(dtend=datetime(2021, 1, 1, 1, 0, 0))
+        results = self.collection.search(dtend=datetime(2021, 1, 1, 1, 0, 0))
 
     def test_search_no_endtime(self):
-        results=self.collection.search(dtstart=datetime(2000, 1, 1, 0, 0, 0))
+        results = self.collection.search(dtstart=datetime(2000, 1, 1, 0, 0, 0))
