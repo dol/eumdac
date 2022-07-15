@@ -34,8 +34,10 @@ if TYPE_CHECKING:  # pragma: no cover
 def get_config_dir() -> pathlib.Path:
     return pathlib.Path(os.getenv("EUMDAC_CONFIG_DIR", (pathlib.Path.home() / ".eumdac")))
 
-def get_credentials_path() -> str:
+
+def get_credentials_path() -> pathlib.Path:
     return get_config_dir() / "credentials"
+
 
 def load_credentials(parser: argparse.ArgumentParser) -> Iterable[str]:
     credentials_path = get_credentials_path()
