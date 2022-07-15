@@ -47,37 +47,51 @@ class TestCommandLineInterface(unittest.TestCase):
     def test_search_timeliness(self):
         command_line = [
             "search",
-            "-c", "EO:EUM:DAT:0409",
-            "-s", "2022-07-01", 
-            "-e", "2022-07-01T03",
-            "--limit", "3"
+            "-c",
+            "EO:EUM:DAT:0409",
+            "-s",
+            "2022-07-01",
+            "-e",
+            "2022-07-01T03",
+            "--limit",
+            "3",
         ]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line + ["--timeliness", "NR"])
-            self.assertRegex(mock_stdout.getvalue(), "(.*?_NR_.*?(\r)?\n){3}", "Expected NR products were not received")
+            self.assertRegex(
+                mock_stdout.getvalue(),
+                "(.*?_NR_.*?(\r)?\n){3}",
+                "Expected NR products were not received",
+            )
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line + ["--timeliness", "NT"])
-            self.assertRegex(mock_stdout.getvalue(), "(.*?_NT_.*?(\r)?\n){3}", "Expected NT products were not received")
+            self.assertRegex(
+                mock_stdout.getvalue(),
+                "(.*?_NT_.*?(\r)?\n){3}",
+                "Expected NT products were not received",
+            )
 
     def test_search_orbit_number(self):
         command_line = [
             "search",
-            "-c", "EO:EUM:DAT:0409",
-            "-s", "2022-07-01", 
-            "-e", "2022-07-01T03",
-            "--limit", "100"
+            "-c",
+            "EO:EUM:DAT:0409",
+            "-s",
+            "2022-07-01",
+            "-e",
+            "2022-07-01T03",
+            "--limit",
+            "100",
         ]
-        num_full_query_output_lines : int = 0
+        num_full_query_output_lines: int = 0
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
-            output=mock_stdout.getvalue()
+            output = mock_stdout.getvalue()
             self.assertRegex(output, "(.*?.SEN3(\r)?\n)+", "Products not received")
             num_full_query_output_lines = len(output.split("\n"))
-            
+
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line + ["--orbit", "33172"])
-            output=mock_stdout.getvalue()
+            output = mock_stdout.getvalue()
             self.assertRegex(output, "(.*?.SEN3(\r)?\n)+", "Products not received")
             self.assertGreater(num_full_query_output_lines, len(output.split("\n")))
-
-
