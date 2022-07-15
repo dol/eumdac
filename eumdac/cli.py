@@ -34,10 +34,11 @@ if TYPE_CHECKING:  # pragma: no cover
 def get_config_dir() -> pathlib.Path:
     return pathlib.Path(os.getenv("EUMDAC_CONFIG_DIR", (pathlib.Path.home() / ".eumdac")))
 
+def get_credentials_path() -> str:
+    return get_config_dir() / "credentials"
 
 def load_credentials(parser: argparse.ArgumentParser) -> Iterable[str]:
-    config_dir = get_config_dir()
-    credentials_path = config_dir / "credentials"
+    credentials_path = get_credentials_path()
     try:
         content = credentials_path.read_text()
     except FileNotFoundError:
@@ -59,7 +60,7 @@ class SetCredentials(argparse.Action):
         token = eumdac.AccessToken(values)  # type: ignore[arg-type]
         config_dir = get_config_dir()
         config_dir.mkdir(exist_ok=True)
-        credentials_path = config_dir / "credentials"
+        credentials_path = get_credentials_path()
         credentials_path.touch(mode=(stat.S_IRUSR | stat.S_IWUSR))
 
         try:
@@ -79,7 +80,7 @@ class SetCredentials(argparse.Action):
                     "The provided credentials are not valid. Get your personal credentials at https://api.eumetsat.int/api-key",
                 )
             else:
-                print(f"Token API responses with a {e.response.status_code} error.")
+                report_request_error(e.response)
 
         parser.exit()
 
