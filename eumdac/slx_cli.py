@@ -1,9 +1,9 @@
 """slx_dt
 Usage:
     slx_dt -c <collection_id> ((--time-range <start> <stop>) | (-p <product_id>)...) --output_dir=<out_dir> [--chain=<chain>]
-    slx_dt --resume=<order_name> --output_dir=<out_dir>
-    slx_dt --resume-latest --output_dir=<out_dir>
-    slx_dt --repeat=<order_name> --output_dir=<out_dir>
+    slx_dt --resume=<order_name>
+    slx_dt --resume-latest
+    slx_dt --repeat=<order_name>
     slx_dt --status=<order_name>
     slx_dt --list-orders
 
