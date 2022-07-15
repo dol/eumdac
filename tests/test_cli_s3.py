@@ -104,7 +104,7 @@ class TestCommandLineInterface(unittest.TestCase):
     @unittest.skipIf(INTEGRATION_TESTING, "Covered by integration testing")
     @patch("eumdac.cli.load_credentials")
     @patch("eumdac.DataStore")
-    def test_mock(self, mock_DataStore, mock_load_credentials):
+    def test_sen3_search_params(self, mock_DataStore, mock_load_credentials):
         mock_load_credentials.return_value = self.credentials
         mock_collection = MagicMock(spec=Collection)
         mock_collection.search.return_value = []
