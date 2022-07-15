@@ -17,10 +17,10 @@ CONSUMER_KEY = os.getenv("CONSUMER_KEY")
 CONSUMER_SECRET = os.getenv("CONSUMER_SECRET")
 
 # different modes
-# RECORD -> record all calls
-RECORD = strtobool(os.getenv("RECORD", "0"))
-if RECORD and not (CONSUMER_KEY and CONSUMER_SECRET):
-    raise RuntimeError("Recording requires credentials!")
+# INTEGRATION_TESTING -> Targets real OPE endpoints + record all calls
+INTEGRATION_TESTING = strtobool(os.getenv("INTEGRATION_TESTING", "0"))
+if INTEGRATION_TESTING and not (CONSUMER_KEY and CONSUMER_SECRET):
+    raise RuntimeError("Integration testing requires credentials!")
 
 http_methods = ["GET", "HEAD", "POST", "PUT", "DELETE", "CONNECT", "OPTIONS", "TRACE", "PATCH"]
 
@@ -62,14 +62,14 @@ class ReplayResponsesTestCase(unittest.TestCase):
             os.path.dirname(__file__), cls.__module__.split(".")[-1], cls.__name__
         )
         cls.requests_mock = responses.RequestsMock()
-        if RECORD:
+        if INTEGRATION_TESTING:
             cls._records = {}
         else:
             with gzip.open(cls.recordpath) as file:
                 cls._records = pickle.load(file)
 
     def setUp(self):
-        if RECORD:
+        if INTEGRATION_TESTING:
             url = re.compile(".*")
             for method in http_methods:
                 self.requests_mock.add(responses.PassthroughResponse(method, url))
@@ -86,14 +86,14 @@ class ReplayResponsesTestCase(unittest.TestCase):
         self.addCleanup(self.requests_mock.stop)
 
     def tearDown(self):
-        if RECORD:
+        if INTEGRATION_TESTING:
             calls = list(self.requests_mock.calls)
             if calls:
                 self._records[self.record_key] = calls
 
     @classmethod
     def tearDownClass(cls):
-        if RECORD:
+        if INTEGRATION_TESTING:
             with gzip.open(cls.recordpath, mode="wb") as file:
                 pickle.dump(cls._records, file)
 
@@ -117,7 +117,7 @@ class DataServiceTestCase(ReplayResponsesTestCase):
 
     @classmethod
     def tearDownClass(cls):
-        if RECORD:
+        if INTEGRATION_TESTING:
             key, secret = map(str.encode, cls.credentials)
             sensitive = b64encode(key + b":" + secret)
             xs = len(key) * b"x"
