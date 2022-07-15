@@ -126,6 +126,8 @@ def main():
             chain = yaml.safe_load(file)
         chain = Chain(**chain)
 
+        initialize_order_file(new_order_filename(),chain, products, output_dir)
+
         customisation_futures = []
         download_states_futures = []
 
@@ -394,10 +396,11 @@ def process_customisation(wait_for_success_custs, download_func=tailor_download)
 #  managed_customisation.join()
 
 
-def initialize_order_file(order_file, chain, products):
+def initialize_order_file(order_file, chain, products, output_dir):
     with order_file.open("w") as orf:
         yaml.dump(
             {
+                "output_dir": str(output_dir.resolve()),
                 "chain": chain.asdict(),
                 "products_to_process": {
                     p._id: {
