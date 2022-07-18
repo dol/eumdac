@@ -129,16 +129,10 @@ def main():
         initialize_order_file(order_file, chain, products, output_dir)
 
         customisationproduct_futures = []
-        download_customisationproduct_futures = []
 
         failed_customisations = []
-        succeeded_customisations = []
-
-        succeeded_downloads = []
-        failed_downloads = []
 
         server_state_executor = ThreadPoolExecutor(max_workers=3)
-        client_state_executor = ThreadPoolExecutor(max_workers=3)
         for product in products:
             customisationproduct_futures.append(
                 server_state_executor.submit(
