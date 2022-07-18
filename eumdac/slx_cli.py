@@ -176,9 +176,17 @@ def main():
                     f"{completed_customisationproduct} processed and ready to download."
                 )
 
-                tailor_download(
+                final_customisationproduct, download_states = tailor_download(
                     completed_customisationproduct, output_dir, token, order_file
                 )
+
+                # delete serverside customisation on success
+                if "DOWNLOAD_ERROR" not in download_states.values():
+                    logger.info(f"{completed_customisationproduct} downloaded successfully. Deleting customisation.")
+                    final_customisationproduct.customisation.delete()
+                else:
+                    logger.warning(f"{completed_customisationproduct} download failed. Keeping customisation.")
+
 
     else:
         # plain download
@@ -276,26 +284,30 @@ def tailor_download(customisationproduct, output_dir, token, order_file):
     )
     for result in results:
         download_states[result] = "DOWNLOAD_ERROR"
-        output = output_dir
-        product_path = os.path.join(output, os.path.basename(result))
-        if os.path.isfile(product_path):
-            logger.info(f"Skipping download. File exists: {product_path}")
-            download_states[result] = "DOWNLOADED"
-        else:
-            logger.info("Downloading " + os.path.basename(result))
-            url = "https://api.eumetsat.int/epcs/download?path=" + result
-            # TODO: We use requests here directly. Can we use API somehow?
-            response = requests.get(url, headers={"Authorization": f"Bearer {token}"})
-            if response.status_code == 200:
-
-                with open(product_path, "wb") as prod_obj:
-                    prod_obj.write(response.content)
-                logger.info(f"{os.path.basename(result)} has been downloaded.")
+        try:
+            output = output_dir
+            product_path = os.path.join(output, os.path.basename(result))
+            if os.path.isfile(product_path):
+                logger.info(f"Skipping download. File exists: {product_path}")
                 download_states[result] = "DOWNLOADED"
             else:
-                logger.error(
-                    f"{os.path.basename(result)} couldn't be downloaded: {response}"
-                )
+                logger.info("Downloading " + os.path.basename(result))
+                url = "https://api.eumetsat.int/epcs/download?path=" + result
+                # TODO: We use requests here directly. Can we use API somehow?
+                response = requests.get(url, headers={"Authorization": f"Bearer {token}"})
+                if response.status_code == 200:
+
+                    with open(product_path, "wb") as prod_obj:
+                        prod_obj.write(response.content)
+                    logger.info(f"{os.path.basename(result)} has been downloaded.")
+                    download_states[result] = "DOWNLOADED"
+                else:
+                    logger.error(
+                        f"{os.path.basename(result)} couldn't be downloaded: {response}"
+                    )
+        except Exception as exc:
+            logger.error(f"Error while downloading: {exc}")
+
         update_order_file(
             str(order_file),
             customisation._id,
@@ -304,7 +316,7 @@ def tailor_download(customisationproduct, output_dir, token, order_file):
             download_states=download_states,
         )
 
-    return customisationproduct
+    return customisationproduct, download_states
 
 
 def process_customisation(wait_for_success_custs, download_func=tailor_download):
