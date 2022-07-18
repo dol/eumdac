@@ -22,7 +22,6 @@ Options:
 """
 import concurrent
 import os
-import random
 import re
 import requests
 import shutil
@@ -126,10 +125,11 @@ def main():
             chain = yaml.safe_load(file)
         chain = Chain(**chain)
 
-        initialize_order_file(new_order_filename(),chain, products, output_dir)
+        order_file = new_order_filename()
+        initialize_order_file(order_file, chain, products, output_dir)
 
-        customisation_futures = []
-        download_states_futures = []
+        customisationproduct_futures = []
+        download_customisationproduct_futures = []
 
         failed_customisations = []
         succeeded_customisations = []
@@ -140,26 +140,26 @@ def main():
         server_state_executor = ThreadPoolExecutor(max_workers=3)
         client_state_executor = ThreadPoolExecutor(max_workers=3)
         for product in products:
-            customisation_futures.append(
+            customisationproduct_futures.append(
                 server_state_executor.submit(
-                    wait_for_done_customisation, datatailor, product, chain
+                    wait_for_done_customisation, datatailor, product, chain, order_file
                 )
             )
 
-        while customisation_futures:
+        while customisationproduct_futures:
             done_concurrent_futures = []
-            not_done_concurrent_futures = customisation_futures
+            not_done_concurrent_futures = customisationproduct_futures
             try:
                 (
                     done_concurrent_futures,
                     not_done_concurrent_futures,
                 ) = concurrent.futures.wait(
-                    customisation_futures,
+                    customisationproduct_futures,
                     return_when=concurrent.futures.FIRST_COMPLETED,
                     timeout=None,
                 )
                 for future in done_concurrent_futures:
-                    customisation_futures.remove(future)
+                    customisationproduct_futures.remove(future)
             except concurrent.futures.TimeoutError:
                 # TODO: handle global timeout for all customisations
                 pass
@@ -168,47 +168,23 @@ def main():
             # now check if they failed and submit a task to download the result if success
             for done_future in done_concurrent_futures:
                 try:
-                    completed_customisation = done_future.result()
+                    completed_customisationproduct = done_future.result()
                 except CustomisationTimeoutError as te:
-                    logger.error(f"{completed_customisation} timed out: {te}")
-                    failed_customisations.append(completed_customisation)
+                    logger.error(f"{completed_customisationproduct} timed out: {te}")
+                    failed_customisations.append(completed_customisationproduct)
                     continue
                 except Exception as exc:
-                    logger.error(f"{completed_customisation} failed: {exc}")
-                    failed_customisations.append(completed_customisation)
+                    logger.error(f"{done_future} failed: {exc}")
+                    failed_customisations.append(done_future)
                     continue
 
                 logger.info(
-                    f"{completed_customisation} processed and ready to download."
+                    f"{completed_customisationproduct} processed and ready to download."
                 )
 
-                # submit to client_state_executor
-                download_states_futures.append(
-                    client_state_executor.submit(
-                        tailor_download, completed_customisation, output_dir, token
-                    )
+                tailor_download(
+                    completed_customisationproduct, output_dir, token, order_file
                 )
-
-        while download_states_futures:
-            done_download_states_futures = []
-            not_done_download_states_futures = []
-            try:
-                (
-                    done_download_states_futures,
-                    not_done_download_states_futures,
-                ) = concurrent.futures.wait(download_states_futures)
-                for future in done_download_states_futures:
-                    download_states_futures.remove(future)
-            except concurrent.futures.TimeoutError:
-                # TODO: handle global timeout for all customisations
-                pass
-
-            handle_done_downloaded_futures(
-                done_download_states_futures, succeeded_downloads, failed_downloads
-            )
-        handle_done_downloaded_futures(
-            done_download_states_futures, succeeded_downloads, failed_downloads
-        )
 
     else:
         # plain download
@@ -217,30 +193,33 @@ def main():
 
 
 def handle_done_downloaded_futures(
-    download_states_futures, succeeded_downloads, failed_downloads
+    download_customisationproduct_futures, succeeded_downloads, failed_downloads
 ):
-    for current_download_states_future in download_states_futures:
+    for (
+        current_download_customisationproduct_future
+    ) in download_customisationproduct_futures:
         try:
-            (
-                current_customisation,
-                state_result_tuples,
-            ) = current_download_states_future.result()
+            current_customisationproduct = (
+                current_download_customisationproduct_future.result()
+            )
             # TODO: write states and outputs
-            succeeded_downloads.append(current_customisation)
-            current_customisation.delete()
+            succeeded_downloads.append(current_download_customisationproduct_future)
+            current_customisationproduct.customisation.delete()
         except Exception as exc:
-            logger.error(f"{current_download_states_future} failed. {exc}")
-            failed_downloads.append(current_customisation)  # ?
-            current_customisation.delete()
+            logger.error(
+                f"{current_download_customisationproduct_future} failed. {exc}"
+            )
+            failed_downloads.append(current_download_customisationproduct_future)  # ?
             continue
 
 
-def wait_for_done_customisation(datatailor, product, chain):
+def wait_for_done_customisation(datatailor, product, chain, order_file):
     customisation = add_customisation(
         product, add_func=lambda x: datatailor.new_customisation(x, chain)
     )
-    WaitForSuccess(customisation).run()
-    return customisation
+    result = CustomisationProduct(customisation, product)
+    WaitForSuccess(result, order_file=order_file).run()
+    return result
 
 
 def add_customisation(product, add_func, max_retries=10, wait=timedelta(seconds=5.0)):
@@ -309,28 +288,50 @@ def new_order_filename():
     )
 
 
-def tailor_download(customisation, output_dir, token):
+def tailor_download(customisationproduct, output_dir, token, order_file):
+    customisation = customisationproduct.customisation
     results = customisation.outputs
 
     # Download all the output files into the output path
-    states = {result: "OUTSTANDING" for result in results}
+    download_states = {result: "OUTSTANDING" for result in results}
+    update_order_file(
+        str(order_file),
+        customisation._id,
+        customisationproduct.product._id,
+        status=None,
+        download_states=download_states,
+    )
     for result in results:
-        logger.info("Downloading " + os.path.basename(result))
-        url = "https://api.eumetsat.int/epcs/download?path=" + result
-        # TODO: We use requests here directly. Can we use API somehow?
-        response = requests.get(url, headers={"Authorization": f"Bearer {token}"})
+        download_states[result] = "DOWNLOAD_ERROR"
         output = output_dir
-        if response.status_code == 200:
-            product_path = os.path.join(output, os.path.basename(result))
-            with open(product_path, "wb") as prod_obj:
-                prod_obj.write(response.content)
-            logger.info(f"{os.path.basename(result)} has been downloaded.")
-            states[result] = "DOWNLOADED"
+        product_path = os.path.join(output, os.path.basename(result))
+        if os.path.isfile(product_path):
+            logger.info(f"Skipping download. File exists: {product_path}")
+            download_states[result] = "DOWNLOADED"
         else:
-            logger.error(
-                f"{os.path.basename(result)} couldn't be downloaded: {response}"
-            )
-    return customisation, zip(states, results)
+            logger.info("Downloading " + os.path.basename(result))
+            url = "https://api.eumetsat.int/epcs/download?path=" + result
+            # TODO: We use requests here directly. Can we use API somehow?
+            response = requests.get(url, headers={"Authorization": f"Bearer {token}"})
+            if response.status_code == 200:
+
+                with open(product_path, "wb") as prod_obj:
+                    prod_obj.write(response.content)
+                logger.info(f"{os.path.basename(result)} has been downloaded.")
+                download_states[result] = "DOWNLOADED"
+            else:
+                logger.error(
+                    f"{os.path.basename(result)} couldn't be downloaded: {response}"
+                )
+        update_order_file(
+            str(order_file),
+            customisation._id,
+            customisationproduct.product._id,
+            status=None,
+            download_states=download_states,
+        )
+
+    return customisationproduct
 
 
 def process_customisation(wait_for_success_custs, download_func=tailor_download):
@@ -405,7 +406,7 @@ def initialize_order_file(order_file, chain, products, output_dir):
                 "products_to_process": {
                     p._id: {
                         "col_id": p.collection._id,
-                        "state": "UNPROCESSED",
+                        "server_state": "UNPROCESSED",
                         "customisation": None,
                     }
                     for p in products
@@ -416,11 +417,12 @@ def initialize_order_file(order_file, chain, products, output_dir):
 
 
 def update_order_file(
-    order_file, customisation_id, product_id, status, download_states=None
+    order_file, customisation_id, product_id, status=None, download_states=None
 ):
     with open_locked(order_file, "r+") as orf:
         order = yaml.safe_load(orf)
-        order["products_to_process"][product_id]["state"] = status
+        if status:
+            order["products_to_process"][product_id]["server_state"] = status
         if download_states:
             order["products_to_process"][product_id][
                 "download_states"
@@ -429,6 +431,7 @@ def update_order_file(
         orf.seek(0)
         orf.truncate()
         yaml.dump(order, orf)
+        return
 
 
 @contextmanager
@@ -465,7 +468,7 @@ def resume(order_file, token, output_dir):
         "UNPROCESSED": "UNPROCESSED",
         "QUEUED": "QUEUED",
         "RUNNING": "RUNNING",
-        "DONE": "DONE",
+        "FAILED" "DONE": "DONE",
         "DOWNLOADED": "DOWNLOADED",
         "DOWNLOAD_ERROR": "DONE",
         "KILLED": "UNPROCESSED",
@@ -498,21 +501,28 @@ def status(order_file):
     pid_max_len = len(max(order["products_to_process"].keys(), key=len))
     for p_id, p_info in order["products_to_process"].items():
         p_id_str = f"{p_id}".ljust(pid_max_len)
-        print(f"{p_id_str}:\t{p_info['state']}")
+        print(f"{p_id_str}:\t{p_info['server_state']}")
 
 
 State = namedtuple("State", "name log")
 
 
+class CustomisationProduct:
+    def __init__(self, customisation, product):
+        self.customisation = customisation
+        self.product = product
+
+
 class WaitForSuccess:
     def __init__(
         self,
-        customisation,  # customisation has to exist on server
+        customisationproduct,  # customisation has to exist on server
         timeout=600,
         polling_interval=1.0,
+        order_file=None,
     ):
         super().__init__()
-        self.customisation = customisation
+        self.customisationproduct = customisationproduct
         self.state = State("QUEUED", self.get_latest_log())
         self.terminated = False
         self._state_transitions = {
@@ -525,9 +535,10 @@ class WaitForSuccess:
         self.timeout_condition = threading.Condition()
         self.windup_timer()
         self.polling_interval = polling_interval
+        self.order_file = order_file
 
     def __str__(self):
-        return f"ManagedCustomisation({str(self.customisation)})"
+        return f"ManagedCustomisation({str(self.customisationproduct)})"
 
     def run(self):
         while not self.terminated:
@@ -536,12 +547,12 @@ class WaitForSuccess:
                 timeout = self.timeout_condition.wait(self.polling_interval)
                 if timeout:
                     raise CustomisationTimeoutError(
-                        f"{self.customisation._id} timed out"
+                        f"{self.customisationproduct.customisation._id} timed out"
                     )
 
     def step(self):
         if self.state.name in ["QUEUED", "RUNNING"]:
-            self.transition(self.customisation.status)
+            self.transition(self.customisationproduct.customisation.status)
             return
         if self.state.name == "DONE":
             if self.state_timer:
@@ -572,6 +583,12 @@ class WaitForSuccess:
                 self.state_timer.cancel()
             self.windup_timer()
             self.state = State(new_state, self.get_latest_log())
+            update_order_file(
+                self.order_file,
+                self.customisationproduct.customisation._id,
+                self.customisationproduct.product._id,
+                self.state.name,
+            )
 
     def windup_timer(self):
         if self.state_timer:
@@ -585,7 +602,7 @@ class WaitForSuccess:
 
     def get_latest_log(self):
         try:
-            return self.customisation.logfile
+            return self.customisationproduct.customisation.logfile
         except UnableToGetCustomisationError:
             return "Unable to get logs"
 
