@@ -186,27 +186,6 @@ def main():
         download(datastore, products, output_dir)
 
 
-def handle_done_downloaded_futures(
-    download_customisationproduct_futures, succeeded_downloads, failed_downloads
-):
-    for (
-        current_download_customisationproduct_future
-    ) in download_customisationproduct_futures:
-        try:
-            current_customisationproduct = (
-                current_download_customisationproduct_future.result()
-            )
-            # TODO: write states and outputs
-            succeeded_downloads.append(current_download_customisationproduct_future)
-            current_customisationproduct.customisation.delete()
-        except Exception as exc:
-            logger.error(
-                f"{current_download_customisationproduct_future} failed. {exc}"
-            )
-            failed_downloads.append(current_download_customisationproduct_future)  # ?
-            continue
-
-
 def wait_for_done_customisation(datatailor, product, chain, order_file):
     customisation = add_customisation(
         product, add_func=lambda x: datatailor.new_customisation(x, chain)
@@ -339,56 +318,6 @@ def process_customisation(wait_for_success_custs, download_func=tailor_download)
         wait_for_success_cust = future_to_cust[future]
 
     return ret
-
-
-#  def process_customizations(chain, products, token, output_dir, order_file):
-#  datatailor = eumdac.DataTailor(token)
-#  products_new = list(products)
-#  products_handled = []
-#  managed_customisations = []
-#  remaining_retries = 5
-
-#  print(f"Processing {len(products_new)} products")
-#  print(f"using options:")
-#  chain_dict = chain.asdict()
-#  max_strlen = len(max(chain_dict.keys(), key=len))
-#  for k, v in chain_dict.items():
-#  if not k.startswith('_') and v is not None:
-#  leading_column_text = f"{k.ljust(max_strlen)}:"
-#  print(f"{leading_column_text}\t{v}")
-
-#  # start all customisations
-#  while len(products_new) > 0 and remaining_retries > 0:
-#  products_new = [x for x in products_new if x not in products_handled]
-#  if len(products_new) > 0:
-#  current_product = products_new[0]
-#  try:
-#  products_handled.append(current_product)
-#  managed_customisation = ManagedCustomisation(
-#  chain,
-#  output_dir,
-#  token,
-#  current_product,
-#  order_file,
-#  )
-#  managed_customisations.append(managed_customisation)
-#  managed_customisation.start()
-#  print(
-#  f"Started customisation {customisation} "
-#  f"({len(managed_customisations)} / {len(products)})"
-#  )
-#  except EumdacError as exc:
-#  # if we already started customisations, wait for a random one
-#  if len(managed_customisations) > 0:
-#  random.choice(managed_customisations).join()
-#  else:
-#  remaining_retries -= 1
-#  if remaining_retries < 1:
-#  print("Error retry limit reached")
-#  time.sleep(5)
-#  # wait for all customisations to finish
-#  for managed_customisation in managed_customisations:
-#  managed_customisation.join()
 
 
 def initialize_order_file(order_file, chain, products, output_dir):
