@@ -436,6 +436,26 @@ def repeat(order_file, token, output_dir=None):
     )
 
 
+def state_query(p_id, p_info, datatailor, datastore):
+    server_state = p_info["server_state"]
+    product = datastore.get_product(p_info["col_id"], p_id)
+    customisation_id = p_info["customisation"]
+    customisation = datatailor.get_customisation(customisation_id)
+    success = False
+    try:
+        _ = customisation.status
+        success = True
+    except (CustomisationError, CustomisationTimeoutError) as ce:
+        logger.warning(f"Could not restore customisation for {customisation_id}: {ce}")
+        try:
+            if customisation:
+                customisation.delete()
+        except:
+            pass
+
+    return success, customisation, product
+
+
 def resume(order_file, token, output_dir=None):
     with order_file.open("r") as orf:
         order = yaml.safe_load(orf)
@@ -452,24 +472,33 @@ def resume(order_file, token, output_dir=None):
     customisations = []
     products_to_resume = []
     products_to_repeat = []
+
+    # query all customisation states
+    state_query_executor = ThreadPoolExecutor()
+    success_customisation_product_futures = []
     for p_id, p_info in order["products_to_process"].items():
-        server_state = p_info["server_state"]
-        product = datastore.get_product(p_info["col_id"], p_id)
-        customisation_id = p_info["customisation"]
-        customisation = datatailor.get_customisation(customisation_id)
-        try:
-            _ = customisation.status
+        success_customisation_product_futures.append(
+            state_query_executor.submit(
+                state_query, p_id, p_info, datatailor, datastore
+            )
+        )
+
+    done_success_customisation_product_futures, _ = concurrent.futures.wait(
+        success_customisation_product_futures,
+        return_when=concurrent.futures.ALL_COMPLETED,
+    )
+    for (
+        done_success_customisation_product_future
+    ) in done_success_customisation_product_futures:
+        (
+            success,
+            customisation,
+            product,
+        ) = done_success_customisation_product_future.result()
+        if success:
             customisations.append(customisation)
             products_to_resume.append(product)
-        except (CustomisationError, CustomisationTimeoutError) as ce:
-            logger.warning(
-                f"Could not restore customisation for {customisation_id}: {ce}"
-            )
-            try:
-                if customisation:
-                    customisation.delete()
-            except:
-                pass
+        else:
             products_to_repeat.append(product)
 
     if len(customisations) > 0:
