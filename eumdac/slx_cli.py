@@ -1,11 +1,11 @@
 """slx_dt
 Usage:
     slx_dt -c <collection_id> ((--time-range <start> <stop>) | (-p <product_id>)...) --output_dir=<out_dir> [--chain=<chain>]
-    slx_dt --resume=<order_name>
-    slx_dt --resume-latest
-    slx_dt --repeat=<order_name>
-    slx_dt --status=<order_name>
-    slx_dt --list-orders
+    slx_dt resume <order_name>
+    slx_dt resume-latest
+    slx_dt repeat <order_name>
+    slx_dt status <order_name>
+    slx_dt list-orders
 
 Options:
   -h --help     Show this screen.
@@ -15,8 +15,9 @@ Options:
   --chain=<chain>
   -o <out_dir> --output_dir=<out_dir>
   -r <order_name> --resume=<order_name>
-  --repeat=<order_name>
-  --resume-latest
+  repeat <order_name>
+  resume <order_name>
+  resume-latest
   --status=<order_name>
   -l --list-orders
 """
@@ -59,21 +60,21 @@ from eumdac.tailor_models import Chain
 def main():
     logger.info("Eumdac start")
     args = docopt(__doc__)
-    if args["--list-orders"]:
+    if args["list-orders"]:
         filenames = list(all_order_filenames())
         print(f"Found {len(filenames)} order(s)")
         for filename in filenames:
             print(f"\t{filename.stem}")
         sys.exit(0)
 
-    status_order_name = args["--status"]
+    status_order_name = args["status"]
     if status_order_name:
         order_file = get_order_dir() / Path(f"{status_order_name}.yml")
         status(order_file)
         sys.exit(0)
 
-    resume_order_name = args["--resume"]
-    repeat_order_name = args["--repeat"]
+    resume_order_name = args["resume"]
+    repeat_order_name = args["repeat"]
 
     output_dir = None
     if args["--output_dir"]:
@@ -92,7 +93,7 @@ def main():
         repeat(order_file, token, output_dir)
         sys.exit(0)
 
-    if args["--resume-latest"]:
+    if args["resume-latest"]:
         filenames = list(all_order_filenames())
         if len(filenames) > 0:
             order_file = latest_order_file()
@@ -510,6 +511,7 @@ def resume(order_file, token, output_dir=None):
             return result
 
         get_customisation.cnt = 0
+
         concurrent_download(
             datatailor,
             products_to_resume,
