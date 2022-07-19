@@ -266,7 +266,11 @@ def download(args: argparse.Namespace) -> None:
         start, end = args.time_range
         collection = datastore.get_collection(collection_id)
         args.product = [str(product) for product in collection.search(dtstart=start, dtend=end)]
-    print(f"Output directory: {args.output_dir}")
+
+    # Create specified output directory and report
+    os.makedirs(args.output_dir, exist_ok=True)
+    print(f"Output directory: {os.path.abspath(args.output_dir)}")
+
     for product_id in args.product:
         try:
             product = datastore.get_product(collection_id, product_id)
@@ -282,11 +286,11 @@ def download(args: argparse.Namespace) -> None:
                     time.sleep(2000)
                     product = datastore.get_product(collection_id, product_id)
         if args.entry is None:
-            enties = [None]
+            entries = [None]
         else:
             matches = (fnmatch.filter(product.entries, pattern) for pattern in args.entry)
-            enties = sum(matches, [])
-        for entry in enties:
+            entries = sum(matches, [])
+        for entry in entries:
             try:
                 download_product(product, args)
             except requests.exceptions.HTTPError as exception:
