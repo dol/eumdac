@@ -131,14 +131,24 @@ def main():
 
         order_file = new_order_filename()
         initialize_order_file(order_file, chain, products, output_dir)
-        concurrent_download(datatailor, products, chain, order_file, output_dir, token)
+        concurrent_download(
+            datatailor,
+            products,
+            chain,
+            order_file,
+            output_dir,
+            token,
+            customization_add_func=lambda x: datatailor.new_customisation(x, chain),
+        )
     else:
         # plain download
         output_dir.mkdir(exist_ok=True)
         download(datastore, products, output_dir)
 
 
-def concurrent_download(datatailor, products, chain, order_file, output_dir, token):
+def concurrent_download(
+    datatailor, products, chain, order_file, output_dir, token, customization_add_func
+):
     customisationproduct_futures = []
 
     failed_customisations = []
@@ -147,7 +157,12 @@ def concurrent_download(datatailor, products, chain, order_file, output_dir, tok
     for product in products:
         customisationproduct_futures.append(
             server_state_executor.submit(
-                wait_for_done_customisation, datatailor, product, chain, order_file
+                wait_for_done_customisation,
+                datatailor,
+                product,
+                chain,
+                order_file,
+                customization_add_func=customization_add_func,
             )
         )
 
@@ -204,11 +219,13 @@ def concurrent_download(datatailor, products, chain, order_file, output_dir, tok
                 )
 
 
-def wait_for_done_customisation(datatailor, product, chain, order_file, max_retries=10):
+def wait_for_done_customisation(
+    datatailor, product, chain, order_file, customization_add_func, max_retries=10
+):
     retries = max_retries
     customisation = add_customisation(
         product,
-        add_func=lambda x: datatailor.new_customisation(x, chain),
+        add_func=customization_add_func,
         max_retries=max_retries,
     )
     while retries > 0:
@@ -408,7 +425,15 @@ def repeat(order_file, token, output_dir=None):
     for p_id, p_info in order["products_to_process"].items():
         products.append(datastore.get_product(p_info["col_id"], p_id))
 
-    concurrent_download(datatailor, products, chain, order_file, output_dir, token)
+    concurrent_download(
+        datatailor,
+        products,
+        chain,
+        order_file,
+        output_dir,
+        token,
+        customization_add_func=lambda x: datatailor.new_customisation(x, chain),
+    )
 
 
 def resume(order_file, token, output_dir=None):
@@ -422,28 +447,59 @@ def resume(order_file, token, output_dir=None):
     chain = Chain(**order["chain"])
     datatailor = eumdac.DataTailor(token)
     existing_customisations = []
-    products = []
+
     # handle existing customisations
-    # TODO: this has to be threaded
+    customisations = []
+    products_to_resume = []
+    products_to_repeat = []
     for p_id, p_info in order["products_to_process"].items():
         server_state = p_info["server_state"]
         product = datastore.get_product(p_info["col_id"], p_id)
+        customisation_id = p_info["customisation"]
+        customisation = datatailor.get_customisation(customisation_id)
         try:
-            customisation = datatailor.get_customisation(p_info["customisation"])
             _ = customisation.status
-            customisationproduct = CustomisationProduct(customisation, product)
-            WaitForSuccess(customisationproduct, order_file=order_file).run()
-            tailor_download(customisationproduct, output_dir, token, order_file)
+            customisations.append(customisation)
+            products_to_resume.append(product)
         except (CustomisationError, CustomisationTimeoutError) as ce:
-            logger.warning(f"Could not restore customisation: {ce}")
+            logger.warning(
+                f"Could not restore customisation for {customisation_id}: {ce}"
+            )
             try:
                 if customisation:
                     customisation.delete()
             except:
                 pass
-            products.append(product)
+            products_to_repeat.append(product)
 
-    concurrent_download(datatailor, products, chain, order_file, output_dir, token)
+    if len(customisations) > 0:
+
+        def get_customisation(product):
+            result = customisations[get_customisation.cnt]
+            if get_customisation.cnt < len(customisations):
+                get_customisation.cnt += 1
+            return result
+
+        get_customisation.cnt = 0
+        concurrent_download(
+            datatailor,
+            products_to_resume,
+            chain,
+            order_file,
+            output_dir,
+            token,
+            customization_add_func=get_customisation,
+        )
+    if len(products_to_repeat) > 0:
+        concurrent_download(
+            datatailor,
+            products_to_repeat,
+            chain,
+            order_file,
+            output_dir,
+            token,
+            customization_add_func=lambda x: datatailor.new_customisation(x, chain),
+        )
 
 
 def status(order_file):
