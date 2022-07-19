@@ -394,16 +394,21 @@ def open_locked(filename, mode):
             yield fobj
 
 
-def repeat(order_file, token, output_dir):
+def repeat(order_file, token, output_dir=None):
     with order_file.open("r") as orf:
         order = yaml.safe_load(orf)
+
+    if not output_dir:
+        output_dir = order["output_dir"]
+
     datastore = eumdac.DataStore(token)
+    datatailor = eumdac.DataTailor(token)
     chain = Chain(**order["chain"])
     products = []
     for p_id, p_info in order["products_to_process"].items():
         products.append(datastore.get_product(p_info["col_id"], p_id))
-        # TODO: use new process_customizations
-    #  process_customizations(chain, products, token, output_dir, order_file)
+
+    concurrent_download(datatailor, products, chain, order_file, output_dir, token)
 
 
 def resume(order_file, token, output_dir=None):
