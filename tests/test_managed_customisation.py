@@ -5,14 +5,18 @@ from eumdac.slx_cli import (
     InvalidStateTransitionError,
     CustomisationTimeoutError,
     CustomisationError,
+    CustomisationProduct,
+    concurrent_download,
 )
 from eumdac.slx_cli import add_customisation
+
 
 class FakeCustomisation:
     def __init__(self, states_to_return, cid=None):
         self.states_to_return = iter(states_to_return)
         self.logfile = f"Fake Log: {states_to_return}"
         self._id = cid or "foo"
+        self.deleted = False
 
     @property
     def status(self):
@@ -21,6 +25,17 @@ class FakeCustomisation:
     @property
     def outputs(self):
         return ["prod1.nc", "prod2.nc"]
+
+    def delete(self):
+        if not self.deleted:
+            self.deleted = True
+        else:
+            raise CustomisationError("double deletion")
+
+
+class FakeProduct:
+    def __init__(self, id=None):
+        self._id = id or "product"
 
 
 valid_transitions = [
@@ -33,7 +48,10 @@ valid_transitions = [
 
 @pytest.mark.parametrize("transitions", valid_transitions)
 def test_valid_transitions(transitions):
-    WaitForSuccess(FakeCustomisation(transitions), polling_interval=0).run()
+    WaitForSuccess(
+        CustomisationProduct(FakeCustomisation(transitions), FakeProduct()),
+        polling_interval=0,
+    ).run()
 
 
 invalid_transitions = [
@@ -44,19 +62,25 @@ invalid_transitions = [
 @pytest.mark.parametrize("transitions", invalid_transitions)
 def test_invalid_transitions(transitions):
     with pytest.raises(InvalidStateTransitionError):
-        WaitForSuccess(FakeCustomisation(transitions), polling_interval=0).run()
+        WaitForSuccess(
+            CustomisationProduct(FakeCustomisation(transitions), FakeProduct()),
+            polling_interval=0,
+        ).run()
 
 
-timeout_trasitions = [
-    ["QUEUED"],
-    ["RUNNING"],
+timeout_transitions = [
+    ["QUEUED", "QUEUED"],
+    ["RUNNING", "RUNNING"],
 ]
 
 
-@pytest.mark.parametrize("transitions", timeout_trasitions)
+@pytest.mark.parametrize("transitions", timeout_transitions)
 def test_timeout_raised(transitions):
     with pytest.raises(CustomisationTimeoutError):
-        WaitForSuccess(FakeCustomisation(transitions), timeout=0.01).run()
+        WaitForSuccess(
+            CustomisationProduct(FakeCustomisation(transitions), FakeProduct()),
+            timeout=0.01,
+        ).run()
 
 
 class DownloadSpy:
@@ -122,8 +146,12 @@ def test_add_customisation_server_processing_limit_reached_2_times():
         ("exception", 2),
         "product",
     ]
-    for x in [add_customisation(
-        product, add_func=FakeAdd().func, max_retries=3, wait=timedelta(seconds=0.0)) for product in products]:
+    for x in [
+        add_customisation(
+            product, add_func=FakeAdd().func, max_retries=3, wait=timedelta(seconds=0.0)
+        )
+        for product in products
+    ]:
         output.append(x)
     expected = 4
     assert expected == len(output)
@@ -138,6 +166,60 @@ def test_add_customisation_server_processing_limit_reached_3_times_fails():
         "product",
     ]
     with pytest.raises(CustomisationError):
-        for x in [add_customisation(
-        product, add_func=FakeAdd().func, max_retries=3, wait=timedelta(seconds=0.0)) for product in products]:
+        for x in [
+            add_customisation(
+                product,
+                add_func=FakeAdd().func,
+                max_retries=3,
+                wait=timedelta(seconds=0.0),
+            )
+            for product in products
+        ]:
             output.append(x)
+
+
+def test_concurrent_download():
+    class MockOrder:
+        def __init__(self):
+            pass
+
+        def initialize(self, chain, products, output_dir):
+            pass
+
+        def __str__(self):
+            return "test"
+
+        def deserialize(self):
+            return {}
+
+        def serialize(self, d):
+            pass
+
+        def update(
+            self, customisation_id, product_id, status=None, download_states=None
+        ):
+            pass
+
+    def mock_tailor_download_func(
+        completed_customisationproduct, output_dir, token, order_file
+    ):
+        return CustomisationProduct(FakeCustomisation([]), FakeProduct()), {
+            "test": "DOWNLOADED"
+        }
+
+    def mock_add_func(product):
+        return FakeCustomisation(["QUEUED", "RUNNING", "DONE"])
+
+    products = [
+        FakeProduct(),
+        FakeProduct(),
+        FakeProduct(),
+    ]
+    order = MockOrder()
+    output_dir = "out"
+    token = None
+    # customization_add_func,
+    # tailor_download_func,
+    concurrent_download(
+        products, order, output_dir, token, mock_add_func, mock_tailor_download_func
+    )
