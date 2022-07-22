@@ -85,20 +85,20 @@ def main():
     datatailor = eumdac.DataTailor(token)
 
     if resume_order_name:
-        order_file = get_order_dir() / Path(f"{resume_order_name}.yml")
-        resume(order_file, token, output_dir)
+        order = Order(get_order_dir() / Path(f"{resume_order_name}.yml"))
+        resume(order, token, output_dir)
         sys.exit(0)
     if repeat_order_name:
-        order_file = get_order_dir() / Path(f"{repeat_order_name}.yml")
-        repeat(order_file, token, output_dir)
+        order = Order(get_order_dir() / Path(f"{resume_order_name}.yml"))
+        repeat(order, token, output_dir)
         sys.exit(0)
 
     if args["resume-latest"]:
         filenames = list(all_order_filenames())
         if len(filenames) > 0:
-            order_file = latest_order_file()
-            print(f"Resuming {Path(order_file).stem}")
-            resume(order_file, token, output_dir)
+            order = Order(latest_order_file())
+            print(f"Resuming {order}")
+            resume(order, token, output_dir)
             sys.exit(0)
         else:
             print("No order file found.")
@@ -131,10 +131,11 @@ def main():
         chain = Chain(**chain)
 
         order_file = new_order_filename()
-        initialize_order_file(order_file, chain, products, output_dir)
+        order = Order(order_file)
+        order.initialize(chain, products, output_dir)
         concurrent_download(
             products,
-            order_file,
+            order,
             output_dir,
             token,
             customization_add_func=lambda x: datatailor.new_customisation(x, chain),
@@ -148,7 +149,7 @@ def main():
 
 def concurrent_download(
     products,
-    order_file,
+    order,
     output_dir,
     token,
     customization_add_func,
@@ -164,7 +165,7 @@ def concurrent_download(
             server_state_executor.submit(
                 wait_for_done_customisation,
                 product,
-                order_file,
+                order,
                 customization_add_func=customization_add_func,
             )
         )
@@ -207,7 +208,7 @@ def concurrent_download(
 
             # the following might be better handled in a thread
             final_customisationproduct, download_states = tailor_download_func(
-                completed_customisationproduct, output_dir, token, order_file
+                completed_customisationproduct, output_dir, token, order
             )
 
             # delete serverside customisation on success
@@ -222,9 +223,7 @@ def concurrent_download(
                 )
 
 
-def wait_for_done_customisation(
-    product, order_file, customization_add_func, max_retries=10
-):
+def wait_for_done_customisation(product, order, customization_add_func, max_retries=10):
     retries = max_retries
     customisation = add_customisation(
         product,
@@ -234,7 +233,7 @@ def wait_for_done_customisation(
     while retries > 0:
         try:
             result = CustomisationProduct(customisation, product)
-            WaitForSuccess(result, order_file=order_file).run()
+            WaitForSuccess(result, order=order).run()
             return result
         except CustomisationError as ce:
             logger.error(f"Serverside failure: {ce}\nRetries remaining: {retries}")
@@ -308,14 +307,13 @@ def new_order_filename():
     )
 
 
-def tailor_download(customisationproduct, output_dir, token, order_file):
+def tailor_download(customisationproduct, output_dir, token, order):
     customisation = customisationproduct.customisation
     results = customisation.outputs
 
     # Download all the output files into the output path
     download_states = {result: "OUTSTANDING" for result in results}
-    update_order_file(
-        str(order_file),
+    order.update(
         customisation._id,
         customisationproduct.product._id,
         status=None,
@@ -349,8 +347,7 @@ def tailor_download(customisationproduct, output_dir, token, order_file):
         except Exception as exc:
             logger.error(f"Error while downloading: {exc}")
 
-        update_order_file(
-            str(order_file),
+        order.update(
             customisation._id,
             customisationproduct.product._id,
             status=None,
@@ -360,77 +357,21 @@ def tailor_download(customisationproduct, output_dir, token, order_file):
     return customisationproduct, download_states
 
 
-def initialize_order_file(order_file, chain, products, output_dir):
-    with order_file.open("w") as orf:
-        yaml.dump(
-            {
-                "output_dir": str(output_dir.resolve()),
-                "chain": chain.asdict(),
-                "products_to_process": {
-                    p._id: {
-                        "col_id": p.collection._id,
-                        "server_state": "UNPROCESSED",
-                        "customisation": None,
-                    }
-                    for p in products
-                },
-            },
-            orf,
-        )
-
-
-def update_order_file(
-    order_file, customisation_id, product_id, status=None, download_states=None
-):
-    with open_locked(order_file, "r+") as orf:
-        order = yaml.safe_load(orf)
-        if status:
-            order["products_to_process"][product_id]["server_state"] = status
-        if download_states:
-            order["products_to_process"][product_id][
-                "download_states"
-            ] = download_states
-        order["products_to_process"][product_id]["customisation"] = customisation_id
-        orf.seek(0)
-        orf.truncate()
-        yaml.dump(order, orf)
-        return
-
-
-@contextmanager
-def open_locked(filename, mode):
-    """open a file that is locked by fcntl, so that only one process / thread can
-    access it at a time"""
-    try:
-        locks = open_locked.locks
-    except AttributeError:
-        open_locked.locks = defaultdict(lambda: threading.Lock())
-        locks = open_locked.locks
-
-    lock = locks[Path(filename).resolve()]
-
-    with open(filename, mode, encoding="utf8") as fobj:
-        with lock:
-            yield fobj
-
-
-def repeat(order_file, token, output_dir=None):
-    with order_file.open("r") as orf:
-        order = yaml.safe_load(orf)
-
+def repeat(order, token, output_dir=None):
+    order_dict = order.deserialize()
     if not output_dir:
-        output_dir = order["output_dir"]
+        output_dir = order_dict["output_dir"]
 
     datastore = eumdac.DataStore(token)
     datatailor = eumdac.DataTailor(token)
-    chain = Chain(**order["chain"])
+    chain = Chain(**order_dict["chain"])
     products = []
-    for p_id, p_info in order["products_to_process"].items():
+    for p_id, p_info in order_dict["products_to_process"].items():
         products.append(datastore.get_product(p_info["col_id"], p_id))
 
     concurrent_download(
         products,
-        order_file,
+        order,
         output_dir,
         token,
         customization_add_func=lambda x: datatailor.new_customisation(x, chain),
@@ -457,15 +398,13 @@ def state_query(p_id, p_info, datatailor, datastore):
     return success, customisation, product
 
 
-def resume(order_file, token, output_dir=None):
-    with order_file.open("r") as orf:
-        order = yaml.safe_load(orf)
-
+def resume(order, token, output_dir=None):
+    order_dict = order.deserialize()
     if not output_dir:
-        output_dir = order["output_dir"]
+        output_dir = order_dict["output_dir"]
 
     datastore = eumdac.DataStore(token)
-    chain = Chain(**order["chain"])
+    chain = Chain(**order_dict["chain"])
     datatailor = eumdac.DataTailor(token)
 
     # handle existing customisations
@@ -476,7 +415,7 @@ def resume(order_file, token, output_dir=None):
     # query all customisation states
     state_query_executor = ThreadPoolExecutor()
     success_customisation_product_futures = []
-    for p_id, p_info in order["products_to_process"].items():
+    for p_id, p_info in order_dict["products_to_process"].items():
         success_customisation_product_futures.append(
             state_query_executor.submit(
                 state_query, p_id, p_info, datatailor, datastore
@@ -513,7 +452,7 @@ def resume(order_file, token, output_dir=None):
 
         concurrent_download(
             products_to_resume,
-            order_file,
+            order,
             output_dir,
             token,
             customization_add_func=get_customisation,
@@ -522,7 +461,7 @@ def resume(order_file, token, output_dir=None):
     if len(products_to_repeat) > 0:
         concurrent_download(
             products_to_repeat,
-            order_file,
+            order,
             output_dir,
             token,
             customization_add_func=lambda x: datatailor.new_customisation(x, chain),
@@ -530,12 +469,11 @@ def resume(order_file, token, output_dir=None):
         )
 
 
-def status(order_file):
-    with order_file.open("r") as orf:
-        order = yaml.safe_load(orf)
+def status(order):
+    order_dict = order.deserialize()
 
-    pid_max_len = len(max(order["products_to_process"].keys(), key=len))
-    for p_id, p_info in order["products_to_process"].items():
+    pid_max_len = len(max(order_dict["products_to_process"].keys(), key=len))
+    for p_id, p_info in order_dict["products_to_process"].items():
         p_id_str = f"{p_id}".ljust(pid_max_len)
         print(f"{p_id_str}:\t{p_info['server_state']}")
 
@@ -549,13 +487,64 @@ class CustomisationProduct:
         self.product = product
 
 
+class Order:
+    def __init__(self, order_file):
+        self._order_file = order_file
+        self._lock = threading.Lock()
+
+    def initialize(self, chain, products, output_dir):
+        self._chain = chain
+        self._products = products
+        self._output_dir = output_dir
+        with self._lock:
+            with self._order_file.open("w") as orf:
+                yaml.dump(
+                    {
+                        "output_dir": str(output_dir.resolve()),
+                        "chain": chain.asdict(),
+                        "products_to_process": {
+                            p._id: {
+                                "col_id": p.collection._id,
+                                "server_state": "UNPROCESSED",
+                                "customisation": None,
+                            }
+                            for p in products
+                        },
+                    },
+                    orf,
+                )
+
+    def __str__(self):
+        return Path(self._order_file).stem
+
+    def deserialize(self):
+        with self._order_file.open("r") as orf:
+            return yaml.safe_load(orf)
+
+    def serialize(self, order_dict):
+        with self._lock:
+            with self._order_file.open("w") as orf:
+                yaml.dump(order_dict, orf)
+
+    def update(self, customisation_id, product_id, status=None, download_states=None):
+        order = self.deserialize()
+        if status:
+            order["products_to_process"][product_id]["server_state"] = status
+        if download_states:
+            order["products_to_process"][product_id][
+                "download_states"
+            ] = download_states
+        order["products_to_process"][product_id]["customisation"] = customisation_id
+        self.serialize(order)
+
+
 class WaitForSuccess:
     def __init__(
         self,
         customisationproduct,  # customisation has to exist on server
         timeout=600,
         polling_interval=1.0,
-        order_file=None,
+        order=None,
     ):
         super().__init__()
         self.customisationproduct = customisationproduct
@@ -572,7 +561,7 @@ class WaitForSuccess:
         self.timeout_condition = threading.Condition()
         self.windup_timer()
         self.polling_interval = polling_interval
-        self.order_file = order_file
+        self.order = order
 
     def __str__(self):
         return f"ManagedCustomisation({str(self.customisationproduct)})"
@@ -625,8 +614,7 @@ class WaitForSuccess:
                 self.state_timer.cancel()
             self.windup_timer()
             self.state = State(new_state, self.get_latest_log())
-            update_order_file(
-                self.order_file,
+            self.order.update(
                 self.customisationproduct.customisation._id,
                 self.customisationproduct.product._id,
                 self.state.name,
