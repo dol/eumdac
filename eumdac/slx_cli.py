@@ -202,24 +202,29 @@ def concurrent_download(
                 failed_customisations.append(done_future)
                 continue
 
-            logger.info(
-                f"{completed_customisationproduct} processed and ready to download."
-            )
-
-            # the following might be better handled in a thread
-            final_customisationproduct, download_states = tailor_download_func(
-                completed_customisationproduct, output_dir, token, order
-            )
-
-            # delete serverside customisation on success
-            if "DOWNLOAD_ERROR" not in download_states.values():
+            if completed_customisationproduct:
                 logger.info(
-                    f"{completed_customisationproduct} downloaded successfully. Deleting customisation."
+                    f"{completed_customisationproduct} processed and ready to download."
                 )
-                final_customisationproduct.customisation.delete()
+
+                # the following might be better handled in a thread
+                final_customisationproduct, download_states = tailor_download_func(
+                    completed_customisationproduct, output_dir, token, order
+                )
+
+                # delete serverside customisation on success
+                if "DOWNLOAD_ERROR" not in download_states.values():
+                    logger.info(
+                        f"{completed_customisationproduct} downloaded successfully. Deleting customisation."
+                    )
+                    final_customisationproduct.customisation.delete()
+                else:
+                    logger.warning(
+                        f"{completed_customisationproduct} download failed. Keeping customisation."
+                    )
             else:
                 logger.warning(
-                    f"{completed_customisationproduct} download failed. Keeping customisation."
+                    f"Serverside failure. Maximum retries reached. Aborting."
                 )
 
 
@@ -230,15 +235,18 @@ def wait_for_done_customisation(product, order, customization_add_func, max_retr
         add_func=customization_add_func,
         max_retries=max_retries,
     )
-    while retries > 0:
-        try:
-            result = CustomisationProduct(customisation, product)
-            WaitForSuccess(result, order=order).run()
-            return result
-        except CustomisationError as ce:
-            logger.error(f"Serverside failure: {ce}\nRetries remaining: {retries}")
-            retries -= 1
-            continue
+    if customisation:
+        while retries > 0:
+            try:
+                result = CustomisationProduct(customisation, product)
+                WaitForSuccess(result, order=order).run()
+                return result
+            except CustomisationError as ce:
+                logger.error(f"Serverside failure: {ce}\nRetries remaining: {retries}")
+                retries -= 1
+                continue
+    else:
+        logger.error(f"Could not create customisation for {product}")
 
 
 def add_customisation(product, add_func, max_retries=10, wait=timedelta(seconds=5.0)):
@@ -614,11 +622,12 @@ class WaitForSuccess:
                 self.state_timer.cancel()
             self.windup_timer()
             self.state = State(new_state, self.get_latest_log())
-            self.order.update(
-                self.customisationproduct.customisation._id,
-                self.customisationproduct.product._id,
-                self.state.name,
-            )
+            if self.order:
+                self.order.update(
+                    self.customisationproduct.customisation._id,
+                    self.customisationproduct.product._id,
+                    self.state.name,
+                )
 
     def windup_timer(self):
         if self.state_timer:
