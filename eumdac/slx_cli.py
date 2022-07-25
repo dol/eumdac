@@ -241,8 +241,13 @@ def wait_for_done_customisation(product, order, customization_add_func, max_retr
                 result = CustomisationProduct(customisation, product)
                 WaitForSuccess(result, order=order).run()
                 return result
-            except CustomisationError as ce:
-                logger.error(f"Serverside failure: {ce}\nRetries remaining: {retries}")
+            except FailedStateTransitionError as fste:
+                messages = list(fste.find_lines("ERROR"))
+
+                error_message = ""
+                if len(messages) > 0:
+                    error_message = "\n".join(messages)
+                logger.error(f" {fste}: {error_message}. {retries} retries remaining")
                 retries -= 1
                 continue
     else:
@@ -596,7 +601,9 @@ class WaitForSuccess:
                 self.state_timer.cancel()
             return
         if self.failed:
-            raise CustomisationError(f"Server state is: {self.state.name}")
+            raise FailedStateTransitionError(
+                f"Server state is: {self.state.name}", faillog=self.get_latest_log()
+            )
 
         if self.state.name not in self._state_transitions.keys():
             self.state_timer.cancel()
@@ -644,6 +651,19 @@ class WaitForSuccess:
             return self.customisationproduct.customisation.logfile
         except UnableToGetCustomisationError:
             return "Unable to get logs"
+
+
+class FailedStateTransitionError(Exception):
+    def __init__(self, msg, faillog):
+        self.faillog = faillog
+        super().__init__(msg)
+
+    def find_lines(self, search_string):
+        if self.faillog:
+            for l in self.faillog.splitlines():
+                if search_string in l:
+                    result_text = l.split(" - ")[-1]
+                    yield result_text
 
 
 class InvalidStateTransitionError(Exception):
