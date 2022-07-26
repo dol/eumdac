@@ -42,7 +42,8 @@ import eumdac
 
 from eumdac.cli import load_credentials
 from eumdac.errors import (
-    DataTailorError,
+    EumdacError,
+    FatalEumdacError,
     CustomisationError,
     UnableToGetCustomisationError,
 )
@@ -54,96 +55,100 @@ from eumdac.order import (
     latest_order_file,
     new_order_filename,
 )
+from eumdac.errors import check_error_response_fatal
 
 
 def main():
-    logger.info("Eumdac start")
-    args = docopt(__doc__)
-    if args["list-orders"]:
-        filenames = list(all_order_filenames())
-        print(f"Found {len(filenames)} order(s)")
-        for filename in filenames:
-            print(f"\t{filename.stem}")
-        return
+    try:
+        logger.info("Eumdac start")
+        args = docopt(__doc__)
+        if args["list-orders"]:
+            filenames = list(all_order_filenames())
+            print(f"Found {len(filenames)} order(s)")
+            for filename in filenames:
+                print(f"\t{filename.stem}")
+            return
 
-    status_order_name = args["status"]
-    if status_order_name:
-        order_file = get_order_dir() / Path(f"{status_order_name}.yml")
-        status(order_file)
-        return
+        status_order_name = args["status"]
+        if status_order_name:
+            order_file = get_order_dir() / Path(f"{status_order_name}.yml")
+            status(order_file)
+            return
 
-    resume_order_name = args["resume"]
-    repeat_order_name = args["repeat"]
+        resume_order_name = args["resume"]
+        repeat_order_name = args["repeat"]
 
-    output_dir = None
-    if args["--output_dir"]:
-        output_dir = Path(args["--output_dir"])
-        output_dir.mkdir(exist_ok=True)
+        output_dir = None
+        if args["--output_dir"]:
+            output_dir = Path(args["--output_dir"])
+            output_dir.mkdir(exist_ok=True)
 
-    token = eumdac.AccessToken(load_credentials(None))
-    datatailor = eumdac.DataTailor(token)
+        token = eumdac.AccessToken(load_credentials(None))
+        datatailor = eumdac.DataTailor(token)
 
-    if resume_order_name:
-        order = Order(get_order_dir() / Path(f"{resume_order_name}.yml"))
-        resume(order, token, output_dir)
-        return
-    if repeat_order_name:
-        order = Order(get_order_dir() / Path(f"{resume_order_name}.yml"))
-        repeat(order, token, output_dir)
-        return
-
-    if args["resume-latest"]:
-        filenames = list(all_order_filenames())
-        if len(filenames) > 0:
-            order = Order(latest_order_file())
-            print(f"Resuming {order}")
+        if resume_order_name:
+            order = Order(get_order_dir() / Path(f"{resume_order_name}.yml"))
             resume(order, token, output_dir)
             return
-        else:
-            print("No order file found.")
+        if repeat_order_name:
+            order = Order(get_order_dir() / Path(f"{resume_order_name}.yml"))
+            repeat(order, token, output_dir)
             return
 
-    collection_id = args["--collection"]
-    product_ids = args["--product"]
-    start = args["<start>"]
-    stop = args["<stop>"]
+        if args["resume-latest"]:
+            filenames = list(all_order_filenames())
+            if len(filenames) > 0:
+                order = Order(latest_order_file())
+                print(f"Resuming {order}")
+                resume(order, token, output_dir)
+                return
+            else:
+                print("No order file found.")
+                return
 
-    datastore = eumdac.DataStore(token)
-    collection = datastore.get_collection(collection_id)
+        collection_id = args["--collection"]
+        product_ids = args["--product"]
+        start = args["<start>"]
+        stop = args["<stop>"]
 
-    if all((start, stop)):
-        try:
-            # TODO: currently using parse, as it can parse a lot of formats
-            start = parse(start)
-            stop = parse(stop)
-            products = collection.search(dtstart=start, dtend=stop)
-        except TypeError:
-            logger.error("Please provide valid start and stop time")
-            return 1
-    else:
-        products = [datastore.get_product(collection_id, p_id) for p_id in product_ids]
+        datastore = eumdac.DataStore(token)
+        collection = datastore.get_collection(collection_id)
 
-    if args["--chain"]:
-        chain = Path(args["--chain"])
-        with chain.open("r", encoding="utf8") as file:
-            chain = yaml.safe_load(file)
-        chain = Chain(**chain)
+        if all((start, stop)):
+            try:
+                # TODO: currently using parse, as it can parse a lot of formats
+                start = parse(start)
+                stop = parse(stop)
+                products = collection.search(dtstart=start, dtend=stop)
+            except TypeError:
+                logger.error("Please provide valid start and stop time")
+                return 1
+        else:
+            products = [datastore.get_product(collection_id, p_id) for p_id in product_ids]
 
-        order_file = new_order_filename()
-        order = Order(order_file)
-        order.initialize(chain, products, output_dir)
-        concurrent_download(
-            products,
-            order,
-            output_dir,
-            token,
-            customization_add_func=lambda x: datatailor.new_customisation(x, chain),
-            tailor_download_func=tailor_download,
-        )
-    else:
-        # plain download
-        output_dir.mkdir(exist_ok=True)
-        download(datastore, products, output_dir)
+        if args["--chain"]:
+            chain = Path(args["--chain"])
+            with chain.open("r", encoding="utf8") as file:
+                chain = yaml.safe_load(file)
+            chain = Chain(**chain)
+
+            order_file = new_order_filename()
+            order = Order(order_file)
+            order.initialize(chain, products, output_dir)
+            concurrent_download(
+                products,
+                order,
+                output_dir,
+                token,
+                customization_add_func=lambda x: datatailor.new_customisation(x, chain),
+                tailor_download_func=tailor_download,
+            )
+        else:
+            # plain download
+            output_dir.mkdir(exist_ok=True)
+            download(datastore, products, output_dir)
+    except FatalEumdacError as fee:
+        logger.error(f"Fatal error during execution: {fee}")
 
 
 def concurrent_download(
@@ -189,6 +194,12 @@ def concurrent_download(
         for done_future in done_concurrent_futures:
             try:
                 completed_customisationproduct = done_future.result()
+            except FatalEumdacError as fatal_eumdac_error:
+                logger.error(
+                    f"Fatal error: {fatal_eumdac_error} - {fatal_eumdac_error.desc['title']}: {fatal_eumdac_error.desc['description']}"
+                )
+                server_state_executor.shutdown(wait=False, cancel_futures=True)
+                raise
             except CustomisationTimeoutError as te:
                 logger.error(f"{completed_customisationproduct} timed out: {te}")
                 failed_customisations.append(completed_customisationproduct)
@@ -256,9 +267,10 @@ def add_customisation(product, add_func, max_retries=10, wait=timedelta(seconds=
         try:
             return add_func(product)
             retries = 0
-        except (CustomisationError, DataTailorError):
+        except EumdacError as e:
             retries += 1
-            logger.warning(f"Could not create customisation. Retry: {retries}")
+            check_error_response_fatal(e)
+            logger.warning(f"{e}: Could not create customisation. Retry: {retries}")
             time.sleep(wait.total_seconds())
 
 
