@@ -9,7 +9,12 @@ from contextlib import contextmanager
 import requests
 
 from typing import TYPE_CHECKING
-from eumdac.errors import CustomisationError, AlreadyDeletedCustomisationError, UnableToGetCustomisationError, eumdac_raise_for_status
+from eumdac.errors import (
+    CustomisationError,
+    AlreadyDeletedCustomisationError,
+    UnableToGetCustomisationError,
+    eumdac_raise_for_status,
+)
 
 if TYPE_CHECKING:  # pragma: no cover
     if sys.version_info < (3, 9):
@@ -128,9 +133,7 @@ class Customisation:
             "tailor", "customisation log", vars={"customisation_id": self._id}
         )
         response = requests.get(url, auth=self.datatailor.token.auth)
-        eumdac_raise_for_status(
-            "Failed to get customisation log", response, CustomisationError
-        )
+        eumdac_raise_for_status("Failed to get customisation log", response, CustomisationError)
         return response.json()["log_content"]
 
     @contextmanager
@@ -143,9 +146,7 @@ class Customisation:
         auth = self.datatailor.token.auth
         params = {"path": output}
         with requests.get(url, auth=auth, params=params, stream=True) as response:
-            eumdac_raise_for_status(
-                "Failed to get tailor download", response, CustomisationError
-            )
+            eumdac_raise_for_status("Failed to get tailor download", response, CustomisationError)
             response.raw.name = output.split("/")[-1]
             response.raw.decode_content = True
             yield response.raw
@@ -156,9 +157,7 @@ class Customisation:
             payload = {"uuids": [self._id]}
             auth = self.datatailor.token.auth
             response = requests.patch(url, auth=auth, json=payload)
-            eumdac_raise_for_status(
-                "Failed to patch tailor delete", response, CustomisationError
-            )
+            eumdac_raise_for_status("Failed to patch tailor delete", response, CustomisationError)
             self._deleted = True
 
     def kill(self) -> None:

@@ -195,17 +195,11 @@ def test_concurrent_download():
         def serialize(self, d):
             pass
 
-        def update(
-            self, customisation_id, product_id, status=None, download_states=None
-        ):
+        def update(self, customisation_id, product_id, status=None, download_states=None):
             pass
 
-    def mock_tailor_download_func(
-        completed_customisationproduct, output_dir, token, order_file
-    ):
-        return CustomisationProduct(FakeCustomisation([]), FakeProduct()), {
-            "test": "DOWNLOADED"
-        }
+    def mock_tailor_download_func(completed_customisationproduct, output_dir, token, order_file):
+        return CustomisationProduct(FakeCustomisation([]), FakeProduct()), {"test": "DOWNLOADED"}
 
     def mock_add_func(product):
         return FakeCustomisation(["QUEUED", "RUNNING", "DONE"])

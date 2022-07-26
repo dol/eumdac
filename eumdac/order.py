@@ -51,9 +51,7 @@ class Order:
         if status:
             order["products_to_process"][product_id]["server_state"] = status
         if download_states:
-            order["products_to_process"][product_id][
-                "download_states"
-            ] = download_states
+            order["products_to_process"][product_id]["download_states"] = download_states
         order["products_to_process"][product_id]["customisation"] = customisation_id
         self.serialize(order)
 
@@ -101,6 +99,4 @@ def new_order_filename():
 
     highest_existing_number = highest_number_in_order_filenames(all_filenames)
 
-    return get_order_dir() / Path(
-        f"{order_prefix}#{int(highest_existing_number)+1:04d}.yml"
-    )
+    return get_order_dir() / Path(f"{order_prefix}#{int(highest_existing_number)+1:04d}.yml")

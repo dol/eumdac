@@ -173,10 +173,7 @@ def concurrent_download(
         done_concurrent_futures = []
         not_done_concurrent_futures = customisationproduct_futures
         try:
-            (
-                done_concurrent_futures,
-                not_done_concurrent_futures,
-            ) = concurrent.futures.wait(
+            (done_concurrent_futures, not_done_concurrent_futures,) = concurrent.futures.wait(
                 customisationproduct_futures,
                 return_when=concurrent.futures.FIRST_COMPLETED,
                 timeout=None,
@@ -202,9 +199,7 @@ def concurrent_download(
                 continue
 
             if completed_customisationproduct:
-                logger.info(
-                    f"{completed_customisationproduct} processed and ready to download."
-                )
+                logger.info(f"{completed_customisationproduct} processed and ready to download.")
 
                 # the following might be better handled in a thread
                 final_customisationproduct, download_states = tailor_download_func(
@@ -222,9 +217,7 @@ def concurrent_download(
                         f"{completed_customisationproduct} download failed. Keeping customisation."
                     )
             else:
-                logger.warning(
-                    f"Serverside failure. Maximum retries reached. Aborting."
-                )
+                logger.warning(f"Serverside failure. Maximum retries reached. Aborting.")
 
 
 def wait_for_done_customisation(product, order, customization_add_func, max_retries=10):
@@ -259,9 +252,7 @@ def add_customisation(product, add_func, max_retries=10, wait=timedelta(seconds=
     retries = 0
     while True:
         if retries >= max_retries:
-            raise CustomisationError(
-                f"Could not add customisation after {retries} retries"
-            )
+            raise CustomisationError(f"Could not add customisation after {retries} retries")
         try:
             return add_func(product)
             retries = 0
@@ -295,9 +286,7 @@ def tailor_download(customisationproduct, output_dir, token, order):
                 logger.info("Downloading " + os.path.basename(result))
                 url = "https://api.eumetsat.int/epcs/download?path=" + result
                 # TODO: We use requests here directly. Can we use API somehow?
-                response = requests.get(
-                    url, headers={"Authorization": f"Bearer {token}"}
-                )
+                response = requests.get(url, headers={"Authorization": f"Bearer {token}"})
                 if response.status_code == 200:
 
                     with open(product_path, "wb") as prod_obj:
@@ -305,9 +294,7 @@ def tailor_download(customisationproduct, output_dir, token, order):
                     logger.info(f"{os.path.basename(result)} has been downloaded.")
                     download_states[result] = "DOWNLOADED"
                 else:
-                    logger.error(
-                        f"{os.path.basename(result)} couldn't be downloaded: {response}"
-                    )
+                    logger.error(f"{os.path.basename(result)} couldn't be downloaded: {response}")
         except Exception as exc:
             logger.error(f"Error while downloading: {exc}")
 
@@ -381,18 +368,14 @@ def resume(order, token, output_dir=None):
     success_customisation_product_futures = []
     for p_id, p_info in order_dict["products_to_process"].items():
         success_customisation_product_futures.append(
-            state_query_executor.submit(
-                state_query, p_id, p_info, datatailor, datastore
-            )
+            state_query_executor.submit(state_query, p_id, p_info, datatailor, datastore)
         )
 
     done_success_customisation_product_futures, _ = concurrent.futures.wait(
         success_customisation_product_futures,
         return_when=concurrent.futures.ALL_COMPLETED,
     )
-    for (
-        done_success_customisation_product_future
-    ) in done_success_customisation_product_futures:
+    for done_success_customisation_product_future in done_success_customisation_product_futures:
         (
             success,
             customisation,

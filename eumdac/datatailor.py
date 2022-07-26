@@ -53,10 +53,7 @@ class DataTailor:
         response = requests.get(url, auth=self.token.auth)
         eumdac_raise_for_status("Could not get customisations", response, DataTailorError)
         customisations = response.json()["data"]
-        return [
-            Customisation.from_properties(properties, self)
-            for properties in customisations
-        ]
+        return [Customisation.from_properties(properties, self) for properties in customisations]
 
     @property
     def info(self) -> Mapping[str, Any]:
@@ -117,12 +114,7 @@ class DataTailor:
             auth=self.token.auth,
             params=params,
         )
-        eumdac_raise_for_status(
-            "Could not add customizations", response, DataTailorError
-        )
+        eumdac_raise_for_status("Could not add customizations", response, DataTailorError)
 
         customisation_ids = response.json()["data"]
-        return [
-            self.get_customisation(customisation_id)
-            for customisation_id in customisation_ids
-        ]
+        return [self.get_customisation(customisation_id) for customisation_id in customisation_ids]

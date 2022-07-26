@@ -44,7 +44,5 @@ setup(
             "types-setuptools",
         ]
     },
-    entry_points={
-        "console_scripts": ["eumdac=eumdac.cli:cli", "slx_dt=eumdac.slx_cli:main"]
-    },
+    entry_points={"console_scripts": ["eumdac=eumdac.cli:cli", "slx_dt=eumdac.slx_cli:main"]},
 )
