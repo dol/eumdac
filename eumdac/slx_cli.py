@@ -23,19 +23,15 @@ Options:
 """
 import concurrent
 import os
-import re
 import requests
 import shutil
-import sys
 import threading
 import time
 import yaml
 
-from collections import defaultdict, namedtuple
+from collections import namedtuple
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
-from copy import deepcopy
-from datetime import datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
 
 from loguru import logger
@@ -44,17 +40,20 @@ from docopt import docopt
 
 import eumdac
 
-from eumdac.cli import get_config_dir
 from eumdac.cli import load_credentials
-from eumdac.collection import Collection
 from eumdac.errors import (
-    EumdacError,
     DataTailorError,
     CustomisationError,
     UnableToGetCustomisationError,
 )
-from eumdac.product import Product
 from eumdac.tailor_models import Chain
+from order import (
+    all_order_filenames,
+    get_order_dir,
+    Order,
+    latest_order_file,
+    new_order_filename,
+)
 
 
 def main():
@@ -65,13 +64,13 @@ def main():
         print(f"Found {len(filenames)} order(s)")
         for filename in filenames:
             print(f"\t{filename.stem}")
-        sys.exit(0)
+        return
 
     status_order_name = args["status"]
     if status_order_name:
         order_file = get_order_dir() / Path(f"{status_order_name}.yml")
         status(order_file)
-        sys.exit(0)
+        return
 
     resume_order_name = args["resume"]
     repeat_order_name = args["repeat"]
@@ -87,11 +86,11 @@ def main():
     if resume_order_name:
         order = Order(get_order_dir() / Path(f"{resume_order_name}.yml"))
         resume(order, token, output_dir)
-        sys.exit(0)
+        return
     if repeat_order_name:
         order = Order(get_order_dir() / Path(f"{resume_order_name}.yml"))
         repeat(order, token, output_dir)
-        sys.exit(0)
+        return
 
     if args["resume-latest"]:
         filenames = list(all_order_filenames())
@@ -99,10 +98,10 @@ def main():
             order = Order(latest_order_file())
             print(f"Resuming {order}")
             resume(order, token, output_dir)
-            sys.exit(0)
+            return
         else:
             print("No order file found.")
-            sys.exit(0)
+            return
 
     collection_id = args["--collection"]
     product_ids = args["--product"]
@@ -120,7 +119,7 @@ def main():
             products = collection.search(dtstart=start, dtend=stop)
         except TypeError:
             logger.error("Please provide valid start and stop time")
-            sys.exit(1)
+            return 1
     else:
         products = [datastore.get_product(collection_id, p_id) for p_id in product_ids]
 
@@ -270,54 +269,6 @@ def add_customisation(product, add_func, max_retries=10, wait=timedelta(seconds=
             retries += 1
             logger.warning(f"Could not create customisation. Retry: {retries}")
             time.sleep(wait.total_seconds())
-
-
-def get_order_dir():
-    order_dir = get_config_dir() / "orders"
-    order_dir.mkdir(exist_ok=True, parents=True)
-    return order_dir
-
-
-def highest_number_in_order_filenames(file_paths):
-    number_pattern = re.compile(r".*#([\d]+).yml")
-    order_numbers = [int(number_pattern.findall(fname.name)[0]) for fname in file_paths]
-    return max(order_numbers)
-
-
-def highest_prefix_in_order_filenames(file_paths):
-    return max([fpath.stem.split("#")[0] for fpath in file_paths])
-
-
-def all_order_filenames(prefix=""):
-    order_dir = get_order_dir()
-    glob = f"*.yml"
-    if len(prefix) > 0:
-        glob = f"{prefix}#*.yml"
-
-    return order_dir.glob(glob)
-
-
-def latest_order_file():
-    filepaths = all_order_filenames()
-    prefix = highest_prefix_in_order_filenames(filepaths)
-    filepaths = all_order_filenames(prefix)
-    number = highest_number_in_order_filenames(filepaths)
-    return get_order_dir() / Path(f"{prefix}#{number:04d}.yml")
-
-
-def new_order_filename():
-    order_prefix = f"{datetime.now().strftime('%Y-%m-%d')}"
-
-    all_filenames = list(all_order_filenames(order_prefix))
-
-    if len(all_filenames) < 1:
-        return get_order_dir() / Path(f"{order_prefix}#{1:04d}.yml")
-
-    highest_existing_number = highest_number_in_order_filenames(all_filenames)
-
-    return get_order_dir() / Path(
-        f"{order_prefix}#{int(highest_existing_number)+1:04d}.yml"
-    )
 
 
 def tailor_download(customisationproduct, output_dir, token, order):
@@ -498,57 +449,6 @@ class CustomisationProduct:
     def __init__(self, customisation, product):
         self.customisation = customisation
         self.product = product
-
-
-class Order:
-    def __init__(self, order_file):
-        self._order_file = order_file
-        self._lock = threading.Lock()
-
-    def initialize(self, chain, products, output_dir):
-        self._chain = chain
-        self._products = products
-        self._output_dir = output_dir
-        with self._lock:
-            with self._order_file.open("w") as orf:
-                yaml.dump(
-                    {
-                        "output_dir": str(output_dir.resolve()),
-                        "chain": chain.asdict(),
-                        "products_to_process": {
-                            p._id: {
-                                "col_id": p.collection._id,
-                                "server_state": "UNPROCESSED",
-                                "customisation": None,
-                            }
-                            for p in products
-                        },
-                    },
-                    orf,
-                )
-
-    def __str__(self):
-        return Path(self._order_file).stem
-
-    def deserialize(self):
-        with self._order_file.open("r") as orf:
-            return yaml.safe_load(orf)
-
-    def serialize(self, order_dict):
-        with self._lock:
-            with self._order_file.open("w") as orf:
-                yaml.dump(order_dict, orf)
-
-    def update(self, customisation_id, product_id, status=None, download_states=None):
-        order = self.deserialize()
-        if status:
-            order["products_to_process"][product_id]["server_state"] = status
-        if download_states:
-            order["products_to_process"][product_id][
-                "download_states"
-            ] = download_states
-        order["products_to_process"][product_id]["customisation"] = customisation_id
-        self.serialize(order)
 
 
 class WaitForSuccess:
