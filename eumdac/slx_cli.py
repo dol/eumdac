@@ -47,7 +47,7 @@ from eumdac.errors import (
     UnableToGetCustomisationError,
 )
 from eumdac.tailor_models import Chain
-from order import (
+from eumdac.order import (
     all_order_filenames,
     get_order_dir,
     Order,
