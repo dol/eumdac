@@ -9,7 +9,7 @@ from eumdac.slx_cli import (
     concurrent_download,
 )
 from eumdac.slx_cli import add_customisation
-
+from eumdac.errors import EumdacError, FatalEumdacError
 
 class FakeCustomisation:
     def __init__(self, states_to_return, cid=None):
@@ -81,47 +81,6 @@ def test_timeout_raised(transitions):
             CustomisationProduct(FakeCustomisation(transitions), FakeProduct()),
             timeout=0.01,
         ).run()
-
-
-class DownloadSpy:
-    def __init__(self):
-        self.calls = []
-
-    def fake_download(self, customisation):
-        self.calls.append(customisation._id)
-        return {out: "DOWNLOADED" for out in customisation.outputs}
-
-
-# def test_process_customizations():
-#     spy = DownloadSpy()
-#     out = process_customizations(
-#         [
-#             WaitForSuccess(x, polling_interval=0, timeout=0.1)
-#             for x in [
-#                 FakeCustomisation(["RUNNING", "DONE"], 1),
-#                 FakeCustomisation(["QUEUED", "RUNNING", "DONE"], 2),
-#                 FakeCustomisation(["QUEUED", "QUEUED", "QUEUED", "RUNNING", "DONE"], 3),
-#                 FakeCustomisation(
-#                     [
-#                         "QUEUED",
-#                         "QUEUED",
-#                         "QUEUED",
-#                         "RUNNING",
-#                         "RUNNING",
-#                         "RUNNING",
-#                         "DONE",
-#                         "DONE",
-#                     ],
-#                     4,
-#                 ),
-#             ]
-#         ],
-#         download_func=spy.fake_download,
-#     )
-#     assert [1, 2, 3, 4] == list(sorted(spy.calls))
-#     assert len(out["successful_custs"]) == 4
-#     assert len(out["error_custs"]) == 0
-#     assert len(out["download_error_custs"]) == 0
 
 
 class FakeAdd:
@@ -217,3 +176,56 @@ def test_concurrent_download():
     concurrent_download(
         products, order, output_dir, token, mock_add_func, mock_tailor_download_func
     )
+
+eumdac_error_descriptions = [
+    {
+                "status": 400,
+                "title": "invalid value for parameter",
+                "description": "PNG (RGB) driver doesn't support 11 bands.  Must be 1 (grey) or 3 (rgb) bands"
+    },
+    {
+        "status": 400,
+        "title": "invalid value for parameter",
+        "description": "The roi value can not be a list"
+    }
+]
+
+
+@pytest.mark.parametrize("description", eumdac_error_descriptions)
+def test_concurrent_download_fail_400(description):
+    class MockOrder:
+        def __init__(self):
+            pass
+
+        def initialize(self, chain, products, output_dir):
+            pass
+
+        def __str__(self):
+            return "test"
+
+        def deserialize(self):
+            return {}
+
+        def serialize(self, d):
+            pass
+
+        def update(self, customisation_id, product_id, status=None, download_states=None):
+            pass
+
+    def mock_tailor_download_func(completed_customisationproduct, output_dir, token, order_file):
+        return CustomisationProduct(FakeCustomisation([]), FakeProduct()), {"test": "DOWNLOADED"}
+
+    def mock_add_func(product):
+        raise EumdacError("Test", description)
+
+    products = [
+        FakeProduct(),
+    ]
+    order = MockOrder()
+    output_dir = "out"
+    token = None
+
+    with pytest.raises(FatalEumdacError):
+        concurrent_download(
+            products, order, output_dir, token, mock_add_func, mock_tailor_download_func
+        )
