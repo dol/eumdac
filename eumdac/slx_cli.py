@@ -199,9 +199,9 @@ def concurrent_download(
             try:
                 completed_customisationproduct = done_future.result()
             except FatalEumdacError as fatal_eumdac_error:
-                if fatal_eumdac_error.desc:
+                if fatal_eumdac_error.extra_info:
                     logger.error(
-                        f"Fatal error: {fatal_eumdac_error} - {fatal_eumdac_error.desc['title']}: {fatal_eumdac_error.desc['description']}"
+                        f"Fatal error: {fatal_eumdac_error} - {fatal_eumdac_error.extra_info['title']}: {fatal_eumdac_error.extra_info['description']}"
                     )
                 else:
                     logger.error(f"Fatal error: {fatal_eumdac_error}")

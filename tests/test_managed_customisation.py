@@ -150,7 +150,7 @@ class MockOrder:
         return "test"
 
     def deserialize(self):
-        return {}
+        return {"max_workers": 3}
 
     def serialize(self, d):
         pass
