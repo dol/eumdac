@@ -162,12 +162,14 @@ def concurrent_download(
     tailor_download_func,
 ):
     customisationproduct_futures = []
+    download_futures = []
 
     failed_customisations = []
 
     order_dict = order.deserialize()
     max_workers = order_dict["max_workers"]
     server_state_executor = ThreadPoolExecutor(max_workers=max_workers)
+    download_executor = ThreadPoolExecutor(max_workers=2)
     for product in products:
         customisationproduct_futures.append(
             server_state_executor.submit(
@@ -218,45 +220,59 @@ def concurrent_download(
 
             if completed_customisationproduct:
                 logger.info(f"{completed_customisationproduct} processed and ready to download.")
-
-                # the following might be better handled in a thread
-                final_customisationproduct, download_states = tailor_download_func(
-                    completed_customisationproduct, output_dir, token, order
+                download_futures.append(
+                    download_executor.submit(
+                        download_run,
+                        tailor_download_func,
+                        completed_customisationproduct,
+                        output_dir,
+                        token,
+                        order,
+                    )
                 )
-
-                # delete serverside customisation on success
-                if "DOWNLOAD_ERROR" not in download_states.values():
-                    logger.info(
-                        f"{completed_customisationproduct} downloaded successfully. Deleting customisation."
-                    )
-                    final_customisationproduct.customisation.delete()
-                else:
-                    logger.warning(
-                        f"{completed_customisationproduct} download failed. Keeping customisation."
-                    )
             else:
                 logger.warning(f"Serverside failure. Maximum retries reached. Aborting.")
+    _ = concurrent.futures.wait(download_futures, return_when=concurrent.futures.ALL_COMPLETED)
 
 
 def wait_for_done_customisation(product, order, customization_add_func, max_retries=10):
-    retries = max_retries
-    customisation = add_customisation(
-        product,
-        add_func=customization_add_func,
-        max_retries=max_retries,
+    try:
+        retries = max_retries
+        customisation = add_customisation(
+            product,
+            order=order,
+            add_func=customization_add_func,
+            max_retries=max_retries,
+        )
+        if customisation:
+            while retries > 0:
+                try:
+                    result = CustomisationProduct(customisation, product)
+                    WaitForSuccess(result, order=order).run()
+                    return result
+                except FailedStateTransitionError as fste:
+                    check_invalid_state_transition_changelog(fste)
+                    retries -= 1
+                    continue
+        else:
+            logger.error(f"Could not create customisation for {product}")
+    except NameError as te:
+        traceback.print_exc()
+
+
+def download_run(tailor_download_func, completed_customisationproduct, output_dir, token, order):
+    final_customisationproduct, download_states = tailor_download_func(
+        completed_customisationproduct, output_dir, token, order
     )
-    if customisation:
-        while retries > 0:
-            try:
-                result = CustomisationProduct(customisation, product)
-                WaitForSuccess(result, order=order).run()
-                return result
-            except FailedStateTransitionError as fste:
-                check_invalid_state_transition_changelog(fste)
-                retries -= 1
-                continue
+
+    # delete serverside customisation on success
+    if "DOWNLOAD_ERROR" not in download_states.values():
+        logger.info(
+            f"{completed_customisationproduct} downloaded successfully. Deleting customisation."
+        )
+        final_customisationproduct.customisation.delete()
     else:
-        logger.error(f"Could not create customisation for {product}")
+        logger.warning(f"{completed_customisationproduct} download failed. Keeping customisation.")
 
 
 fatal_error_logs = {
@@ -274,7 +290,7 @@ def check_invalid_state_transition_changelog(error):
                     raise FatalEumdacError(EumdacError(line, desc))
 
 
-def add_customisation(product, add_func, max_retries=10, wait=timedelta(seconds=5.0)):
+def add_customisation(product, add_func, order, max_retries=10, wait=timedelta(seconds=5.0)):
     if not product:
         return
     retries = 0
@@ -289,7 +305,7 @@ def add_customisation(product, add_func, max_retries=10, wait=timedelta(seconds=
             try:
                 check_error_response(e)
             except ExceedingNumberOfCustomisationsEumdacError as exceeding_number_error:
-                order.update(customisation_id, product_id, max_workers=exceeding_number_error)
+                order.set_num_workers(exceeding_number_error.number_of_customisations)
 
             logger.warning(f"{e}: Could not create customisation. Retry: {retries}")
             time.sleep(wait.total_seconds())
@@ -465,6 +481,9 @@ class CustomisationProduct:
     def __init__(self, customisation, product):
         self.customisation = customisation
         self.product = product
+
+    def __str__(self):
+        return f"{self.customisation._id}: {self.product._id}"
 
 
 class WaitForSuccess:

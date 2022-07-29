@@ -20,7 +20,7 @@ class Order:
             with self._order_file.open("w") as orf:
                 yaml.dump(
                     {
-                        "max_workers": 10,
+                        "max_workers": 3,
                         "output_dir": str(output_dir.resolve()),
                         "chain": chain.asdict(),
                         "products_to_process": {
@@ -57,6 +57,12 @@ class Order:
             if download_states:
                 order["products_to_process"][product_id]["download_states"] = download_states
             order["products_to_process"][product_id]["customisation"] = customisation_id
+            self._serialize(order)
+
+    def set_num_workers(self, number):
+        with self._lock:
+            order = self.deserialize()
+            order["max_workers"] = number
             self._serialize(order)
 
 
