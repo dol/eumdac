@@ -11,6 +11,7 @@ from eumdac.slx_cli import (
 from eumdac.slx_cli import add_customisation
 from eumdac.errors import EumdacError, FatalEumdacError
 
+
 class FakeCustomisation:
     def __init__(self, states_to_return, cid=None):
         self.states_to_return = iter(states_to_return)
@@ -177,17 +178,18 @@ def test_concurrent_download():
         products, order, output_dir, token, mock_add_func, mock_tailor_download_func
     )
 
+
 eumdac_error_descriptions = [
     {
-                "status": 400,
-                "title": "invalid value for parameter",
-                "description": "PNG (RGB) driver doesn't support 11 bands.  Must be 1 (grey) or 3 (rgb) bands"
+        "status": 400,
+        "title": "invalid value for parameter",
+        "description": "PNG (RGB) driver doesn't support 11 bands.  Must be 1 (grey) or 3 (rgb) bands",
     },
     {
         "status": 400,
         "title": "invalid value for parameter",
-        "description": "The roi value can not be a list"
-    }
+        "description": "The roi value can not be a list",
+    },
 ]
 
 

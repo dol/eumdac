@@ -201,9 +201,7 @@ def concurrent_download(
                         f"Fatal error: {fatal_eumdac_error} - {fatal_eumdac_error.desc['title']}: {fatal_eumdac_error.desc['description']}"
                     )
                 else:
-                    logger.error(
-                        f"Fatal error: {fatal_eumdac_error}"
-                    )
+                    logger.error(f"Fatal error: {fatal_eumdac_error}")
                 server_state_executor.shutdown(wait=True, cancel_futures=True)
                 raise
             except CustomisationTimeoutError as te:
@@ -257,21 +255,21 @@ def wait_for_done_customisation(product, order, customization_add_func, max_retr
     else:
         logger.error(f"Could not create customisation for {product}")
 
+
 fatal_error_logs = {
-    'ERROR': ['invalid', 'INTERNAL ERROR'],
+    "ERROR": ["invalid", "INTERNAL ERROR"],
 }
+
+
 def check_invalid_state_transition_changelog(error):
     if isinstance(error, FailedStateTransitionError):
         # find messages containing errors
         for severity, filters in fatal_error_logs.items():
             for line in error.find_lines(severity):
                 if any(filter in line for filter in filters):
-                    desc = {
-                        'status': 200,
-                        'title': severity,
-                        'description': line
-                    }
+                    desc = {"status": 200, "title": severity, "description": line}
                     raise FatalEumdacError(EumdacError(line, desc))
+
 
 def add_customisation(product, add_func, max_retries=10, wait=timedelta(seconds=5.0)):
     if not product:
@@ -579,12 +577,11 @@ class FailedStateTransitionError(Exception):
                     result_text = l.split(" - ")[-1]
                     yield result_text
 
-
     def check_error_log_fatal(self):
         from eumdac.errors import fatal_error_responses
+
         for l in self.find_lines("ERROR"):
             print(l)
-
 
 
 class InvalidStateTransitionError(Exception):

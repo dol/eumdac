@@ -41,20 +41,23 @@ class UnableToGetCustomisationError(CustomisationError):
     pass
 
 
-
 class FatalEumdacError(EumdacError):
     def __init__(self, eumdac_error):
         super().__init__(eumdac_error.args[0], eumdac_error.desc)
 
 
 fatal_error_responses = {
-    400: [''],
+    400: [""],
 }
+
 
 def check_error_response_fatal(error):
     if isinstance(error, EumdacError):
         if error.desc and error.desc["status"] in fatal_error_responses:
-            if any(fatal_response in error.desc['description'] for fatal_response in fatal_error_responses[error.desc['status']]):
+            if any(
+                fatal_response in error.desc["description"]
+                for fatal_response in fatal_error_responses[error.desc["status"]]
+            ):
                 raise FatalEumdacError(error)
     else:
         return
