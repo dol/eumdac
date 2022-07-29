@@ -138,29 +138,31 @@ def test_add_customisation_server_processing_limit_reached_3_times_fails():
             output.append(x)
 
 
+class MockOrder:
+    def __init__(self):
+        pass
+
+    def initialize(self, chain, products, output_dir):
+        pass
+
+    def __str__(self):
+        return "test"
+
+    def deserialize(self):
+        return {}
+
+    def serialize(self, d):
+        pass
+
+    def update(self, customisation_id, product_id, status=None, download_states=None):
+        pass
+
+
+def mock_tailor_download_func(completed_customisationproduct, output_dir, token, order_file):
+    return CustomisationProduct(FakeCustomisation([]), FakeProduct()), {"test": "DOWNLOADED"}
+
+
 def test_concurrent_download():
-    class MockOrder:
-        def __init__(self):
-            pass
-
-        def initialize(self, chain, products, output_dir):
-            pass
-
-        def __str__(self):
-            return "test"
-
-        def deserialize(self):
-            return {}
-
-        def serialize(self, d):
-            pass
-
-        def update(self, customisation_id, product_id, status=None, download_states=None):
-            pass
-
-    def mock_tailor_download_func(completed_customisationproduct, output_dir, token, order_file):
-        return CustomisationProduct(FakeCustomisation([]), FakeProduct()), {"test": "DOWNLOADED"}
-
     def mock_add_func(product):
         return FakeCustomisation(["QUEUED", "RUNNING", "DONE"])
 
@@ -195,37 +197,15 @@ eumdac_error_descriptions = [
 
 @pytest.mark.parametrize("description", eumdac_error_descriptions)
 def test_concurrent_download_fail_400(description):
-    class MockOrder:
-        def __init__(self):
-            pass
-
-        def initialize(self, chain, products, output_dir):
-            pass
-
-        def __str__(self):
-            return "test"
-
-        def deserialize(self):
-            return {}
-
-        def serialize(self, d):
-            pass
-
-        def update(self, customisation_id, product_id, status=None, download_states=None):
-            pass
-
-    def mock_tailor_download_func(completed_customisationproduct, output_dir, token, order_file):
-        return CustomisationProduct(FakeCustomisation([]), FakeProduct()), {"test": "DOWNLOADED"}
-
-    def mock_add_func(product):
-        raise EumdacError("Test", description)
-
     products = [
         FakeProduct(),
     ]
     order = MockOrder()
     output_dir = "out"
     token = None
+
+    def mock_add_func(product):
+        raise EumdacError("Test", description)
 
     with pytest.raises(FatalEumdacError):
         concurrent_download(
