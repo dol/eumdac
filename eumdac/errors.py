@@ -53,7 +53,7 @@ fatal_error_responses = {
 
 def check_error_response_fatal(error):
     if isinstance(error, EumdacError):
-        if error.desc["status"] in fatal_error_responses:
+        if error.desc and error.desc["status"] in fatal_error_responses:
             if any(fatal_response in error.desc['description'] for fatal_response in fatal_error_responses[error.desc['status']]):
                 raise FatalEumdacError(error)
     else:
