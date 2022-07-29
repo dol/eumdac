@@ -7,6 +7,7 @@ from eumdac.slx_cli import (
     CustomisationError,
     CustomisationProduct,
     concurrent_download,
+    wait_for_done_customisation,
 )
 from eumdac.slx_cli import add_customisation
 from eumdac.errors import EumdacError, FatalEumdacError
@@ -210,4 +211,61 @@ def test_concurrent_download_fail_400(description):
     with pytest.raises(FatalEumdacError):
         concurrent_download(
             products, order, output_dir, token, mock_add_func, mock_tailor_download_func
+        )
+
+
+class FakeFailCustomisation(FakeCustomisation):
+    def __init__(self, logfile, cid=None):
+        self.states_to_return = iter(["QUEUED", "RUNNING", "FAILED"])
+        self.logfile = logfile
+        self._id = cid or "foo"
+        self.deleted = False
+
+
+eumdac_error_logs = [
+    """
+    2022-07-14 07:37:52 - PROCESSING.chain_runner[270] - INFO - Start process "fb6bdb44"
+    2022-07-14 07:37:52 - PROCESSING.chain_runner[231] - INFO - WORKER: tcp://10.0.3.141:40353
+    2022-07-14 07:37:52 - PROCESSING.chain_runner[232] - INFO - PID: 26
+    2022-07-14 07:37:52 - PROCESSING.chain_runner[233] - INFO - backend: epct_gis_hrit
+    2022-07-14 07:37:52 - PROCESSING.chain_runner[234] - INFO - user: delahoz
+    2022-07-14 07:38:04 - PROCESSING.preprocessing[56] - INFO - download from https://api.eumetsat.int/data/download/collections/EO%3AEUM%3ADAT%3AMSG%3AHRSEVIRI/products/MSG4-SEVI-MSG15-0100-NA-20220601004243.155000000Z-NA is finished
+    2022-07-14 07:38:07 - PROCESSING.chain_runner[401] - INFO - customisation time: 14 - process: fb6bdb44
+    2022-07-14 07:38:07 - PROCESSING.chain_runner[403] - ERROR - error at preprocessing.initialise_processing[516] while initializing the customization for product(s) [MSG4-SEVI-MSG15-0100-NA-20220601004243.155000000Z-NA] and for configuration {'product': 'HRSEVIRI_HRIT', 'format': 'png_rgb'}: invalid HRIT file name: '/var/dtws/users/delahoz/workspace/EPCT_HRSEVIRI_HRIT_fb6bdb44/decompressed_data/MSG4-SEVI-MSG15-0100-NA-20220601004243.155000000Z-NA.nat'
+    """,
+    """
+    2022-07-14 08:14:19 - PROCESSING.api[403] - INFO - Submitted process 53a71aea - FUTURE: run_chain_async-e24f66fb1ab913b7761f9ac62b4ee281
+    2022-07-14 08:14:21 - PROCESSING.chain_runner[270] - INFO - Start process "53a71aea"
+    2022-07-14 08:14:21 - PROCESSING.chain_runner[231] - INFO - WORKER: tcp://10.0.3.151:33526
+    2022-07-14 08:14:21 - PROCESSING.chain_runner[232] - INFO - PID: 26
+    2022-07-14 08:14:21 - PROCESSING.chain_runner[233] - INFO - backend: epct_gis_eps_grib2
+    2022-07-14 08:14:21 - PROCESSING.chain_runner[234] - INFO - user: delahoz
+    2022-07-14 08:14:39 - PROCESSING.preprocessing[56] - INFO - download from https://api.eumetsat.int/data/download/collections/EO%3AEUM%3ADAT%3AMETOP%3AAVHRRL1/products/AVHR_xxx_1B_M03_20220709215503Z_20220709233703Z_N_O_20220709233331Z is finished
+    2022-07-14 08:14:50 - PROCESSING.preprocessing[523] - INFO - Processing details - product: AVHRRL1 chain-name: None chain-details: -product: AVHRRL1 -format: GRIB-2 -compression: Internal compression (HDF5 or NetCDF4)
+    2022-07-14 08:14:50 - PROCESSING.preprocessing[530] - INFO - Input products: AVHR_xxx_1B_M03_20220709215503Z_20220709233703Z_N_O_20220709233331Z.nat
+    2022-07-14 08:14:51 - PROCESSING.epct_gis[991] - INFO - Expected steps: ['import', 'format']
+    2022-07-14 08:14:51 - PROCESSING.epct_gis[994] - INFO - Starting step "IMPORT" 1/2 ...
+    2022-07-14 08:14:54 - PROCESSING.vrt[94] - INFO - Command line and its output ...
+    2022-07-14 08:14:54 - PROCESSING.epct_gis[998] - INFO - ... step "IMPORT" finished!
+    2022-07-14 08:14:54 - PROCESSING.epct_gis[1006] - INFO - Starting step "FORMAT" 2/2 ...
+    2022-07-14 08:14:54 - PROCESSING.vrt[94] - INFO - Command line and its output ...
+    2022-07-14 08:15:05 - PROCESSING.epct_gis[802] - INFO - ... step "FORMAT" finished!
+    2022-07-14 08:15:05 - PROCESSING.vrt[94] - INFO - Command line and its output ...
+    ERROR 6: Source dataset must have a geotransform
+    2022-07-14 08:15:05 - PROCESSING.vrt[94] - INFO - Command line and its output ...
+    ERROR 6: Source dataset must have a geotransform
+    2022-07-14 08:15:05 - PROCESSING.chain_runner[401] - INFO - customisation time: None - process: 53a71aea
+    2022-07-14 08:15:05 - PROCESSING.chain_runner[403] - ERROR - error at epct_gis.run_chain[1014] while performing the customization for product(s) [AVHR_xxx_1B_M03_20220709215503Z_20220709233703Z_N_O_20220709233331Z.nat] and for configuration {'product': 'AVHRRL1', 'format': 'grib2', 'compression': 'internal'}: INTERNAL ERROR: see Log file
+    """,
+]
+
+
+@pytest.mark.parametrize("log", eumdac_error_logs)
+def test_wait_for_done_fail(log):
+    def mock_add_func(product):
+        return FakeFailCustomisation(log)
+
+    with pytest.raises(FatalEumdacError):
+        wait_for_done_customisation(
+            FakeProduct(), MockOrder(), customization_add_func=mock_add_func
         )
