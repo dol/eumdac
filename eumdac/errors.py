@@ -10,18 +10,13 @@ def eumdac_raise_for_status(msg, response, exc_cls):
     except requests.HTTPError as exc:
         url = urlparse(response.url)
         query = re.sub(r"access_token=.*&", "access_token=???&", url.query)
-        exception = exc_cls(msg)
+        desc = json.loads(response.text)
+        desc["status"] = response.status_code
+        exception = exc_cls(msg, desc)
         exception.table_desc = (
             f"| {url.path} | {query} | {response.status_code} | {response.text} |"
         )
-        # TODO: verify that this is indeed valid response parsing
-        try:
-            tokens = list(filter(bool, re.split("[\s]*[|][\s]*", exception.table_desc)))
-            desc = json.loads(tokens[-1])
-            desc["status"] = int(tokens[-2])
-        except:
-            pass
-        raise exc_cls(msg, desc) from exc
+        raise exception
 
 
 class EumdacError(Exception):
@@ -46,19 +41,20 @@ class UnableToGetCustomisationError(CustomisationError):
     pass
 
 
+
 class FatalEumdacError(EumdacError):
     def __init__(self, eumdac_error):
         super().__init__(eumdac_error.args[0], eumdac_error.desc)
 
 
-fatal_error_responses = [
-    400,
-]
-
+fatal_error_responses = {
+    400: [''],
+}
 
 def check_error_response_fatal(error):
     if isinstance(error, EumdacError):
         if error.desc["status"] in fatal_error_responses:
-            raise FatalEumdacError(error)
+            if any(fatal_response in error.desc['description'] for fatal_response in fatal_error_responses[error.desc['status']]):
+                raise FatalEumdacError(error)
     else:
         return
