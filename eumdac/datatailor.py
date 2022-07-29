@@ -1,5 +1,6 @@
 """Module contianing the data tailor class"""
 from __future__ import annotations
+from .__version__ import __title__, __documentation__, __version__  # noqa
 
 import json
 
@@ -43,7 +44,14 @@ class DataTailor:
     @property
     def customisations(self) -> Sequence[Customisation]:
         url = self.urls.get("tailor", "customisations")
-        response = requests.get(url, auth=self.token.auth)
+        response = requests.get(
+            url,
+            auth=self.token.auth,
+            headers={
+                "referer": __documentation__,
+                "User-Agent": str(__title__ + "/" + __version__),
+            },
+        )
         response.raise_for_status()
         customisations = response.json()["data"]
         return [Customisation.from_properties(properties, self) for properties in customisations]
@@ -53,7 +61,14 @@ class DataTailor:
         if self._info is None:
             url = self.urls.get("tailor", "info")
             auth = self.token.auth
-            response = requests.get(url, auth=auth)
+            response = requests.get(
+                url,
+                auth=auth,
+                headers={
+                    "referer": __documentation__,
+                    "User-Agent": str(__title__ + "/" + __version__),
+                },
+            )
             response.raise_for_status()
             self._info = response.json()
         return self._info
@@ -63,7 +78,14 @@ class DataTailor:
         if self._user_info is None:
             url = self.urls.get("tailor", "user info")
             auth = self.token.auth
-            response = requests.get(url, auth=auth)
+            response = requests.get(
+                url,
+                auth=auth,
+                headers={
+                    "referer": __documentation__,
+                    "User-Agent": str(__title__ + "/" + __version__),
+                },
+            )
             response.raise_for_status()
             self._user_info = response.json()
         return self._user_info
@@ -72,7 +94,14 @@ class DataTailor:
     def quota(self) -> Mapping[str, Any]:
         url = self.urls.get("tailor", "report quota")
         auth = self.token.auth
-        response = requests.get(url, auth=auth)
+        response = requests.get(
+            url,
+            auth=auth,
+            headers={
+                "referer": __documentation__,
+                "User-Agent": str(__title__ + "/" + __version__),
+            },
+        )
         response.raise_for_status()
         return response.json()
 

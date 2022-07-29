@@ -7,7 +7,7 @@ from eumdac.datatailor import DataTailor
 from eumdac.customisation import Customisation
 from eumdac.tailor_models import Chain, Filter, RegionOfInterest, Quicklook
 
-from .base import DataServiceTestCase, RECORD
+from .base import DataServiceTestCase, INTEGRATION_TESTING
 
 
 class TestDataTailor(DataServiceTestCase):
@@ -16,7 +16,7 @@ class TestDataTailor(DataServiceTestCase):
         self.token = AccessToken(self.credentials)
         self.datatailor = DataTailor(self.token)
 
-    @unittest.skipIf(RECORD, "Check against changing values!")
+    @unittest.skipIf(INTEGRATION_TESTING, "Check against changing values!")
     def test_property_customisations(self):
         token_url = self.token.urls.get("token", "token")
         self.requests_mock.add(
@@ -64,7 +64,7 @@ class TestDataTailor(DataServiceTestCase):
         quota = self.datatailor.quota
         self.assertIsInstance(quota, dict)
 
-    @unittest.skipIf(RECORD, "Only checking the interface.")
+    @unittest.skipIf(INTEGRATION_TESTING, "Only checking the interface.")
     def test_create_customisation(self):
         self.token._access_token = "b070adda-00c8-36cd-bb8f-4f6a2d6661ce"
         self.token._expiration = time.time() + 1000

@@ -3,7 +3,7 @@ import time
 from datetime import datetime
 
 from eumdac.token import AccessToken
-from .base import DataServiceTestCase, RECORD
+from .base import DataServiceTestCase, INTEGRATION_TESTING
 
 import requests
 
@@ -35,7 +35,7 @@ class TestAccessToken(DataServiceTestCase):
         self.assertIsInstance(expiration, datetime)
         self.assertLessEqual(now, self.token.expiration)
 
-    @unittest.skipIf(RECORD, "Check against changing value!")
+    @unittest.skipIf(INTEGRATION_TESTING, "Check against changing value!")
     def test_auth(self):
         mock_token = "1f29ecb3-5973-35d5-a7e6-ec3348c9c49a"
         self.token._access_token = mock_token
