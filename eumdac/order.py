@@ -42,22 +42,22 @@ class Order:
         with self._order_file.open("r") as orf:
             return yaml.safe_load(orf)
 
-    def serialize(self, order_dict):
-        with self._lock:
-            with self._order_file.open("w") as orf:
-                yaml.dump(order_dict, orf)
+    def _serialize(self, order_dict):
+        with self._order_file.open("w") as orf:
+            yaml.dump(order_dict, orf)
 
     def update(
         self, customisation_id, product_id, status=None, download_states=None, max_workers=3
     ):
-        order = self.deserialize()
-        order["max_workers"] = max_workers
-        if status:
-            order["products_to_process"][product_id]["server_state"] = status
-        if download_states:
-            order["products_to_process"][product_id]["download_states"] = download_states
-        order["products_to_process"][product_id]["customisation"] = customisation_id
-        self.serialize(order)
+        with self._lock:
+            order = self.deserialize()
+            order["max_workers"] = max_workers
+            if status:
+                order["products_to_process"][product_id]["server_state"] = status
+            if download_states:
+                order["products_to_process"][product_id]["download_states"] = download_states
+            order["products_to_process"][product_id]["customisation"] = customisation_id
+            self._serialize(order)
 
 
 def get_order_dir():
