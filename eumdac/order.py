@@ -20,6 +20,7 @@ class Order:
             with self._order_file.open("w") as orf:
                 yaml.dump(
                     {
+                        "max_workers": 10,
                         "output_dir": str(output_dir.resolve()),
                         "chain": chain.asdict(),
                         "products_to_process": {
@@ -46,8 +47,11 @@ class Order:
             with self._order_file.open("w") as orf:
                 yaml.dump(order_dict, orf)
 
-    def update(self, customisation_id, product_id, status=None, download_states=None):
+    def update(
+        self, customisation_id, product_id, status=None, download_states=None, max_workers=3
+    ):
         order = self.deserialize()
+        order["max_workers"] = max_workers
         if status:
             order["products_to_process"][product_id]["server_state"] = status
         if download_states:

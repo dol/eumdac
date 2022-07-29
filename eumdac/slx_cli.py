@@ -45,6 +45,7 @@ from eumdac.cli import load_credentials
 from eumdac.errors import (
     EumdacError,
     FatalEumdacError,
+    ExceedingNumberOfCustomisationsEumdacError,
     CustomisationError,
     UnableToGetCustomisationError,
 )
@@ -56,7 +57,7 @@ from eumdac.order import (
     latest_order_file,
     new_order_filename,
 )
-from eumdac.errors import check_error_response_fatal
+from eumdac.errors import check_error_response
 
 
 def main():
@@ -164,7 +165,9 @@ def concurrent_download(
 
     failed_customisations = []
 
-    server_state_executor = ThreadPoolExecutor(max_workers=3)
+    order_dict = order.deserialize()
+    max_workers = order_dict["max_workers"]
+    server_state_executor = ThreadPoolExecutor(max_workers=max_workers)
     for product in products:
         customisationproduct_futures.append(
             server_state_executor.submit(
@@ -283,7 +286,11 @@ def add_customisation(product, add_func, max_retries=10, wait=timedelta(seconds=
             retries = 0
         except EumdacError as e:
             retries += 1
-            check_error_response_fatal(e)
+            try:
+                check_error_response(e)
+            except ExceedingNumberOfCustomisationsEumdacError as exceeding_number_error:
+                order.update(customisation_id, product_id, max_workers=exceeding_number_error)
+
             logger.warning(f"{e}: Could not create customisation. Retry: {retries}")
             time.sleep(wait.total_seconds())
 
