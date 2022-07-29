@@ -6,7 +6,7 @@ from eumdac import DataStore
 from eumdac.subscription import Subscription
 from eumdac.collection import Collection
 
-from .base import DataServiceTestCase, RECORD
+from .base import DataServiceTestCase, INTEGRATION_TESTING
 
 
 class TestSubscription(DataServiceTestCase):
@@ -31,7 +31,7 @@ class TestSubscription(DataServiceTestCase):
 
         subscription.delete()
 
-    @unittest.skipIf(RECORD, "Not doing any request!")
+    @unittest.skipIf(INTEGRATION_TESTING, "Not doing any request!")
     def test_properties(self):
         # mock collections
         self.datastore._collections["EO:EUM:DAT:METOP:AVHRRL1"] = Collection(
@@ -56,7 +56,7 @@ class TestSubscription(DataServiceTestCase):
         self.assertIsInstance(subscription.area_of_interest, str)
         self.assertIsInstance(subscription.status, str)
 
-    @unittest.skipIf(RECORD, "Not doing any request!")
+    @unittest.skipIf(INTEGRATION_TESTING, "Not doing any request!")
     def test_string_representation(self):
         subscription_id = "46c6fdab-c9e1-4d90-a1ad-74b5e96538c9"
         subscription = Subscription(subscription_id, self.datastore)
