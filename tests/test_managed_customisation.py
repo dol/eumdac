@@ -109,7 +109,11 @@ def test_add_customisation_server_processing_limit_reached_2_times():
     ]
     for x in [
         add_customisation(
-            product, add_func=FakeAdd().func, max_retries=3, wait=timedelta(seconds=0.0)
+            product,
+            add_func=FakeAdd().func,
+            order=MockOrder(),
+            max_retries=3,
+            wait=timedelta(seconds=0.0),
         )
         for product in products
     ]:
@@ -131,6 +135,7 @@ def test_add_customisation_server_processing_limit_reached_3_times_fails():
             add_customisation(
                 product,
                 add_func=FakeAdd().func,
+                order=MockOrder(),
                 max_retries=3,
                 wait=timedelta(seconds=0.0),
             )
