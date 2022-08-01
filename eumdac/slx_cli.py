@@ -202,7 +202,9 @@ def concurrent_download(
             try:
                 completed_customisationproduct = done_future.result()
             except FatalEumdacError as fatal_eumdac_error:
-                server_state_executor.shutdown(wait=True, cancel_futures=True)
+                for future in customisationproduct_futures:
+                    future.cancel()
+                server_state_executor.shutdown(wait=True)
                 if fatal_eumdac_error.extra_info:
                     logger.error(
                         f"Fatal error: {fatal_eumdac_error} - {fatal_eumdac_error.extra_info['title']}: {fatal_eumdac_error.extra_info['description']}"
