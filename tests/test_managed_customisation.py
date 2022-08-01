@@ -70,19 +70,40 @@ def test_invalid_transitions(transitions):
         ).run()
 
 
+from itertools import cycle
+
 timeout_transitions = [
-    ["QUEUED", "QUEUED"],
-    ["RUNNING", "RUNNING"],
+    cycle(["QUEUED"]),
+    cycle(["RUNNING"]),
 ]
 
 
 @pytest.mark.parametrize("transitions", timeout_transitions)
 def test_timeout_raised(transitions):
-    with pytest.raises(CustomisationTimeoutError):
-        WaitForSuccess(
-            CustomisationProduct(FakeCustomisation(transitions), FakeProduct()),
-            timeout=0.01,
-        ).run()
+    with pytest.raises(FatalEumdacError):
+
+        def mock_add_func(product):
+            return FakeCustomisation(transitions)
+
+        products = [
+            FakeProduct(),
+            FakeProduct(),
+            FakeProduct(),
+        ]
+        order = MockOrder()
+        output_dir = "out"
+        token = None
+        # customization_add_func,
+        # tailor_download_func,
+        concurrent_download(
+            products,
+            order,
+            output_dir,
+            token,
+            mock_add_func,
+            mock_tailor_download_func,
+            timeout=0.001,
+        )
 
 
 class FakeAdd:

@@ -161,6 +161,7 @@ def concurrent_download(
     token,
     customization_add_func,
     tailor_download_func,
+    timeout=600,
 ):
     customisationproduct_futures = []
     download_futures = []
@@ -178,6 +179,7 @@ def concurrent_download(
                 product,
                 order,
                 customization_add_func=customization_add_func,
+                timeout=timeout,
             )
         )
 
@@ -238,29 +240,36 @@ def concurrent_download(
     _ = concurrent.futures.wait(download_futures, return_when=concurrent.futures.ALL_COMPLETED)
 
 
-def wait_for_done_customisation(product, order, customization_add_func, max_retries=10):
-    try:
-        retries = max_retries
-        customisation = add_customisation(
-            product,
-            order=order,
-            add_func=customization_add_func,
-            max_retries=max_retries,
-        )
-        if customisation:
-            while retries > 0:
-                try:
-                    result = CustomisationProduct(customisation, product)
-                    WaitForSuccess(result, order=order).run()
-                    return result
-                except FailedStateTransitionError as fste:
-                    check_invalid_state_transition_changelog(fste)
-                    retries -= 1
-                    continue
-        else:
-            logger.error(f"Could not create customisation for {product}")
-    except NameError as te:
-        traceback.print_exc()
+def wait_for_done_customisation(
+    product, order, customization_add_func, max_retries=10, max_timeouts=3, timeout=600
+):
+    retries = max_retries
+    timeouts = max_timeouts
+    customisation = add_customisation(
+        product,
+        order=order,
+        add_func=customization_add_func,
+        max_retries=max_retries,
+    )
+    if customisation:
+        while retries > 0:
+            try:
+                result = CustomisationProduct(customisation, product)
+                WaitForSuccess(result, order=order, timeout=timeout).run()
+                return result
+            except FailedStateTransitionError as fste:
+                check_invalid_state_transition_changelog(fste)
+                retries -= 1
+                continue
+            except CustomisationTimeoutError as cte:
+                retries -= 1
+                timeouts -= 1
+                if timeouts < 1:
+                    raise FatalEumdacError(EumdacError(f"{cte}"))
+
+                continue
+    else:
+        logger.error(f"Could not create customisation for {product}")
 
 
 def download_run(tailor_download_func, completed_customisationproduct, output_dir, token, order):
@@ -540,6 +549,8 @@ class WaitForSuccess:
                     self.state_timer.cancel()
                 return
             if self.failed:
+                if self.state_timer:
+                    self.state_timer.cancel()
                 raise FailedStateTransitionError(
                     f"Server state is: {self.state.name}", faillog=self.get_latest_log()
                 )
