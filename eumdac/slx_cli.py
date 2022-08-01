@@ -151,6 +151,7 @@ def main():
             download(datastore, products, output_dir)
     except FatalEumdacError as fee:
         logger.error(f"Fatal error during execution: {fee}")
+        order.remote_delete_failed(datatailor)
 
 
 def concurrent_download(
@@ -201,13 +202,13 @@ def concurrent_download(
             try:
                 completed_customisationproduct = done_future.result()
             except FatalEumdacError as fatal_eumdac_error:
+                server_state_executor.shutdown(wait=True, cancel_futures=True)
                 if fatal_eumdac_error.extra_info:
                     logger.error(
                         f"Fatal error: {fatal_eumdac_error} - {fatal_eumdac_error.extra_info['title']}: {fatal_eumdac_error.extra_info['description']}"
                     )
                 else:
                     logger.error(f"Fatal error: {fatal_eumdac_error}")
-                server_state_executor.shutdown(wait=True, cancel_futures=True)
                 raise
             except CustomisationTimeoutError as te:
                 logger.error(f"{completed_customisationproduct} timed out: {te}")

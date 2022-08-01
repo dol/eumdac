@@ -5,6 +5,7 @@ import yaml
 from datetime import datetime
 from pathlib import Path
 from eumdac.cli import get_config_dir
+from eumdac.errors import EumdacError
 
 
 class Order:
@@ -45,6 +46,19 @@ class Order:
     def _serialize(self, order_dict):
         with self._order_file.open("w") as orf:
             yaml.dump(order_dict, orf)
+
+    def remote_delete_failed(self, datatailor):
+        with self._lock:
+            order_dict = self.deserialize()
+            for p_id, p_info in order_dict["products_to_process"].items():
+                if p_info["server_state"] == "FAILED":
+                    customisation_id = p_info["customisation"]
+                    if customisation_id:
+                        try:
+                            customisation = datatailor.get_customisation(customisation_id)
+                            customisation.delete()
+                        except EumdacError:
+                            continue
 
     def update(
         self, customisation_id, product_id, status=None, download_states=None, max_workers=3
