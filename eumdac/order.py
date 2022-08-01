@@ -5,6 +5,7 @@ import yaml
 from datetime import datetime
 from pathlib import Path
 from eumdac.cli import get_config_dir
+from eumdac.errors import EumdacError
 
 
 class Order:
@@ -20,6 +21,7 @@ class Order:
             with self._order_file.open("w") as orf:
                 yaml.dump(
                     {
+                        "max_workers": 3,
                         "output_dir": str(output_dir.resolve()),
                         "chain": chain.asdict(),
                         "products_to_process": {
@@ -41,19 +43,41 @@ class Order:
         with self._order_file.open("r") as orf:
             return yaml.safe_load(orf)
 
-    def serialize(self, order_dict):
-        with self._lock:
-            with self._order_file.open("w") as orf:
-                yaml.dump(order_dict, orf)
+    def _serialize(self, order_dict):
+        with self._order_file.open("w") as orf:
+            yaml.dump(order_dict, orf)
 
-    def update(self, customisation_id, product_id, status=None, download_states=None):
-        order = self.deserialize()
-        if status:
-            order["products_to_process"][product_id]["server_state"] = status
-        if download_states:
-            order["products_to_process"][product_id]["download_states"] = download_states
-        order["products_to_process"][product_id]["customisation"] = customisation_id
-        self.serialize(order)
+    def remote_delete_failed(self, datatailor):
+        with self._lock:
+            order_dict = self.deserialize()
+            for p_id, p_info in order_dict["products_to_process"].items():
+                if p_info["server_state"] == "FAILED":
+                    customisation_id = p_info["customisation"]
+                    if customisation_id:
+                        try:
+                            customisation = datatailor.get_customisation(customisation_id)
+                            customisation.delete()
+                        except EumdacError:
+                            continue
+
+    def update(
+        self, customisation_id, product_id, status=None, download_states=None, max_workers=3
+    ):
+        with self._lock:
+            order = self.deserialize()
+            order["max_workers"] = max_workers
+            if status:
+                order["products_to_process"][product_id]["server_state"] = status
+            if download_states:
+                order["products_to_process"][product_id]["download_states"] = download_states
+            order["products_to_process"][product_id]["customisation"] = customisation_id
+            self._serialize(order)
+
+    def set_num_workers(self, number):
+        with self._lock:
+            order = self.deserialize()
+            order["max_workers"] = number
+            self._serialize(order)
 
 
 def get_order_dir():

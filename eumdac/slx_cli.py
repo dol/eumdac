@@ -29,6 +29,7 @@ import threading
 import time
 import yaml
 
+import traceback
 from collections import namedtuple
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
@@ -42,7 +43,9 @@ import eumdac
 
 from eumdac.cli import load_credentials
 from eumdac.errors import (
-    DataTailorError,
+    EumdacError,
+    FatalEumdacError,
+    ExceedingNumberOfCustomisationsEumdacError,
     CustomisationError,
     UnableToGetCustomisationError,
 )
@@ -54,96 +57,101 @@ from eumdac.order import (
     latest_order_file,
     new_order_filename,
 )
+from eumdac.errors import check_error_response
 
 
 def main():
-    logger.info("Eumdac start")
-    args = docopt(__doc__)
-    if args["list-orders"]:
-        filenames = list(all_order_filenames())
-        print(f"Found {len(filenames)} order(s)")
-        for filename in filenames:
-            print(f"\t{filename.stem}")
-        return
+    try:
+        logger.info("Eumdac start")
+        args = docopt(__doc__)
+        if args["list-orders"]:
+            filenames = list(all_order_filenames())
+            print(f"Found {len(filenames)} order(s)")
+            for filename in filenames:
+                print(f"\t{filename.stem}")
+            return
 
-    status_order_name = args["status"]
-    if status_order_name:
-        order_file = get_order_dir() / Path(f"{status_order_name}.yml")
-        status(order_file)
-        return
+        status_order_name = args["status"]
+        if status_order_name:
+            order_file = get_order_dir() / Path(f"{status_order_name}.yml")
+            status(order_file)
+            return
 
-    resume_order_name = args["resume"]
-    repeat_order_name = args["repeat"]
+        resume_order_name = args["resume"]
+        repeat_order_name = args["repeat"]
 
-    output_dir = None
-    if args["--output_dir"]:
-        output_dir = Path(args["--output_dir"])
-        output_dir.mkdir(exist_ok=True)
+        output_dir = None
+        if args["--output_dir"]:
+            output_dir = Path(args["--output_dir"])
+            output_dir.mkdir(exist_ok=True)
 
-    token = eumdac.AccessToken(load_credentials(None))
-    datatailor = eumdac.DataTailor(token)
+        token = eumdac.AccessToken(load_credentials(None))
+        datatailor = eumdac.DataTailor(token)
 
-    if resume_order_name:
-        order = Order(get_order_dir() / Path(f"{resume_order_name}.yml"))
-        resume(order, token, output_dir)
-        return
-    if repeat_order_name:
-        order = Order(get_order_dir() / Path(f"{resume_order_name}.yml"))
-        repeat(order, token, output_dir)
-        return
-
-    if args["resume-latest"]:
-        filenames = list(all_order_filenames())
-        if len(filenames) > 0:
-            order = Order(latest_order_file())
-            print(f"Resuming {order}")
+        if resume_order_name:
+            order = Order(get_order_dir() / Path(f"{resume_order_name}.yml"))
             resume(order, token, output_dir)
             return
-        else:
-            print("No order file found.")
+        if repeat_order_name:
+            order = Order(get_order_dir() / Path(f"{resume_order_name}.yml"))
+            repeat(order, token, output_dir)
             return
 
-    collection_id = args["--collection"]
-    product_ids = args["--product"]
-    start = args["<start>"]
-    stop = args["<stop>"]
+        if args["resume-latest"]:
+            filenames = list(all_order_filenames())
+            if len(filenames) > 0:
+                order = Order(latest_order_file())
+                print(f"Resuming {order}")
+                resume(order, token, output_dir)
+                return
+            else:
+                print("No order file found.")
+                return
 
-    datastore = eumdac.DataStore(token)
-    collection = datastore.get_collection(collection_id)
+        collection_id = args["--collection"]
+        product_ids = args["--product"]
+        start = args["<start>"]
+        stop = args["<stop>"]
 
-    if all((start, stop)):
-        try:
-            # TODO: currently using parse, as it can parse a lot of formats
-            start = parse(start)
-            stop = parse(stop)
-            products = collection.search(dtstart=start, dtend=stop)
-        except TypeError:
-            logger.error("Please provide valid start and stop time")
-            return 1
-    else:
-        products = [datastore.get_product(collection_id, p_id) for p_id in product_ids]
+        datastore = eumdac.DataStore(token)
+        collection = datastore.get_collection(collection_id)
 
-    if args["--chain"]:
-        chain = Path(args["--chain"])
-        with chain.open("r", encoding="utf8") as file:
-            chain = yaml.safe_load(file)
-        chain = Chain(**chain)
+        if all((start, stop)):
+            try:
+                # TODO: currently using parse, as it can parse a lot of formats
+                start = parse(start)
+                stop = parse(stop)
+                products = collection.search(dtstart=start, dtend=stop)
+            except TypeError:
+                logger.error("Please provide valid start and stop time")
+                return 1
+        else:
+            products = [datastore.get_product(collection_id, p_id) for p_id in product_ids]
 
-        order_file = new_order_filename()
-        order = Order(order_file)
-        order.initialize(chain, products, output_dir)
-        concurrent_download(
-            products,
-            order,
-            output_dir,
-            token,
-            customization_add_func=lambda x: datatailor.new_customisation(x, chain),
-            tailor_download_func=tailor_download,
-        )
-    else:
-        # plain download
-        output_dir.mkdir(exist_ok=True)
-        download(datastore, products, output_dir)
+        if args["--chain"]:
+            chain = Path(args["--chain"])
+            with chain.open("r", encoding="utf8") as file:
+                chain = yaml.safe_load(file)
+            chain = Chain(**chain)
+
+            order_file = new_order_filename()
+            order = Order(order_file)
+            order.initialize(chain, products, output_dir)
+            concurrent_download(
+                products,
+                order,
+                output_dir,
+                token,
+                customization_add_func=lambda x: datatailor.new_customisation(x, chain),
+                tailor_download_func=tailor_download,
+            )
+        else:
+            # plain download
+            output_dir.mkdir(exist_ok=True)
+            download(datastore, products, output_dir)
+    except FatalEumdacError as fee:
+        logger.error(f"Fatal error during execution: {fee}")
+        order.remote_delete_failed(datatailor)
 
 
 def concurrent_download(
@@ -153,12 +161,17 @@ def concurrent_download(
     token,
     customization_add_func,
     tailor_download_func,
+    timeout=600,
 ):
     customisationproduct_futures = []
+    download_futures = []
 
     failed_customisations = []
 
-    server_state_executor = ThreadPoolExecutor(max_workers=3)
+    order_dict = order.deserialize()
+    max_workers = order_dict["max_workers"]
+    server_state_executor = ThreadPoolExecutor(max_workers=max_workers)
+    download_executor = ThreadPoolExecutor(max_workers=2)
     for product in products:
         customisationproduct_futures.append(
             server_state_executor.submit(
@@ -166,6 +179,7 @@ def concurrent_download(
                 product,
                 order,
                 customization_add_func=customization_add_func,
+                timeout=timeout,
             )
         )
 
@@ -189,6 +203,17 @@ def concurrent_download(
         for done_future in done_concurrent_futures:
             try:
                 completed_customisationproduct = done_future.result()
+            except FatalEumdacError as fatal_eumdac_error:
+                for future in customisationproduct_futures:
+                    future.cancel()
+                server_state_executor.shutdown(wait=True)
+                if fatal_eumdac_error.extra_info:
+                    logger.error(
+                        f"Fatal error: {fatal_eumdac_error} - {fatal_eumdac_error.extra_info['title']}: {fatal_eumdac_error.extra_info['description']}"
+                    )
+                else:
+                    logger.error(f"Fatal error: {fatal_eumdac_error}")
+                raise
             except CustomisationTimeoutError as te:
                 logger.error(f"{completed_customisationproduct} timed out: {te}")
                 failed_customisations.append(completed_customisationproduct)
@@ -200,30 +225,29 @@ def concurrent_download(
 
             if completed_customisationproduct:
                 logger.info(f"{completed_customisationproduct} processed and ready to download.")
-
-                # the following might be better handled in a thread
-                final_customisationproduct, download_states = tailor_download_func(
-                    completed_customisationproduct, output_dir, token, order
+                download_futures.append(
+                    download_executor.submit(
+                        download_run,
+                        tailor_download_func,
+                        completed_customisationproduct,
+                        output_dir,
+                        token,
+                        order,
+                    )
                 )
-
-                # delete serverside customisation on success
-                if "DOWNLOAD_ERROR" not in download_states.values():
-                    logger.info(
-                        f"{completed_customisationproduct} downloaded successfully. Deleting customisation."
-                    )
-                    final_customisationproduct.customisation.delete()
-                else:
-                    logger.warning(
-                        f"{completed_customisationproduct} download failed. Keeping customisation."
-                    )
             else:
                 logger.warning(f"Serverside failure. Maximum retries reached. Aborting.")
+    _ = concurrent.futures.wait(download_futures, return_when=concurrent.futures.ALL_COMPLETED)
 
 
-def wait_for_done_customisation(product, order, customization_add_func, max_retries=10):
+def wait_for_done_customisation(
+    product, order, customization_add_func, max_retries=10, max_timeouts=3, timeout=600
+):
     retries = max_retries
+    timeouts = max_timeouts
     customisation = add_customisation(
         product,
+        order=order,
         add_func=customization_add_func,
         max_retries=max_retries,
     )
@@ -231,22 +255,54 @@ def wait_for_done_customisation(product, order, customization_add_func, max_retr
         while retries > 0:
             try:
                 result = CustomisationProduct(customisation, product)
-                WaitForSuccess(result, order=order).run()
+                WaitForSuccess(result, order=order, timeout=timeout).run()
                 return result
             except FailedStateTransitionError as fste:
-                messages = list(fste.find_lines("ERROR"))
-
-                error_message = ""
-                if len(messages) > 0:
-                    error_message = "\n".join(messages)
-                logger.error(f" {fste}: {error_message}. {retries} retries remaining")
+                check_invalid_state_transition_changelog(fste)
                 retries -= 1
+                continue
+            except CustomisationTimeoutError as cte:
+                retries -= 1
+                timeouts -= 1
+                if timeouts < 1:
+                    raise FatalEumdacError(EumdacError(f"{cte}"))
+
                 continue
     else:
         logger.error(f"Could not create customisation for {product}")
 
 
-def add_customisation(product, add_func, max_retries=10, wait=timedelta(seconds=5.0)):
+def download_run(tailor_download_func, completed_customisationproduct, output_dir, token, order):
+    final_customisationproduct, download_states = tailor_download_func(
+        completed_customisationproduct, output_dir, token, order
+    )
+
+    # delete serverside customisation on success
+    if "DOWNLOAD_ERROR" not in download_states.values():
+        logger.info(
+            f"{completed_customisationproduct} downloaded successfully. Deleting customisation."
+        )
+        final_customisationproduct.customisation.delete()
+    else:
+        logger.warning(f"{completed_customisationproduct} download failed. Keeping customisation.")
+
+
+fatal_error_logs = {
+    "ERROR": ["invalid", "INTERNAL ERROR"],
+}
+
+
+def check_invalid_state_transition_changelog(error):
+    if isinstance(error, FailedStateTransitionError):
+        # find messages containing errors
+        for severity, filters in fatal_error_logs.items():
+            for line in error.find_lines(severity):
+                if any(filter in line for filter in filters):
+                    desc = {"status": 200, "title": severity, "description": line}
+                    raise FatalEumdacError(EumdacError(line, desc))
+
+
+def add_customisation(product, add_func, order, max_retries=10, wait=timedelta(seconds=5.0)):
     if not product:
         return
     retries = 0
@@ -256,9 +312,14 @@ def add_customisation(product, add_func, max_retries=10, wait=timedelta(seconds=
         try:
             return add_func(product)
             retries = 0
-        except (CustomisationError, DataTailorError):
+        except EumdacError as e:
             retries += 1
-            logger.warning(f"Could not create customisation. Retry: {retries}")
+            try:
+                check_error_response(e)
+            except ExceedingNumberOfCustomisationsEumdacError as exceeding_number_error:
+                order.set_num_workers(exceeding_number_error.number_of_customisations)
+
+            logger.warning(f"{e}: Could not create customisation. Retry: {retries}")
             time.sleep(wait.total_seconds())
 
 
@@ -433,6 +494,9 @@ class CustomisationProduct:
         self.customisation = customisation
         self.product = product
 
+    def __str__(self):
+        return f"{self.customisation._id}: {self.product._id}"
+
 
 class WaitForSuccess:
     def __init__(
@@ -473,28 +537,33 @@ class WaitForSuccess:
                     )
 
     def step(self):
-        if self.state.name in ["QUEUED", "RUNNING"]:
-            self.transition(self.customisationproduct.customisation.status)
-            return
+        try:
+            if self.state.name in ["QUEUED", "RUNNING"]:
+                self.transition(self.customisationproduct.customisation.status)
+                return
 
-        self.terminated = self.state.name == "DONE"
-        self.failed = self.state.name == "FAILED"
-        if self.terminated:
-            if self.state_timer:
+            self.terminated = self.state.name == "DONE"
+            self.failed = self.state.name == "FAILED"
+            if self.terminated:
+                if self.state_timer:
+                    self.state_timer.cancel()
+                return
+            if self.failed:
+                if self.state_timer:
+                    self.state_timer.cancel()
+                raise FailedStateTransitionError(
+                    f"Server state is: {self.state.name}", faillog=self.get_latest_log()
+                )
+
+            if self.state.name not in self._state_transitions.keys():
                 self.state_timer.cancel()
-            return
-        if self.failed:
-            raise FailedStateTransitionError(
-                f"Server state is: {self.state.name}", faillog=self.get_latest_log()
-            )
-
-        if self.state.name not in self._state_transitions.keys():
-            self.state_timer.cancel()
-            raise InvalidStateTransitionError(
-                "Unexpected State: {self.state.name})",
-                old_state=self.state,
-                new_state=State(self.state.name, self.get_latest_log()),
-            )
+                raise InvalidStateTransitionError(
+                    "Unexpected State: {self.state.name})",
+                    old_state=self.state,
+                    new_state=State(self.state.name, self.get_latest_log()),
+                )
+        except TypeError as te:
+            print(traceback.format_exc())
 
     def transition(self, new_state, extra_info={}):
         if self.state.name != new_state:
@@ -547,6 +616,12 @@ class FailedStateTransitionError(Exception):
                 if search_string in l:
                     result_text = l.split(" - ")[-1]
                     yield result_text
+
+    def check_error_log_fatal(self):
+        from eumdac.errors import fatal_error_responses
+
+        for l in self.find_lines("ERROR"):
+            print(l)
 
 
 class InvalidStateTransitionError(Exception):

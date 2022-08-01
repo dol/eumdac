@@ -33,7 +33,7 @@ setup(
     packages=["eumdac"],
     package_data={"eumdac": ["endpoints.ini"]},
     python_requires=">=3.7",
-    install_requires=["requests>=2.5.0", "pyyaml", "docopt", "python-dateutil",  "loguru"],
+    install_requires=["requests>=2.5.0", "pyyaml", "docopt", "python-dateutil", "loguru"],
     extras_require={
         "test": [
             "mypy",
