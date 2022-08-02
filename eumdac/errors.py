@@ -50,14 +50,14 @@ class UnableToGetCustomisationError(CustomisationError):
 class FatalEumdacError(EumdacError):
     """Unrecoverable Error"""
 
-    def __init__(self, eumdac_error: Type[EumdacError]):
+    def __init__(self, eumdac_error: EumdacError):
         super().__init__(eumdac_error.args[0], eumdac_error.extra_info)
 
 
 class ExceedingNumberOfCustomisationsEumdacError(EumdacError):
     """Error for server responding that maximum number of customisations is reached"""
 
-    def __init__(self, eumdac_error: Type[EumdacError], number_of_customisations: int):
+    def __init__(self, eumdac_error: EumdacError, number_of_customisations: int):
         super().__init__(eumdac_error.args[0], eumdac_error.extra_info)
         self.number_of_customisations = number_of_customisations
 
@@ -71,7 +71,7 @@ number_of_customisation_responses = {
 }
 
 
-def check_error_response(error: Type[Exception]) -> None:
+def check_error_response(error: Exception) -> None:
     """helper function to check error respnses from the server"""
     if isinstance(error, EumdacError):
         if error.extra_info and error.extra_info["status"] in fatal_error_responses:
@@ -86,7 +86,11 @@ def check_error_response(error: Type[Exception]) -> None:
                 number_response in error.extra_info["description"]
                 for number_response in number_of_customisation_responses[error.extra_info["status"]]
             ):
-                number = int(re.search(r"([\d]+)", error.extra_info["description"])[0])
+                response_match = re.search(r"([\d]+)", error.extra_info["description"])
+                if response_match:
+                    number = int(response_match[0])
+                else:
+                    number = -1
                 raise ExceedingNumberOfCustomisationsEumdacError(error, number)
 
     else:

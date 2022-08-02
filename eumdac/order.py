@@ -4,16 +4,20 @@ import yaml
 
 from datetime import datetime
 from pathlib import Path
+from typing import *
 from eumdac.cli import get_config_dir
+from eumdac.datatailor import DataTailor
 from eumdac.errors import EumdacError
+from eumdac.tailor_models import Chain
+from eumdac.product import Product
 
 
 class Order:
-    def __init__(self, order_file):
+    def __init__(self, order_file: Path):
         self._order_file = order_file
         self._lock = threading.Lock()
 
-    def initialize(self, chain, products, output_dir):
+    def initialize(self, chain: Chain, products: Iterable[Product], output_dir: Path) -> None:
         self._chain = chain
         self._products = products
         self._output_dir = output_dir
@@ -36,18 +40,18 @@ class Order:
                     orf,
                 )
 
-    def __str__(self):
+    def __str__(self) -> str:
         return Path(self._order_file).stem
 
-    def deserialize(self):
+    def deserialize(self) -> Dict[str, Any]:
         with self._order_file.open("r") as orf:
             return yaml.safe_load(orf)
 
-    def _serialize(self, order_dict):
+    def _serialize(self, order_dict: Dict[str, Any]) -> None:
         with self._order_file.open("w") as orf:
             yaml.dump(order_dict, orf)
 
-    def remote_delete_failed(self, datatailor):
+    def remote_delete_failed(self, datatailor: DataTailor) -> None:
         with self._lock:
             order_dict = self.deserialize()
             for p_id, p_info in order_dict["products_to_process"].items():
@@ -61,8 +65,13 @@ class Order:
                             continue
 
     def update(
-        self, customisation_id, product_id, status=None, download_states=None, max_workers=3
-    ):
+        self,
+        customisation_id: str,
+        product_id: str,
+        status: Optional[str] = None,
+        download_states: Optional[Dict[str, str]] = None,
+        max_workers: int = 3,
+    ) -> None:
         with self._lock:
             order = self.deserialize()
             order["max_workers"] = max_workers
@@ -73,30 +82,30 @@ class Order:
             order["products_to_process"][product_id]["customisation"] = customisation_id
             self._serialize(order)
 
-    def set_num_workers(self, number):
+    def set_num_workers(self, number: int) -> None:
         with self._lock:
             order = self.deserialize()
             order["max_workers"] = number
             self._serialize(order)
 
 
-def get_order_dir():
+def get_order_dir() -> Path:
     order_dir = get_config_dir() / "orders"
     order_dir.mkdir(exist_ok=True, parents=True)
     return order_dir
 
 
-def highest_number_in_order_filenames(file_paths):
+def highest_number_in_order_filenames(file_paths: Iterable[Path]) -> int:
     number_pattern = re.compile(r".*#([\d]+).yml")
     order_numbers = [int(number_pattern.findall(fname.name)[0]) for fname in file_paths]
     return max(order_numbers)
 
 
-def highest_prefix_in_order_filenames(file_paths):
+def highest_prefix_in_order_filenames(file_paths: Iterable[Path]) -> str:
     return max([fpath.stem.split("#")[0] for fpath in file_paths])
 
 
-def all_order_filenames(prefix=""):
+def all_order_filenames(prefix: str = "") -> Iterable[Path]:
     order_dir = get_order_dir()
     glob = f"*.yml"
     if len(prefix) > 0:
@@ -105,7 +114,7 @@ def all_order_filenames(prefix=""):
     return order_dir.glob(glob)
 
 
-def latest_order_file():
+def latest_order_file() -> Path:
     filepaths = all_order_filenames()
     prefix = highest_prefix_in_order_filenames(filepaths)
     filepaths = all_order_filenames(prefix)
@@ -113,7 +122,7 @@ def latest_order_file():
     return get_order_dir() / Path(f"{prefix}#{number:04d}.yml")
 
 
-def new_order_filename():
+def new_order_filename() -> Path:
     order_prefix = f"{datetime.now().strftime('%Y-%m-%d')}"
 
     all_filenames = list(all_order_filenames(order_prefix))
