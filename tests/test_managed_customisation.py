@@ -12,32 +12,7 @@ from eumdac.slx_cli import (
 from eumdac.slx_cli import add_customisation
 from eumdac.errors import EumdacError, FatalEumdacError
 
-
-class FakeCustomisation:
-    def __init__(self, states_to_return, cid=None):
-        self.states_to_return = iter(states_to_return)
-        self.logfile = f"Fake Log: {states_to_return}"
-        self._id = cid or "foo"
-        self.deleted = False
-
-    @property
-    def status(self):
-        return next(self.states_to_return)
-
-    @property
-    def outputs(self):
-        return ["prod1.nc", "prod2.nc"]
-
-    def delete(self):
-        if not self.deleted:
-            self.deleted = True
-        else:
-            raise CustomisationError("double deletion")
-
-
-class FakeProduct:
-    def __init__(self, id=None):
-        self._id = id or "product"
+from tests.base import FakeProduct, FakeCollection, FakeCustomisation
 
 
 valid_transitions = [
