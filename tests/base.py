@@ -158,4 +158,16 @@ class FakeCustomisation:
         if not self.deleted:
             self.deleted = True
         else:
+            from eumdac.errors import CustomisationError
+
             raise CustomisationError("double deletion")
+
+
+class FakeTailor:
+    def get_customisation(self, id):
+        return FakeCustomisation(["QUEUED", "RUNNING", "DONE"], cid=id)
+
+
+class FakeStore:
+    def get_product(self, col_id, p_id):
+        return FakeProduct(id=p_id, collection=FakeCollection(id=col_id))

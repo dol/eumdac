@@ -7,12 +7,13 @@ from eumdac.slx_cli import (
     CustomisationError,
     CustomisationProduct,
     concurrent_download,
+    state_query,
     wait_for_done_customisation,
 )
 from eumdac.slx_cli import add_customisation
 from eumdac.errors import EumdacError, FatalEumdacError
 
-from tests.base import FakeProduct, FakeCollection, FakeCustomisation
+from tests.base import FakeProduct, FakeCollection, FakeCustomisation, FakeTailor, FakeStore
 
 
 valid_transitions = [
@@ -270,3 +271,20 @@ def test_wait_for_done_fail(log):
         wait_for_done_customisation(
             FakeProduct(), MockOrder(), customization_add_func=mock_add_func
         )
+
+
+def test_state_query():
+    collection_id = "coid"
+    customisation_id = "cuid"
+    product_id = "pid"
+
+    success, customisation, product = state_query(
+        product_id,
+        {"col_id": collection_id, "customisation": customisation_id},
+        FakeTailor(),
+        FakeStore(),
+    )
+    assert success
+    assert customisation._id == customisation_id
+    assert product._id == product_id
+    assert product.collection._id == collection_id

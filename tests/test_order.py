@@ -15,7 +15,7 @@ from eumdac.order import (
 from eumdac.slx_cli import add_customisation
 from eumdac.errors import EumdacError, FatalEumdacError
 
-from tests.base import FakeProduct, FakeCollection, FakeCustomisation
+from tests.base import FakeProduct, FakeCollection, FakeCustomisation, FakeTailor
 
 order_test_path = Path("test_order.yml")
 output_dir = Path("output_dir/")
@@ -98,9 +98,6 @@ def test_order_set_max_workers():
 
 
 def test_order_remote_delete_failed():
-    class FakeTailor:
-        def get_customisation(self, id):
-            return FakeCustomisation()
 
     collection_id = "test_col_id"
     product_id = "test_prod_id"
