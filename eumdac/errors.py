@@ -1,49 +1,63 @@
+"""
+This module defines errors and error handling functions for eumdac.
+"""
 import json
 import re
-import requests
+from typing import *
 from urllib.parse import urlparse
 
-# TODO: Is this ok?
-def eumdac_raise_for_status(msg, response, exc_cls):
+import requests
+
+
+def eumdac_raise_for_status(
+    msg: str, response: requests.Response, exc_cls: Type[Exception]
+) -> None:
+    """take a message and a requests response to transform it into a eumdac error."""
     try:
         response.raise_for_status()
     except requests.HTTPError as exc:
         url = urlparse(response.url)
         extra_info = json.loads(response.text)
-        extra_info.update({"status": response.status_code})
+        extra_info.update({"url": url, "status": response.status_code})
         exception = exc_cls(msg, extra_info)
-        raise exception
+        raise exception from exc
 
 
 class EumdacError(Exception):
-    def __init__(self, msg, extra_info=None):
+    """All eumdac errors will inherit from a EumdacError"""
+
+    def __init__(self, msg: str, extra_info: Optional[Dict[str, Any]] = None):
         self.extra_info = extra_info
         super().__init__(msg)
 
 
 class DataTailorError(EumdacError):
-    pass
+    """Errors related to DataTailor operations"""
 
 
 class CustomisationError(EumdacError):
-    pass
+    """Errors related to customisations"""
 
 
 class AlreadyDeletedCustomisationError(CustomisationError):
-    pass
+    """Error for delete on customisations that are already deleted"""
 
 
 class UnableToGetCustomisationError(CustomisationError):
-    pass
+    """Error when retrieval of customisation fails"""
 
 
 class FatalEumdacError(EumdacError):
-    def __init__(self, eumdac_error):
+    """Unrecoverable Error"""
+
+    def __init__(self, eumdac_error: EumdacError):
         super().__init__(eumdac_error.args[0], eumdac_error.extra_info)
 
 
 class ExceedingNumberOfCustomisationsEumdacError(EumdacError):
-    def __init__(self, eumdac_error, number_of_customisations):
+    """Error for server responding that maximum number of customisations is reached"""
+
+    def __init__(self, eumdac_error: EumdacError, number_of_customisations: int):
         super().__init__(eumdac_error.args[0], eumdac_error.extra_info)
         self.number_of_customisations = number_of_customisations
 
@@ -57,7 +71,8 @@ number_of_customisation_responses = {
 }
 
 
-def check_error_response(error):
+def check_error_response(error: Exception) -> None:
+    """helper function to check error respnses from the server"""
     if isinstance(error, EumdacError):
         if error.extra_info and error.extra_info["status"] in fatal_error_responses:
             if any(
@@ -71,7 +86,11 @@ def check_error_response(error):
                 number_response in error.extra_info["description"]
                 for number_response in number_of_customisation_responses[error.extra_info["status"]]
             ):
-                number = int(re.search(r"([\d]+)", error.extra_info["description"])[0])
+                response_match = re.search(r"([\d]+)", error.extra_info["description"])
+                if response_match:
+                    number = int(response_match[0])
+                else:
+                    number = -1
                 raise ExceedingNumberOfCustomisationsEumdacError(error, number)
 
     else:
