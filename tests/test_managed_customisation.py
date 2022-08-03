@@ -7,37 +7,13 @@ from eumdac.slx_cli import (
     CustomisationError,
     CustomisationProduct,
     concurrent_download,
+    state_query,
     wait_for_done_customisation,
 )
 from eumdac.slx_cli import add_customisation
 from eumdac.errors import EumdacError, FatalEumdacError
 
-
-class FakeCustomisation:
-    def __init__(self, states_to_return, cid=None):
-        self.states_to_return = iter(states_to_return)
-        self.logfile = f"Fake Log: {states_to_return}"
-        self._id = cid or "foo"
-        self.deleted = False
-
-    @property
-    def status(self):
-        return next(self.states_to_return)
-
-    @property
-    def outputs(self):
-        return ["prod1.nc", "prod2.nc"]
-
-    def delete(self):
-        if not self.deleted:
-            self.deleted = True
-        else:
-            raise CustomisationError("double deletion")
-
-
-class FakeProduct:
-    def __init__(self, id=None):
-        self._id = id or "product"
+from tests.base import FakeProduct, FakeCollection, FakeCustomisation, FakeTailor, FakeStore
 
 
 valid_transitions = [
@@ -295,3 +271,20 @@ def test_wait_for_done_fail(log):
         wait_for_done_customisation(
             FakeProduct(), MockOrder(), customization_add_func=mock_add_func
         )
+
+
+def test_state_query():
+    collection_id = "coid"
+    customisation_id = "cuid"
+    product_id = "pid"
+
+    success, customisation, product = state_query(
+        product_id,
+        {"col_id": collection_id, "customisation": customisation_id},
+        FakeTailor(),
+        FakeStore(),
+    )
+    assert success
+    assert customisation._id == customisation_id
+    assert product._id == product_id
+    assert product.collection._id == collection_id
