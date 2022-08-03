@@ -9,7 +9,7 @@ from eumdac.token import AccessToken
 from eumdac.datastore import DataStore
 from eumdac.tailor_models import Chain
 from eumdac.datatailor import DataTailor
-from eumdac.customisation import Customisation
+from eumdac.customisation import Customisation, AlreadyDeletedCustomisationError
 
 from .base import DataServiceTestCase, RECORD
 
@@ -119,13 +119,13 @@ class TestCustomisation(DataServiceTestCase):
         customisation.delete()
 
         message = "Customisation already deleted."
-        with self.assertRaisesRegex(RuntimeError, message):
+        with self.assertRaisesRegex(AlreadyDeletedCustomisationError, message):
             customisation.status
 
-        with self.assertRaisesRegex(RuntimeError, message):
+        with self.assertRaisesRegex(AlreadyDeletedCustomisationError, message):
             customisation.logfile
 
-        with self.assertRaisesRegex(RuntimeError, message):
+        with self.assertRaisesRegex(AlreadyDeletedCustomisationError, message):
             with customisation.stream_output("file.dat") as stream:
                 data = stream.read()
                 del data

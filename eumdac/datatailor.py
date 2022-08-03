@@ -6,7 +6,14 @@ import json
 import requests
 
 from eumdac.customisation import Customisation
-from eumdac.tailor_models import Filter, RegionOfInterest, Quicklook, Chain, DataTailorCRUD
+from eumdac.tailor_models import (
+    Filter,
+    RegionOfInterest,
+    Quicklook,
+    Chain,
+    DataTailorCRUD,
+)
+from eumdac.errors import DataTailorError, eumdac_raise_for_status
 
 from typing import TYPE_CHECKING
 
@@ -44,7 +51,7 @@ class DataTailor:
     def customisations(self) -> Sequence[Customisation]:
         url = self.urls.get("tailor", "customisations")
         response = requests.get(url, auth=self.token.auth)
-        response.raise_for_status()
+        eumdac_raise_for_status("Could not get customisations", response, DataTailorError)
         customisations = response.json()["data"]
         return [Customisation.from_properties(properties, self) for properties in customisations]
 
@@ -54,7 +61,7 @@ class DataTailor:
             url = self.urls.get("tailor", "info")
             auth = self.token.auth
             response = requests.get(url, auth=auth)
-            response.raise_for_status()
+            eumdac_raise_for_status("Could not get info", response, DataTailorError)
             self._info = response.json()
         return self._info
 
@@ -64,7 +71,7 @@ class DataTailor:
             url = self.urls.get("tailor", "user info")
             auth = self.token.auth
             response = requests.get(url, auth=auth)
-            response.raise_for_status()
+            eumdac_raise_for_status("Could not get user_info", response, DataTailorError)
             self._user_info = response.json()
         return self._user_info
 
@@ -73,7 +80,7 @@ class DataTailor:
         url = self.urls.get("tailor", "report quota")
         auth = self.token.auth
         response = requests.get(url, auth=auth)
-        response.raise_for_status()
+        eumdac_raise_for_status("Could not get quota", response, DataTailorError)
         return response.json()
 
     def get_customisation(self, cutomisation_id: str) -> Customisation:
@@ -90,7 +97,10 @@ class DataTailor:
             self.urls.get(
                 "datastore",
                 "download product",
-                vars={"product_id": product._id, "collection_id": product.collection._id},
+                vars={
+                    "product_id": product._id,
+                    "collection_id": product.collection._id,
+                },
             )
             for product in products
         )
@@ -100,8 +110,11 @@ class DataTailor:
         else:
             params["chain_config"] = json.dumps(chain.asdict())
         response = requests.post(
-            self.urls.get("tailor", "customisations"), auth=self.token.auth, params=params
+            self.urls.get("tailor", "customisations"),
+            auth=self.token.auth,
+            params=params,
         )
-        response.raise_for_status()
+        eumdac_raise_for_status("Could not add customizations", response, DataTailorError)
+
         customisation_ids = response.json()["data"]
         return [self.get_customisation(customisation_id) for customisation_id in customisation_ids]

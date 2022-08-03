@@ -32,6 +32,7 @@ chain.yml
 
 # IDE config
 .idea/
-.vscode
+.vscode/**
 .vscode/bookmarks.json
+!.vscode/launch.json
 patch-force-local-eumdac-import.patch

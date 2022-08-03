@@ -1,6 +1,7 @@
 """Module contianing the customisation class"""
 from __future__ import annotations
 
+import sys
 import time
 from datetime import datetime
 from contextlib import contextmanager
@@ -8,17 +9,21 @@ from contextlib import contextmanager
 import requests
 
 from typing import TYPE_CHECKING
+from eumdac.errors import (
+    CustomisationError,
+    AlreadyDeletedCustomisationError,
+    UnableToGetCustomisationError,
+    eumdac_raise_for_status,
+)
 
 if TYPE_CHECKING:  # pragma: no cover
-    import sys
-    from typing import Optional, Any, IO, Type
-    from eumdac.datatailor import DataTailor
-    from types import TracebackType
-
     if sys.version_info < (3, 9):
         from typing import MutableMapping, Mapping, Iterable, Generator
     else:
         from collections.abc import MutableMapping, Mapping, Iterable, Generator
+    from typing import Optional, Any, IO, Type
+    from types import TracebackType
+    from eumdac.datatailor import DataTailor
 
 
 class Customisation:
@@ -64,7 +69,7 @@ class Customisation:
 
     def _update_properties(self) -> None:
         if self._deleted:
-            raise RuntimeError("Customisation already deleted.")
+            raise AlreadyDeletedCustomisationError("Customisation already deleted.")
         now = time.time()
         expired = now - self._last_update > self.update_margin
         if expired or self._properties is None:
@@ -72,7 +77,9 @@ class Customisation:
                 "tailor", "customisation", vars={"customisation_id": self._id}
             )
             response = requests.get(url, auth=self.datatailor.token.auth)
-            response.raise_for_status()
+            eumdac_raise_for_status(
+                "Failed to get customisation", response, UnableToGetCustomisationError
+            )
             self._properties = response.json()[self._id]
             self._last_update = now
 
@@ -121,25 +128,25 @@ class Customisation:
     @property
     def logfile(self) -> str:
         if self._deleted:
-            raise RuntimeError("Customisation already deleted.")
+            raise AlreadyDeletedCustomisationError("Customisation already deleted.")
         url = self.datatailor.urls.get(
             "tailor", "customisation log", vars={"customisation_id": self._id}
         )
         response = requests.get(url, auth=self.datatailor.token.auth)
-        response.raise_for_status()
+        eumdac_raise_for_status("Failed to get customisation log", response, CustomisationError)
         return response.json()["log_content"]
 
     @contextmanager
     def stream_output(self, output: str) -> Generator[IO[bytes], None, None]:
         if self._deleted:
-            raise RuntimeError("Customisation already deleted.")
+            raise AlreadyDeletedCustomisationError("Customisation already deleted.")
         if output not in self.outputs:
             raise ValueError(f"{output} not in {self.outputs}")
         url = self.datatailor.urls.get("tailor", "download")
         auth = self.datatailor.token.auth
         params = {"path": output}
         with requests.get(url, auth=auth, params=params, stream=True) as response:
-            response.raise_for_status()
+            eumdac_raise_for_status("Failed to get tailor download", response, CustomisationError)
             response.raw.name = output.split("/")[-1]
             response.raw.decode_content = True
             yield response.raw
@@ -150,7 +157,7 @@ class Customisation:
             payload = {"uuids": [self._id]}
             auth = self.datatailor.token.auth
             response = requests.patch(url, auth=auth, json=payload)
-            response.raise_for_status()
+            eumdac_raise_for_status("Failed to patch tailor delete", response, CustomisationError)
             self._deleted = True
 
     def kill(self) -> None:
@@ -160,5 +167,7 @@ class Customisation:
             )
             auth = self.datatailor.token.auth
             response = requests.put(url, json={"status": "killed"}, auth=auth)
-            response.raise_for_status()
+            eumdac_raise_for_status(
+                "Failed to put tailor customisation", response, CustomisationError
+            )
             self._killed = True

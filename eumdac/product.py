@@ -56,7 +56,7 @@ class Product:
         self.collection = self.datastore.get_collection(collection_id)
 
     def __str__(self) -> str:
-        return self._id
+        return str(self._id)
 
     def __repr__(self) -> str:
         return f"{self.__class__}({self.collection._id}, {self._id})"
