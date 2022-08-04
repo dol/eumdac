@@ -1,17 +1,16 @@
 import io
-from typing import Dict
 import unittest
-import re
 import os
-import datetime
 import sys
 from unittest.mock import patch, mock_open, MagicMock
 
-import eumdac
 from eumdac.cli import cli
 from eumdac.collection import Collection
 
 from .base import INTEGRATION_TESTING
+
+CONSUMER_KEY = os.getenv("CONSUMER_KEY")
+CONSUMER_SECRET = os.getenv("CONSUMER_SECRET")
 
 
 class CliExit(Exception):
@@ -22,8 +21,11 @@ class CliError(Exception):
     pass
 
 
-class TestCommandLineInterface(unittest.TestCase):
-    credentials = ("abc", "xyz")
+class TestCommandLineInterfaceS3(unittest.TestCase):
+    credentials = (
+        CONSUMER_KEY or "pewh0CiBQ5Gl8BX7K2i8vww9tsr0",
+        CONSUMER_SECRET or "cP58wJbenKRPaK9RKA8ODPxHmkw1",
+    )
 
     def setUp(self):
         super().setUp()
@@ -48,7 +50,9 @@ class TestCommandLineInterface(unittest.TestCase):
         return mock
 
     @unittest.skipIf(not INTEGRATION_TESTING, "To be tested only on integration testing phase")
-    def test_search_timeliness(self):
+    @patch("eumdac.cli.load_credentials")
+    def test_search_timeliness(self, mock_load_credentials):
+        mock_load_credentials.return_value = self.credentials
         command_line = [
             "search",
             "-c",
@@ -56,7 +60,7 @@ class TestCommandLineInterface(unittest.TestCase):
             "-s",
             "2022-07-01",
             "-e",
-            "2022-07-01T03",
+            "2022-07-02",
             "--limit",
             "3",
         ]
@@ -76,7 +80,9 @@ class TestCommandLineInterface(unittest.TestCase):
             )
 
     @unittest.skipIf(not INTEGRATION_TESTING, "To be tested only on integration testing phase")
-    def test_search_orbit_number(self):
+    @patch("eumdac.cli.load_credentials")
+    def test_search_orbit_number(self, mock_load_credentials):
+        mock_load_credentials.return_value = self.credentials
         command_line = [
             "search",
             "-c",
@@ -84,7 +90,7 @@ class TestCommandLineInterface(unittest.TestCase):
             "-s",
             "2022-07-01",
             "-e",
-            "2022-07-01T03",
+            "2022-07-02",
             "--limit",
             "100",
         ]
