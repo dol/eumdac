@@ -38,7 +38,6 @@ from pathlib import Path
 from typing import *
 from concurrent.futures import Future
 
-from loguru import logger
 from dateutil.parser import parse
 from docopt import docopt
 
@@ -67,6 +66,7 @@ from eumdac.customisation import Customisation
 from eumdac.datastore import DataStore
 from eumdac.order import Order
 from eumdac.token import AccessToken
+from eumdac.logging import logger, init_logger
 
 
 class CustomisationProduct:
@@ -99,8 +99,9 @@ class FailedStateTransitionError(Exception):
 
 def main() -> int:
     try:
-        logger.info("Eumdac start")
         args = docopt(__doc__)
+        init_logger("INFO")
+        logger.info("Starting eumdac")
         if args["list-orders"]:
             filenames = list(all_order_filenames())
             print(f"Found {len(filenames)} order(s)")
@@ -601,7 +602,7 @@ class WaitForSuccess:
         self.order = order
 
     def __str__(self) -> str:
-        return f"ManagedCustomisation({str(self.customisationproduct)})"
+        return f"{str(self.customisationproduct)}"
 
     def run(self) -> None:
         while not self.terminated:
