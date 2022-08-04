@@ -1,11 +1,11 @@
 """slx_dt
 Usage:
-    slx_dt -c <collection_id> ((--time-range <start> <stop>) | (-p <product_id>)...) --output_dir=<out_dir> [--chain=<chain>]
-    slx_dt resume <order_name>
-    slx_dt resume-latest
-    slx_dt repeat <order_name>
-    slx_dt status <order_name>
-    slx_dt list-orders
+    slx_dt -c <collection_id> ((--time-range <start> <stop>) | (-p <product_id>)...) --output_dir=<out_dir> [--chain=<chain>] [--verbose]
+    slx_dt resume <order_name> [--verbose]
+    slx_dt resume-latest [--verbose]
+    slx_dt repeat <order_name> [--verbose]
+    slx_dt status <order_name> [--verbose]
+    slx_dt list-orders [--verbose]
 
 Options:
   -h --help     Show this screen.
@@ -20,6 +20,7 @@ Options:
   resume-latest
   --status=<order_name>
   -l --list-orders
+  --verbose     Increase logging level
 """
 import concurrent
 import os
@@ -100,7 +101,11 @@ class FailedStateTransitionError(Exception):
 def main() -> int:
     try:
         args = docopt(__doc__)
-        init_logger("INFO")
+        if args["--verbose"]:
+            init_logger("DEBUG")
+        else:
+            init_logger("INFO")
+
         logger.info("Starting eumdac")
         if args["list-orders"]:
             filenames = list(all_order_filenames())
