@@ -5,12 +5,12 @@ import logging
 class CustomFormatter(logging.Formatter):
     """Logging colored formatter, adapted from https://stackoverflow.com/a/56944256/3638629"""
 
-    grey = '\x1b[38;21;1m'
-    blue = '\x1b[94;1m'
-    yellow = '\x1b[93;1m'
-    bold_red = '\x1b[31;1m'
-    bold_red_underline = '\x1b[31;1;4m'
-    reset = '\x1b[0m'
+    grey = "\x1b[38;21;1m"
+    blue = "\x1b[94;1m"
+    yellow = "\x1b[93;1m"
+    bold_red = "\x1b[31;1m"
+    bold_red_underline = "\x1b[31;1;4m"
+    reset = "\x1b[0m"
 
     def __init__(self, fmt):
         super().__init__()
@@ -72,7 +72,7 @@ def init_logger(level="INFO"):
             "%(funcName)s:%(lineno)d - %(levelname)-8s - %(message)s"
         )
     else:
-        formatter = CustomFormatter('%(asctime)s | %(message)s')
+        formatter = CustomFormatter("%(asctime)s | %(message)s")
 
     stdout_handler.setFormatter(formatter)
     stderr_handler.setFormatter(formatter)

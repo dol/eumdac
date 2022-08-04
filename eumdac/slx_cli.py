@@ -107,6 +107,7 @@ def main() -> int:
         sys.exit(130)
     except Exception as e:
         logger.critical("Unexpected exception: str(e)")
+        traceback.print_exc()
         sys.exit(1)
 
 
@@ -243,113 +244,84 @@ def concurrent_download(
     max_workers = order_dict["max_workers"]
     server_state_executor = ThreadPoolExecutor(max_workers=max_workers)
     download_executor = ThreadPoolExecutor(max_workers=2)
+    wfs = []
     for product in products:
+        wait_for_success = WaitForSuccess(timeout=timeout, order=order)
         customisationproduct_futures.append(
             server_state_executor.submit(
                 wait_for_done_customisation,
+                wait_for_success,
                 product,
-                order,
                 customization_add_func=customization_add_func,
-                timeout=timeout,
             )
         )
+        wfs.append(wait_for_success)
 
-    while customisationproduct_futures:
-        done_concurrent_futures: List[Future[Any]] = []
-        not_done_concurrent_futures: List[Future[Any]] = customisationproduct_futures
-        try:
-            (done_concurrent_futures, not_done_concurrent_futures,) = [
-                list(x)
-                for x in concurrent.futures.wait(
-                    customisationproduct_futures,
-                    return_when=concurrent.futures.FIRST_COMPLETED,
-                    timeout=None,
-                )
-            ]
-            for future in done_concurrent_futures:
-                customisationproduct_futures.remove(future)
-        except concurrent.futures.TimeoutError:
-            # TODO: handle global timeout for all customisations
-            pass
-
-        # at this point done_concurrent_futures contain all finished customisations
-        # now check if they failed and submit a task to download the result if success
-        for done_future in done_concurrent_futures:
+    try:
+        while customisationproduct_futures:
+            done_concurrent_futures: List[Future[Any]] = []
+            not_done_concurrent_futures: List[Future[Any]] = customisationproduct_futures
             try:
-                completed_customisationproduct = done_future.result()
-            except FatalEumdacError as fatal_eumdac_error:
-                for future in customisationproduct_futures:
-                    future.cancel()
-                server_state_executor.shutdown(wait=True)
-                if fatal_eumdac_error.extra_info:
-                    logger.error(
-                        f"Fatal error: {fatal_eumdac_error} - {fatal_eumdac_error.extra_info['title']}: {fatal_eumdac_error.extra_info['description']}"
+                (done_concurrent_futures, not_done_concurrent_futures,) = [
+                    list(x)
+                    for x in concurrent.futures.wait(
+                        customisationproduct_futures,
+                        return_when=concurrent.futures.FIRST_COMPLETED,
+                        timeout=None,
+                    )
+                ]
+                for future in done_concurrent_futures:
+                    customisationproduct_futures.remove(future)
+            except concurrent.futures.TimeoutError:
+                # TODO: handle global timeout for all customisations
+                pass
+
+            # at this point done_concurrent_futures contain all finished customisations
+            # now check if they failed and submit a task to download the result if success
+            for done_future in done_concurrent_futures:
+                try:
+                    completed_customisationproduct = done_future.result()
+                except FatalEumdacError as fatal_eumdac_error:
+                    for future in customisationproduct_futures:
+                        future.cancel()
+                    server_state_executor.shutdown(wait=True)
+                    if fatal_eumdac_error.extra_info:
+                        logger.error(
+                            f"Fatal error: {fatal_eumdac_error} - {fatal_eumdac_error.extra_info['title']}: {fatal_eumdac_error.extra_info['description']}"
+                        )
+                    else:
+                        logger.error(f"Fatal error: {fatal_eumdac_error}")
+                    raise
+                except CustomisationTimeoutError as te:
+                    logger.error(f"{completed_customisationproduct} timed out: {te}")
+                    failed_customisations.append(completed_customisationproduct)
+                    continue
+                except Exception as exc:
+                    logger.error(f"{done_future} failed: {exc}")
+                    failed_customisations.append(done_future)
+                    continue
+
+                if completed_customisationproduct:
+                    logger.info(
+                        f"{completed_customisationproduct} processed and ready to download."
+                    )
+                    download_futures.append(
+                        download_executor.submit(
+                            download_run,
+                            tailor_download_func,
+                            completed_customisationproduct,
+                            output_dir,
+                            token,
+                            order,
+                        )
                     )
                 else:
-                    logger.error(f"Fatal error: {fatal_eumdac_error}")
-                raise
-            except CustomisationTimeoutError as te:
-                logger.error(f"{completed_customisationproduct} timed out: {te}")
-                failed_customisations.append(completed_customisationproduct)
-                continue
-            except Exception as exc:
-                logger.error(f"{done_future} failed: {exc}")
-                failed_customisations.append(done_future)
-                continue
-
-            if completed_customisationproduct:
-                logger.info(f"{completed_customisationproduct} processed and ready to download.")
-                download_futures.append(
-                    download_executor.submit(
-                        download_run,
-                        tailor_download_func,
-                        completed_customisationproduct,
-                        output_dir,
-                        token,
-                        order,
-                    )
-                )
-            else:
-                logger.warning(f"Serverside failure. Maximum retries reached. Aborting.")
-    _ = concurrent.futures.wait(download_futures, return_when=concurrent.futures.ALL_COMPLETED)
-
-
-def wait_for_done_customisation(
-    product: Product,
-    order: Order,
-    customization_add_func: Callable[[Product], Customisation],
-    max_retries: int = 10,
-    max_timeouts: int = 3,
-    timeout: float = 600,
-) -> Optional[CustomisationProduct]:
-    retries = max_retries
-    timeouts = max_timeouts
-    customisation = add_customisation(
-        product,
-        order=order,
-        add_func=customization_add_func,
-        max_retries=max_retries,
-    )
-    if customisation:
-        while retries > 0:
-            try:
-                result = CustomisationProduct(customisation, product)
-                WaitForSuccess(result, order=order, timeout=timeout).run()
-                return result
-            except FailedStateTransitionError as fste:
-                check_invalid_state_transition_changelog(fste)
-                retries -= 1
-                continue
-            except CustomisationTimeoutError as cte:
-                retries -= 1
-                timeouts -= 1
-                if timeouts < 1:
-                    raise FatalEumdacError(EumdacError(f"{cte}"))
-
-                continue
-    else:
-        logger.error(f"Could not create customisation for {product}")
-    return None
+                    logger.warning(f"Serverside failure. Maximum retries reached. Aborting.")
+        _ = concurrent.futures.wait(download_futures, return_when=concurrent.futures.ALL_COMPLETED)
+    except KeyboardInterrupt:
+        for wf in wfs:
+            wf.terminate()
+        raise
 
 
 def download_run(
@@ -597,14 +569,13 @@ State = namedtuple("State", "name log")
 class WaitForSuccess:
     def __init__(
         self,
-        customisationproduct: CustomisationProduct,  # customisation has to exist on server
         timeout: float = 600,
         polling_interval: float = 1.0,
         order: Optional[Order] = None,
     ):
         super().__init__()
-        self.customisationproduct = customisationproduct
-        self.state = State("QUEUED", self.get_latest_log())
+
+        self.state = State("QUEUED", "")
         self.terminated = False
         self.failed = False
         self._state_transitions: Dict[str, List[str]] = {
@@ -617,11 +588,13 @@ class WaitForSuccess:
         self.timeout_condition = threading.Condition()
         self.polling_interval = polling_interval
         self.order = order
+        self.customisationproduct = None
 
     def __str__(self) -> str:
         return f"{str(self.customisationproduct)}"
 
-    def run(self) -> None:
+    def run(self, customisationproduct: CustomisationProduct) -> None:
+        self.customisationproduct = customisationproduct
         while not self.terminated:
             self.step()
             with self.timeout_condition:
@@ -630,6 +603,24 @@ class WaitForSuccess:
                     raise CustomisationTimeoutError(
                         f"{self.customisationproduct.customisation._id} timed out"
                     )
+
+    def pre_run(
+        self,
+        product: Product,
+        customisation_add_func: Callable[[Product], Customisation],
+        max_retries,
+    ):
+        customisation = add_customisation(
+            product,
+            order=self.order,
+            add_func=customisation_add_func,
+            max_retries=max_retries,
+        )
+        return CustomisationProduct(customisation, product)
+
+    def terminate(self):
+        self.state.name == "FAILED"
+        self.failed = True
 
     def step(self) -> None:
         try:
@@ -696,6 +687,38 @@ class WaitForSuccess:
             return self.customisationproduct.customisation.logfile
         except UnableToGetCustomisationError:
             return "Unable to get logs"
+
+
+def wait_for_done_customisation(
+    wait_for_success: WaitForSuccess,
+    product: Product,
+    customization_add_func: Callable[[Product], Customisation],
+    max_retries: int = 10,
+    max_timeouts: int = 3,
+) -> Optional[CustomisationProduct]:
+    retries = max_retries
+    timeouts = max_timeouts
+
+    result = wait_for_success.pre_run(product, customization_add_func, max_retries)
+    if result.customisation:
+        while retries > 0:
+            try:
+                wait_for_success.run(result)
+                return result
+            except FailedStateTransitionError as fste:
+                check_invalid_state_transition_changelog(fste)
+                retries -= 1
+                continue
+            except CustomisationTimeoutError as cte:
+                retries -= 1
+                timeouts -= 1
+                if timeouts < 1:
+                    raise FatalEumdacError(EumdacError(f"{cte}"))
+
+                continue
+    else:
+        logger.error(f"Could not create customisation for {product}")
+    return None
 
 
 class InvalidStateTransitionError(Exception):
