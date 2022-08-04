@@ -24,6 +24,7 @@ Options:
 """
 import concurrent
 import os
+import sys
 import re
 import requests
 import shutil
@@ -99,6 +100,17 @@ class FailedStateTransitionError(Exception):
 
 
 def main() -> int:
+    try:
+        slx_dt()
+    except KeyboardInterrupt:
+        logger.info("Shutting down. Good bye")
+        sys.exit(130)
+    except Exception as e:
+        logger.critical("Unexpected exception: str(e)")
+        sys.exit(1)
+
+
+def slx_dt() -> int:
     try:
         args = docopt(__doc__)
         if args["--verbose"]:
