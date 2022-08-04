@@ -126,11 +126,11 @@ def main() -> int:
 
         if resume_order_name:
             order = Order(get_order_dir() / Path(f"{resume_order_name}.yml"))
-            resume(order, token, output_dir)
+            resume(order, token)
             return 0
         if repeat_order_name:
             order = Order(get_order_dir() / Path(f"{resume_order_name}.yml"))
-            repeat(order, token, output_dir)
+            repeat(order, token)
             return 0
 
         if args["resume-latest"]:
@@ -138,7 +138,7 @@ def main() -> int:
             if len(filenames) > 0:
                 order = Order(latest_order_file())
                 print(f"Resuming {order}")
-                resume(order, token, output_dir)
+                resume(order, token)
                 return 0
             else:
                 print("No order file found.")
@@ -595,7 +595,6 @@ class WaitForSuccess:
             "DONE": [],
         }
         self.timeout = timeout
-        self.state_timer = self.windup_timer()
         self.timeout_condition = threading.Condition()
         self.polling_interval = polling_interval
         self.order = order
@@ -604,6 +603,7 @@ class WaitForSuccess:
         return f"ManagedCustomisation({str(self.customisationproduct)})"
 
     def run(self) -> None:
+        self.state_timer = self.windup_timer()
         while not self.terminated:
             self.step()
             with self.timeout_condition:
