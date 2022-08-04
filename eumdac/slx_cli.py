@@ -587,6 +587,7 @@ class WaitForSuccess:
         order: Optional[Order] = None,
     ):
         super().__init__()
+        logger.debug(f"New WaitForSuccess {repr(self)}")
         self.customisationproduct = customisationproduct
         self.state = State("QUEUED", self.get_latest_log())
         self.terminated = False
@@ -597,7 +598,7 @@ class WaitForSuccess:
             "DONE": [],
         }
         self.timeout = timeout
-        self.timeout_condition = threading.Condition()
+        self.timed_out = False
         self.polling_interval = polling_interval
         self.order = order
 
@@ -608,12 +609,11 @@ class WaitForSuccess:
         self.state_timer = self.windup_timer()
         while not self.terminated:
             self.step()
-            with self.timeout_condition:
-                timeout = self.timeout_condition.wait(self.polling_interval)
-                if timeout:
-                    raise CustomisationTimeoutError(
-                        f"{self.customisationproduct.customisation._id} timed out"
-                    )
+            if self.timed_out:
+                logger.error(f"{self} timed_out")
+                raise CustomisationTimeoutError(
+                    f"{self.customisationproduct.customisation._id} timed out"
+                )
 
     def step(self) -> None:
         try:
@@ -645,6 +645,7 @@ class WaitForSuccess:
             print(traceback.format_exc())
 
     def transition(self, new_state: str, extra_info: Optional[Dict[str, Any]] = {}) -> None:
+        logger.debug(f"{repr(self)} transition {self.state.name} to {new_state}")
         if self.state.name != new_state:
             logger.info(f"{self}: State change: {self.state.name} -> {new_state}")
         if new_state not in self._state_transitions[self.state.name]:
@@ -667,13 +668,14 @@ class WaitForSuccess:
                 )
 
     def windup_timer(self) -> threading.Timer:
+        logger.debug(f"{repr(self)} windup_timer")
         timer = threading.Timer(self.timeout, self.on_timeout)
         timer.start()
         return timer
 
     def on_timeout(self) -> None:
-        with self.timeout_condition:
-            self.timeout_condition.notify_all()
+        logger.debug(f"{repr(self)} on_timeout")
+        self.timed_out = True
 
     def get_latest_log(self) -> str:
         try:
