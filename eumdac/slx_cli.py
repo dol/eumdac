@@ -114,9 +114,6 @@ def main() -> int:
             status(order)
             return 0
 
-        resume_order_name = args["resume"]
-        repeat_order_name = args["repeat"]
-
         if args["--output_dir"]:
             output_dir = Path(args["--output_dir"])
             output_dir.mkdir(exist_ok=True)
@@ -124,12 +121,14 @@ def main() -> int:
         token = eumdac.AccessToken(load_credentials())
         datatailor = eumdac.DataTailor(token)
 
-        if resume_order_name:
-            order = Order(get_order_dir() / Path(f"{resume_order_name}.yml"))
+        if args["resume"]:
+            order_name = args["<order_name>"]
+            order = Order(get_order_dir() / Path(f"{order_name}.yml"))
             resume(order, token)
             return 0
-        if repeat_order_name:
-            order = Order(get_order_dir() / Path(f"{resume_order_name}.yml"))
+        if args["repeat"]:
+            order_name = args["<order_name>"]
+            order = Order(get_order_dir() / Path(f"{order_name}.yml"))
             repeat(order, token)
             return 0
 
@@ -222,7 +221,10 @@ def concurrent_download(
     failed_customisations = []
 
     order_dict = order.deserialize()
-    max_workers = order_dict["max_workers"]
+    if "max_workers" in order_dict:
+        max_workers = order_dict["max_workers"]
+    else:
+        max_workers = 3
     server_state_executor = ThreadPoolExecutor(max_workers=max_workers)
     download_executor = ThreadPoolExecutor(max_workers=2)
     for product in products:
