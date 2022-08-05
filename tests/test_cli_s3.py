@@ -60,7 +60,7 @@ class TestCommandLineInterfaceS3(unittest.TestCase):
             "-s",
             "2022-07-01",
             "-e",
-            "2022-07-02",
+            "2022-07-30",
             "--limit",
             "3",
         ]
