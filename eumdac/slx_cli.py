@@ -75,9 +75,16 @@ class CustomisationProduct:
     def __init__(self, customisation: Customisation, product: Product):
         self.customisation = customisation
         self.product = product
+        self._cancellationToken = False
 
     def __str__(self) -> str:
         return f"{self.customisation._id}: {self.product._id}"
+
+    def cancel(self):
+        self._cancellationToken = True
+
+    def get_cancel(self):
+        return self._cancellationToken
 
 
 class FailedStateTransitionError(Exception):
@@ -245,6 +252,7 @@ def concurrent_download(
     server_state_executor = ThreadPoolExecutor(max_workers=max_workers)
     download_executor = ThreadPoolExecutor(max_workers=2)
     wfs = []
+    done_customisationproducts = []
     for product in products:
         wait_for_success = WaitForSuccess(timeout=timeout, order=order)
         customisationproduct_futures.append(
@@ -281,6 +289,7 @@ def concurrent_download(
             for done_future in done_concurrent_futures:
                 try:
                     completed_customisationproduct = done_future.result()
+                    done_customisationproducts.append(completed_customisationproduct)
                 except FatalEumdacError as fatal_eumdac_error:
                     for future in customisationproduct_futures:
                         future.cancel()
@@ -319,8 +328,13 @@ def concurrent_download(
                     logger.warning(f"Serverside failure. Maximum retries reached. Aborting.")
         _ = concurrent.futures.wait(download_futures, return_when=concurrent.futures.ALL_COMPLETED)
     except KeyboardInterrupt:
+        for cp in done_customisationproducts:
+            if cp:
+                cp.cancel()
+
         for wf in wfs:
-            wf.terminate()
+            if wf:
+                wf.terminate()
         raise
 
 
@@ -402,6 +416,10 @@ def tailor_download(
         download_states=download_states,
     )
     for result in results:
+        if customisationproduct.get_cancel():
+            logger.info(f"Cancelling downloads for {customisation}")
+            break
+
         download_states[result] = "DOWNLOAD_ERROR"
         try:
             output = output_dir
