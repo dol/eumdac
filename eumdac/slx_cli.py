@@ -28,6 +28,7 @@ import sys
 import re
 import requests
 import shutil
+import tempfile
 import threading
 import time
 import yaml
@@ -429,17 +430,15 @@ def tailor_download(
                 download_states[result] = "DOWNLOADED"
             else:
                 logger.info("Downloading " + os.path.basename(result))
-                url = "https://api.eumetsat.int/epcs/download?path=" + result
-                # TODO: We use requests here directly. Can we use API somehow?
-                response = requests.get(url, headers={"Authorization": f"Bearer {token}"})
-                if response.status_code == 200:
-
-                    with open(product_path, "wb") as prod_obj:
-                        prod_obj.write(response.content)
-                    logger.info(f"{os.path.basename(result)} has been downloaded.")
-                    download_states[result] = "DOWNLOADED"
-                else:
-                    logger.error(f"{os.path.basename(result)} couldn't be downloaded: {response}")
+                data = []
+                with tempfile.TemporaryFile() as prod_tmp_obj:
+                    with customisation.stream_output_iter_content(result) as chunks:
+                        for chunk in chunks:
+                            prod_tmp_obj.write(chunk)
+                        with open(product_path, "wb") as prod_obj:
+                            shutil.copyfileobj(prod_tmp_obj, prod_obj)
+                        logger.info(f"{os.path.basename(result)} has been downloaded.")
+                        download_states[result] = "DOWNLOADED"
         except Exception as exc:
             logger.error(f"Error while downloading: {exc}")
 

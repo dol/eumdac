@@ -137,7 +137,7 @@ class Customisation:
         return response.json()["log_content"]
 
     @contextmanager
-    def stream_output(self, output: str) -> Generator[IO[bytes], None, None]:
+    def _download_response(self, output: str) -> requests.Response:
         if self._deleted:
             raise AlreadyDeletedCustomisationError("Customisation already deleted.")
         if output not in self.outputs:
@@ -149,7 +149,17 @@ class Customisation:
             eumdac_raise_for_status("Failed to get tailor download", response, CustomisationError)
             response.raw.name = output.split("/")[-1]
             response.raw.decode_content = True
-            yield response.raw
+            yield response
+
+    @contextmanager
+    def stream_output_iter_content(self, output: str, chunks=128):
+        with self._download_response(output) as resp:
+            yield resp.iter_content(chunks)
+
+    @contextmanager
+    def stream_output(self, output: str) -> Generator[IO[bytes], None, None]:
+        with self._download_response(output) as resp:
+            yield resp.raw
 
     def delete(self) -> None:
         if not self._deleted:
