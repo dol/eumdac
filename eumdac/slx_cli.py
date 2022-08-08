@@ -110,7 +110,8 @@ def main() -> int:
 
         status_order_name = args["status"]
         if status_order_name:
-            order = Order(get_order_dir() / Path(f"{status_order_name}.yml"))
+            order_name = args["<order_name>"]
+            order = Order(get_order_dir() / Path(f"{order_name}.yml"))
             status(order)
             return 0
 
