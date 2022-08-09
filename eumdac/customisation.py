@@ -137,7 +137,7 @@ class Customisation:
         return response.json()["log_content"]
 
     @contextmanager
-    def _download_response(self, output: str) -> requests.Response:
+    def _download_response(self, output: str) -> Generator[requests.Response, None, None]:
         if self._deleted:
             raise AlreadyDeletedCustomisationError("Customisation already deleted.")
         if output not in self.outputs:
@@ -152,7 +152,9 @@ class Customisation:
             yield response
 
     @contextmanager
-    def stream_output_iter_content(self, output: str, chunks=1024 * 1024):
+    def stream_output_iter_content(
+        self, output: str, chunks: int = 1024 * 1024
+    ) -> Generator[Iterable[bytes], None, None]:
         with self._download_response(output) as resp:
             yield resp.iter_content(chunks)
 

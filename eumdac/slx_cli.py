@@ -107,7 +107,7 @@ class FailedStateTransitionError(Exception):
             print(l)
 
 
-def main() -> int:
+def main() -> None:
     try:
         slx_dt()
     except KeyboardInterrupt:
@@ -258,7 +258,7 @@ def concurrent_download(
     wfs = []
     done_customisationproducts = []
     for product in products:
-        wait_for_success = WaitForSuccess(timeout=timeout, order=order)
+        wait_for_success = WaitForSuccess(order, timeout=timeout)
         customisationproduct_futures.append(
             server_state_executor.submit(
                 wait_for_done_customisation,
@@ -432,7 +432,6 @@ def tailor_download(
                 download_states[result] = "DOWNLOADED"
             else:
                 logger.info("Downloading " + os.path.basename(result))
-                data = []
                 with tempfile.TemporaryFile() as prod_tmp_obj:
                     with customisation.stream_output_iter_content(result) as chunks:
                         for chunk in chunks:
@@ -588,9 +587,9 @@ State = namedtuple("State", "name log")
 class WaitForSuccess:
     def __init__(
         self,
+        order: Order,
         timeout: float = 600,
         polling_interval: float = 1.0,
-        order: Optional[Order] = None,
     ):
         super().__init__()
         logger.debug(f"New WaitForSuccess {repr(self)}")
@@ -606,7 +605,6 @@ class WaitForSuccess:
         self.timed_out = False
         self.polling_interval = polling_interval
         self.order = order
-        self.customisationproduct = None
 
     def __str__(self) -> str:
         return f"{str(self.customisationproduct)}"
