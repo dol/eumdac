@@ -152,7 +152,7 @@ class Customisation:
             yield response
 
     @contextmanager
-    def stream_output_iter_content(self, output: str, chunks=128):
+    def stream_output_iter_content(self, output: str, chunks=1024 * 1024):
         with self._download_response(output) as resp:
             yield resp.iter_content(chunks)
 
