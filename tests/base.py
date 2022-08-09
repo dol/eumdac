@@ -7,7 +7,6 @@ import gzip
 import zlib
 import urllib
 from base64 import b64encode
-from distutils.util import strtobool
 
 import responses
 from responses import matchers
@@ -18,7 +17,7 @@ CONSUMER_SECRET = os.getenv("CONSUMER_SECRET")
 
 # different modes
 # RECORD -> record all calls
-RECORD = strtobool(os.getenv("RECORD", "0"))
+RECORD = os.getenv("RECORD", "0") == "1"
 if RECORD and not (CONSUMER_KEY and CONSUMER_SECRET):
     raise RuntimeError("Recording requires credentials!")
 
