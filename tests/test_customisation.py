@@ -57,7 +57,7 @@ class TestCustomisation(DataServiceTestCase):
             self.assertIsInstance(customisation.outputs, list)
             self.assertIsInstance(customisation.logfile, str)
 
-        expected_xml_length = 745
+        expected_xml_length = 870
         self.assertEqual(file.tell(), expected_xml_length)
 
         # check that customisation has been removed
