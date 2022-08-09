@@ -12,7 +12,7 @@ class CustomFormatter(logging.Formatter):
     bold_red_underline = "\x1b[31;1;4m"
     reset = "\x1b[0m"
 
-    def __init__(self, fmt):
+    def __init__(self, fmt: str):
         super().__init__()
         self.fmt = fmt
         self.formats = {
@@ -23,24 +23,24 @@ class CustomFormatter(logging.Formatter):
             logging.CRITICAL: self.bold_red_underline + self.fmt + self.reset,
         }
 
-    def format(self, record):
+    def format(self, record: logging.LogRecord) -> str:
         log_fmt = self.formats.get(record.levelno)
         formatter = logging.Formatter(log_fmt)
         return formatter.format(record)
 
 
-class LevelFilter:
-    def __init__(self, levels):
+class LevelFilter(logging.Filter):
+    def __init__(self, levels: list[str]):
         self.levels = levels
 
-    def filter(self, record):
+    def filter(self, record: logging.LogRecord) -> bool:
         return record.levelname in self.levels
 
 
 logger = logging.getLogger()
 
 
-def init_logger(level="INFO"):
+def init_logger(level: str = "INFO") -> None:
     loglevels = {
         "DEBUG": logging.DEBUG,
         "INFO": logging.INFO,
