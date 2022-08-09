@@ -621,6 +621,7 @@ class WaitForSuccess:
                 raise CustomisationTimeoutError(
                     f"{self.customisationproduct.customisation._id} timed out"
                 )
+
     def pre_run(
         self,
         product: Product,
