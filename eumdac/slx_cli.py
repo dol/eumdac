@@ -332,12 +332,21 @@ def concurrent_download(
                     logger.warning(f"Serverside failure. Maximum retries reached. Aborting.")
         _ = concurrent.futures.wait(download_futures, return_when=concurrent.futures.ALL_COMPLETED)
     except KeyboardInterrupt:
+        for future in customisationproduct_futures:
+            if future:
+                future.cancel()
+        for future in download_futures:
+            if future:
+                future.cancel()
         for cp in done_customisationproducts:
             if cp:
                 cp.cancel()
         for wf in wfs:
             if wf:
                 wf.terminate()
+        server_state_executor.shutdown(wait=False)
+        download_executor.shutdown(wait=False)
+
         raise
 
 
@@ -419,10 +428,6 @@ def tailor_download(
         download_states=download_states,
     )
     for result in results:
-        if customisationproduct.get_cancel():
-            logger.info(f"Cancelling downloads for {customisation}")
-            break
-
         download_states[result] = "DOWNLOAD_ERROR"
         try:
             output = output_dir
@@ -435,6 +440,10 @@ def tailor_download(
                 with tempfile.TemporaryFile() as prod_tmp_obj:
                     with customisation.stream_output_iter_content(result) as chunks:
                         for chunk in chunks:
+                            if customisationproduct.get_cancel():
+                                logger.info(f"Cancelling downloads for {customisation}")
+                                return customisationproduct, download_states
+
                             prod_tmp_obj.write(chunk)
                         with open(product_path, "wb") as prod_obj:
                             shutil.copyfileobj(prod_tmp_obj, prod_obj)
@@ -593,7 +602,9 @@ class WaitForSuccess:
     ):
         super().__init__()
         logger.debug(f"New WaitForSuccess {repr(self)}")
+
         self.state = State("QUEUED", "")
+        self.abort = False
         self.terminated = False
         self.failed = False
         self._state_transitions: Dict[str, List[str]] = {
@@ -612,13 +623,15 @@ class WaitForSuccess:
     def run(self, customisationproduct: CustomisationProduct) -> None:
         self.state_timer = self.windup_timer()
         self.customisationproduct = customisationproduct
-        while not self.terminated:
+        while not (self.terminated or self.abort):
             self.step()
             if self.timed_out:
                 logger.error(f"{self} timed_out")
                 raise CustomisationTimeoutError(
                     f"{self.customisationproduct.customisation._id} timed out"
                 )
+        if self.state_timer:
+            self.state_timer.cancel()
 
     def pre_run(
         self,
@@ -635,22 +648,23 @@ class WaitForSuccess:
         return CustomisationProduct(customisation, product)
 
     def terminate(self) -> None:
+        self.abort = True
         self.state.name == "FAILED"
         self.failed = True
 
     def step(self) -> None:
         try:
-            if self.state.name in ["QUEUED", "RUNNING"]:
+            if self.state.name in ["QUEUED", "RUNNING"] and not self.abort:
                 self.transition(self.customisationproduct.customisation.status)
                 return
 
             self.terminated = self.state.name == "DONE"
-            self.failed = self.state.name == "FAILED"
+            self.failed = self.state.name == "FAILED" or self.abort
             if self.terminated:
                 if self.state_timer:
                     self.state_timer.cancel()
                 return
-            if self.failed:
+            if self.failed or self.abort:
                 if self.state_timer:
                     self.state_timer.cancel()
                 raise FailedStateTransitionError(
