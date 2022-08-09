@@ -27,9 +27,9 @@ valid_transitions = [
 @pytest.mark.parametrize("transitions", valid_transitions)
 def test_valid_transitions(transitions):
     WaitForSuccess(
-        CustomisationProduct(FakeCustomisation(transitions), FakeProduct()),
+        order=MockOrder(),
         polling_interval=0,
-    ).run()
+    ).run(CustomisationProduct(FakeCustomisation(transitions), FakeProduct()))
 
 
 invalid_transitions = [
@@ -41,9 +41,9 @@ invalid_transitions = [
 def test_invalid_transitions(transitions):
     with pytest.raises(InvalidStateTransitionError):
         WaitForSuccess(
-            CustomisationProduct(FakeCustomisation(transitions), FakeProduct()),
+            order=MockOrder(),
             polling_interval=0,
-        ).run()
+        ).run(CustomisationProduct(FakeCustomisation(transitions), FakeProduct()))
 
 
 from itertools import cycle
@@ -224,6 +224,12 @@ class FakeFailCustomisation(FakeCustomisation):
         self.deleted = False
 
 
+class FakeFailCustomisationProduct:
+    def __init__(self, customisation, product):
+        self.customisation = customisation
+        self.product = product
+
+
 eumdac_error_logs = [
     """
     2022-07-14 07:37:52 - PROCESSING.chain_runner[270] - INFO - Start process "fb6bdb44"
@@ -262,14 +268,24 @@ eumdac_error_logs = [
 ]
 
 
+class FakeWaitForSuccess(WaitForSuccess):
+    def __init__(self, timeout=600, polling_interval=1.0, order=None):
+        super().__init__(timeout=timeout, polling_interval=polling_interval, order=order)
+
+    def pre_run(self, product, customisation_add_func, max_retries):
+        return customisation_add_func(product)
+
+
 @pytest.mark.parametrize("log", eumdac_error_logs)
 def test_wait_for_done_fail(log):
     def mock_add_func(product):
-        return FakeFailCustomisation(log)
+        return FakeFailCustomisationProduct(FakeFailCustomisation(logfile=log), product)
 
     with pytest.raises(FatalEumdacError):
         wait_for_done_customisation(
-            FakeProduct(), MockOrder(), customization_add_func=mock_add_func
+            FakeWaitForSuccess(order=MockOrder()),
+            FakeProduct(),
+            customization_add_func=mock_add_func,
         )
 
 
