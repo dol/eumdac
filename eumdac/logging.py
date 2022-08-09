@@ -1,5 +1,6 @@
 import sys
 import logging
+from typing import Iterable
 
 
 class CustomFormatter(logging.Formatter):
@@ -30,7 +31,7 @@ class CustomFormatter(logging.Formatter):
 
 
 class LevelFilter(logging.Filter):
-    def __init__(self, levels: list[str]):
+    def __init__(self, levels: Iterable[str]):
         self.levels = levels
 
     def filter(self, record: logging.LogRecord) -> bool:
