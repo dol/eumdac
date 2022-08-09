@@ -81,10 +81,10 @@ class CustomisationProduct:
     def __str__(self) -> str:
         return f"{self.customisation._id}: {self.product._id}"
 
-    def cancel(self):
+    def cancel(self) -> None:
         self._cancellationToken = True
 
-    def get_cancel(self):
+    def get_cancel(self) -> bool:
         return self._cancellationToken
 
 
@@ -626,8 +626,8 @@ class WaitForSuccess:
         self,
         product: Product,
         customisation_add_func: Callable[[Product], Customisation],
-        max_retries,
-    ):
+        max_retries: int,
+    ) -> CustomisationProduct:
         customisation = add_customisation(
             product,
             order=self.order,
@@ -636,7 +636,7 @@ class WaitForSuccess:
         )
         return CustomisationProduct(customisation, product)
 
-    def terminate(self):
+    def terminate(self) -> None:
         self.state.name == "FAILED"
         self.failed = True
 
