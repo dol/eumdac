@@ -137,12 +137,10 @@ def slx_dt() -> int:
 
         status_order_name = args["status"]
         if status_order_name:
-            order = Order(get_order_dir() / Path(f"{status_order_name}.yml"))
+            order_name = args["<order_name>"]
+            order = Order(get_order_dir() / Path(f"{order_name}.yml"))
             status(order)
             return 0
-
-        resume_order_name = args["resume"]
-        repeat_order_name = args["repeat"]
 
         if args["--output_dir"]:
             output_dir = Path(args["--output_dir"])
@@ -151,13 +149,15 @@ def slx_dt() -> int:
         token = eumdac.AccessToken(load_credentials())
         datatailor = eumdac.DataTailor(token)
 
-        if resume_order_name:
-            order = Order(get_order_dir() / Path(f"{resume_order_name}.yml"))
-            resume(order, token, output_dir)
+        if args["resume"]:
+            order_name = args["<order_name>"]
+            order = Order(get_order_dir() / Path(f"{order_name}.yml"))
+            resume(order, token)
             return 0
-        if repeat_order_name:
-            order = Order(get_order_dir() / Path(f"{resume_order_name}.yml"))
-            repeat(order, token, output_dir)
+        if args["repeat"]:
+            order_name = args["<order_name>"]
+            order = Order(get_order_dir() / Path(f"{order_name}.yml"))
+            repeat(order, token)
             return 0
 
         if args["resume-latest"]:
@@ -165,7 +165,7 @@ def slx_dt() -> int:
             if len(filenames) > 0:
                 order = Order(latest_order_file())
                 print(f"Resuming {order}")
-                resume(order, token, output_dir)
+                resume(order, token)
                 return 0
             else:
                 print("No order file found.")
@@ -249,7 +249,10 @@ def concurrent_download(
     failed_customisations = []
 
     order_dict = order.deserialize()
-    max_workers = order_dict["max_workers"]
+    if "max_workers" in order_dict:
+        max_workers = order_dict["max_workers"]
+    else:
+        max_workers = 3
     server_state_executor = ThreadPoolExecutor(max_workers=max_workers)
     download_executor = ThreadPoolExecutor(max_workers=2)
     wfs = []
@@ -332,7 +335,6 @@ def concurrent_download(
         for cp in done_customisationproducts:
             if cp:
                 cp.cancel()
-
         for wf in wfs:
             if wf:
                 wf.terminate()
@@ -591,7 +593,7 @@ class WaitForSuccess:
         order: Optional[Order] = None,
     ):
         super().__init__()
-
+        logger.debug(f"New WaitForSuccess {repr(self)}")
         self.state = State("QUEUED", "")
         self.terminated = False
         self.failed = False
@@ -601,8 +603,7 @@ class WaitForSuccess:
             "DONE": [],
         }
         self.timeout = timeout
-        self.state_timer = self.windup_timer()
-        self.timeout_condition = threading.Condition()
+        self.timed_out = False
         self.polling_interval = polling_interval
         self.order = order
         self.customisationproduct = None
@@ -611,16 +612,15 @@ class WaitForSuccess:
         return f"{str(self.customisationproduct)}"
 
     def run(self, customisationproduct: CustomisationProduct) -> None:
+        self.state_timer = self.windup_timer()
         self.customisationproduct = customisationproduct
         while not self.terminated:
             self.step()
-            with self.timeout_condition:
-                timeout = self.timeout_condition.wait(self.polling_interval)
-                if timeout:
-                    raise CustomisationTimeoutError(
-                        f"{self.customisationproduct.customisation._id} timed out"
-                    )
-
+            if self.timed_out:
+                logger.error(f"{self} timed_out")
+                raise CustomisationTimeoutError(
+                    f"{self.customisationproduct.customisation._id} timed out"
+                )
     def pre_run(
         self,
         product: Product,
@@ -691,13 +691,14 @@ class WaitForSuccess:
                 )
 
     def windup_timer(self) -> threading.Timer:
+        logger.debug(f"{repr(self)} windup_timer")
         timer = threading.Timer(self.timeout, self.on_timeout)
         timer.start()
         return timer
 
     def on_timeout(self) -> None:
-        with self.timeout_condition:
-            self.timeout_condition.notify_all()
+        logger.debug(f"{repr(self)} on_timeout")
+        self.timed_out = True
 
     def get_latest_log(self) -> str:
         try:
