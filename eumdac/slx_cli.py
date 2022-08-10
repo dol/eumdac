@@ -418,11 +418,11 @@ class DownloadRunFutureFunc(SlxFutureFunction):
         customisation,
         product_id,
     ) -> None:
-        logger.error(f"Starting download(s) for {customisation._id}")
+        logger.info(f"Starting download(s) for {customisation._id}")
 
         results = customisation.outputs
 
-        logger.error(f"Starting download(s) for {results}")
+        logger.debug(f"Starting download(s) for {results}")
         download_states = {result: "PENDING" for result in results}
         self.order.update(
             customisation._id,
@@ -432,7 +432,7 @@ class DownloadRunFutureFunc(SlxFutureFunction):
         )
 
         for result in results:
-            logger.error("Starting download for {result}")
+            logger.info(f"Starting download file: {result}")
             if self.aborted:
                 break
             download_states[result] = "DOWNLOAD_ERROR"
