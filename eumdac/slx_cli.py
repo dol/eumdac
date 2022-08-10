@@ -381,7 +381,7 @@ class SlxDtApp:
             else:
                 products_to_repeat.append(product)
 
-        if len(customisations) > 0:
+        if len(products_to_resume) > 0:
             self.concurrent_download(
                 products_to_resume,
                 order,
@@ -423,7 +423,7 @@ class DownloadRunFutureFunc(SlxFutureFunction):
         results = customisation.outputs
 
         logger.error(f"Starting download(s) for {results}")
-        download_states = {result: "OUTSTANDING" for result in results}
+        download_states = {result: "PENDING" for result in results}
         self.order.update(
             customisation._id,
             product_id,
@@ -495,6 +495,8 @@ class StateQueryFutureFunction(SlxFutureFunction):
             return
         product = datastore.get_product(p_info["col_id"], p_id)
         customisation_id = p_info["customisation"]
+        if customisation_id is None:
+            return False, None, product
         customisation = datatailor.get_customisation(customisation_id)
         success = False
         try:
@@ -515,12 +517,14 @@ class GetCustomisation:
     def __init__(self, customisations: List[Customisation]):
         self.cnt = 0
         self.customisations = customisations
+        self.lock = threading.Lock()
 
     def __call__(self, _product: Product) -> Customisation:
-        result = self.customisations[self.cnt]
-        if self.cnt < len(self.customisations):
-            self.cnt += 1
-        return result
+        with self.lock:
+            result = self.customisations[self.cnt]
+            if self.cnt < len(self.customisations):
+                self.cnt += 1
+            return result
 
 
 def status(order: Order) -> None:
@@ -559,10 +563,11 @@ class WaitForDoneCustomisationFutureFunc(SlxFutureFunction):
         self.failed = False
         self.state = State("UNSUBMITTED", "")
         self.state_transitions: Dict[str, List[str]] = {
-            "UNSUBMITTED": ["QUEUED"],
+            "UNSUBMITTED": ["QUEUED", "RUNNING", "DONE", "FAILED"],
             "QUEUED": ["QUEUED", "RUNNING", "DONE", "FAILED"],
             "RUNNING": ["RUNNING", "DONE", "FAILED"],
             "DONE": [],
+            "FAILED": [],
         }
         self.timed_out = False
 
@@ -620,9 +625,7 @@ class WaitForDoneCustomisationFutureFunc(SlxFutureFunction):
         return customisation
 
     def step(self, customisation, product_id) -> None:
-        if self.state.name in ["QUEUED", "RUNNING"]:
-            self.transition(customisation, product_id)
-            return
+        self.transition(customisation, product_id)
 
         self.terminated = self.state.name == "DONE"
         self.failed = self.state.name == "FAILED"
