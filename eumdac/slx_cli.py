@@ -652,7 +652,7 @@ class WaitForDoneCustomisationFutureFunc(SlxFutureFunction):
     ) -> None:
         new_state = customisation.status
         if self.state.name != new_state:
-            logger.info(f"{self}: State change: {self.state.name} -> {new_state}")
+            logger.info(f"{customisation}: State change: {self.state.name} -> {new_state}")
         if new_state not in self.state_transitions[self.state.name]:
             self.state_timer.cancel()
             raise InvalidStateTransitionError(
