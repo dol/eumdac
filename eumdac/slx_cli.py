@@ -409,7 +409,7 @@ def load_credentials() -> Iterable[str]:
 
 class DownloadRunFutureFunc(SlxFutureFunction):
     def __init__(self, order, output_dir):
-        logger.error(f"DownloadRunFutureFunc __init__({order}, {output_dir})")
+        super().__init__()
         self.order = order
         self.output_dir = output_dir
 
