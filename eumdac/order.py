@@ -31,7 +31,7 @@ class Order:
                         "products_to_process": {
                             p._id: {
                                 "col_id": p.collection._id,
-                                "server_state": "UNPROCESSED",
+                                "server_state": "UNSUBMITTED",
                                 "customisation": None,
                             }
                             for p in products
