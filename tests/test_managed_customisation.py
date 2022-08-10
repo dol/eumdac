@@ -1,19 +1,33 @@
 import pytest
 from datetime import timedelta
 from eumdac.slx_cli import (
-    WaitForSuccess,
+    WaitForDoneCustomisationFutureFunc,
     InvalidStateTransitionError,
-    CustomisationTimeoutError,
     CustomisationError,
-    CustomisationProduct,
-    concurrent_download,
-    state_query,
-    wait_for_done_customisation,
 )
-from eumdac.slx_cli import add_customisation
 from eumdac.errors import EumdacError, FatalEumdacError
 
 from tests.base import FakeProduct, FakeCollection, FakeCustomisation, FakeTailor, FakeStore
+
+
+class MockOrder:
+    def __init__(self):
+        pass
+
+    def initialize(self, chain, products, output_dir):
+        pass
+
+    def __str__(self):
+        return "test"
+
+    def deserialize(self):
+        return {"max_workers": 3}
+
+    def serialize(self, d):
+        pass
+
+    def update(self, customisation_id, product_id, status=None, download_states=None):
+        pass
 
 
 valid_transitions = [
@@ -26,10 +40,14 @@ valid_transitions = [
 
 @pytest.mark.parametrize("transitions", valid_transitions)
 def test_valid_transitions(transitions):
-    WaitForSuccess(
+    def add_func(product):
+        return FakeCustomisation(states_to_return=transitions)
+
+    WaitForDoneCustomisationFutureFunc(
+        customization_add_func=add_func(),
         order=MockOrder(),
         polling_interval=0,
-    ).run(CustomisationProduct(FakeCustomisation(transitions), FakeProduct()))
+    )(FakeProduct())
 
 
 invalid_transitions = [
@@ -40,10 +58,15 @@ invalid_transitions = [
 @pytest.mark.parametrize("transitions", invalid_transitions)
 def test_invalid_transitions(transitions):
     with pytest.raises(InvalidStateTransitionError):
-        WaitForSuccess(
+
+        def add_func(product):
+            return FakeCustomisation(states_to_return=transitions)
+
+        WaitForDoneCustomisationFutureFunc(
+            customization_add_func=add_func(),
             order=MockOrder(),
             polling_interval=0,
-        ).run(CustomisationProduct(FakeCustomisation(transitions), FakeProduct()))
+        )(FakeProduct())
 
 
 from itertools import cycle
@@ -94,75 +117,6 @@ class FakeAdd:
             self.exception_cnt += 1
             raise CustomisationError("Could not add customisation")
         return FakeCustomisation([])
-
-
-def test_add_customisation_server_processing_limit_reached_2_times():
-    output = []
-    products = [
-        "product",
-        "product",
-        ("exception", 2),
-        "product",
-    ]
-    for x in [
-        add_customisation(
-            product,
-            add_func=FakeAdd().func,
-            order=MockOrder(),
-            max_retries=3,
-            wait=timedelta(seconds=0.0),
-        )
-        for product in products
-    ]:
-        output.append(x)
-    expected = 4
-    assert expected == len(output)
-
-
-def test_add_customisation_server_processing_limit_reached_3_times_fails():
-    output = []
-    products = [
-        "product",
-        "product",
-        ("exception", 3),
-        "product",
-    ]
-    with pytest.raises(CustomisationError):
-        for x in [
-            add_customisation(
-                product,
-                add_func=FakeAdd().func,
-                order=MockOrder(),
-                max_retries=3,
-                wait=timedelta(seconds=0.0),
-            )
-            for product in products
-        ]:
-            output.append(x)
-
-
-class MockOrder:
-    def __init__(self):
-        pass
-
-    def initialize(self, chain, products, output_dir):
-        pass
-
-    def __str__(self):
-        return "test"
-
-    def deserialize(self):
-        return {"max_workers": 3}
-
-    def serialize(self, d):
-        pass
-
-    def update(self, customisation_id, product_id, status=None, download_states=None):
-        pass
-
-
-def mock_tailor_download_func(completed_customisationproduct, output_dir, token, order_file):
-    return CustomisationProduct(FakeCustomisation([]), FakeProduct()), {"test": "DOWNLOADED"}
 
 
 def test_concurrent_download():
@@ -268,24 +222,14 @@ eumdac_error_logs = [
 ]
 
 
-class FakeWaitForSuccess(WaitForSuccess):
-    def __init__(self, timeout=600, polling_interval=1.0, order=None):
-        super().__init__(timeout=timeout, polling_interval=polling_interval, order=order)
-
-    def pre_run(self, product, customisation_add_func, max_retries):
-        return customisation_add_func(product)
-
-
 @pytest.mark.parametrize("log", eumdac_error_logs)
 def test_wait_for_done_fail(log):
     def mock_add_func(product):
         return FakeFailCustomisationProduct(FakeFailCustomisation(logfile=log), product)
 
     with pytest.raises(FatalEumdacError):
-        wait_for_done_customisation(
-            FakeWaitForSuccess(order=MockOrder()),
-            FakeProduct(),
-            customization_add_func=mock_add_func,
+        WaitForDoneCustomisationFutureFunc(order=MockOrder(), add_customisation=mock_add_func)(
+            FakeProduct()
         )
 
 
