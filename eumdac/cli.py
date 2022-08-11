@@ -2,26 +2,23 @@
 from __future__ import annotations
 
 import argparse
-import fnmatch
 import itertools
 import os
 import pathlib
 import re
 import shlex
-import shutil
 import stat
 import sys
+import requests
+import yaml
 from datetime import datetime
+from requests.exceptions import HTTPError
 from typing import TYPE_CHECKING
 
-import requests
-import time
-import yaml
-from requests.exceptions import HTTPError
-
-from eumdac.logging import logger, init_logger
 import eumdac
-
+from eumdac.config import get_config_dir, load_credentials
+from eumdac.logging import logger, init_logger
+from eumdac.slx_cli import SlxDtApp
 
 if TYPE_CHECKING:  # pragma: no cover
     from typing import Optional, Any, Union
@@ -31,23 +28,6 @@ if TYPE_CHECKING:  # pragma: no cover
         from typing import Sequence, Iterable
     else:
         from collections.abc import Sequence, Iterable
-
-
-def get_config_dir() -> pathlib.Path:
-    return pathlib.Path(os.getenv("EUMDAC_CONFIG_DIR", (pathlib.Path.home() / ".eumdac")))
-
-
-def load_credentials(parser: argparse.ArgumentParser) -> Iterable[str]:
-    config_dir = get_config_dir()
-    credentials_path = config_dir / "credentials"
-    try:
-        content = credentials_path.read_text()
-    except FileNotFoundError:
-        parser.error("No credentials found! Please set credentials!")
-    match = re.match(r"(\w+),(\w+)$", content)
-    if match is None:
-        parser.error(f'Corrupted file "{credentials_path}"! Please reset credentials!')
-    return match.groups()
 
 
 class SetCredentials(argparse.Action):
@@ -101,7 +81,7 @@ class CommandAction(argparse._SubParsersAction):  # type: ignore[type-arg]
             if any(action.dest == "credentials" for action in parser._actions)
         ]
         if namespace.command in requires_credentials and namespace.credentials is None:
-            namespace.credentials = load_credentials(parser)
+            namespace.credentials = load_credentials()
 
 
 def describe(args: argparse.Namespace) -> None:
@@ -186,92 +166,42 @@ def search(args: argparse.Namespace) -> None:
             logger.info(str(product).replace(CRLF, "-"))
 
 
-def download(args: argparse.Namespace) -> None:
-    try:
+def slx_dt(args: argparse.Namespace) -> None:
+    # TODO: we do not support this currently: "--file-pattern", nargs="+", help="shell-style wildcard pattern(s) to filter product files"
+    if args.credentials:
         token = eumdac.AccessToken(args.credentials)
-    except requests.exceptions.HTTPError as exception:
-        if exception.response.status_code >= 400 and exception.response.status_code < 500:
-            logger.info("Token couldn't be generated. See below:")
-            logger.info(exception)
-        elif exception.response.status_code >= 500:
-            try:
-                time.sleep(2000)
-                token = eumdac.AccessToken(args.credentials)
-            except requests.exceptions.HTTPError:
-                time.sleep(2000)
-                token = eumdac.AccessToken(args.credentials)
+    else:
+        token = load_credentials()
+
+    app = SlxDtApp(
+        token,
+        args={
+            "--verbose": args.verbose,
+            "--collection": args.collection,
+            "--product": args.product,
+            "<start>": args.time_range[0],
+            "<stop>": args.time_range[1],
+            "--output_dir": args.output_dir,
+            "--chain": args.tailor,
+            "list-orders": None,
+            "status": None,
+            "resume": None,
+            "repeat": None,
+            "resume-latest": None,
+        },
+    )
     try:
-        datastore = eumdac.DataStore(token)
-    except requests.exceptions.HTTPError as exception:
-        if exception.response.status_code >= 400 and exception.response.status_code < 500:
-            logger.error("Failed authorization with Data Store API. See below:")
-            logger.error(exception)
-        elif exception.response.status_code >= 500:
-            try:
-                time.sleep(2000)
-                datastore = eumdac.DataStore(token)
-            except requests.exceptions.HTTPError:
-                time.sleep(2000)
-                datastore = eumdac.DataStore(token)
-    datastore = eumdac.DataStore(token)
-    collection_id = args.collection
-
-    def download_product(product: Product) -> None:
-        with product.open(entry=entry) as fsrc:
-            output = args.output_dir / fsrc.name
-            if output.is_file():
-                logger.warn(f"Skip {fsrc.name} it already exists")
-            else:
-                logger.info(f"Downloading {fsrc.name}")
-                tmp = args.output_dir / (fsrc.name + ".tmp")
-                with tmp.open(mode="wb") as fdst:
-                    # note: currently, there is no content-length header
-                    # in the data store http response, so it is not simple to
-                    # build a progress bar. In case it is added in future,
-                    # just check fsrc.getheader("Content-Length")
-                    shutil.copyfileobj(fsrc, fdst)
-                tmp.rename(output)
-
-    if not args.product:
-        if not args.time_range:
-            raise ValueError("Please provide either products or a time-range!")
-        start, end = args.time_range
-        collection = datastore.get_collection(collection_id)
-        args.product = [str(product) for product in collection.search(dtstart=start, dtend=end)]
-    logger.info(f"Output directory: {args.output_dir}")
-    for product_id in args.product:
-        try:
-            product = datastore.get_product(collection_id, product_id)
-        except requests.exceptions.HTTPError as exception:
-            if exception.response.status_code >= 400 and exception.response.status_code < 500:
-                logger.error("Product ID doesn't exist. See below:")
-                logger.error(exception)
-            elif exception.response.status_code >= 500:
-                try:
-                    time.sleep(2000)
-                    product = datastore.get_product(collection_id, product_id)
-                except requests.exceptions.HTTPError:
-                    time.sleep(2000)
-                    product = datastore.get_product(collection_id, product_id)
-        if args.file_pattern is None:
-            enties = [None]
-        else:
-            matches = (fnmatch.filter(product.entries, pattern) for pattern in args.file_pattern)
-            enties = sum(matches, [])
-        for entry in enties:
-            try:
-                download_product(product)
-            except requests.exceptions.HTTPError as exception:
-                if exception.response.status_code >= 400 and exception.response.status_code < 500:
-                    logger.error("Product ID doesn't exist. See below:")
-                    logger.error(exception)
-                elif exception.response.status_code >= 500:
-                    try:
-                        time.sleep(2000)
-                        download_product(product)
-                    except requests.exceptions.HTTPError:
-                        time.sleep(2000)
-                        download_product(product)
+        app.run()
+    except KeyboardInterrupt:
+        logger.info("Shutting down.")
+        sys.exit(130)
+    except Exception as e:
+        logger.critical(f"Unexpected exception: {str(e)}")
+        sys.exit(1)
+    finally:
+        logger.info("Finishing Threads..")
+        app.shutdown()
+        logger.info("Good Bye.")
 
 
 def subscribe_list_subscriptions(args: argparse.Namespace) -> None:
@@ -784,8 +714,11 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="consumer key and secret, see https://api.eumetsat.int/api-key",
         metavar=("ConsumerKey", "ConsumerSecret"),
     )
+    parser_download.add_argument(
+        "--tailor", help="Chain file for tailoring prior to downloading", metavar="CHAINYML"
+    )
     parser_download.add_argument("-v", "--verbose", action="store_true")
-    parser_download.set_defaults(func=download)
+    parser_download.set_defaults(func=slx_dt)
 
     # subscribe parser
     parser_subscribe = subparsers.add_parser(
