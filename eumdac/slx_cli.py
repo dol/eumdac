@@ -106,7 +106,7 @@ class SlxThreadPoolExecutor(concurrent.futures.ThreadPoolExecutor):
             f.abort()
         return super().shutdown()
 
-    def submit(self, fn: SlxFutureFunc, /, *args, **kwargs):
+    def submit(self, fn: SlxFutureFunc, *args, **kwargs):
         self.functors.append(fn)
         return super().submit(fn, *args, **kwargs)
 
