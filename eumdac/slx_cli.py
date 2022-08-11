@@ -85,7 +85,7 @@ class FailedStateTransitionError(Exception):
                     yield result_text
 
 
-class SlxFutureFunction:
+class SlxFutureFunc:
     def __init__(self):
         self.aborted = False
 
@@ -106,7 +106,7 @@ class SlxThreadPoolExecutor(concurrent.futures.ThreadPoolExecutor):
             f.abort()
         return super().shutdown()
 
-    def submit(self, fn: SlxFutureFunction, /, *args, **kwargs):
+    def submit(self, fn: SlxFutureFunc, /, *args, **kwargs):
         self.functors.append(fn)
         return super().submit(fn, *args, **kwargs)
 
@@ -361,7 +361,7 @@ class SlxDtApp:
         for p_id, p_info in order_dict["products_to_process"].items():
             success_customisation_product_futures.append(
                 self.server_state_monitor_executor.submit(
-                    StateQueryFutureFunction(), p_id, p_info, datatailor, datastore
+                    StateQueryFutureFunc(), p_id, p_info, datatailor, datastore
                 )
             )
 
@@ -407,7 +407,7 @@ def load_credentials() -> Iterable[str]:
     return match.groups()
 
 
-class DownloadRunFutureFunc(SlxFutureFunction):
+class DownloadRunFutureFunc(SlxFutureFunc):
     def __init__(self, order, output_dir):
         super().__init__()
         self.order = order
@@ -487,7 +487,7 @@ def check_invalid_state_transition_changelog(error: FailedStateTransitionError) 
                 raise FatalEumdacError(EumdacError(line, desc))
 
 
-class StateQueryFutureFunction(SlxFutureFunction):
+class StateQueryFutureFunc(SlxFutureFunc):
     def __call__(
         self, p_id: str, p_info: Dict[str, Any], datatailor: DataTailor, datastore: DataStore
     ) -> Tuple[bool, Customisation, Product]:
@@ -539,7 +539,7 @@ def status(order: Order) -> None:
 State = namedtuple("State", "name log")
 
 
-class WaitForDoneCustomisationFutureFunc(SlxFutureFunction):
+class WaitForDoneCustomisationFutureFunc(SlxFutureFunc):
     def __init__(
         self,
         customization_add_func,
@@ -610,16 +610,14 @@ class WaitForDoneCustomisationFutureFunc(SlxFutureFunction):
                     self.step(customisation, product._id)
                     if self.timed_out:
                         logger.error(f"{self} timed_out")
-                        raise CustomisationTimeoutError(f"{self.customisation._id} timed out")
+                        retries += 1
+                        timeouts += 1
+                        if timeouts >= self.max_timeouts:
+                            raise FatalEumdacError(EumdacError(f"{customisation._id} timed out"))
                 break
             except FailedStateTransitionError as fste:
                 check_invalid_state_transition_changelog(fste)
                 retries += 1
-            except CustomisationTimeoutError as cte:
-                retries += 1
-                timeouts += 1
-                if timeouts >= self.max_timeouts:
-                    raise FatalEumdacError(EumdacError(f"{cte}"))
             finally:
                 self.state_timer.cancel()
         return customisation

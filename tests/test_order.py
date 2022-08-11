@@ -12,7 +12,6 @@ from eumdac.order import (
     highest_number_in_order_filenames,
     get_order_dir,
 )
-from eumdac.slx_cli import add_customisation
 from eumdac.errors import EumdacError, FatalEumdacError
 
 from tests.base import FakeProduct, FakeCollection, FakeCustomisation, FakeTailor
@@ -56,7 +55,7 @@ def test_order_deserialization():
     assert "products_to_process" in order_dict
     for ptp in order_dict["products_to_process"].values():
         assert ptp["col_id"] is not None
-        assert ptp["server_state"] == "UNPROCESSED"
+        assert ptp["server_state"] == "UNSUBMITTED"
         assert ptp["customisation"] is None
     if order_test_path.exists():
         order_test_path.unlink()
