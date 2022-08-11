@@ -42,7 +42,6 @@ from typing import *
 from concurrent.futures import Future
 
 from dateutil.parser import parse
-from docopt import docopt
 
 import eumdac
 
@@ -129,11 +128,12 @@ def main() -> None:
 
 
 class SlxDtApp:
-    def __init__(self, token):
+    def __init__(self, token, args):
         # TODO: use information from Order
         self.server_state_monitor_executor = SlxThreadPoolExecutor(max_workers=3)
         self.download_executor = SlxThreadPoolExecutor(max_workers=2)
         self.token = token
+        self.args = args
 
     def run(self) -> None:
         try:
@@ -144,42 +144,36 @@ class SlxDtApp:
             return 1
 
     def _run_app(self):
-        args = docopt(__doc__)
-        if args["--verbose"]:
-            init_logger("DEBUG")
-        else:
-            init_logger("INFO")
-
         logger.info("Starting eumdac")
-        if args["list-orders"]:
+        if self.args["list-orders"]:
             filenames = list(all_order_filenames())
             logger.info(f"Found {len(filenames)} order(s)")
             for filename in filenames:
                 logger.info(f"\t{filename.stem}")
             return 0
 
-        if args["status"]:
-            order_name = args["<order_name>"]
+        if self.args["status"]:
+            order_name = self.args["<order_name>"]
             self.order = Order(get_order_dir() / Path(f"{order_name}.yml"))
             status(self.order)
             return 0
 
-        if args["--output_dir"]:
-            output_dir = Path(args["--output_dir"])
+        if self.args["--output_dir"]:
+            output_dir = Path(self.args["--output_dir"])
             output_dir.mkdir(exist_ok=True)
 
-        if args["resume"]:
-            order_name = args["<order_name>"]
+        if self.args["resume"]:
+            order_name = self.args["<order_name>"]
             self.order = Order(get_order_dir() / Path(f"{order_name}.yml"))
             self.resume(self.order, self.token)
             return 0
-        if args["repeat"]:
-            order_name = args["<order_name>"]
+        if self.args["repeat"]:
+            order_name = self.args["<order_name>"]
             self.order = Order(get_order_dir() / Path(f"{order_name}.yml"))
             self.repeat(self.order, self.token)
             return 0
 
-        if args["resume-latest"]:
+        if self.args["resume-latest"]:
             filenames = list(all_order_filenames())
             if len(filenames) > 0:
                 self.order = Order(latest_order_file())
@@ -190,10 +184,10 @@ class SlxDtApp:
                 logger.error("No order file found.")
                 return 1
 
-        collection_id = args["--collection"]
-        product_ids = args["--product"]
-        start = args["<start>"]
-        stop = args["<stop>"]
+        collection_id = self.args["--collection"]
+        product_ids = self.args["--product"]
+        start = self.args["<start>"]
+        stop = self.args["<stop>"]
 
         datastore = eumdac.DataStore(self.token)
         collection = datastore.get_collection(collection_id)
@@ -202,8 +196,8 @@ class SlxDtApp:
         if all((start, stop)):
             try:
                 # TODO: currently using parse, as it can parse a lot of formats
-                start = parse(start)
-                stop = parse(stop)
+                #  start = parse(start)
+                #  stop = parse(stop)
                 products = collection.search(dtstart=start, dtend=stop)
             except TypeError:
                 logger.error("Please provide valid start and stop time")
@@ -211,8 +205,8 @@ class SlxDtApp:
         else:
             products = [datastore.get_product(collection_id, p_id) for p_id in product_ids]
 
-        if args["--chain"]:
-            chain_p = Path(args["--chain"])
+        if self.args["--chain"]:
+            chain_p = Path(self.args["--chain"])
             with chain_p.open("r", encoding="utf8") as file:
                 chain = yaml.safe_load(file)
             chain = Chain(**chain)
@@ -395,16 +389,6 @@ class SlxDtApp:
                 output_dir,
                 customization_add_func=lambda x: datatailor.new_customisation(x, chain),
             )
-
-
-def load_credentials() -> Iterable[str]:
-    config_dir = Path(os.getenv("EUMDAC_CONFIG_DIR", (Path.home() / ".eumdac")))
-    credentials_path = config_dir / "credentials"
-    content = credentials_path.read_text()
-    match = re.match(r"(\w+),(\w+)$", content)
-    if match is None:
-        raise EumdacError(f'Corrupted file "{credentials_path}"! Please reset credentials!')
-    return match.groups()
 
 
 class DownloadRunFutureFunc(SlxFutureFunc):
