@@ -37,7 +37,7 @@ def test_order_initialization():
 
     products = [FakeProduct()]
     order = Order(order_file=order_test_path)
-    order.initialize(fake_chain, products=products, output_dir=output_dir)
+    order.initialize(fake_chain, products=products, output_dir=output_dir, file_pattern=None)
     assert order_test_path.exists()
     assert str(order) is not None
 
@@ -45,7 +45,7 @@ def test_order_initialization():
 def test_order_deserialization():
     products = [FakeProduct()]
     order = Order(order_file=order_test_path)
-    order.initialize(fake_chain, products=products, output_dir=output_dir)
+    order.initialize(fake_chain, products=products, output_dir=output_dir, file_pattern=None)
     order_dict = order.deserialize()
     assert isinstance(order_dict, dict)
     assert "max_workers" in order_dict
@@ -69,7 +69,7 @@ def test_order_update():
     max_workers = 12
     products = [FakeProduct(id=product_id, collection=FakeCollection(id=collection_id))]
     order = Order(order_file=order_test_path)
-    order.initialize(fake_chain, products=products, output_dir=output_dir)
+    order.initialize(fake_chain, products=products, output_dir=output_dir, file_pattern=None)
     order.update(collection_id, product_id, status, download_states, max_workers)
 
     order_dict = order.deserialize()
@@ -88,7 +88,7 @@ def test_order_set_max_workers():
     max_workers = 12
     products = [FakeProduct(id=product_id, collection=FakeCollection(id=collection_id))]
     order = Order(order_file=order_test_path)
-    order.initialize(fake_chain, products=products, output_dir=output_dir)
+    order.initialize(fake_chain, products=products, output_dir=output_dir, file_pattern=None)
     order.set_num_workers(max_workers)
 
     order_dict = order.deserialize()
@@ -103,7 +103,7 @@ def test_order_remote_delete_failed():
     max_workers = 12
     products = [FakeProduct(id=product_id, collection=FakeCollection(id=collection_id))]
     order = Order(order_file=order_test_path)
-    order.initialize(fake_chain, products=products, output_dir=output_dir)
+    order.initialize(fake_chain, products=products, output_dir=output_dir, file_pattern=None)
     order_dict = order.deserialize()
     for ptp in order_dict["products_to_process"].values():
         ptp["server_state"] = "FAILED"
@@ -123,7 +123,7 @@ def test_order_filehandling():
     collection_id = "test_col_id"
     product_id = "test_prod_id"
     products = [FakeProduct(id=product_id, collection=FakeCollection(id=collection_id))]
-    order.initialize(fake_chain, products=products, output_dir=output_dir)
+    order.initialize(fake_chain, products=products, output_dir=output_dir, file_pattern=None)
 
     assert order_filename1.exists()
 
@@ -135,7 +135,7 @@ def test_order_filehandling():
     collection_id = "test_col_id"
     product_id = "test_prod_id"
     products = [FakeProduct(id=product_id, collection=FakeCollection(id=collection_id))]
-    order.initialize(fake_chain, products=products, output_dir=output_dir)
+    order.initialize(fake_chain, products=products, output_dir=output_dir, file_pattern=None)
 
     assert order_filename2.exists()
 
