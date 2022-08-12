@@ -172,7 +172,6 @@ def search(args: argparse.Namespace) -> None:
 
 
 def slx_dt(args: argparse.Namespace) -> None:
-    # TODO: we do not support this currently: "--file-pattern", nargs="+", help="shell-style wildcard pattern(s) to filter product files"
     if args.credentials:
         token = eumdac.AccessToken(args.credentials)
     else:
@@ -188,6 +187,7 @@ def slx_dt(args: argparse.Namespace) -> None:
             "<stop>": args.time_range[1],
             "--output_dir": args.output_dir,
             "--chain": args.tailor,
+            "--file-pattern": args.file_pattern,
             "list-orders": None,
             "status": None,
             "resume": None,

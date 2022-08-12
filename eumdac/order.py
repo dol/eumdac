@@ -17,14 +17,22 @@ class Order:
         self._order_file = order_file
         self._lock = threading.Lock()
 
-    def initialize(self, chain: Chain, products: Iterable[Product], output_dir: Path) -> None:
+    def initialize(
+        self,
+        chain: Chain,
+        products: Iterable[Product],
+        output_dir: Path,
+        file_pattern: Optional[Iterable[str]],
+    ) -> None:
         self._chain = chain
         self._products = products
         self._output_dir = output_dir
+        self._file_patterns = file_pattern
         with self._lock:
             with self._order_file.open("w") as orf:
                 yaml.dump(
                     {
+                        "file_patterns": file_pattern,
                         "max_workers": 3,
                         "output_dir": str(output_dir.resolve()),
                         "chain": chain.asdict(),

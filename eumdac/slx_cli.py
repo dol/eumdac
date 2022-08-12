@@ -1,6 +1,6 @@
 """slx_dt
 Usage:
-    slx_dt -c <collection_id> ((--time-range <start> <stop>) | (-p <product_id>)...) --output_dir=<out_dir> [--chain=<chain>] [--verbose]
+    slx_dt -c <collection_id> ((--time-range <start> <stop>) | (-p <product_id>)...) --output_dir=<out_dir> [--chain=<chain>] [--file-pattern=<filepattern>] ][--verbose]
     slx_dt resume <order_name> [--verbose]
     slx_dt resume-latest [--verbose]
     slx_dt repeat <order_name> [--verbose]
@@ -23,6 +23,7 @@ Options:
   --verbose     Increase logging level
 """
 import concurrent
+import fnmatch
 import os
 import shutil
 import signal
@@ -226,7 +227,7 @@ class SlxDtApp:
 
             order_fn = new_order_filename()
             self.order = Order(order_fn)
-            self.order.initialize(chain, products, output_dir)
+            self.order.initialize(chain, products, output_dir, self.args["--file-pattern"])
             datatailor = DataTailor(self.token)
             self.concurrent_download(
                 products,
@@ -238,7 +239,7 @@ class SlxDtApp:
         else:
             # plain download
             output_dir.mkdir(exist_ok=True)
-            download(datastore, products, output_dir)
+            download(datastore, products, output_dir, self.args["--file-pattern"])
             return 0
 
     def shutdown(self):
@@ -418,6 +419,14 @@ class DownloadRunFutureFunc(SlxFutureFunc):
         logger.info(f"Starting download(s) for {customisation._id}")
 
         results = customisation.outputs
+        # compare with file_patterns from order_file
+        file_patterns = self.order.deserialize()["file_patterns"]
+        if file_patterns:
+            filtered_results = []
+            for pattern in file_patterns:
+                matches = fnmatch.filter(results, pattern)
+                filtered_results.extend(matches)
+            results = filtered_results
 
         logger.debug(f"Starting download(s) for {results}")
         download_states = {result: "PENDING" for result in results}
@@ -695,9 +704,21 @@ class CustomisationTimeoutError(Exception):
     pass
 
 
-def download(datastore: DataStore, products: Iterable[Product], output_dir: Path) -> None:
+def download(
+    datastore: DataStore,
+    products: Iterable[Product],
+    output_dir: Path,
+    file_patterns: Optional[Iterable[str]],
+) -> None:
     for product in products:
-        for entry in product.entries:
+        entries = product.entries
+        if file_patterns:
+            filtered_entries = []
+            for pattern in file_patterns:
+                matches = fnmatch.filter(entries, pattern)
+                filtered_entries.extend(matches)
+            entries = filtered_entries
+        for entry in entries:
             download_product(product, entry, output_dir)
 
 
