@@ -25,9 +25,9 @@ Options:
 import concurrent
 import fnmatch
 import os
-import shutil
 import signal
 import sys
+import shutil
 import tempfile
 import threading
 import time
@@ -44,28 +44,28 @@ import yaml
 import eumdac
 
 from eumdac.errors import (
-    CustomisationError,
     EumdacError,
-    ExceedingNumberOfCustomisationsEumdacError,
     FatalEumdacError,
+    ExceedingNumberOfCustomisationsEumdacError,
+    CustomisationError,
     UnableToGetCustomisationError,
 )
 from eumdac.tailor_models import Chain
 from eumdac.order import (
-    Order,
     all_order_filenames,
     get_order_dir,
+    Order,
     latest_order_file,
     new_order_filename,
 )
 from eumdac.errors import check_error_response
 
+from eumdac.datatailor import DataTailor
+from eumdac.product import Product
 from eumdac.customisation import Customisation
 from eumdac.datastore import DataStore
-from eumdac.datatailor import DataTailor
-from eumdac.logging import logger
-from eumdac.product import Product
 from eumdac.token import AccessToken
+from eumdac.logging import logger
 
 
 class FailedStateTransitionError(Exception):
@@ -124,21 +124,14 @@ class AngrySigIntHandler:
         )
 
 
-def main() -> None:
-    slx_dt = SlxDtApp(eumdac.AccessToken(load_credentials()))
-    try:
-        slx_dt.run()
-    except KeyboardInterrupt:
-        signal.signal(signal.SIGINT, AngrySigIntHandler())
-        logger.info("Received request to shut down.")
-        logger.info("Finishing Threads..")
-        slx_dt.shutdown()
-        logger.info("Good Bye.")
-        sys.exit(130)
-    except Exception as e:
-        logger.critical(f"Unexpected exception: {str(e)}")
-        traceback.print_exc()
-        sys.exit(1)
+def resolve_order(order_name) -> Order:
+    if order_name == "latest":
+        filenames = list(all_order_filenames())
+        if len(filenames) == 0:
+            logger.error("No order files found. Cannot use 'latest'")
+            sys.exit(1)
+        return Order(latest_order_file())
+    return Order(get_order_dir() / Path(f"{order_name}.yml"))
 
 
 class SlxDtApp:
@@ -168,7 +161,7 @@ class SlxDtApp:
 
         if self.args["status"]:
             order_name = self.args["<order_name>"]
-            self.order = Order(get_order_dir() / Path(f"{order_name}.yml"))
+            self.order = resolve_order(order_name)
             status(self.order)
             return 0
 
@@ -178,25 +171,14 @@ class SlxDtApp:
 
         if self.args["resume"]:
             order_name = self.args["<order_name>"]
-            self.order = Order(get_order_dir() / Path(f"{order_name}.yml"))
+            self.order = resolve_order(order_name)
             self.resume(self.order, self.token)
             return 0
         if self.args["repeat"]:
             order_name = self.args["<order_name>"]
-            self.order = Order(get_order_dir() / Path(f"{order_name}.yml"))
+            self.order = resolve_order(order_name)
             self.repeat(self.order, self.token)
             return 0
-
-        if self.args["resume-latest"]:
-            filenames = list(all_order_filenames())
-            if len(filenames) > 0:
-                self.order = Order(latest_order_file())
-                logger.info(f"Resuming {self.order}")
-                self.resume(self.order, self.token)
-                return 0
-            else:
-                logger.error("No order file found.")
-                return 1
 
         collection_id = self.args["--collection"]
         product_ids = self.args["--product"]
@@ -209,9 +191,6 @@ class SlxDtApp:
         products: Iterable[Product] = []
         if all((start, stop)):
             try:
-                # TODO: currently using parse, as it can parse a lot of formats
-                #  start = parse(start)
-                #  stop = parse(stop)
                 products = collection.search(dtstart=start, dtend=stop)
             except TypeError:
                 logger.error("Please provide valid start and stop time")
@@ -236,11 +215,11 @@ class SlxDtApp:
                 customization_add_func=lambda x: datatailor.new_customisation(x, chain),
             )
             return 0
-        else:
-            # plain download
-            output_dir.mkdir(exist_ok=True)
-            download(datastore, products, output_dir, self.args["--file-pattern"])
-            return 0
+
+        # plain download
+        output_dir.mkdir(exist_ok=True)
+        download(products, output_dir, self.args["--file-pattern"])
+        return 0
 
     def shutdown(self):
         self.server_state_monitor_executor.shutdown()
@@ -705,7 +684,6 @@ class CustomisationTimeoutError(Exception):
 
 
 def download(
-    datastore: DataStore,
     products: Iterable[Product],
     output_dir: Path,
     file_patterns: Optional[Iterable[str]],
@@ -737,7 +715,3 @@ def download_product(product: Product, entry: str, output_dir: Path) -> None:
                 # just check fsrc.getheader("Content-Length")
                 shutil.copyfileobj(fsrc, fdst)
             tmp.rename(output)
-
-
-if __name__ == "__main__":
-    main()
