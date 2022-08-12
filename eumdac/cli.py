@@ -171,30 +171,13 @@ def search(args: argparse.Namespace) -> None:
             logger.info(str(product).replace(CRLF, "-"))
 
 
-def slx_dt(args: argparse.Namespace) -> None:
-    # TODO: we do not support this currently: "--file-pattern", nargs="+", help="shell-style wildcard pattern(s) to filter product files"
-    if args.credentials:
-        token = eumdac.AccessToken(args.credentials)
+def slx_run(args: Dict[str, Any]) -> None:
+    credentials = args.pop("credentials")
+    if credentials:
+        token = eumdac.AccessToken(credentials)
     else:
-        token = load_credentials()
-
-    app = SlxDtApp(
-        token,
-        args={
-            "--verbose": args.verbose,
-            "--collection": args.collection,
-            "--product": args.product,
-            "<start>": args.time_range[0],
-            "<stop>": args.time_range[1],
-            "--output_dir": args.output_dir,
-            "--chain": args.tailor,
-            "list-orders": None,
-            "status": None,
-            "resume": None,
-            "repeat": None,
-            "resume-latest": None,
-        },
-    )
+        token = eumdac.AccessToken(load_credentials())
+    app = SlxDtApp(token, args)
     try:
         app.run()
     except KeyboardInterrupt:
@@ -207,6 +190,48 @@ def slx_dt(args: argparse.Namespace) -> None:
     except Exception as e:
         logger.critical(f"Unexpected exception: {str(e)}")
         sys.exit(1)
+
+
+def slx_tailor(args: argparse.Namespace) -> None:
+    # TODO: we do not support this currently: "--file-pattern", nargs="+", help="shell-style wildcard pattern(s) to filter product files"
+    args_d = {
+        "--verbose": args.verbose,
+        "--collection": args.collection,
+        "--product": args.product,
+        "<start>": args.time_range[0],
+        "<stop>": args.time_range[1],
+        "--output_dir": args.output_dir,
+        "--chain": args.tailor,
+        "list-orders": None,
+        "status": None,
+        "resume": None,
+        "repeat": None,
+        "credentials": args.credentials,
+    }
+    slx_run(args_d)
+
+
+def slx_order(args: argparse.Namespace) -> None:
+    commands = {
+        "list-orders": "list" == args.order_command,
+        "status": "status" == args.order_command,
+        "resume": "resume" == args.order_command,
+        "repeat": "restart" == args.order_command,
+    }
+    if args.order_command != "list":
+        commands["<order_name>"] = args.order_id
+    args_d = {
+        "--verbose": args.verbose,
+        "--collection": None,
+        "--product": None,
+        "<start>": None,
+        "<stop>": None,
+        "--output_dir": None,
+        "--chain": None,
+        "credentials": args.credentials,
+        **commands,
+    }
+    slx_run(args_d)
 
 
 def subscribe_list_subscriptions(args: argparse.Namespace) -> None:
@@ -723,7 +748,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--tailor", help="Chain file for tailoring prior to downloading", metavar="CHAINYML"
     )
     parser_download.add_argument("-v", "--verbose", action="store_true")
-    parser_download.set_defaults(func=slx_dt)
+    parser_download.set_defaults(func=slx_tailor)
 
     # subscribe parser
     parser_subscribe = subparsers.add_parser(
@@ -832,7 +857,6 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     tailor_cancel_parser.add_argument("job_ids", metavar="Customisation ID", type=str, nargs="+")
     tailor_cancel_parser.set_defaults(func=tailor_cancel_jobs)
-
     tailor_clean_parser = tailor_subparsers.add_parser(
         "clean",
         description="Remove customisations in any state",
@@ -841,7 +865,6 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     tailor_clean_parser.add_argument("job_ids", metavar="Customisation ID", type=str, nargs="*")
     tailor_clean_parser.add_argument("--all", help="Clean all customisations", action="store_true")
     tailor_clean_parser.set_defaults(func=tailor_clear_jobs)
-
     tailor_download_parser = tailor_subparsers.add_parser(
         "download", help="Download the output of a customisation"
     )
@@ -865,6 +888,28 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="consumer key and secret, see https://api.eumetsat.int/api-key",
         metavar=("ConsumerKey", "ConsumerSecret"),
     )
+
+    #  Order parser
+    parser_order = subparsers.add_parser(
+        "order",
+        description="Manage Data Tailor orders",
+        help="manage orders",
+    )
+    parser_order.add_argument(
+        dest="print_help", nargs=0, action=TailorHelpAction, help=argparse.SUPPRESS
+    )
+    order_subparsers = parser_order.add_subparsers(dest="order_command")
+    order_parsers = {}
+    for action in ["restart", "status", "resume"]:
+        subparser = order_subparsers.add_parser(action, description=f"Order {action}")
+        subparser.add_argument("-v", "--verbose", action="store_true")
+        subparser.add_argument("order_id", metavar="ORDERID", nargs='?', default='latest')
+        subparser.set_defaults(func=slx_order)
+        order_parsers[action] = subparser
+
+    order_parsers["list"] = order_subparsers.add_parser("list", description="Order list")
+    order_parsers["list"].add_argument("-v", "--verbose", action="store_true")
+    order_parsers["list"].set_defaults(func=slx_order)
 
     args = parser.parse_args(command_line)
     if args.verbose:

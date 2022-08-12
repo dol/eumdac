@@ -140,6 +140,16 @@ def main() -> None:
         sys.exit(1)
 
 
+def resolve_order(order_name) -> Order:
+    if order_name == "latest":
+        filenames = list(all_order_filenames())
+        if len(filenames) == 0:
+            logger.error("No order files found. Cannot use 'latest'")
+            sys.exit(1)
+        return Order(latest_order_file())
+    return Order(get_order_dir() / Path(f"{order_name}.yml"))
+
+
 class SlxDtApp:
     def __init__(self, token, args):
         # TODO: use information from Order
@@ -167,7 +177,7 @@ class SlxDtApp:
 
         if self.args["status"]:
             order_name = self.args["<order_name>"]
-            self.order = Order(get_order_dir() / Path(f"{order_name}.yml"))
+            self.order = resolve_order(order_name)
             status(self.order)
             return 0
 
@@ -177,25 +187,14 @@ class SlxDtApp:
 
         if self.args["resume"]:
             order_name = self.args["<order_name>"]
-            self.order = Order(get_order_dir() / Path(f"{order_name}.yml"))
+            self.order = resolve_order(order_name)
             self.resume(self.order, self.token)
             return 0
         if self.args["repeat"]:
             order_name = self.args["<order_name>"]
-            self.order = Order(get_order_dir() / Path(f"{order_name}.yml"))
+            self.order = resolve_order(order_name)
             self.repeat(self.order, self.token)
             return 0
-
-        if self.args["resume-latest"]:
-            filenames = list(all_order_filenames())
-            if len(filenames) > 0:
-                self.order = Order(latest_order_file())
-                logger.info(f"Resuming {self.order}")
-                self.resume(self.order, self.token)
-                return 0
-            else:
-                logger.error("No order file found.")
-                return 1
 
         collection_id = self.args["--collection"]
         product_ids = self.args["--product"]
