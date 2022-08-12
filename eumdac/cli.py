@@ -4,21 +4,26 @@ from __future__ import annotations
 import argparse
 import itertools
 import os
+import signal
 import pathlib
 import re
 import shlex
 import stat
 import sys
-import requests
 import yaml
+
 from datetime import datetime
-from requests.exceptions import HTTPError
 from typing import TYPE_CHECKING
 
+import requests
+
+from requests.exceptions import HTTPError
+
 import eumdac
+
 from eumdac.config import get_config_dir, load_credentials
 from eumdac.logging import logger, init_logger
-from eumdac.slx_cli import SlxDtApp
+from eumdac.slx_cli import SlxDtApp, AngrySigIntHandler
 
 if TYPE_CHECKING:  # pragma: no cover
     from typing import Optional, Any, Union
@@ -193,15 +198,15 @@ def slx_dt(args: argparse.Namespace) -> None:
     try:
         app.run()
     except KeyboardInterrupt:
-        logger.info("Shutting down.")
+        signal.signal(signal.SIGINT, AngrySigIntHandler())
+        logger.info("Received request to shut down.")
+        logger.info("Finishing Threads..")
+        app.shutdown()
+        logger.info("Good Bye.")
         sys.exit(130)
     except Exception as e:
         logger.critical(f"Unexpected exception: {str(e)}")
         sys.exit(1)
-    finally:
-        logger.info("Finishing Threads..")
-        app.shutdown()
-        logger.info("Good Bye.")
 
 
 def subscribe_list_subscriptions(args: argparse.Namespace) -> None:

@@ -24,51 +24,47 @@ Options:
 """
 import concurrent
 import os
-import sys
-import re
-import requests
 import shutil
+import signal
+import sys
 import tempfile
 import threading
 import time
-import yaml
-
 import traceback
+
 from collections import namedtuple
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future
 from datetime import timedelta
 from pathlib import Path
 from typing import *
-from concurrent.futures import Future
 
-from dateutil.parser import parse
+import yaml
 
 import eumdac
 
 from eumdac.errors import (
-    EumdacError,
-    FatalEumdacError,
-    ExceedingNumberOfCustomisationsEumdacError,
     CustomisationError,
+    EumdacError,
+    ExceedingNumberOfCustomisationsEumdacError,
+    FatalEumdacError,
     UnableToGetCustomisationError,
 )
 from eumdac.tailor_models import Chain
 from eumdac.order import (
+    Order,
     all_order_filenames,
     get_order_dir,
-    Order,
     latest_order_file,
     new_order_filename,
 )
 from eumdac.errors import check_error_response
 
-from eumdac.datatailor import DataTailor
-from eumdac.product import Product
 from eumdac.customisation import Customisation
 from eumdac.datastore import DataStore
-from eumdac.order import Order
+from eumdac.datatailor import DataTailor
+from eumdac.logging import logger
+from eumdac.product import Product
 from eumdac.token import AccessToken
-from eumdac.logging import logger, init_logger
 
 
 class FailedStateTransitionError(Exception):
@@ -110,21 +106,38 @@ class SlxThreadPoolExecutor(concurrent.futures.ThreadPoolExecutor):
         return super().submit(fn, *args, **kwargs)
 
 
+class AngrySigIntHandler:
+    def __init__(self, max_block=3):
+        self.max_block = max_block
+        self.ints_received = 0
+
+    def __call__(self, *args):
+        self.ints_received += 1
+        if self.ints_received > self.max_block:
+            logger.warning("Forced shut down.")
+            sys.exit(1)
+        logger.warning(
+            "Currently shutting down. "
+            f"Interrupt {self.max_block - self.ints_received + 1} "
+            "more times to forcefully shutdown."
+        )
+
+
 def main() -> None:
     slx_dt = SlxDtApp(eumdac.AccessToken(load_credentials()))
     try:
         slx_dt.run()
     except KeyboardInterrupt:
-        logger.info("Shutting down.")
+        signal.signal(signal.SIGINT, AngrySigIntHandler())
+        logger.info("Received request to shut down.")
+        logger.info("Finishing Threads..")
+        slx_dt.shutdown()
+        logger.info("Good Bye.")
         sys.exit(130)
     except Exception as e:
         logger.critical(f"Unexpected exception: {str(e)}")
         traceback.print_exc()
         sys.exit(1)
-    finally:
-        logger.info("Finishing Threads..")
-        slx_dt.shutdown()
-        logger.info("Good Bye.")
 
 
 class SlxDtApp:

@@ -5,7 +5,7 @@ import yaml
 from datetime import datetime
 from pathlib import Path
 from typing import *
-from eumdac.cli import get_config_dir
+from eumdac.config import get_config_dir
 from eumdac.datatailor import DataTailor
 from eumdac.errors import EumdacError
 from eumdac.tailor_models import Chain
