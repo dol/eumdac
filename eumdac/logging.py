@@ -53,14 +53,13 @@ def init_logger(level: str = "INFO") -> None:
     global logger
     logger = logging.getLogger()
     stdout_handler = logging.StreamHandler(sys.stdout)
-    stdout_handler.addFilter(LevelFilter(["INFO"]))
+    stdout_handler.addFilter(LevelFilter(["INFO", "WARNING"]))
 
     stderr_handler = logging.StreamHandler(sys.stderr)
     stderr_handler.addFilter(
         LevelFilter(
             [
                 "DEBUG",
-                "WARNING",
                 "ERROR",
                 "CRITICAL",
             ]

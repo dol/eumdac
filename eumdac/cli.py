@@ -2,24 +2,26 @@
 from __future__ import annotations
 
 import argparse
-import os
-import shlex
-import sys
-import pathlib
-import stat
-import re
 import fnmatch
-import shutil
 import itertools
+import os
+import pathlib
+import re
+import shlex
+import shutil
+import stat
+import sys
 from datetime import datetime
-from requests.exceptions import HTTPError
-import requests
-import yaml
-import time
+from typing import TYPE_CHECKING
 
+import requests
+import time
+import yaml
+from requests.exceptions import HTTPError
+
+from eumdac.logging import logger, init_logger
 import eumdac
 
-from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
     from typing import Optional, Any, Union
@@ -63,23 +65,23 @@ class SetCredentials(argparse.Action):
         credentials_path.touch(mode=(stat.S_IRUSR | stat.S_IWUSR))
 
         try:
-            print(f"Credentials are correct. Token was generated: {token}")
+            logger.info(f"Credentials are correct. Token was generated: {token}")
             try:
                 with credentials_path.open(mode="w") as file:
                     file.write(",".join(values))  # type: ignore[arg-type]
                 namespace.credentials = values
-                print(f"Credentials are written to file {credentials_path}")
+                logger.info(f"Credentials are written to file {credentials_path}")
             except OSError:
-                print(
+                logger.info(
                     "Credentials could not be written to {credentials_path}. Please review your configuration."
                 )
         except HTTPError as e:
             if e.response.status_code == 401:
-                print(
+                logger.info(
                     "The provided credentials are not valid. Get your personal credentials at https://api.eumetsat.int/api-key",
                 )
             else:
-                print(f"Token API responses with a {e.response.status_code} error.")
+                logger.info(f"Token API responses with a {e.response.status_code} error.")
 
         parser.exit()
 
@@ -107,7 +109,7 @@ def describe(args: argparse.Namespace) -> None:
     datastore = eumdac.DataStore(token)
     if args.collection is None and args.product is None:
         for collection in datastore.collections:
-            print(f"{collection} - {collection.title}")
+            logger.info(f"{collection} - {collection.title}")
     elif args.collection is not None and args.product is None:
         collection = datastore.get_collection(args.collection)
         date = collection.metadata["properties"].get("date", "/")
@@ -115,10 +117,10 @@ def describe(args: argparse.Namespace) -> None:
         start_date, end_date = match.groups()  # type: ignore[union-attr]
         start_date = start_date or "-"
         end_date = end_date or "now"
-        print(f"{collection} - {collection.title}")
-        print(f"Date: {start_date} - {end_date}")
-        print(collection.abstract)
-        print(f'Licence: {"; ".join(collection.metadata["properties"].get("rights", "-"))}')
+        logger.info(f"{collection} - {collection.title}")
+        logger.info(f"Date: {start_date} - {end_date}")
+        logger.info(collection.abstract)
+        logger.info(f'Licence: {"; ".join(collection.metadata["properties"].get("rights", "-"))}')
     elif args.collection is None and args.product is not None:
         raise ValueError("Product ID requires a Collection ID!")
     else:
@@ -134,9 +136,9 @@ def describe(args: argparse.Namespace) -> None:
             else f"{product.sensing_end.isoformat(timespec='milliseconds')}Z",
             "Size": f"{product.size} KB",
         }
-        print(f"{product.collection} - {product}")
+        logger.info(f"{product.collection} - {product}")
         lines = [f"{key}: {value}" for key, value in attributes.items()]
-        print(os.linesep.join(lines))
+        logger.info(os.linesep.join(lines))
 
 
 def search(args: argparse.Namespace) -> None:
@@ -164,24 +166,24 @@ def search(args: argparse.Namespace) -> None:
         if products_count > limit and limit == 10:
             # show a warning through stderr only when more than 10
             # products would be shown and limit keyword is not used.
-            print(
+            logger.info(
                 f"By default, only 10 of {products_count} products are displayed.",
                 file=sys.stderr,
             )
-            print(
+            logger.info(
                 "Please use --limit to increase the number of products if necessary.",
                 file=sys.stderr,
             )
 
         if products_count > 10000:
-            print(
+            logger.info(
                 "Notice: EUMETSATs DataStore APIs allow a maximum of 10.000 items in a single request. If more than 10.000 items are needed, please split your requests.",
                 file=sys.stderr,
             )
 
         for product in products:
             CRLF = "\r\n"
-            print(str(product).replace(CRLF, "-"))
+            logger.info(str(product).replace(CRLF, "-"))
 
 
 def download(args: argparse.Namespace) -> None:
@@ -189,8 +191,8 @@ def download(args: argparse.Namespace) -> None:
         token = eumdac.AccessToken(args.credentials)
     except requests.exceptions.HTTPError as exception:
         if exception.response.status_code >= 400 and exception.response.status_code < 500:
-            print("Token couldn't be generated. See below:")
-            print(exception)
+            logger.info("Token couldn't be generated. See below:")
+            logger.info(exception)
         elif exception.response.status_code >= 500:
             try:
                 time.sleep(2000)
@@ -202,8 +204,8 @@ def download(args: argparse.Namespace) -> None:
         datastore = eumdac.DataStore(token)
     except requests.exceptions.HTTPError as exception:
         if exception.response.status_code >= 400 and exception.response.status_code < 500:
-            print("Failed authorization with Data Store API. See below:")
-            print(exception)
+            logger.error("Failed authorization with Data Store API. See below:")
+            logger.error(exception)
         elif exception.response.status_code >= 500:
             try:
                 time.sleep(2000)
@@ -218,9 +220,9 @@ def download(args: argparse.Namespace) -> None:
         with product.open(entry=entry) as fsrc:
             output = args.output_dir / fsrc.name
             if output.is_file():
-                print(f"Skip {fsrc.name} it already exists")
+                logger.warn(f"Skip {fsrc.name} it already exists")
             else:
-                print(f"Downloading {fsrc.name}")
+                logger.info(f"Downloading {fsrc.name}")
                 tmp = args.output_dir / (fsrc.name + ".tmp")
                 with tmp.open(mode="wb") as fdst:
                     # note: currently, there is no content-length header
@@ -236,14 +238,14 @@ def download(args: argparse.Namespace) -> None:
         start, end = args.time_range
         collection = datastore.get_collection(collection_id)
         args.product = [str(product) for product in collection.search(dtstart=start, dtend=end)]
-    print(f"Output directory: {args.output_dir}")
+    logger.info(f"Output directory: {args.output_dir}")
     for product_id in args.product:
         try:
             product = datastore.get_product(collection_id, product_id)
         except requests.exceptions.HTTPError as exception:
             if exception.response.status_code >= 400 and exception.response.status_code < 500:
-                print("Product ID doesn't exist. See below:")
-                print(exception)
+                logger.error("Product ID doesn't exist. See below:")
+                logger.error(exception)
             elif exception.response.status_code >= 500:
                 try:
                     time.sleep(2000)
@@ -261,8 +263,8 @@ def download(args: argparse.Namespace) -> None:
                 download_product(product)
             except requests.exceptions.HTTPError as exception:
                 if exception.response.status_code >= 400 and exception.response.status_code < 500:
-                    print("Product ID doesn't exist. See below:")
-                    print(exception)
+                    logger.error("Product ID doesn't exist. See below:")
+                    logger.error(exception)
                 elif exception.response.status_code >= 500:
                     try:
                         time.sleep(2000)
@@ -277,14 +279,14 @@ def subscribe_list_subscriptions(args: argparse.Namespace) -> None:
     datastore = eumdac.DataStore(token)
     subscriptions = datastore.subscriptions
     if not subscriptions:
-        print("No subscriptions registered")
+        logger.error("No subscriptions registered")
     else:
-        print(
+        logger.info(
             "{:<40} {:<8} {:<25} {:<20} {:<20}".format(
                 "Subscription ID", "Status", "Collection", "Area of interest", "Listener URL"
             )
         )
-        print(
+        logger.info(
             "{:<40} {:<8} {:<25} {:<20} {:<20}".format(
                 "----------------------------------------",
                 "--------",
@@ -301,7 +303,7 @@ def subscribe_list_subscriptions(args: argparse.Namespace) -> None:
                 str(subscription.area_of_interest),
                 str(subscription.url),
             ]
-            print(
+            logger.info(
                 "{:<40} {:<8} {:<25} {:<20} {:<20}".format(
                     lines[0], lines[1], lines[2], lines[3], lines[4]
                 )
@@ -316,12 +318,12 @@ def subscribe_create_subscriptions(args: argparse.Namespace) -> None:
         subscription = datastore.new_subscription(
             collection, args.url, area_of_interest=args.area_of_interest
         )
-        print(
+        logger.info(
             "{:<40} {:<8} {:<25} {:<20} {:<20}".format(
                 "Subscription ID", "Status", "Collection", "Area of interest", "Listener URL"
             )
         )
-        print(
+        logger.info(
             "{:<40} {:<8} {:<25} {:<20} {:<20}".format(
                 "----------------------------------------",
                 "--------",
@@ -337,7 +339,7 @@ def subscribe_create_subscriptions(args: argparse.Namespace) -> None:
             str(subscription.area_of_interest),
             str(subscription.url),
         ]
-        print(
+        logger.info(
             "{:<40} {:<8} {:<25} {:<20} {:<20}".format(
                 lines[0], lines[1], lines[2], lines[3], lines[4]
             )
@@ -360,7 +362,7 @@ def subscribe_delete_subscriptions(args: argparse.Namespace) -> None:
         try:
             subscription = datastore.get_subscription(subscription_id)
             subscription.delete()
-            print(f"Deleted subscription {subscription_id}")
+            logger.info(f"Deleted subscription {subscription_id}")
         except requests.exceptions.HTTPError as exception:
             if exception.response.status_code >= 400 and exception.response.status_code < 500:
                 report_request_error(
@@ -391,8 +393,8 @@ def tailor_post_job(args: argparse.Namespace) -> None:
     try:
         customisation = datatailor.new_customisations(products, chain=chain)
         jobidsToStr = "\n".join([str(jobid) for jobid in customisation])
-        print("Customisation(s) has been started.")
-        print(jobidsToStr)
+        logger.info("Customisation(s) has been started.")
+        logger.info(jobidsToStr)
     except requests.exceptions.HTTPError as exception:
         if exception.response.status_code >= 400 and exception.response.status_code < 500:
             report_request_error(
@@ -411,12 +413,12 @@ def tailor_list_customisations(args: argparse.Namespace) -> None:
     try:
         customisations = datatailor.customisations
         if not customisations:
-            print("No customisations available", file=sys.stderr)
+            logger.error("No customisations available", file=sys.stderr)
         else:
-            print(
+            logger.info(
                 "{:<10} {:<8} {:<10} {:<20}".format("Job ID", "Status", "Product", "Creation Time")
             )
-            print(
+            logger.info(
                 "{:<10} {:<8} {:<10} {:<20}".format(
                     "----------", "--------", "----------", "--------------------"
                 )
@@ -428,7 +430,9 @@ def tailor_list_customisations(args: argparse.Namespace) -> None:
                     customisation.product_type,
                     str(customisation.creation_time),
                 ]
-                print("{:<10} {:<8} {:<10} {:<20}".format(lines[0], lines[1], lines[2], lines[3]))
+                logger.info(
+                    "{:<10} {:<8} {:<10} {:<20}".format(lines[0], lines[1], lines[2], lines[3])
+                )
     except requests.exceptions.HTTPError as exception:
         report_request_error(exception.response)
 
@@ -437,8 +441,10 @@ def tailor_show_status(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
     datatailor = eumdac.DataTailor(token)
     if args.verbose:
-        print("{:<10} {:<8} {:<10} {:<20}".format("Job ID", "Status", "Product", "Creation Time"))
-        print(
+        logger.info(
+            "{:<10} {:<8} {:<10} {:<20}".format("Job ID", "Status", "Product", "Creation Time")
+        )
+        logger.info(
             "{:<10} {:<8} {:<10} {:<20}".format(
                 "----------", "--------", "----------", "--------------------"
             )
@@ -452,7 +458,9 @@ def tailor_show_status(args: argparse.Namespace) -> None:
                     customisation.product_type,
                     str(customisation.creation_time),
                 ]
-                print("{:<10} {:<8} {:<10} {:<20}".format(lines[0], lines[1], lines[2], lines[3]))
+                logger.info(
+                    "{:<10} {:<8} {:<10} {:<20}".format(lines[0], lines[1], lines[2], lines[3])
+                )
             except requests.exceptions.HTTPError as exception:
                 if exception.response.status_code >= 400 and exception.response.status_code < 500:
                     report_request_error(
@@ -467,7 +475,7 @@ def tailor_show_status(args: argparse.Namespace) -> None:
         for customisation_id in args.job_ids:
             try:
                 customisation = datatailor.get_customisation(customisation_id)
-                print(customisation.status)
+                logger.info(customisation.status)
             except requests.exceptions.HTTPError as exception:
                 if exception.response.status_code >= 400 and exception.response.status_code < 500:
                     report_request_error(
@@ -485,7 +493,7 @@ def tailor_get_log(args: argparse.Namespace) -> None:
     datatailor = eumdac.DataTailor(token)
     try:
         customisation = datatailor.get_customisation(args.job_id)
-        print(customisation.logfile)
+        logger.info(customisation.logfile)
     except requests.exceptions.HTTPError as exception:
         if exception.response.status_code >= 400 and exception.response.status_code < 500:
             report_request_error(
@@ -504,7 +512,7 @@ def tailor_delete_jobs(args: argparse.Namespace) -> None:
         customisation = datatailor.get_customisation(customisation_id)
         try:
             customisation.delete()
-            print(f"Customisation {customisation_id} has been deleted.")
+            logger.info(f"Customisation {customisation_id} has been deleted.")
         except requests.exceptions.HTTPError as exception:
             if exception.response.status_code >= 400:
                 report_request_error(
@@ -521,7 +529,7 @@ def tailor_cancel_jobs(args: argparse.Namespace) -> None:
         customisation = datatailor.get_customisation(customisation_id)
         try:
             customisation.kill()
-            print(f"Customisation {customisation_id} has been cancelled.")
+            logger.info(f"Customisation {customisation_id} has been cancelled.")
         except requests.exceptions.HTTPError as exception:
             if exception.response.status_code >= 400 and exception.response.status_code < 500:
                 report_request_error(
@@ -541,7 +549,9 @@ def tailor_clear_jobs(args: argparse.Namespace) -> None:
     jobs_to_clean = args.job_ids
 
     if args.all and len(args.job_ids) > 0:
-        print("All flag provided. Ignoring the provided customization IDs and clearing all jobs")
+        logger.info(
+            "All flag provided. Ignoring the provided customization IDs and clearing all jobs"
+        )
 
     if args.all:
         # Fetch all job ids
@@ -562,7 +572,7 @@ def tailor_clear_jobs(args: argparse.Namespace) -> None:
                 or customisation.status == "INACTIVE"
             ):
                 customisation.kill()
-                print(f"Customisation {customisation_id} has been cancelled.")
+                logger.info(f"Customisation {customisation_id} has been cancelled.")
         except requests.exceptions.HTTPError as exception:
             if exception.response.status_code >= 400 and exception.response.status_code < 500:
                 report_request_error(
@@ -575,7 +585,7 @@ def tailor_clear_jobs(args: argparse.Namespace) -> None:
                 )
         try:
             customisation.delete()
-            print(f"Customisation {customisation_id} has been deleted.")
+            logger.info(f"Customisation {customisation_id} has been deleted.")
         except requests.exceptions.HTTPError as exception:
             report_request_error(
                 exception.response,
@@ -593,22 +603,22 @@ def tailor_download(args: argparse.Namespace) -> None:
         results = response.json()[customisation_id]["output_products"]
 
         # Create output path if it does not exist
-        print(f"Output directory: {os.path.abspath(args.output_dir)}")
+        logger.info(f"Output directory: {os.path.abspath(args.output_dir)}")
         if not os.path.exists(args.output_dir):
-            print(f"Output directory {args.output_dir} does not exist. It will be created.")
+            logger.info(f"Output directory {args.output_dir} does not exist. It will be created.")
             os.makedirs(args.output_dir)
 
         # Download all the output files into the output path
-        print(f"Downloading {len(results)} output products")
+        logger.info(f"Downloading {len(results)} output products")
         for result in results:
-            print("Downloading " + os.path.basename(result))
+            logger.info("Downloading " + os.path.basename(result))
             url = "https://api.eumetsat.int/epcs/download?path=" + result
             response = requests.get(url, headers={"Authorization": "Bearer {}".format(token)})
             output = args.output_dir
             if response.status_code == 200:
                 product_path = os.path.join(output, os.path.basename(result))
                 open(product_path, "wb").write(response.content)
-                print(f"{os.path.basename(result)} has been downloaded.")
+                logger.info(f"{os.path.basename(result)} has been downloaded.")
             else:
                 report_request_error(
                     response, f"{os.path.basename(result)} couldn't be downloaded:"
@@ -624,9 +634,9 @@ def tailor_download(args: argparse.Namespace) -> None:
 def report_request_error(response: requests.Response, message: Optional[str] = None) -> None:
     if response is None:
         if not message:
-            print("An unexpected error has occurred.")
+            logger.error("An unexpected error has occurred.")
         else:
-            print(message)
+            logger.error(message)
         return
 
     if message is None:
@@ -636,8 +646,8 @@ def report_request_error(response: requests.Response, message: Optional[str] = N
             message = "There was an issue on server side. See below:"
         else:
             message = "An error occurred. See below:"
-    print(message)
-    print(f"{response.status_code} - {response.text}")
+    logger.error(message)
+    logger.error(f"{response.status_code} - {response.text}")
 
 
 class TailorHelpAction(argparse.Action):
@@ -689,6 +699,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="consumer key and secret, see https://api.eumetsat.int/api-key",
         metavar=("ConsumerKey", "ConsumerSecret"),
     )
+    parser_describe.add_argument("-v", "--verbose", action="store_true")
     parser_describe.set_defaults(func=describe)
 
     # search parser
@@ -740,6 +751,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="consumer key and secret, see https://api.eumetsat.int/api-key",
         metavar=("ConsumerKey", "ConsumerSecret"),
     )
+    parser_search.add_argument("-v", "--verbose", action="store_true")
     parser_search.set_defaults(func=search)
 
     parser_download = subparsers.add_parser(
@@ -772,12 +784,14 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="consumer key and secret, see https://api.eumetsat.int/api-key",
         metavar=("ConsumerKey", "ConsumerSecret"),
     )
+    parser_download.add_argument("-v", "--verbose", action="store_true")
     parser_download.set_defaults(func=download)
 
     # subscribe parser
     parser_subscribe = subparsers.add_parser(
         "subscribe", help="subscribe a server for a collection"
     )
+    parser_subscribe.add_argument("-v", "--verbose", action="store_true")
 
     subscribe_subparsers = parser_subscribe.add_subparsers(dest="subscribe-command")
 
@@ -828,6 +842,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     parser_tailor.add_argument(
         dest="print_help", nargs=0, action=TailorHelpAction, help=argparse.SUPPRESS
     )
+    parser_tailor.add_argument("-v", "--verbose", action="store_true")
     tailor_subparsers = parser_tailor.add_subparsers(dest="tailor-command")
 
     tailor_post_parser = tailor_subparsers.add_parser(
@@ -914,6 +929,10 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
 
     args = parser.parse_args(command_line)
+    if args.verbose:
+        init_logger("DEBUG")
+    else:
+        init_logger("INFO")
     if args.command:
         try:
             args.func(args)
@@ -923,6 +942,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         except Exception as error:
             if args.debug:
                 raise
-            parser.error(str(error))
+            logger.error(str(error))
+            parser.print_usage()
     else:
         parser.print_help()
