@@ -202,7 +202,6 @@ def slx_run(args: Dict[str, Any]) -> None:
 
 def slx_tailor(args: argparse.Namespace) -> None:
 
-
     args_d = {
         "--verbose": args.verbose,
         "--collection": args.collection,
@@ -225,7 +224,6 @@ def slx_tailor(args: argparse.Namespace) -> None:
                 "<stop>": args.time_range[1],
             }
         )
-
 
     slx_run(args_d)
 
@@ -967,7 +965,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     for action in ["restart", "status", "resume"]:
         subparser = order_subparsers.add_parser(action, description=f"Order {action}")
         subparser.add_argument("-v", "--verbose", action="store_true")
-        subparser.add_argument("order_id", metavar="ORDERID", nargs='?', default='latest')
+        subparser.add_argument("order_id", metavar="ORDERID", nargs="?", default="latest")
         subparser.set_defaults(func=slx_order)
         order_parsers[action] = subparser
 

@@ -16,19 +16,23 @@ class CustomFormatter(logging.Formatter):
     def __init__(self, fmt: str):
         super().__init__()
         self.fmt = fmt
-        self.formats = {
-            logging.INFO: self.grey + self.fmt + self.reset,
-            logging.DEBUG: self.blue + self.fmt + self.reset,
-            logging.WARNING: self.yellow + self.fmt + self.reset,
-            logging.ERROR: self.bold_red + self.fmt + self.reset,
-            logging.CRITICAL: self.bold_red_underline + self.fmt + self.reset,
-        } if sys.stdout.isatty() else {
-            logging.INFO: self.fmt,
-            logging.DEBUG: self.fmt,
-            logging.WARNING: self.fmt,
-            logging.ERROR: self.fmt,
-            logging.CRITICAL: self.fmt,
-        }
+        self.formats = (
+            {
+                logging.INFO: self.grey + self.fmt + self.reset,
+                logging.DEBUG: self.blue + self.fmt + self.reset,
+                logging.WARNING: self.yellow + self.fmt + self.reset,
+                logging.ERROR: self.bold_red + self.fmt + self.reset,
+                logging.CRITICAL: self.bold_red_underline + self.fmt + self.reset,
+            }
+            if sys.stdout.isatty()
+            else {
+                logging.INFO: self.fmt,
+                logging.DEBUG: self.fmt,
+                logging.WARNING: self.fmt,
+                logging.ERROR: self.fmt,
+                logging.CRITICAL: self.fmt,
+            }
+        )
 
     def format(self, record: logging.LogRecord) -> str:
         log_fmt = self.formats.get(record.levelno)
