@@ -1,5 +1,6 @@
 """EUMETSAT Data Access Client"""
 from __future__ import annotations
+from .__version__ import __title__, __documentation__, __version__  # noqa
 
 import argparse
 import itertools
@@ -21,7 +22,7 @@ from requests.exceptions import HTTPError
 
 import eumdac
 
-from eumdac.config import get_config_dir, load_credentials
+from eumdac.config import get_config_dir, get_credentials_path, load_credentials
 from eumdac.logging import logger, init_logger
 from eumdac.slx_cli import SlxDtApp, AngrySigIntHandler
 
@@ -46,7 +47,7 @@ class SetCredentials(argparse.Action):
         token = eumdac.AccessToken(values)  # type: ignore[arg-type]
         config_dir = get_config_dir()
         config_dir.mkdir(exist_ok=True)
-        credentials_path = config_dir / "credentials"
+        credentials_path = get_credentials_path()
         credentials_path.touch(mode=(stat.S_IRUSR | stat.S_IWUSR))
 
         try:
@@ -67,7 +68,7 @@ class SetCredentials(argparse.Action):
                     "Get your personal credentials at https://api.eumetsat.int/api-key",
                 )
             else:
-                logger.info(f"Token API responses with a {e.response.status_code} error.")
+                report_request_error(e.response)
 
         parser.exit()
 
@@ -87,7 +88,7 @@ class CommandAction(argparse._SubParsersAction):  # type: ignore[type-arg]
             if any(action.dest == "credentials" for action in parser._actions)
         ]
         if namespace.command in requires_credentials and namespace.credentials is None:
-            namespace.credentials = load_credentials()
+            namespace.credentials = load_credentials(parser)
 
 
 def describe(args: argparse.Namespace) -> None:
@@ -122,9 +123,10 @@ def describe(args: argparse.Namespace) -> None:
             else f"{product.sensing_end.isoformat(timespec='milliseconds')}Z",
             "Size": f"{product.size} KB",
         }
-        logger.info(f"{product.collection} - {product}")
-        lines = [f"{key}: {value}" for key, value in attributes.items()]
-        logger.info(os.linesep.join(lines))
+        lines = [f"{product.collection} - {product}"] + [
+            f"{key}: {value}" for key, value in attributes.items()
+        ]
+        print("\n".join(lines))
 
 
 def search(args: argparse.Namespace) -> None:
@@ -139,6 +141,11 @@ def search(args: argparse.Namespace) -> None:
             "geo": args.geo,
             "sat": args.sat,
             "sort": args.sort,
+            "cycle": args.cycle,
+            "orbit": args.orbit,
+            "relorbit": args.relorbit,
+            "title": args.filename,
+            "timeliness": args.timeliness,
         }
         query = {key: value for key, value in _query.items() if value is not None}
         limit = args.limit
@@ -177,7 +184,7 @@ def slx_run(args: Dict[str, Any]) -> None:
     if credentials:
         token = eumdac.AccessToken(credentials)
     else:
-        token = eumdac.AccessToken(load_credentials())
+        token = eumdac.AccessToken(load_credentials(None))
     app = SlxDtApp(token, args)
     try:
         app.run()
@@ -187,28 +194,39 @@ def slx_run(args: Dict[str, Any]) -> None:
         logger.info("Finishing Threads..")
         app.shutdown()
         logger.info("Good Bye.")
-        sys.exit(130)
+        raise
     except Exception as e:
         logger.critical(f"Unexpected exception: {str(e)}")
-        sys.exit(1)
+        raise
 
 
 def slx_tailor(args: argparse.Namespace) -> None:
+
+
     args_d = {
         "--verbose": args.verbose,
         "--collection": args.collection,
         "--product": args.product,
-        "<start>": args.time_range[0],
-        "<stop>": args.time_range[1],
+        "<start>": None,
+        "<stop>": None,
         "--output_dir": args.output_dir,
         "--chain": args.tailor,
-        "--file-pattern": args.file_pattern,
+        "--file-pattern": args.entry,
         "list-orders": None,
         "status": None,
         "resume": None,
         "repeat": None,
         "credentials": args.credentials,
     }
+    if args.time_range and len(args.time_range) > 1:
+        args_d.update(
+            {
+                "<start>": args.time_range[0],
+                "<stop>": args.time_range[1],
+            }
+        )
+
+
     slx_run(args_d)
 
 
@@ -559,7 +577,14 @@ def tailor_download(args: argparse.Namespace) -> None:
     # for customisation_id in customisation_ids:  # type: ignore[union-attr]
     customisation_id = args.job_id
     url = "https://api.eumetsat.int/epcs/customisations/" + customisation_id
-    response = requests.get(url, headers={"Authorization": "Bearer {}".format(token)})
+    response = requests.get(
+        url,
+        headers={
+            "Authorization": "Bearer {}".format(token),
+            "referer": __documentation__,
+            "User-Agent": str(__title__ + "/" + __version__),
+        },
+    )
     if response.status_code == 200:
         results = response.json()[customisation_id]["output_products"]
 
@@ -574,7 +599,14 @@ def tailor_download(args: argparse.Namespace) -> None:
         for result in results:
             logger.info("Downloading " + os.path.basename(result))
             url = "https://api.eumetsat.int/epcs/download?path=" + result
-            response = requests.get(url, headers={"Authorization": "Bearer {}".format(token)})
+            response = requests.get(
+                url,
+                headers={
+                    "Authorization": "Bearer {}".format(token),
+                    "referer": __documentation__,
+                    "User-Agent": str(__title__ + "/" + __version__),
+                },
+            )
             output = args.output_dir
             if response.status_code == 200:
                 product_path = os.path.join(output, os.path.basename(result))
@@ -700,6 +732,33 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="filter by geometry, a custom geomtery in a EPSG:4326 decimal degrees.",
         dest="geo",
     )
+    parser_search.add_argument(
+        "--cycle",
+        help="filter by cycle number, must be a positive integer.",
+        dest="cycle",
+        type=int,
+    )
+    parser_search.add_argument(
+        "--orbit",
+        help="filter by orbit number, must be a positive integer.",
+        dest="orbit",
+        type=int,
+    )
+    parser_search.add_argument(
+        "--relorbit",
+        help="filter by relative orbit number, must be a positive integer.",
+        dest="relorbit",
+        type=int,
+    )
+    parser_search.add_argument(
+        "--filename",
+        help="Can be used to define a wildcard search on the product title (product identifier), use set notation as OR and space as AND operator between multiple search terms.",
+        dest="filename",
+        type=str,
+    )
+    parser_search.add_argument(
+        "--timeliness", help="filter by timeliness", dest="timeliness", choices=["NT", "NR", "ST"]
+    )
     parser_search.add_argument("--satellite", help="filter by satellite", dest="sat")
     parser_search.add_argument("--sort", help="sort results")
     parser_search.add_argument(
@@ -729,7 +788,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         default=pathlib.Path.cwd(),
     )
     parser_download.add_argument(
-        "--file-pattern", nargs="+", help="shell-style wildcard pattern(s) to filter product files"
+        "--entry", nargs="+", help="shell-style wildcard pattern(s) to filter product files"
     )
     parser_download.add_argument(
         "--time-range",
@@ -755,7 +814,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     parser_subscribe = subparsers.add_parser(
         "subscribe", help="subscribe a server for a collection"
     )
-    parser_subscribe.add_argument("-v", "--verbose", action="store_true")
+    parser_subscribe.add_argument(
+        dest="print_help", nargs=0, action=TailorHelpAction, help=argparse.SUPPRESS
+    )
 
     subscribe_subparsers = parser_subscribe.add_subparsers(dest="subscribe-command")
 

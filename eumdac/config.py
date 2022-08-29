@@ -1,3 +1,4 @@
+import argparse
 import os
 import re
 from pathlib import Path
@@ -10,13 +11,19 @@ def get_config_dir() -> Path:
     return Path(os.getenv("EUMDAC_CONFIG_DIR", (Path.home() / ".eumdac")))
 
 
-def load_credentials() -> Iterable[str]:
-    config_dir = Path(os.getenv("EUMDAC_CONFIG_DIR", (Path.home() / ".eumdac")))
-    credentials_path = config_dir / "credentials"
+def get_credentials_path() -> Path:
+    return get_config_dir() / "credentials"
+
+
+def load_credentials(parser: argparse.ArgumentParser) -> Iterable[str]:
+    credentials_path = get_credentials_path()
     try:
         content = credentials_path.read_text()
     except FileNotFoundError:
-        logger.error("No credentials found! Please set credentials!")
+        if parser:
+            parser.error("No credentials found! Please set credentials!")
+        else:
+            logger.error("No credentials found! Please set credentials!")
     match = re.match(r"(\w+),(\w+)$", content)
     if match is None:
         raise EumdacError(f'Corrupted file "{credentials_path}"! Please reset credentials!')

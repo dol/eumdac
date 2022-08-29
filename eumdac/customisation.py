@@ -1,5 +1,6 @@
 """Module contianing the customisation class"""
 from __future__ import annotations
+from .__version__ import __title__, __documentation__, __version__  # noqa
 
 import sys
 import time
@@ -76,7 +77,14 @@ class Customisation:
             url = self.datatailor.urls.get(
                 "tailor", "customisation", vars={"customisation_id": self._id}
             )
-            response = requests.get(url, auth=self.datatailor.token.auth)
+            response = requests.get(
+                url,
+                auth=self.datatailor.token.auth,
+                headers={
+                    "referer": __documentation__,
+                    "User-Agent": str(__title__ + "/" + __version__),
+                },
+            )
             eumdac_raise_for_status(
                 "Failed to get customisation", response, UnableToGetCustomisationError
             )
@@ -132,7 +140,14 @@ class Customisation:
         url = self.datatailor.urls.get(
             "tailor", "customisation log", vars={"customisation_id": self._id}
         )
-        response = requests.get(url, auth=self.datatailor.token.auth)
+        response = requests.get(
+            url,
+            auth=self.datatailor.token.auth,
+            headers={
+                "referer": __documentation__,
+                "User-Agent": str(__title__ + "/" + __version__),
+            },
+        )
         eumdac_raise_for_status("Failed to get customisation log", response, CustomisationError)
         return response.json()["log_content"]
 
@@ -145,7 +160,16 @@ class Customisation:
         url = self.datatailor.urls.get("tailor", "download")
         auth = self.datatailor.token.auth
         params = {"path": output}
-        with requests.get(url, auth=auth, params=params, stream=True) as response:
+        with requests.get(
+            url,
+            auth=auth,
+            params=params,
+            stream=True,
+            headers={
+                "referer": __documentation__,
+                "User-Agent": str(__title__ + "/" + __version__),
+            },
+        ) as response:
             eumdac_raise_for_status("Failed to get tailor download", response, CustomisationError)
             response.raw.name = output.split("/")[-1]
             response.raw.decode_content = True

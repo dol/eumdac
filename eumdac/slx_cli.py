@@ -689,18 +689,21 @@ def download(
     file_patterns: Optional[Iterable[str]],
 ) -> None:
     for product in products:
-        entries = product.entries
+        entries = [None]
         if file_patterns:
+            entries = product.entries
             filtered_entries = []
             for pattern in file_patterns:
                 matches = fnmatch.filter(entries, pattern)
                 filtered_entries.extend(matches)
             entries = filtered_entries
+
         for entry in entries:
             download_product(product, entry, output_dir)
 
 
 def download_product(product: Product, entry: str, output_dir: Path) -> None:
+    print(f"Output directory: {os.path.abspath(output_dir)}")
     with product.open(entry=entry) as fsrc:
         output = output_dir / fsrc.name
         if output.is_file():

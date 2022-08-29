@@ -22,6 +22,12 @@ class CustomFormatter(logging.Formatter):
             logging.WARNING: self.yellow + self.fmt + self.reset,
             logging.ERROR: self.bold_red + self.fmt + self.reset,
             logging.CRITICAL: self.bold_red_underline + self.fmt + self.reset,
+        } if sys.stdout.isatty() else {
+            logging.INFO: self.fmt,
+            logging.DEBUG: self.fmt,
+            logging.WARNING: self.fmt,
+            logging.ERROR: self.fmt,
+            logging.CRITICAL: self.fmt,
         }
 
     def format(self, record: logging.LogRecord) -> str:
@@ -66,13 +72,16 @@ def init_logger(level: str = "INFO") -> None:
         )
     )
 
-    if level in ["DEBUG"]:
-        formatter = CustomFormatter(
-            "%(asctime)s | %(threadName)s | "
-            "%(funcName)s:%(lineno)d - %(levelname)-8s - %(message)s"
-        )
+    if sys.stdout.isatty():
+        if level in ["DEBUG"]:
+            formatter = CustomFormatter(
+                "%(asctime)s | %(threadName)s | "
+                "%(funcName)s:%(lineno)d - %(levelname)-8s - %(message)s"
+            )
+        else:
+            formatter = CustomFormatter("%(asctime)s | %(message)s")
     else:
-        formatter = CustomFormatter("%(asctime)s | %(message)s")
+        formatter = CustomFormatter("%(message)s")
 
     stdout_handler.setFormatter(formatter)
     stderr_handler.setFormatter(formatter)

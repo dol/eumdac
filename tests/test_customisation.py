@@ -11,7 +11,7 @@ from eumdac.tailor_models import Chain
 from eumdac.datatailor import DataTailor
 from eumdac.customisation import Customisation, AlreadyDeletedCustomisationError
 
-from .base import DataServiceTestCase, RECORD
+from .base import DataServiceTestCase, INTEGRATION_TESTING
 
 
 class TestCustomisation(DataServiceTestCase):
@@ -30,12 +30,12 @@ class TestCustomisation(DataServiceTestCase):
         # use context manager, to automatically delete customisations at the end even
         # if an error occurs
         with self.datatailor.new_customisation(product, chain_config) as customisation:
-            if not RECORD:
+            if not INTEGRATION_TESTING:
                 customisation.update_margin = 0
             timeout = 900  # needed to increase to 12 minutes, overstrained DT...
             tic = time.time()
             while time.time() - tic < timeout:
-                if RECORD:
+                if INTEGRATION_TESTING:
                     time.sleep(5)
                 if customisation.status == "DONE":
                     break
@@ -64,7 +64,7 @@ class TestCustomisation(DataServiceTestCase):
         delete_url = self.datatailor.urls.get("tailor", "delete")
         self.requests_mock.assert_call_count(delete_url, 1)
 
-    @unittest.skipIf(RECORD, "Integration already covered!")
+    @unittest.skipIf(INTEGRATION_TESTING, "Integration already covered!")
     def test_properties_cache(self):
         customisation_id = "abcdef123"
         url = self.datatailor.urls.get(
@@ -102,14 +102,14 @@ class TestCustomisation(DataServiceTestCase):
         self.assertIsInstance(status, str)
         self.requests_mock.assert_call_count(url, 2)
 
-    @unittest.skipIf(RECORD, "Integration already covered!")
+    @unittest.skipIf(INTEGRATION_TESTING, "Integration already covered!")
     def test_string_representation(self):
         customisation_id = "abcdef123"
         customisation = Customisation(customisation_id, self.datatailor)
         self.assertEqual(customisation_id, str(customisation))
         self.assertIn(customisation_id, repr(customisation))
 
-    @unittest.skipIf(RECORD, "Test Failure")
+    @unittest.skipIf(INTEGRATION_TESTING, "Test Failure")
     def test_cannot_fails_when_deleted(self):
         self.requests_mock.add("PATCH", self.datatailor.urls.get("tailor", "delete"))
         self.token._expiration = time.time() + 1000
@@ -130,7 +130,7 @@ class TestCustomisation(DataServiceTestCase):
                 data = stream.read()
                 del data
 
-    @unittest.skipIf(RECORD, "Test Failure")
+    @unittest.skipIf(INTEGRATION_TESTING, "Test Failure")
     def test_fail_on_unknown_stream_output(self):
         customisation_id = "abcdef123"
         url = self.datatailor.urls.get(

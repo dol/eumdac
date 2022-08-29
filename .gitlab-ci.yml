@@ -95,3 +95,33 @@ build-linux-exec:
     name: "eumdac-linux"
     paths: [ eumdac ]
   when: manual # This setting turns a job into a manual one
+
+build-mac-binary:
+  stage: distribution
+  tags:
+    - macos
+  script:
+    - echo "Manual Job to create a MacOS executable of EUMDAC"
+    # Installation of the missing dependencies and verification of the version of all relevant dependencies
+    - python3 --version
+    - git --version
+    - pip3 --version
+    - pip3 install pyinstaller
+    - pyinstaller --version
+    # Install EUMDAC
+    - pip3 install .
+    # Create the EUMDAC x86_64 executable
+    - pyinstaller bin/eumdac --add-data "eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli --target-architecture=x86_64
+    # Rename the executable from 'eumdac.cli' to 'eumdac'
+    - mkdir dist/x86_64/
+    - mv dist/eumdac.cli dist/x86_64/eumdac
+    - rm -r build *.spec
+    # Create the EUMDAC arm64 executable
+    - pyinstaller bin/eumdac --add-data "eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli --target-architecture=arm64
+    # Rename the executable from 'eumdac.cli' to 'eumdac'
+    - mkdir dist/arm64/
+    - mv dist/eumdac.cli dist/arm64/eumdac
+  artifacts:
+    name: "eumdac-macos-x86_64"
+    paths: [ dist/x86_64/eumdac, dist/arm64/eumdac ]
+  when: manual

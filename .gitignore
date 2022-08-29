@@ -32,7 +32,15 @@ chain.yml
 
 # IDE config
 .idea/
-.vscode/**
-.vscode/bookmarks.json
+
+### VisualStudioCode ###
+.vscode/*      # Maybe .vscode/**/* instead - see comments
+!.vscode/settings.json
+!.vscode/tasks.json
 !.vscode/launch.json
-patch-force-local-eumdac-import.patch
+!.vscode/extensions.json
+
+#### VisualStudioCode Patch ###
+# Ignore all local history of files
+**/.history
+
