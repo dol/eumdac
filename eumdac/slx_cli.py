@@ -706,11 +706,18 @@ def download_product(product: Product, entry: str, output_dir: Path) -> None:
     print(f"Output directory: {os.path.abspath(output_dir)}")
     with product.open(entry=entry) as fsrc:
         output = output_dir / fsrc.name
+        if entry:
+            # when entry is used we create a subdirectory
+            # to avoid overwriting common files
+            output_subdir = output_dir / f"{product}"
+            output_subdir.mkdir(exist_ok=True)
+            output = output_subdir / fsrc.name
+
         if output.is_file():
-            logger.info(f"Skip {fsrc.name} it already exists")
+            logger.info(f"Skip {output} it already exists")
         else:
-            logger.info(f"Downloading {fsrc.name}")
-            tmp = output_dir / (fsrc.name + ".tmp")
+            logger.info(f"Downloading {output}")
+            tmp = Path(output.stem + ".tmp")
             with tmp.open(mode="wb") as fdst:
                 # note: currently, there is no content-length header
                 # in the data store http response, so it is not simple to
