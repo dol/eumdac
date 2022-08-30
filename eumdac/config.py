@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 from eumdac.logging import logger
 from eumdac.errors import EumdacError
-from typing import Iterable
+from typing import Iterable, Optional
 
 
 def get_config_dir() -> Path:
@@ -15,7 +15,7 @@ def get_credentials_path() -> Path:
     return get_config_dir() / "credentials"
 
 
-def load_credentials(parser: argparse.ArgumentParser) -> Iterable[str]:
+def load_credentials(parser: Optional[argparse.ArgumentParser]) -> Iterable[str]:
     credentials_path = get_credentials_path()
     try:
         content = credentials_path.read_text()

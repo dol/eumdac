@@ -27,7 +27,7 @@ from eumdac.logging import logger, init_logger
 from eumdac.slx_cli import SlxDtApp, AngrySigIntHandler
 
 if TYPE_CHECKING:  # pragma: no cover
-    from typing import Optional, Any, Union
+    from typing import Optional, Any, Union, Dict
     from eumdac.product import Product
 
     if sys.version_info < (3, 9):

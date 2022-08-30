@@ -69,7 +69,7 @@ from eumdac.logging import logger
 
 
 class FailedStateTransitionError(Exception):
-    def __init__(self, msg: str, faillog: str):
+    def __init__(self, msg: str, faillog: str) -> None:
         self.faillog = faillog
         super().__init__(msg)
 
@@ -82,37 +82,37 @@ class FailedStateTransitionError(Exception):
 
 
 class SlxFutureFunc:
-    def __init__(self):
+    def __init__(self) -> None:
         self.aborted = False
 
-    def __call__(self, *args, **kwargs):
+    def __call__(self, *args: Any, **kwargs: Any) -> None:
         raise NotImplementedError()
 
-    def abort(self):
+    def abort(self) -> None:
         self.aborted = True
 
 
 class SlxThreadPoolExecutor(concurrent.futures.ThreadPoolExecutor):
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         self.functors = []
         super().__init__(*args, **kwargs)
 
-    def shutdown(self):
+    def shutdown(self) -> None:
         for f in self.functors:
             f.abort()
         return super().shutdown()
 
-    def submit(self, fn: SlxFutureFunc, *args, **kwargs):
+    def submit(self, fn: SlxFutureFunc, *args: Any, **kwargs: Any) -> Future[Any]:
         self.functors.append(fn)
         return super().submit(fn, *args, **kwargs)
 
 
 class AngrySigIntHandler:
-    def __init__(self, max_block=3):
+    def __init__(self, max_block: int = 3) -> None:
         self.max_block = max_block
         self.ints_received = 0
 
-    def __call__(self, *args):
+    def __call__(self, *args: Any) -> None:
         self.ints_received += 1
         if self.ints_received > self.max_block:
             logger.warning("Forced shut down.")
@@ -124,7 +124,7 @@ class AngrySigIntHandler:
         )
 
 
-def resolve_order(order_name) -> Order:
+def resolve_order(order_name: str) -> Order:
     if order_name == "latest":
         filenames = list(all_order_filenames())
         if len(filenames) == 0:
@@ -135,14 +135,14 @@ def resolve_order(order_name) -> Order:
 
 
 class SlxDtApp:
-    def __init__(self, token, args):
+    def __init__(self, token: AccessToken, args: Any) -> None:
         # TODO: use information from Order
         self.server_state_monitor_executor = SlxThreadPoolExecutor(max_workers=3)
         self.download_executor = SlxThreadPoolExecutor(max_workers=2)
         self.token = token
         self.args = args
 
-    def run(self) -> None:
+    def run(self) -> int:
         try:
             return self._run_app()
         except FatalEumdacError as fee:
@@ -150,7 +150,7 @@ class SlxDtApp:
             self.order.remote_delete_failed(DataTailor(self.token))
             return 1
 
-    def _run_app(self):
+    def _run_app(self) -> int:
         logger.info("Starting eumdac")
         if self.args["list-orders"]:
             filenames = list(all_order_filenames())
@@ -220,7 +220,7 @@ class SlxDtApp:
         download(products, output_dir, self.args["--file-pattern"])
         return 0
 
-    def shutdown(self):
+    def shutdown(self) -> None:
         self.server_state_monitor_executor.shutdown()
         self.download_executor.shutdown()
 
@@ -384,15 +384,15 @@ class SlxDtApp:
 
 
 class DownloadRunFutureFunc(SlxFutureFunc):
-    def __init__(self, order, output_dir):
+    def __init__(self, order: Order, output_dir: Path):
         super().__init__()
         self.order = order
         self.output_dir = output_dir
 
     def __call__(
         self,
-        customisation,
-        product_id,
+        customisation: Customisation,
+        product_id: str,
     ) -> None:
         logger.info(f"Starting download(s) for {customisation._id}")
 
@@ -474,9 +474,9 @@ def check_invalid_state_transition_changelog(error: FailedStateTransitionError) 
 class StateQueryFutureFunc(SlxFutureFunc):
     def __call__(
         self, p_id: str, p_info: Dict[str, Any], datatailor: DataTailor, datastore: DataStore
-    ) -> Tuple[bool, Customisation, Product]:
+    ) -> Tuple[bool, Optional[Customisation], Optional[Product]]:
         if self.aborted:
-            return
+            return False, None, None
         product = datastore.get_product(p_info["col_id"], p_id)
         customisation_id = p_info["customisation"]
         if customisation_id is None:
@@ -526,14 +526,14 @@ State = namedtuple("State", "name log")
 class WaitForDoneCustomisationFutureFunc(SlxFutureFunc):
     def __init__(
         self,
-        customization_add_func,
-        order,
+        customization_add_func: Callable[[Product], Customisation],
+        order: Order,
         timeout: float = 600,
         polling_interval: float = 1.0,
         max_retries: int = 10,
         max_timeouts: int = 3,
-        wait_timedelta=timedelta(seconds=5.0),
-    ):
+        wait_timedelta: timedelta = timedelta(seconds=5.0),
+    ) -> None:
         super().__init__()
         self.customization_add_func = customization_add_func
         self.order = order
@@ -558,15 +558,18 @@ class WaitForDoneCustomisationFutureFunc(SlxFutureFunc):
     def __call__(
         self,
         product: Product,
-    ) -> None:
+    ) -> Optional[Customisation]:
         customisation = self.try_to_add_customisation(product)
-        return self.wait_for_success(customisation, product)
+        if customisation:
+            return self.wait_for_success(customisation, product)
+        else:
+            return None
 
-    def try_to_add_customisation(self, product):
+    def try_to_add_customisation(self, product: Product) -> Optional[Customisation]:
         retries = 0
         while True:
             if self.aborted:
-                break
+                return None
 
             if retries >= self.max_retries:
                 raise CustomisationError(f"Could not add customisation after {retries} retries")
@@ -582,7 +585,7 @@ class WaitForDoneCustomisationFutureFunc(SlxFutureFunc):
                 logger.warning(f"{e}: Could not create customisation. Retry: {retries}")
                 time.sleep(self.wait_timedelta.total_seconds())
 
-    def wait_for_success(self, customisation, product):
+    def wait_for_success(self, customisation: Customisation, product: Product) -> Customisation:
         retries = 0
         timeouts = 0
         while retries < self.max_retries:
@@ -606,7 +609,7 @@ class WaitForDoneCustomisationFutureFunc(SlxFutureFunc):
                 self.state_timer.cancel()
         return customisation
 
-    def step(self, customisation, product_id) -> None:
+    def step(self, customisation: Customisation, product_id: str) -> None:
         self.transition(customisation, product_id)
 
         self.terminated = self.state.name == "DONE"
@@ -628,8 +631,8 @@ class WaitForDoneCustomisationFutureFunc(SlxFutureFunc):
 
     def transition(
         self,
-        customisation,
-        product_id,
+        customisation: Customisation,
+        product_id: str,
         extra_info: Optional[Dict[str, Any]] = {},
     ) -> None:
         new_state = customisation.status
@@ -664,7 +667,7 @@ class WaitForDoneCustomisationFutureFunc(SlxFutureFunc):
         logger.debug(f"{repr(self)} on_timeout")
         self.timed_out = True
 
-    def get_latest_log(self, customisation) -> str:
+    def get_latest_log(self, customisation: Customisation) -> str:
         try:
             return customisation.logfile
         except UnableToGetCustomisationError:
@@ -672,7 +675,7 @@ class WaitForDoneCustomisationFutureFunc(SlxFutureFunc):
 
 
 class InvalidStateTransitionError(Exception):
-    def __init__(self, msg: str, old_state: State, new_state: State):
+    def __init__(self, msg: str, old_state: State, new_state: State) -> None:
         self.old_state = old_state
         self.new_state = new_state
         super().__init__(msg)
@@ -688,7 +691,6 @@ def download(
     file_patterns: Optional[Iterable[str]],
 ) -> None:
     for product in products:
-        entries = [None]
         if file_patterns:
             entries = product.entries
             filtered_entries = []
@@ -696,12 +698,15 @@ def download(
                 matches = fnmatch.filter(entries, pattern)
                 filtered_entries.extend(matches)
             entries = filtered_entries
+            for entry in entries:
+                download_product(product, entry, output_dir)
+        else:
+            download_product(product, None, output_dir)
 
-        for entry in entries:
-            download_product(product, entry, output_dir)
 
 
-def download_product(product: Product, entry: str, output_dir: Path) -> None:
+
+def download_product(product: Product, entry: Optional[str], output_dir: Path) -> None:
     print(f"Output directory: {os.path.abspath(output_dir)}")
     with product.open(entry=entry) as fsrc:
         output = output_dir / fsrc.name
