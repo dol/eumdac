@@ -24,7 +24,7 @@ class CustomFormatter(logging.Formatter):
                 logging.ERROR: self.bold_red + self.fmt + self.reset,
                 logging.CRITICAL: self.bold_red_underline + self.fmt + self.reset,
             }
-            if sys.stdout.isatty()
+            if sys.stdout.isatty() and sys.stderr.isatty()
             else {
                 logging.INFO: self.fmt,
                 logging.DEBUG: self.fmt,
