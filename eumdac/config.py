@@ -26,5 +26,5 @@ def load_credentials(parser: argparse.ArgumentParser) -> Iterable[str]:
             logger.error("No credentials found! Please set credentials!")
     match = re.match(r"(\w+),(\w+)$", content)
     if match is None:
-        raise EumdacError(f'Corrupted file "{credentials_path}"! Please reset credentials!')
+        parser.error(f'Corrupted file "{credentials_path}"! Please reset credentials!')
     return match.groups()

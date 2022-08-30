@@ -167,7 +167,7 @@ class SlxDtApp:
 
         if self.args["--output_dir"]:
             output_dir = Path(self.args["--output_dir"])
-            output_dir.mkdir(exist_ok=True)
+            output_dir.mkdir(exist_ok=True, parents=True)
 
         if self.args["resume"]:
             order_name = self.args["<order_name>"]
@@ -217,7 +217,6 @@ class SlxDtApp:
             return 0
 
         # plain download
-        output_dir.mkdir(exist_ok=True)
         download(products, output_dir, self.args["--file-pattern"])
         return 0
 

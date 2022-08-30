@@ -13,6 +13,23 @@ from eumdac.product import Product
 from eumdac.subscription import Subscription
 
 
+def get_mock_collection(product_ids):
+    mock_stream = io.BytesIO(b"ProductBytes")
+    mock_stream.name = "MockProduct.zip"
+
+    mock_collection_search_products = []
+    for product_id in product_ids:
+        mock_product = MagicMock(spec=Product)
+        mock_product.open.return_value.__enter__.return_value = mock_stream
+        mock_product._id = product_id
+        mock_collection_search_products.append(mock_product)
+
+    mock_collection = MagicMock(spec=Collection)
+    mock_collection.search.return_value = mock_collection_search_products
+
+    return mock_collection
+
+
 class CliExit(Exception):
     pass
 
@@ -351,8 +368,11 @@ class TestCommandLineInterface(unittest.TestCase):
     def test_download_time_range(
         self, mock_DataStore, mock_load_credentials, mock_path_open, mock_path_rename
     ):
-        mock_collection = MagicMock(spec=Collection)
-        mock_collection.search.return_value = [
+
+        mock_stream = io.BytesIO(b"ProductBytes")
+        mock_stream.name = "MockProduct.zip"
+
+        product_ids = [
             "MSG4-SEVI-MSGCLMK-0100-0100-20200301121500.000000000Z-NA",
             "MSG4-SEVI-MSGCLMK-0100-0100-20200301120000.000000000Z-NA",
             "MSG4-SEVI-MSGCLMK-0100-0100-20200301114500.000000000Z-NA",
@@ -364,10 +384,10 @@ class TestCommandLineInterface(unittest.TestCase):
             "MSG4-SEVI-MSGCLMK-0100-0100-20200301101500.000000000Z-NA",
             "MSG4-SEVI-MSGCLMK-0100-0100-20200301100000.000000000Z-NA",
         ]
+        mock_collection = get_mock_collection(product_ids)
+
         mock_DataStore.return_value.get_collection.return_value = mock_collection
         mock_load_credentials.return_value = self.credentials
-        mock_stream = io.BytesIO(b"ProductBytes")
-        mock_stream.name = "MockProduct.zip"
         product = MagicMock(spec=Product)
         product.__str__.return_value = "MockProduct"
         product.open.return_value.__enter__.return_value = mock_stream
@@ -392,15 +412,18 @@ class TestCommandLineInterface(unittest.TestCase):
     def test_download_output_dir(
         self, mock_DataStore, mock_load_credentials, mock_path_open, mock_path_rename
     ):
-        mock_collection = MagicMock(spec=Collection)
-        mock_collection.search.return_value = [
+
+        product_ids = [
             "MSG4-SEVI-MSGCLMK-0100-0100-20200301121500.000000000Z-NA",
             "MSG4-SEVI-MSGCLMK-0100-0100-20200301120000.000000000Z-NA",
         ]
-        mock_DataStore.return_value.get_collection.return_value = mock_collection
-        mock_load_credentials.return_value = self.credentials
+        mock_collection = get_mock_collection(product_ids)
+
         mock_stream = io.BytesIO(b"ProductBytes")
         mock_stream.name = "MockProduct.zip"
+
+        mock_DataStore.return_value.get_collection.return_value = mock_collection
+        mock_load_credentials.return_value = self.credentials
         product = MagicMock(spec=Product)
         product.__str__.return_value = "MockProduct"
         product.open.return_value.__enter__.return_value = mock_stream
@@ -451,9 +474,9 @@ class TestCommandLineInterface(unittest.TestCase):
         mock_load_credentials.return_value = self.credentials
         mock_DataStore.return_value.subscriptions = []
         command_line = ["subscribe", "list"]
-        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+        with patch("sys.stderr", new_callable=io.StringIO) as mock_stderr:
             self.cli(command_line)
-            self.assertRegex(mock_stdout.getvalue(), r"No subscriptions registered")
+            self.assertRegex(mock_stderr.getvalue(), r"No subscriptions registered")
 
     @patch("eumdac.cli.load_credentials")
     @patch("eumdac.DataStore")

@@ -51,19 +51,19 @@ class SetCredentials(argparse.Action):
         credentials_path.touch(mode=(stat.S_IRUSR | stat.S_IWUSR))
 
         try:
-            logger.info(f"Credentials are correct. Token was generated: {token}")
+            print(f"Credentials are correct. Token was generated: {token}")
             try:
                 with credentials_path.open(mode="w") as file:
                     file.write(",".join(values))  # type: ignore[arg-type]
                 namespace.credentials = values
-                logger.info(f"Credentials are written to file {credentials_path}")
+                print(f"Credentials are written to file {credentials_path}")
             except OSError:
-                logger.info(
+                print(
                     "Credentials could not be written to {credentials_path}. Please review your configuration."
                 )
         except HTTPError as e:
             if e.response.status_code == 401:
-                logger.info(
+                print(
                     "The provided credentials are not valid. "
                     "Get your personal credentials at https://api.eumetsat.int/api-key",
                 )
@@ -224,6 +224,9 @@ def slx_tailor(args: argparse.Namespace) -> None:
                 "<stop>": args.time_range[1],
             }
         )
+    else:
+        if args.product is None:
+            raise ValueError("Please provide either products or a time-range!")
 
     slx_run(args_d)
 
@@ -657,6 +660,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     # main parser
     parser = argparse.ArgumentParser(description=__doc__, fromfile_prefix_chars="@")
+    parser.add_argument("-v", "--verbose", action="store_true")
     parser.add_argument("--version", action="version", version=f"%(prog)s {eumdac.__version__}")
     parser.add_argument(
         "--set-credentials",
@@ -988,6 +992,6 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
             if args.debug:
                 raise
             logger.error(str(error))
-            parser.print_usage()
+            parser.error(str(error))
     else:
         parser.print_help()
