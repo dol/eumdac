@@ -51,19 +51,19 @@ class SetCredentials(argparse.Action):
         credentials_path.touch(mode=(stat.S_IRUSR | stat.S_IWUSR))
 
         try:
-            print(f"Credentials are correct. Token was generated: {token}")
+            logger.info(f"Credentials are correct. Token was generated: {token}")
             try:
                 with credentials_path.open(mode="w") as file:
                     file.write(",".join(values))  # type: ignore[arg-type]
                 namespace.credentials = values
-                print(f"Credentials are written to file {credentials_path}")
+                logger.info(f"Credentials are written to file {credentials_path}")
             except OSError:
-                print(
+                logger.error(
                     "Credentials could not be written to {credentials_path}. Please review your configuration."
                 )
         except HTTPError as e:
             if e.response.status_code == 401:
-                print(
+                logger.error(
                     "The provided credentials are not valid. "
                     "Get your personal credentials at https://api.eumetsat.int/api-key",
                 )
@@ -657,6 +657,8 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     # append piped args
     if not sys.stdin.isatty():
         sys.argv.extend(shlex.split(sys.stdin.read()))
+
+    init_logger()
 
     # main parser
     parser = argparse.ArgumentParser(description=__doc__, fromfile_prefix_chars="@")
