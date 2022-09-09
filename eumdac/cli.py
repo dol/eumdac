@@ -126,7 +126,7 @@ def describe(args: argparse.Namespace) -> None:
         lines = [f"{product.collection} - {product}"] + [
             f"{key}: {value}" for key, value in attributes.items()
         ]
-        print("\n".join(lines))
+        logger.info("\n".join(lines))
 
 
 def search(args: argparse.Namespace) -> None:
