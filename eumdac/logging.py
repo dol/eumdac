@@ -52,6 +52,10 @@ logger = logging.getLogger()
 
 
 def init_logger(level: str = "INFO") -> None:
+    """
+    initialize global logger
+    note: this is not threadsafe
+    """
     loglevels = {
         "DEBUG": logging.DEBUG,
         "INFO": logging.INFO,
