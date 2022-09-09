@@ -707,7 +707,7 @@ def download(
 
 
 def download_product(product: Product, entry: Optional[str], output_dir: Path) -> None:
-    print(f"Output directory: {os.path.abspath(output_dir)}")
+    logger.info(f"Output directory: {os.path.abspath(output_dir)}")
     with product.open(entry=entry) as fsrc:
         output = output_dir / fsrc.name
         if entry:
