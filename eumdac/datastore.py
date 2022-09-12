@@ -1,4 +1,5 @@
 from __future__ import annotations
+from .__version__ import __title__, __documentation__, __version__  # noqa
 
 import requests
 
@@ -33,7 +34,15 @@ class DataStore:
         if self._collections:
             return
         url = self.urls.get("datastore", "browse collections")
-        response = requests.get(url, params={"format": "json"}, auth=self.token.auth)
+        response = requests.get(
+            url,
+            params={"format": "json"},
+            auth=self.token.auth,
+            headers={
+                "referer": __documentation__,
+                "User-Agent": str(__title__ + "/" + __version__),
+            },
+        )
         response.raise_for_status()
         collection_ids = [item["title"] for item in response.json()["links"]]
         self._collections = {
@@ -48,7 +57,14 @@ class DataStore:
     @property
     def subscriptions(self) -> Iterable[Subscription]:
         url = self.urls.get("datastore", "subscriptions")
-        response = requests.get(url, auth=self.token.auth)
+        response = requests.get(
+            url,
+            auth=self.token.auth,
+            headers={
+                "referer": __documentation__,
+                "User-Agent": str(__title__ + "/" + __version__),
+            },
+        )
         response.raise_for_status()
         return [Subscription(properties["uuid"], self) for properties in response.json()]
 

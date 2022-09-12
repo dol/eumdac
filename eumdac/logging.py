@@ -16,13 +16,23 @@ class CustomFormatter(logging.Formatter):
     def __init__(self, fmt: str):
         super().__init__()
         self.fmt = fmt
-        self.formats = {
-            logging.INFO: self.grey + self.fmt + self.reset,
-            logging.DEBUG: self.blue + self.fmt + self.reset,
-            logging.WARNING: self.yellow + self.fmt + self.reset,
-            logging.ERROR: self.bold_red + self.fmt + self.reset,
-            logging.CRITICAL: self.bold_red_underline + self.fmt + self.reset,
-        }
+        self.formats = (
+            {
+                logging.INFO: self.grey + self.fmt + self.reset,
+                logging.DEBUG: self.blue + self.fmt + self.reset,
+                logging.WARNING: self.yellow + self.fmt + self.reset,
+                logging.ERROR: self.bold_red + self.fmt + self.reset,
+                logging.CRITICAL: self.bold_red_underline + self.fmt + self.reset,
+            }
+            if sys.stdout.isatty() and sys.stderr.isatty()
+            else {
+                logging.INFO: self.fmt,
+                logging.DEBUG: self.fmt,
+                logging.WARNING: self.fmt,
+                logging.ERROR: self.fmt,
+                logging.CRITICAL: self.fmt,
+            }
+        )
 
     def format(self, record: logging.LogRecord) -> str:
         log_fmt = self.formats.get(record.levelno)
@@ -42,6 +52,10 @@ logger = logging.getLogger()
 
 
 def init_logger(level: str = "INFO") -> None:
+    """
+    initialize global logger
+    note: this is not threadsafe
+    """
     loglevels = {
         "DEBUG": logging.DEBUG,
         "INFO": logging.INFO,
@@ -51,7 +65,9 @@ def init_logger(level: str = "INFO") -> None:
     }
 
     global logger
+
     logger = logging.getLogger()
+    logger.handlers.clear()
     stdout_handler = logging.StreamHandler(sys.stdout)
     stdout_handler.addFilter(LevelFilter(["INFO", "WARNING"]))
 
@@ -66,13 +82,16 @@ def init_logger(level: str = "INFO") -> None:
         )
     )
 
-    if level in ["DEBUG"]:
-        formatter = CustomFormatter(
-            "%(asctime)s | %(threadName)s | "
-            "%(funcName)s:%(lineno)d - %(levelname)-8s - %(message)s"
-        )
+    if sys.stdout.isatty():
+        if level in ["DEBUG"]:
+            formatter = CustomFormatter(
+                "%(asctime)s | %(threadName)s | "
+                "%(funcName)s:%(lineno)d - %(levelname)-8s - %(message)s"
+            )
+        else:
+            formatter = CustomFormatter("%(asctime)s | %(message)s")
     else:
-        formatter = CustomFormatter("%(asctime)s | %(message)s")
+        formatter = CustomFormatter("%(message)s")
 
     stdout_handler.setFormatter(formatter)
     stderr_handler.setFormatter(formatter)

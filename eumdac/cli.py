@@ -1,5 +1,6 @@
 """EUMETSAT Data Access Client"""
 from __future__ import annotations
+from .__version__ import __title__, __documentation__, __version__  # noqa
 
 import argparse
 import itertools
@@ -21,12 +22,12 @@ from requests.exceptions import HTTPError
 
 import eumdac
 
-from eumdac.config import get_config_dir, load_credentials
+from eumdac.config import get_config_dir, get_credentials_path, load_credentials
 from eumdac.logging import logger, init_logger
 from eumdac.slx_cli import SlxDtApp, AngrySigIntHandler
 
 if TYPE_CHECKING:  # pragma: no cover
-    from typing import Optional, Any, Union
+    from typing import Optional, Any, Union, Dict
     from eumdac.product import Product
 
     if sys.version_info < (3, 9):
@@ -46,7 +47,7 @@ class SetCredentials(argparse.Action):
         token = eumdac.AccessToken(values)  # type: ignore[arg-type]
         config_dir = get_config_dir()
         config_dir.mkdir(exist_ok=True)
-        credentials_path = config_dir / "credentials"
+        credentials_path = get_credentials_path()
         credentials_path.touch(mode=(stat.S_IRUSR | stat.S_IWUSR))
 
         try:
@@ -57,17 +58,17 @@ class SetCredentials(argparse.Action):
                 namespace.credentials = values
                 logger.info(f"Credentials are written to file {credentials_path}")
             except OSError:
-                logger.info(
+                logger.error(
                     "Credentials could not be written to {credentials_path}. Please review your configuration."
                 )
         except HTTPError as e:
             if e.response.status_code == 401:
-                logger.info(
+                logger.error(
                     "The provided credentials are not valid. "
                     "Get your personal credentials at https://api.eumetsat.int/api-key",
                 )
             else:
-                logger.info(f"Token API responses with a {e.response.status_code} error.")
+                report_request_error(e.response)
 
         parser.exit()
 
@@ -87,7 +88,7 @@ class CommandAction(argparse._SubParsersAction):  # type: ignore[type-arg]
             if any(action.dest == "credentials" for action in parser._actions)
         ]
         if namespace.command in requires_credentials and namespace.credentials is None:
-            namespace.credentials = load_credentials()
+            namespace.credentials = load_credentials(parser)
 
 
 def describe(args: argparse.Namespace) -> None:
@@ -122,9 +123,10 @@ def describe(args: argparse.Namespace) -> None:
             else f"{product.sensing_end.isoformat(timespec='milliseconds')}Z",
             "Size": f"{product.size} KB",
         }
-        logger.info(f"{product.collection} - {product}")
-        lines = [f"{key}: {value}" for key, value in attributes.items()]
-        logger.info(os.linesep.join(lines))
+        lines = [f"{product.collection} - {product}"] + [
+            f"{key}: {value}" for key, value in attributes.items()
+        ]
+        logger.info("\n".join(lines))
 
 
 def search(args: argparse.Namespace) -> None:
@@ -139,6 +141,11 @@ def search(args: argparse.Namespace) -> None:
             "geo": args.geo,
             "sat": args.sat,
             "sort": args.sort,
+            "cycle": args.cycle,
+            "orbit": args.orbit,
+            "relorbit": args.relorbit,
+            "title": args.filename,
+            "timeliness": args.timeliness,
         }
         query = {key: value for key, value in _query.items() if value is not None}
         limit = args.limit
@@ -152,19 +159,12 @@ def search(args: argparse.Namespace) -> None:
         if products_count > limit and limit == 10:
             # show a warning through stderr only when more than 10
             # products would be shown and limit keyword is not used.
-            logger.info(
-                f"By default, only 10 of {products_count} products are displayed.",
-                file=sys.stderr,
-            )
-            logger.info(
-                "Please use --limit to increase the number of products if necessary.",
-                file=sys.stderr,
-            )
+            logger.error(f"By default, only 10 of {products_count} products are displayed.")
+            logger.error("Please use --limit to increase the number of products if necessary.")
 
         if products_count > 10000:
-            logger.info(
-                "Notice: EUMETSATs DataStore APIs allow a maximum of 10.000 items in a single request. If more than 10.000 items are needed, please split your requests.",
-                file=sys.stderr,
+            logger.error(
+                "Notice: EUMETSATs DataStore APIs allow a maximum of 10.000 items in a single request. If more than 10.000 items are needed, please split your requests."
             )
 
         for product in products:
@@ -177,7 +177,7 @@ def slx_run(args: Dict[str, Any]) -> None:
     if credentials:
         token = eumdac.AccessToken(credentials)
     else:
-        token = eumdac.AccessToken(load_credentials())
+        token = eumdac.AccessToken(load_credentials(None))
     app = SlxDtApp(token, args)
     try:
         app.run()
@@ -187,28 +187,40 @@ def slx_run(args: Dict[str, Any]) -> None:
         logger.info("Finishing Threads..")
         app.shutdown()
         logger.info("Good Bye.")
-        sys.exit(130)
+        raise
     except Exception as e:
         logger.critical(f"Unexpected exception: {str(e)}")
-        sys.exit(1)
+        raise
 
 
 def slx_tailor(args: argparse.Namespace) -> None:
+
     args_d = {
         "--verbose": args.verbose,
         "--collection": args.collection,
         "--product": args.product,
-        "<start>": args.time_range[0],
-        "<stop>": args.time_range[1],
+        "<start>": None,
+        "<stop>": None,
         "--output_dir": args.output_dir,
         "--chain": args.tailor,
-        "--file-pattern": args.file_pattern,
+        "--file-pattern": args.entry,
         "list-orders": None,
         "status": None,
         "resume": None,
         "repeat": None,
         "credentials": args.credentials,
     }
+    if args.time_range and len(args.time_range) > 1:
+        args_d.update(
+            {
+                "<start>": args.time_range[0],
+                "<stop>": args.time_range[1],
+            }
+        )
+    else:
+        if args.product is None:
+            raise ValueError("Please provide either products or a time-range!")
+
     slx_run(args_d)
 
 
@@ -374,7 +386,7 @@ def tailor_list_customisations(args: argparse.Namespace) -> None:
     try:
         customisations = datatailor.customisations
         if not customisations:
-            logger.error("No customisations available", file=sys.stderr)
+            logger.error("No customisations available")
         else:
             logger.info(
                 "{:<10} {:<8} {:<10} {:<20}".format("Job ID", "Status", "Product", "Creation Time")
@@ -559,7 +571,14 @@ def tailor_download(args: argparse.Namespace) -> None:
     # for customisation_id in customisation_ids:  # type: ignore[union-attr]
     customisation_id = args.job_id
     url = "https://api.eumetsat.int/epcs/customisations/" + customisation_id
-    response = requests.get(url, headers={"Authorization": "Bearer {}".format(token)})
+    response = requests.get(
+        url,
+        headers={
+            "Authorization": "Bearer {}".format(token),
+            "referer": __documentation__,
+            "User-Agent": str(__title__ + "/" + __version__),
+        },
+    )
     if response.status_code == 200:
         results = response.json()[customisation_id]["output_products"]
 
@@ -574,7 +593,14 @@ def tailor_download(args: argparse.Namespace) -> None:
         for result in results:
             logger.info("Downloading " + os.path.basename(result))
             url = "https://api.eumetsat.int/epcs/download?path=" + result
-            response = requests.get(url, headers={"Authorization": "Bearer {}".format(token)})
+            response = requests.get(
+                url,
+                headers={
+                    "Authorization": "Bearer {}".format(token),
+                    "referer": __documentation__,
+                    "User-Agent": str(__title__ + "/" + __version__),
+                },
+            )
             output = args.output_dir
             if response.status_code == 200:
                 product_path = os.path.join(output, os.path.basename(result))
@@ -625,8 +651,11 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     if not sys.stdin.isatty():
         sys.argv.extend(shlex.split(sys.stdin.read()))
 
+    init_logger()
+
     # main parser
     parser = argparse.ArgumentParser(description=__doc__, fromfile_prefix_chars="@")
+    parser.add_argument("-v", "--verbose", action="store_true")
     parser.add_argument("--version", action="version", version=f"%(prog)s {eumdac.__version__}")
     parser.add_argument(
         "--set-credentials",
@@ -700,6 +729,33 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="filter by geometry, a custom geomtery in a EPSG:4326 decimal degrees.",
         dest="geo",
     )
+    parser_search.add_argument(
+        "--cycle",
+        help="filter by cycle number, must be a positive integer.",
+        dest="cycle",
+        type=int,
+    )
+    parser_search.add_argument(
+        "--orbit",
+        help="filter by orbit number, must be a positive integer.",
+        dest="orbit",
+        type=int,
+    )
+    parser_search.add_argument(
+        "--relorbit",
+        help="filter by relative orbit number, must be a positive integer.",
+        dest="relorbit",
+        type=int,
+    )
+    parser_search.add_argument(
+        "--filename",
+        help="Can be used to define a wildcard search on the product title (product identifier), use set notation as OR and space as AND operator between multiple search terms.",
+        dest="filename",
+        type=str,
+    )
+    parser_search.add_argument(
+        "--timeliness", help="filter by timeliness", dest="timeliness", choices=["NT", "NR", "ST"]
+    )
     parser_search.add_argument("--satellite", help="filter by satellite", dest="sat")
     parser_search.add_argument("--sort", help="sort results")
     parser_search.add_argument(
@@ -729,7 +785,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         default=pathlib.Path.cwd(),
     )
     parser_download.add_argument(
-        "--file-pattern", nargs="+", help="shell-style wildcard pattern(s) to filter product files"
+        "--entry", nargs="+", help="shell-style wildcard pattern(s) to filter product files"
     )
     parser_download.add_argument(
         "--time-range",
@@ -755,7 +811,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     parser_subscribe = subparsers.add_parser(
         "subscribe", help="subscribe a server for a collection"
     )
-    parser_subscribe.add_argument("-v", "--verbose", action="store_true")
+    parser_subscribe.add_argument(
+        dest="print_help", nargs=0, action=TailorHelpAction, help=argparse.SUPPRESS
+    )
 
     subscribe_subparsers = parser_subscribe.add_subparsers(dest="subscribe-command")
 
@@ -906,7 +964,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     for action in ["restart", "status", "resume"]:
         subparser = order_subparsers.add_parser(action, description=f"Order {action}")
         subparser.add_argument("-v", "--verbose", action="store_true")
-        subparser.add_argument("order_id", metavar="ORDERID", nargs='?', default='latest')
+        subparser.add_argument("order_id", metavar="ORDERID", nargs="?", default="latest")
         subparser.set_defaults(func=slx_order)
         order_parsers[action] = subparser
 
@@ -929,6 +987,6 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
             if args.debug:
                 raise
             logger.error(str(error))
-            parser.print_usage()
+            parser.error(str(error))
     else:
         parser.print_help()

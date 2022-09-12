@@ -5,30 +5,41 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Failed to load message bundle. See console for details.",
+            "name": "Run CLI",
             "type": "python",
             "request": "launch",
-            "program": "${file}",
-            "console": "integratedTerminal",
+            "program": "bin/eumdac",
+            "console": "internalConsole",
+            "args": [
+                "tailor",
+                "--download", "9048bf66", "asdasdas",
+                "--output-dir", "data"
+            ],
             "justMyCode": true
-        }
+        },
         {
-            "name": "CLI attach",
+            "name": "Set Credentials",
             "type": "python",
-            "request": "attach",
-            "host": "localhost",
-            "port": 5679,
-            "justMyCode": false,
-            "pathMappings": [
-                {
-                    "localRoot": "${workspaceFolder}",
-                    "remoteRoot": "${workspaceFolder}"
-                },
-                {
-                    "localRoot": "${workspaceFolder}",
-                    "remoteRoot": "${workspaceFolder}"
-                },
-            ]
+            "request": "launch",
+            "program": "bin/eumdac",
+            "console": "internalConsole",
+            "args": [
+                "--set-credentials",
+                "cred1", 
+                "cred2"
+            ],
+            "justMyCode": true
+        },
+        {
+            "name": "Download with -o",
+            "type": "python",
+            "request": "launch",
+            "program": "bin/eumdac",
+            "console": "internalConsole",
+            "args": [
+                "download", "-c", "EO:EUM:DAT:MSG:HRSEVIRI", "--time-range", "2022-05-01", "2022-05-01T05", "-o", "temp/dod/dsa"
+            ],
+            "justMyCode": true
         }
     ]
 }

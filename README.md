@@ -113,7 +113,7 @@ class MyTest(DataServiceTestCase):
         # this is intended to hit real endpoints
         ...
 
-    @unittest.skipIf(RECORD, "Reason for sipping, e.g. irreproducible on demand!")
+    @unittest.skipIf(INTEGRATION_TESTING, "Reason for sipping, e.g. irreproducible on demand!")
     def test_something_else(self):
         # this should never leave the system
         url = "https://www.foo.bar"
@@ -130,9 +130,9 @@ CONSUMER_KEY=abc CONSUMER_SECRET=xyz tox -e integration
 Or in order to re-record the responses, run
 ```bash
 # re-record everything
-RECORD=on CONSUMER_KEY=abc CONSUMER_SECRET=xyz pytest
+INTEGRATION_TESTING=on CONSUMER_KEY=abc CONSUMER_SECRET=xyz pytest
 # re-record responses for a specific test file, e.g. token tests
-RECORD=on CONSUMER_KEY=abc CONSUMER_SECRET=xyz pytest tests/test_token.py
+INTEGRATION_TESTING=on CONSUMER_KEY=abc CONSUMER_SECRET=xyz pytest tests/test_token.py
 ```
 
 More information about the mock object library you can find in the [python documentation](https://docs.python.org/3/library/unittest.mock.html).
