@@ -22,6 +22,8 @@ Options:
   -l --list-orders
   --verbose     Increase logging level
 """
+from __future__ import annotations
+
 import concurrent
 import fnmatch
 import os
@@ -32,6 +34,7 @@ import tempfile
 import threading
 import time
 import traceback
+import typing
 
 from collections import namedtuple
 from concurrent.futures import Future
@@ -94,15 +97,15 @@ class SlxFutureFunc:
 
 class SlxThreadPoolExecutor(concurrent.futures.ThreadPoolExecutor):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
-        self.functors = []
+        self.functors: List[SlxFutureFunc] = []
         super().__init__(*args, **kwargs)
 
-    def shutdown(self) -> None:
+    def slx_shutdown(self) -> None:
         for f in self.functors:
             f.abort()
         return super().shutdown()
 
-    def submit(self, fn: SlxFutureFunc, *args: Any, **kwargs: Any) -> Future[Any]:
+    def slx_submit(self, fn: SlxFutureFunc, *args: Any, **kwargs: Any) -> Future[Any]:
         self.functors.append(fn)
         return super().submit(fn, *args, **kwargs)
 
@@ -221,8 +224,8 @@ class SlxDtApp:
         return 0
 
     def shutdown(self) -> None:
-        self.server_state_monitor_executor.shutdown()
-        self.download_executor.shutdown()
+        self.server_state_monitor_executor.slx_shutdown()
+        self.download_executor.slx_shutdown()
 
     def concurrent_download(
         self,
@@ -239,7 +242,7 @@ class SlxDtApp:
         done_customistations = []
         for product in products:
             customisation_futures.append(
-                self.server_state_monitor_executor.submit(
+                self.server_state_monitor_executor.slx_submit(
                     WaitForDoneCustomisationFutureFunc(customization_add_func, order),
                     product,
                 )
@@ -272,7 +275,7 @@ class SlxDtApp:
                 except FatalEumdacError as fatal_eumdac_error:
                     for future in customisation_futures:
                         future.cancel()
-                    self.server_state_monitor_executor.shutdown()
+                    self.server_state_monitor_executor.slx_shutdown()
                     if fatal_eumdac_error.extra_info:
                         logger.error(
                             f"Fatal error: {fatal_eumdac_error} - {fatal_eumdac_error.extra_info['title']}: {fatal_eumdac_error.extra_info['description']}"
@@ -292,7 +295,7 @@ class SlxDtApp:
                 if completed_customistation:
                     logger.info(f"{completed_customistation} processed and ready to download.")
                     download_futures.append(
-                        self.download_executor.submit(
+                        self.download_executor.slx_submit(
                             DownloadRunFutureFunc(order, output_dir),
                             completed_customistation,
                             product._id,
@@ -346,7 +349,7 @@ class SlxDtApp:
         success_customisation_product_futures = []
         for p_id, p_info in order_dict["products_to_process"].items():
             success_customisation_product_futures.append(
-                self.server_state_monitor_executor.submit(
+                self.server_state_monitor_executor.slx_submit(
                     StateQueryFutureFunc(), p_id, p_info, datatailor, datastore
                 )
             )
@@ -389,6 +392,7 @@ class DownloadRunFutureFunc(SlxFutureFunc):
         self.order = order
         self.output_dir = output_dir
 
+    @typing.no_type_check
     def __call__(
         self,
         customisation: Customisation,
@@ -472,6 +476,7 @@ def check_invalid_state_transition_changelog(error: FailedStateTransitionError) 
 
 
 class StateQueryFutureFunc(SlxFutureFunc):
+    @typing.no_type_check
     def __call__(
         self, p_id: str, p_info: Dict[str, Any], datatailor: DataTailor, datastore: DataStore
     ) -> Tuple[bool, Optional[Customisation], Optional[Product]]:
@@ -555,6 +560,7 @@ class WaitForDoneCustomisationFutureFunc(SlxFutureFunc):
         }
         self.timed_out = False
 
+    @typing.no_type_check
     def __call__(
         self,
         product: Product,
@@ -702,8 +708,6 @@ def download(
                 download_product(product, entry, output_dir)
         else:
             download_product(product, None, output_dir)
-
-
 
 
 def download_product(product: Product, entry: Optional[str], output_dir: Path) -> None:

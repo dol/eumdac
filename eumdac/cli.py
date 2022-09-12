@@ -159,19 +159,12 @@ def search(args: argparse.Namespace) -> None:
         if products_count > limit and limit == 10:
             # show a warning through stderr only when more than 10
             # products would be shown and limit keyword is not used.
-            logger.info(
-                f"By default, only 10 of {products_count} products are displayed.",
-                file=sys.stderr,
-            )
-            logger.info(
-                "Please use --limit to increase the number of products if necessary.",
-                file=sys.stderr,
-            )
+            logger.error(f"By default, only 10 of {products_count} products are displayed.")
+            logger.error("Please use --limit to increase the number of products if necessary.")
 
         if products_count > 10000:
-            logger.info(
-                "Notice: EUMETSATs DataStore APIs allow a maximum of 10.000 items in a single request. If more than 10.000 items are needed, please split your requests.",
-                file=sys.stderr,
+            logger.error(
+                "Notice: EUMETSATs DataStore APIs allow a maximum of 10.000 items in a single request. If more than 10.000 items are needed, please split your requests."
             )
 
         for product in products:
@@ -393,7 +386,7 @@ def tailor_list_customisations(args: argparse.Namespace) -> None:
     try:
         customisations = datatailor.customisations
         if not customisations:
-            logger.error("No customisations available", file=sys.stderr)
+            logger.error("No customisations available")
         else:
             logger.info(
                 "{:<10} {:<8} {:<10} {:<20}".format("Job ID", "Status", "Product", "Creation Time")
