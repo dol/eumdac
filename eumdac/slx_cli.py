@@ -689,7 +689,7 @@ class CustomisationTimeoutError(Exception):
     pass
 
 
-def notify_user(product_id, customisation_id, state):
+def notify_user(product_id: str, customisation_id: str, state: str) -> None:
     suffix = {
         "QUEUED": "is now queued",
         "RUNNING": "is now running",
