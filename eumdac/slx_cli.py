@@ -293,7 +293,7 @@ class SlxDtApp:
                     continue
 
                 if completed_customistation:
-                    logger.info(f"{completed_customistation} processed and ready to download.")
+                    logger.debug(f"{completed_customistation} processed and ready to download.")
                     download_futures.append(
                         self.download_executor.slx_submit(
                             DownloadRunFutureFunc(order, output_dir),
@@ -398,8 +398,6 @@ class DownloadRunFutureFunc(SlxFutureFunc):
         customisation: Customisation,
         product_id: str,
     ) -> None:
-        logger.info(f"Starting download(s) for {customisation._id}")
-
         results = customisation.outputs
         # compare with file_patterns from order_file
         file_patterns = self.order.deserialize()["file_patterns"]
@@ -420,7 +418,6 @@ class DownloadRunFutureFunc(SlxFutureFunc):
         )
 
         for result in results:
-            logger.info(f"Starting download file: {result}")
             if self.aborted:
                 break
             download_states[result] = "DOWNLOAD_ERROR"
@@ -430,7 +427,7 @@ class DownloadRunFutureFunc(SlxFutureFunc):
                     logger.info(f"Skipping download. File exists: {product_path}")
                     download_states[result] = "DOWNLOADED"
                 else:
-                    logger.info("Downloading " + os.path.basename(result))
+                    logger.info(f"Downloading output of job {customisation._id} for {product_id}")
                     with tempfile.TemporaryFile() as prod_tmp_obj:
                         with customisation.stream_output_iter_content(result) as chunks:
                             for chunk in chunks:
@@ -453,7 +450,7 @@ class DownloadRunFutureFunc(SlxFutureFunc):
 
         # delete serverside customisation on success
         if "DOWNLOAD_ERROR" not in download_states.values():
-            logger.info(f"{customisation} downloaded successfully. Deleting customisation.")
+            logger.info(f"Deleting customization {customisation._id} for {product_id}")
             customisation.delete()
         else:
             logger.warning(f"{customisation} download failed. Keeping customisation.")
@@ -643,7 +640,8 @@ class WaitForDoneCustomisationFutureFunc(SlxFutureFunc):
     ) -> None:
         new_state = customisation.status
         if self.state.name != new_state:
-            logger.info(f"{customisation}: State change: {self.state.name} -> {new_state}")
+            logger.debug(f"{customisation}: State change: {self.state.name} -> {new_state}")
+            notify_user(product_id, customisation._id, new_state)
         if new_state not in self.state_transitions[self.state.name]:
             self.state_timer.cancel()
             raise InvalidStateTransitionError(
@@ -689,6 +687,17 @@ class InvalidStateTransitionError(Exception):
 
 class CustomisationTimeoutError(Exception):
     pass
+
+
+def notify_user(product_id: str, customisation_id: str, state: str) -> None:
+    suffix = {
+        "QUEUED": "is now queued",
+        "RUNNING": "is now running",
+        "DONE": "has finished",
+        "FAILED": "has failed",
+        "INACTIVE": "is inactive",
+    }
+    logger.info(f"Job {customisation_id} for {product_id} {suffix[state]}")
 
 
 def download(
