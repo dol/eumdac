@@ -201,13 +201,13 @@ class SlxDtApp:
         else:
             products = [datastore.get_product(collection_id, p_id) for p_id in product_ids]
 
+        order_fn = new_order_filename()
         if self.args["--chain"]:
             chain_p = Path(self.args["--chain"])
             with chain_p.open("r", encoding="utf8") as file:
                 chain = yaml.safe_load(file)
             chain = Chain(**chain)
 
-            order_fn = new_order_filename()
             self.order = Order(order_fn)
             self.order.initialize(chain, products, output_dir, self.args["--file-pattern"])
             datatailor = DataTailor(self.token)
@@ -220,7 +220,9 @@ class SlxDtApp:
             return 0
 
         # plain download
-        download(products, output_dir, self.args["--file-pattern"])
+        order = Order(order_fn)
+        order.initialize(None, products, output_dir, self.args["--file-pattern"])
+        download(order, datastore)
         return 0
 
     def shutdown(self) -> None:
@@ -691,12 +693,15 @@ class CustomisationTimeoutError(Exception):
     pass
 
 
-def download(
-    products: Iterable[Product],
-    output_dir: Path,
-    file_patterns: Optional[Iterable[str]],
-) -> None:
-    for product in products:
+def download(order: Order, datastore: DataStore) -> None:
+    order_dict = order.deserialize()
+    product_ids = order_dict["products_to_process"].keys()
+    file_patterns = order_dict["file_patterns"]
+    output_dir = Path(order_dict["output_dir"])
+
+    for product_id in product_ids:
+        col_id = order_dict["products_to_process"][product_id]["col_id"]
+        product = Product(col_id, product_id, datastore)
         if file_patterns:
             entries = product.entries
             filtered_entries = []
