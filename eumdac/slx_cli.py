@@ -143,6 +143,7 @@ class SlxDtApp:
         self.server_state_monitor_executor = SlxThreadPoolExecutor(max_workers=3)
         self.download_executor = SlxThreadPoolExecutor(max_workers=2)
         self.token = token
+        self.datastore = eumdac.DataStore(token)
         self.args = args
 
     def run(self) -> int:
@@ -155,6 +156,7 @@ class SlxDtApp:
 
     def _run_app(self) -> int:
         logger.info("Starting eumdac")
+
         if self.args["list-orders"]:
             filenames = list(all_order_filenames())
             logger.info(f"Found {len(filenames)} order(s)")
@@ -175,12 +177,24 @@ class SlxDtApp:
         if self.args["resume"]:
             order_name = self.args["<order_name>"]
             self.order = resolve_order(order_name)
-            self.resume(self.order, self.token)
+            order_type = self.order.deserialize()["type"]
+            if order_type == "tailor":
+                self.tailor_resume()
+            elif order_type == "download":
+                self.download_order()
+            else:
+                logger.error(f"Unknown order type: {self.order.deserialize()['type']}")
             return 0
         if self.args["repeat"]:
             order_name = self.args["<order_name>"]
             self.order = resolve_order(order_name)
-            self.repeat(self.order, self.token)
+            order_type = self.order.deserialize()["type"]
+            if order_type == "tailor":
+                self.tailor_repeat()
+            elif order_type == "download":
+                self.download_order()
+            else:
+                logger.error(f"Unknown order type: {self.order.deserialize()['type']}")
             return 0
 
         collection_id = self.args["--collection"]
@@ -188,8 +202,7 @@ class SlxDtApp:
         start = self.args["<start>"]
         stop = self.args["<stop>"]
 
-        datastore = eumdac.DataStore(self.token)
-        collection = datastore.get_collection(collection_id)
+        collection = self.datastore.get_collection(collection_id)
 
         products: Iterable[Product] = []
         if all((start, stop)):
@@ -199,7 +212,7 @@ class SlxDtApp:
                 logger.error("Please provide valid start and stop time")
                 return 1
         else:
-            products = [datastore.get_product(collection_id, p_id) for p_id in product_ids]
+            products = [self.datastore.get_product(collection_id, p_id) for p_id in product_ids]
 
         order_fn = new_order_filename()
         if self.args["--chain"]:
@@ -211,9 +224,8 @@ class SlxDtApp:
             self.order = Order(order_fn)
             self.order.initialize(chain, products, output_dir, self.args["--file-pattern"])
             datatailor = DataTailor(self.token)
-            self.concurrent_download(
+            self.concurrent_tailor_download(
                 products,
-                self.order,
                 output_dir,
                 customization_add_func=lambda x: datatailor.new_customisation(x, chain),
             )
@@ -222,17 +234,16 @@ class SlxDtApp:
         # plain download
         order = Order(order_fn)
         order.initialize(None, products, output_dir, self.args["--file-pattern"])
-        download(order, datastore)
+        self.download_order()
         return 0
 
     def shutdown(self) -> None:
         self.server_state_monitor_executor.slx_shutdown()
         self.download_executor.slx_shutdown()
 
-    def concurrent_download(
+    def concurrent_tailor_download(
         self,
         products: Iterable[Product],
-        order: Order,
         output_dir: Path,
         customization_add_func: Callable[[Product], Customisation],
         timeout: float = 600,
@@ -245,7 +256,7 @@ class SlxDtApp:
         for product in products:
             customisation_futures.append(
                 self.server_state_monitor_executor.slx_submit(
-                    WaitForDoneCustomisationFutureFunc(customization_add_func, order),
+                    WaitForDoneCustomisationFutureFunc(customization_add_func, self.order),
                     product,
                 )
             )
@@ -298,7 +309,7 @@ class SlxDtApp:
                     logger.info(f"{completed_customistation} processed and ready to download.")
                     download_futures.append(
                         self.download_executor.slx_submit(
-                            DownloadRunFutureFunc(order, output_dir),
+                            DownloadRunFutureFunc(self.order, output_dir),
                             completed_customistation,
                             product._id,
                         )
@@ -307,40 +318,33 @@ class SlxDtApp:
                     logger.warning(f"Serverside failure. Maximum retries reached. Aborting.")
         _ = concurrent.futures.wait(download_futures, return_when=concurrent.futures.ALL_COMPLETED)
 
-    def repeat(
-        self, order: Order, token: eumdac.AccessToken, output_dir: Optional[Path] = None
-    ) -> None:
+    def tailor_repeat(self, output_dir: Optional[Path] = None) -> None:
         """trigger the repetition of the given order"""
-        order_dict = order.deserialize()
+        order_dict = self.order.deserialize()
         if not output_dir:
             output_dir = Path(order_dict["output_dir"])
 
-        datastore = eumdac.DataStore(token)
-        datatailor = eumdac.DataTailor(token)
+        datatailor = eumdac.DataTailor(self.token)
         chain = Chain(**order_dict["chain"])
         products = []
         for p_id, p_info in order_dict["products_to_process"].items():
-            products.append(datastore.get_product(p_info["col_id"], p_id))
+            products.append(self.datastore.get_product(p_info["col_id"], p_id))
 
-        self.concurrent_download(
+        self.concurrent_tailor_download(
             products,
-            order,
             output_dir,
             customization_add_func=lambda x: datatailor.new_customisation(x, chain),
         )
 
-    def resume(
-        self, order: Order, token: AccessToken, output_dir_arg: Optional[Path] = None
-    ) -> None:
-        order_dict = order.deserialize()
+    def tailor_resume(self, output_dir_arg: Optional[Path] = None) -> None:
+        order_dict = self.order.deserialize()
         if not output_dir_arg:
             output_dir = order_dict["output_dir"]
         else:
             output_dir = output_dir_arg
 
-        datastore = eumdac.DataStore(token)
         chain = Chain(**order_dict["chain"])
-        datatailor = eumdac.DataTailor(token)
+        datatailor = eumdac.DataTailor(self.token)
 
         # handle existing customisations
         customisations = []
@@ -352,7 +356,7 @@ class SlxDtApp:
         for p_id, p_info in order_dict["products_to_process"].items():
             success_customisation_product_futures.append(
                 self.server_state_monitor_executor.slx_submit(
-                    StateQueryFutureFunc(), p_id, p_info, datatailor, datastore
+                    StateQueryFutureFunc(), p_id, p_info, datatailor, self.datastore
                 )
             )
 
@@ -373,19 +377,63 @@ class SlxDtApp:
                 products_to_repeat.append(product)
 
         if len(products_to_resume) > 0:
-            self.concurrent_download(
+            self.concurrent_tailor_download(
                 products_to_resume,
-                order,
                 output_dir,
                 customization_add_func=GetCustomisation(customisations),
             )
         if len(products_to_repeat) > 0:
-            self.concurrent_download(
+            self.concurrent_tailor_download(
                 products_to_repeat,
-                order,
                 output_dir,
                 customization_add_func=lambda x: datatailor.new_customisation(x, chain),
             )
+
+    def download_order(self) -> None:
+        order_dict = self.order.deserialize()
+        product_ids = order_dict["products_to_process"].keys()
+        file_patterns = order_dict["file_patterns"]
+        output_dir = Path(order_dict["output_dir"])
+
+        for product_id in product_ids:
+            col_id = order_dict["products_to_process"][product_id]["col_id"]
+            product = Product(col_id, product_id, self.datastore)
+            if file_patterns:
+                entries = product.entries
+                filtered_entries = []
+                for pattern in file_patterns:
+                    matches = fnmatch.filter(entries, pattern)
+                    filtered_entries.extend(matches)
+                entries = filtered_entries
+                for entry in entries:
+                    self.download_product(product, entry, output_dir)
+            else:
+                self.download_product(product, None, output_dir)
+
+    @staticmethod
+    def download_product(product: Product, entry: Optional[str], output_dir: Path) -> None:
+        logger.info(f"Output directory: {os.path.abspath(output_dir)}")
+        with product.open(entry=entry) as fsrc:
+            output = output_dir / fsrc.name
+            if entry:
+                # when entry is used we create a subdirectory
+                # to avoid overwriting common files
+                output_subdir = output_dir / f"{product}"
+                output_subdir.mkdir(exist_ok=True)
+                output = output_subdir / fsrc.name
+
+            if output.is_file():
+                logger.info(f"Skip {output} it already exists")
+            else:
+                logger.info(f"Downloading {output}")
+                tmp = Path(output.stem + ".tmp")
+                with tmp.open(mode="wb") as fdst:
+                    # note: currently, there is no content-length header
+                    # in the data store http response, so it is not simple to
+                    # build a progress bar. In case it is added in future,
+                    # just check fsrc.getheader("Content-Length")
+                    shutil.copyfileobj(fsrc, fdst)
+                tmp.rename(output)
 
 
 class DownloadRunFutureFunc(SlxFutureFunc):
@@ -691,50 +739,3 @@ class InvalidStateTransitionError(Exception):
 
 class CustomisationTimeoutError(Exception):
     pass
-
-
-def download(order: Order, datastore: DataStore) -> None:
-    order_dict = order.deserialize()
-    product_ids = order_dict["products_to_process"].keys()
-    file_patterns = order_dict["file_patterns"]
-    output_dir = Path(order_dict["output_dir"])
-
-    for product_id in product_ids:
-        col_id = order_dict["products_to_process"][product_id]["col_id"]
-        product = Product(col_id, product_id, datastore)
-        if file_patterns:
-            entries = product.entries
-            filtered_entries = []
-            for pattern in file_patterns:
-                matches = fnmatch.filter(entries, pattern)
-                filtered_entries.extend(matches)
-            entries = filtered_entries
-            for entry in entries:
-                download_product(product, entry, output_dir)
-        else:
-            download_product(product, None, output_dir)
-
-
-def download_product(product: Product, entry: Optional[str], output_dir: Path) -> None:
-    logger.info(f"Output directory: {os.path.abspath(output_dir)}")
-    with product.open(entry=entry) as fsrc:
-        output = output_dir / fsrc.name
-        if entry:
-            # when entry is used we create a subdirectory
-            # to avoid overwriting common files
-            output_subdir = output_dir / f"{product}"
-            output_subdir.mkdir(exist_ok=True)
-            output = output_subdir / fsrc.name
-
-        if output.is_file():
-            logger.info(f"Skip {output} it already exists")
-        else:
-            logger.info(f"Downloading {output}")
-            tmp = Path(output.stem + ".tmp")
-            with tmp.open(mode="wb") as fdst:
-                # note: currently, there is no content-length header
-                # in the data store http response, so it is not simple to
-                # build a progress bar. In case it is added in future,
-                # just check fsrc.getheader("Content-Length")
-                shutil.copyfileobj(fsrc, fdst)
-            tmp.rename(output)

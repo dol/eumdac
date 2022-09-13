@@ -35,6 +35,7 @@ class Order:
         }
 
         if chain:
+            order_info["type"] = "tailor"
             order_info["chain"] = chain.asdict()
             order_info["max_workers"] = 3
             order_info["products_to_process"] = {
@@ -46,6 +47,7 @@ class Order:
                 for p in products
             }
         else:
+            order_info["type"] = "download"
             order_info["products_to_process"] = {
                 p._id: {
                     "col_id": p.collection._id,
