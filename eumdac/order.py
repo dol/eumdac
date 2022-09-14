@@ -29,7 +29,7 @@ class Order:
         self._output_dir = output_dir
         self._file_patterns = file_pattern
 
-        order_info = {
+        order_info: Dict[str, Any] = {
             "file_patterns": file_pattern,
             "output_dir": str(output_dir.resolve()),
         }
