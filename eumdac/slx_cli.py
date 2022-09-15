@@ -549,7 +549,7 @@ class WaitForDoneCustomisationFutureFunc(SlxFutureFunc):
         self.failed = False
         self.state = State("UNSUBMITTED", "")
         self.state_transitions: Dict[str, List[str]] = {
-            "UNSUBMITTED": ["QUEUED", "RUNNING", "DONE", "FAILED"],
+            "UNSUBMITTED": ["QUEUED", "RUNNING", "DONE", "FAILED", "INACTIVE"],
             "QUEUED": ["QUEUED", "RUNNING", "DONE", "FAILED", "INACTIVE"],
             "RUNNING": ["RUNNING", "DONE", "FAILED", "INACTIVE"],
             "DONE": [],
@@ -608,15 +608,28 @@ class WaitForDoneCustomisationFutureFunc(SlxFutureFunc):
                 break
             except FailedStateTransitionError as fste:
                 check_invalid_state_transition_changelog(fste)
+
+                if customisation:
+                    if self.state.name == "INACTIVE":
+                        customisation.kill()
+                    customisation.delete()
+                customisation = self.try_to_add_customisation(product)
                 retries += 1
+                logger.debug(f"{self} failed with {fste} on try {retries}/{self.max_retries}")
+                if retries < self.max_retries:
+                    # if we retry this reinitialize state
+                    self.state = State("UNSUBMITTED", "")
+
             finally:
                 self.state_timer.cancel()
+                if retries >= self.max_retries:
+                    raise FatalEumdacError(EumdacError(f"{customisation._id} is inactive"))
+
         return customisation
 
     def step(self, customisation: Customisation, product_id: str) -> None:
         self.transition(customisation, product_id)
 
-        breakpoint()
         self.terminated = self.state.name == "DONE"
         self.failed = self.state.name in ["FAILED", "INACTIVE"]
         if self.terminated:

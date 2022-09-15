@@ -154,6 +154,9 @@ class FakeCustomisation:
     def outputs(self):
         return ["prod1.nc", "prod2.nc"]
 
+    def kill(self):
+        pass
+
     def delete(self):
         if not self.deleted:
             self.deleted = True
