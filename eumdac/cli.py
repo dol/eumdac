@@ -25,6 +25,7 @@ import eumdac
 from eumdac.config import get_config_dir, get_credentials_path, load_credentials
 from eumdac.logging import logger, init_logger
 from eumdac.slx_cli import SlxDtApp, AngrySigIntHandler
+from eumdac.fake import FakeDataStore, FakeDataTailor
 
 if TYPE_CHECKING:  # pragma: no cover
     from typing import Optional, Any, Union, Dict
@@ -173,14 +174,20 @@ def search(args: argparse.Namespace) -> None:
 
 
 def slx_run(args: Dict[str, Any]) -> None:
+    if args["--test"]:
+        return slx_test_run(args)
+
     credentials = args.pop("credentials")
     if credentials:
         token = eumdac.AccessToken(credentials)
     else:
         token = eumdac.AccessToken(load_credentials(None))
-    app = SlxDtApp(token, args)
+    datastore = eumdac.DataStore(token)
+    datatailor = eumdac.DataTailor(token)
+
+    app = SlxDtApp(datastore, datatailor, args)
     try:
-        app.run()
+        return app.run()
     except KeyboardInterrupt:
         signal.signal(signal.SIGINT, AngrySigIntHandler())
         logger.info("Received request to shut down.")
@@ -191,6 +198,13 @@ def slx_run(args: Dict[str, Any]) -> None:
     except Exception as e:
         logger.critical(f"Unexpected exception: {str(e)}")
         raise
+
+
+def slx_test_run(args: Dict[str, Any]) -> None:
+    datastore = FakeDataStore()
+    datatailor = FakeDataTailor()
+    app = SlxDtApp(datastore, datatailor, args)
+    return app.run()
 
 
 def slx_tailor(args: argparse.Namespace) -> None:
@@ -209,6 +223,7 @@ def slx_tailor(args: argparse.Namespace) -> None:
         "resume": None,
         "repeat": None,
         "credentials": args.credentials,
+        "--test": args.test,
     }
     if args.time_range and len(args.time_range) > 1:
         args_d.update(
@@ -221,7 +236,7 @@ def slx_tailor(args: argparse.Namespace) -> None:
         if args.product is None:
             raise ValueError("Please provide either products or a time-range!")
 
-    slx_run(args_d)
+    return slx_run(args_d)
 
 
 def slx_order(args: argparse.Namespace) -> None:
@@ -244,7 +259,7 @@ def slx_order(args: argparse.Namespace) -> None:
         "credentials": args.credentials,
         **commands,
     }
-    slx_run(args_d)
+    return slx_run(args_d)
 
 
 def subscribe_list_subscriptions(args: argparse.Namespace) -> None:
@@ -670,6 +685,10 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     parser.add_argument("--debug", help="show backtrace for errors", action="store_true")
 
+    common_parser = argparse.ArgumentParser(add_help=False)
+    common_parser.add_argument("--test", action="store_true")
+    common_parser.add_argument("-v", "--verbose", action="store_true")
+
     subparsers = parser.add_subparsers(dest="command", action=CommandAction)
 
     # describe parser
@@ -677,6 +696,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "describe",
         help="describe a collection or product",
         epilog="example: %(prog)s -c EO:EUM:DAT:MSG:HRSEVIRI",
+        parents=[common_parser],
     )
     parser_describe.add_argument(
         "-c", "--collection", help="collection to describe", metavar="CollectionId"
@@ -689,7 +709,6 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="consumer key and secret, see https://api.eumetsat.int/api-key",
         metavar=("ConsumerKey", "ConsumerSecret"),
     )
-    parser_describe.add_argument("-v", "--verbose", action="store_true")
     parser_describe.set_defaults(func=describe)
 
     # search parser
@@ -697,6 +716,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "search",
         help="search for products at the collection level",
         epilog="example: %(prog)s -s 2020-03-01 -e 2020-03-15T12:15 -c EO:EUM:DAT:MSG:CLM",
+        parents=[common_parser],
     )
     parser_search.add_argument(
         "-c", "--collection", nargs="+", help="collection ID(s)", required=True
@@ -768,11 +788,12 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="consumer key and secret, see https://api.eumetsat.int/api-key",
         metavar=("ConsumerKey", "ConsumerSecret"),
     )
-    parser_search.add_argument("-v", "--verbose", action="store_true")
     parser_search.set_defaults(func=search)
 
     parser_download = subparsers.add_parser(
-        "download", help="download product(s) from a collection"
+        "download",
+        help="download product(s) from a collection",
+        parents=[common_parser],
     )
     parser_download.add_argument("-c", "--collection", help="collection ID", required=True)
     parser_download.add_argument("-p", "--product", nargs="*", help="product ID(s)")
@@ -804,12 +825,13 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     parser_download.add_argument(
         "--tailor", help="Chain file for tailoring prior to downloading", metavar="CHAINYML"
     )
-    parser_download.add_argument("-v", "--verbose", action="store_true")
     parser_download.set_defaults(func=slx_tailor)
 
     # subscribe parser
     parser_subscribe = subparsers.add_parser(
-        "subscribe", help="subscribe a server for a collection"
+        "subscribe",
+        help="subscribe a server for a collection",
+        parents=[common_parser],
     )
     parser_subscribe.add_argument(
         dest="print_help", nargs=0, action=TailorHelpAction, help=argparse.SUPPRESS
@@ -821,6 +843,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "list",
         description="List subscriptions from Data Store",
         help="List subscriptions from Data Store",
+        parents=[common_parser],
     )
     subscribe_list_parser.set_defaults(func=subscribe_list_subscriptions)
 
@@ -828,6 +851,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "create",
         description="Create a new subscription for Data Store",
         help="Create a new subscription for Data Store",
+        parents=[common_parser],
     )
     subscribe_create_parser.add_argument("-c", "--collection", help="collection ID", required=True)
     subscribe_create_parser.add_argument(
@@ -843,6 +867,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "delete",
         description="Delete subscriptions from Data Store",
         help="Delete subscriptions from Data Store",
+        parents=[common_parser],
     )
     subscribe_delete_parser.add_argument("sub_ids", help="Subscription ID", type=str, nargs="+")
     subscribe_delete_parser.set_defaults(func=subscribe_delete_subscriptions)
@@ -860,17 +885,18 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "tailor",
         description="Manage Data Tailor customisations",
         help="tailoring product(s) from collection",
+        parents=[common_parser],
     )
     parser_tailor.add_argument(
         dest="print_help", nargs=0, action=TailorHelpAction, help=argparse.SUPPRESS
     )
-    parser_tailor.add_argument("-v", "--verbose", action="store_true")
     tailor_subparsers = parser_tailor.add_subparsers(dest="tailor-command")
 
     tailor_post_parser = tailor_subparsers.add_parser(
         "post",
         description="Posts a new customisation job into Data Tailor",
         help="Posts a new customisation job into Data Tailor",
+        parents=[common_parser],
     )
     tailor_post_parser.add_argument("-c", "--collection", help="collection ID")
     tailor_post_parser.add_argument("-p", "--product", nargs="+", help="product ID(s)")
@@ -881,21 +907,27 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     tailor_post_parser.set_defaults(func=tailor_post_job)
 
-    tailor_list_parser = tailor_subparsers.add_parser("list", help="list customisations")
+    tailor_list_parser = tailor_subparsers.add_parser(
+        "list",
+        help="list customisations",
+        parents=[common_parser],
+    )
     tailor_list_parser.set_defaults(func=tailor_list_customisations)
 
     tailor_status_parser = tailor_subparsers.add_parser(
         "status",
         description="(DESC) Gets the status of one (or more) customisations",
         help="Get status of customisation",
+        parents=[common_parser],
     )
     tailor_status_parser.add_argument("job_ids", metavar="Customisation ID", type=str, nargs="+")
-    tailor_status_parser.add_argument(
-        "-v", "--verbose", help="Show all details of customisation", action="store_true"
-    )
     tailor_status_parser.set_defaults(func=tailor_show_status)
 
-    tailor_log_parser = tailor_subparsers.add_parser("log", help="Get the log of a customisation")
+    tailor_log_parser = tailor_subparsers.add_parser(
+        "log",
+        help="Get the log of a customisation",
+        parents=[common_parser],
+    )
     tailor_log_parser.add_argument(
         "job_id", metavar="Customisation ID", type=str, help="Customisation ID"
     )
@@ -905,6 +937,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "delete",
         description="Delete finished customisations",
         help="Delete finished customisations",
+        parents=[common_parser],
     )
     tailor_delete_parser.add_argument("job_ids", metavar="Customisation ID", type=str, nargs="+")
     tailor_delete_parser.set_defaults(func=tailor_delete_jobs)
@@ -913,6 +946,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "cancel",
         description="Cancel QUEUED, RUNNING or INACTIVE customisations",
         help="Cancel QUEUED, RUNNING or INACTIVE customisations",
+        parents=[common_parser],
     )
     tailor_cancel_parser.add_argument("job_ids", metavar="Customisation ID", type=str, nargs="+")
     tailor_cancel_parser.set_defaults(func=tailor_cancel_jobs)
@@ -921,13 +955,16 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "clean",
         description="Remove customisations in any state",
         help="Remove customisations in any state",
+        parents=[common_parser],
     )
     tailor_clean_parser.add_argument("job_ids", metavar="Customisation ID", type=str, nargs="*")
     tailor_clean_parser.add_argument("--all", help="Clean all customisations", action="store_true")
     tailor_clean_parser.set_defaults(func=tailor_clear_jobs)
 
     tailor_download_parser = tailor_subparsers.add_parser(
-        "download", help="Download the output of a customisation"
+        "download",
+        help="Download the output of a customisation",
+        parents=[common_parser],
     )
     tailor_download_parser.add_argument(
         "job_id", metavar="Customisation ID", type=str, help="Customisation ID"
@@ -955,6 +992,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "order",
         description="Manage Data Tailor orders",
         help="manage orders",
+        parents=[common_parser],
     )
     parser_order.add_argument(
         dest="print_help", nargs=0, action=TailorHelpAction, help=argparse.SUPPRESS
@@ -962,14 +1000,20 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     order_subparsers = parser_order.add_subparsers(dest="order_command")
     order_parsers = {}
     for action in ["restart", "status", "resume"]:
-        subparser = order_subparsers.add_parser(action, description=f"Order {action}")
-        subparser.add_argument("-v", "--verbose", action="store_true")
+        subparser = order_subparsers.add_parser(
+            action,
+            description=f"Order {action}",
+            parents=[common_parser],
+        )
         subparser.add_argument("order_id", metavar="ORDERID", nargs="?", default="latest")
         subparser.set_defaults(func=slx_order)
         order_parsers[action] = subparser
 
-    order_parsers["list"] = order_subparsers.add_parser("list", description="Order list")
-    order_parsers["list"].add_argument("-v", "--verbose", action="store_true")
+    order_parsers["list"] = order_subparsers.add_parser(
+        "list",
+        description="Order list",
+        parents=[common_parser],
+    )
     order_parsers["list"].set_defaults(func=slx_order)
 
     args = parser.parse_args(command_line)
@@ -978,6 +1022,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     else:
         init_logger("INFO")
     if args.command:
+        if args.test:
+            return args.func(args)
+
         try:
             args.func(args)
         except KeyboardInterrupt:
