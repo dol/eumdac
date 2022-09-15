@@ -138,12 +138,12 @@ def resolve_order(order_name: str) -> Order:
 
 
 class SlxDtApp:
-    def __init__(self, token: AccessToken, args: Any) -> None:
+    def __init__(self, datastore: DataStore, datatailor: DataTailor, args: Any) -> None:
         # TODO: use information from Order
         self.server_state_monitor_executor = SlxThreadPoolExecutor(max_workers=3)
         self.download_executor = SlxThreadPoolExecutor(max_workers=2)
-        self.token = token
-        self.datastore = eumdac.DataStore(token)
+        self.datastore = datastore
+        self.datatailor = datatailor
         self.args = args
 
     def run(self) -> int:
@@ -151,7 +151,7 @@ class SlxDtApp:
             return self._run_app()
         except FatalEumdacError as fee:
             logger.error(f"Fatal error during execution: {fee}")
-            self.order.remote_delete_failed(DataTailor(self.token))
+            self.order.remote_delete_failed(self.datatailor)
             return 1
 
     def _run_app(self) -> int:
@@ -223,17 +223,16 @@ class SlxDtApp:
 
             self.order = Order(order_fn)
             self.order.initialize(chain, products, output_dir, self.args["--file-pattern"])
-            datatailor = DataTailor(self.token)
             self.concurrent_tailor_download(
                 products,
                 output_dir,
-                customization_add_func=lambda x: datatailor.new_customisation(x, chain),
+                customization_add_func=lambda x: self.datatailor.new_customisation(x, chain),
             )
             return 0
 
         # plain download
-        order = Order(order_fn)
-        order.initialize(None, products, output_dir, self.args["--file-pattern"])
+        self.order = Order(order_fn)
+        self.order.initialize(None, products, output_dir, self.args["--file-pattern"])
         self.download_order()
         return 0
 
@@ -324,7 +323,6 @@ class SlxDtApp:
         if not output_dir:
             output_dir = Path(order_dict["output_dir"])
 
-        datatailor = eumdac.DataTailor(self.token)
         chain = Chain(**order_dict["chain"])
         products = []
         for p_id, p_info in order_dict["products_to_process"].items():
@@ -333,7 +331,7 @@ class SlxDtApp:
         self.concurrent_tailor_download(
             products,
             output_dir,
-            customization_add_func=lambda x: datatailor.new_customisation(x, chain),
+            customization_add_func=lambda x: self.datatailor.new_customisation(x, chain),
         )
 
     def tailor_resume(self, output_dir_arg: Optional[Path] = None) -> None:
@@ -344,7 +342,6 @@ class SlxDtApp:
             output_dir = output_dir_arg
 
         chain = Chain(**order_dict["chain"])
-        datatailor = eumdac.DataTailor(self.token)
 
         # handle existing customisations
         customisations = []
@@ -356,7 +353,7 @@ class SlxDtApp:
         for p_id, p_info in order_dict["products_to_process"].items():
             success_customisation_product_futures.append(
                 self.server_state_monitor_executor.slx_submit(
-                    StateQueryFutureFunc(), p_id, p_info, datatailor, self.datastore
+                    StateQueryFutureFunc(), p_id, p_info, self.datatailor, self.datastore
                 )
             )
 
@@ -386,7 +383,7 @@ class SlxDtApp:
             self.concurrent_tailor_download(
                 products_to_repeat,
                 output_dir,
-                customization_add_func=lambda x: datatailor.new_customisation(x, chain),
+                customization_add_func=lambda x: self.datatailor.new_customisation(x, chain),
             )
 
     def download_order(self) -> None:
@@ -397,7 +394,7 @@ class SlxDtApp:
 
         for product_id in product_ids:
             col_id = order_dict["products_to_process"][product_id]["col_id"]
-            product = Product(col_id, product_id, self.datastore)
+            product = self.datastore.get_product(col_id, product_id)
             if file_patterns:
                 entries = product.entries
                 filtered_entries = []
