@@ -550,10 +550,11 @@ class WaitForDoneCustomisationFutureFunc(SlxFutureFunc):
         self.state = State("UNSUBMITTED", "")
         self.state_transitions: Dict[str, List[str]] = {
             "UNSUBMITTED": ["QUEUED", "RUNNING", "DONE", "FAILED"],
-            "QUEUED": ["QUEUED", "RUNNING", "DONE", "FAILED"],
-            "RUNNING": ["RUNNING", "DONE", "FAILED"],
+            "QUEUED": ["QUEUED", "RUNNING", "DONE", "FAILED", "INACTIVE"],
+            "RUNNING": ["RUNNING", "DONE", "FAILED", "INACTIVE"],
             "DONE": [],
             "FAILED": [],
+            "INACTIVE": [],
         }
         self.timed_out = False
 
@@ -615,8 +616,9 @@ class WaitForDoneCustomisationFutureFunc(SlxFutureFunc):
     def step(self, customisation: Customisation, product_id: str) -> None:
         self.transition(customisation, product_id)
 
+        breakpoint()
         self.terminated = self.state.name == "DONE"
-        self.failed = self.state.name == "FAILED"
+        self.failed = self.state.name in ["FAILED", "INACTIVE"]
         if self.terminated:
             return
         if self.failed:
