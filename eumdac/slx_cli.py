@@ -613,12 +613,19 @@ class WaitForDoneCustomisationFutureFunc(SlxFutureFunc):
                     if self.state.name == "INACTIVE":
                         customisation.kill()
                     customisation.delete()
-                customisation = self.try_to_add_customisation(product)
+
                 retries += 1
                 logger.debug(f"{self} failed with {fste} on try {retries}/{self.max_retries}")
                 if retries < self.max_retries:
                     # if we retry this reinitialize state
                     self.state = State("UNSUBMITTED", "")
+
+                while retries < self.max_retries:
+                    ret_customisation = self.try_to_add_customisation(product)
+                    if ret_customisation:
+                        customisation = ret_customisation
+                        break
+                    retries += 1
 
             finally:
                 self.state_timer.cancel()

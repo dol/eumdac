@@ -91,6 +91,26 @@ def test_timeout_raised(transitions):
         )(FakeProduct())
 
 
+inactive_transitions = [
+    cycle(["RUNNING", "INACTIVE"]),
+    cycle(["QUEUED", "INACTIVE"]),
+]
+
+
+@pytest.mark.parametrize("transitions", inactive_transitions)
+def test_inactive_transitions(transitions):
+    with pytest.raises(EumdacError):
+
+        def mock_add_func(product):
+            return FakeCustomisation(transitions)
+
+        fut = WaitForDoneCustomisationFutureFunc(
+            customization_add_func=mock_add_func, order=MockOrder(), timeout=1000
+        )
+        fut(FakeProduct())
+        assert fut.state.name == "INACTIVE"
+
+
 class FakeAdd:
     def __init__(self):
         self.exception_cnt = 0
