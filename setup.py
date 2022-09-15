@@ -36,6 +36,7 @@ setup(
     install_requires=["requests>=2.5.0", "pyyaml"],
     extras_require={
         "test": [
+            "sh",
             "mypy",
             "pytest",
             "pytest-cov",
