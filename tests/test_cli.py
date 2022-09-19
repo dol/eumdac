@@ -273,8 +273,22 @@ class TestCommandLineInterface(unittest.TestCase):
         command_line = ["download", "-c", "MockCollection"]
         with self.assertRaises(CliError):
             self.cli(command_line)
-        command_line = ["--debug", "download", "-c", "MockCollection"]
-        with self.assertRaisesRegex(ValueError, "Please provide either products or a time-range!"):
+        command_line = [
+            "--debug",
+            "download",
+            "-c",
+            "MockCollection",
+            "--time-range",
+            "2020-03-01",
+            "2020-03-01T12:15",
+            "--start",
+            "2020-02-01",
+            "--end",
+            "2020-02-02",
+        ]
+        with self.assertRaisesRegex(
+            ValueError, "You can't combine --time-range and --start/--end."
+        ):
             self.cli(command_line)
 
     @patch("pathlib.Path.rename")
@@ -292,7 +306,9 @@ class TestCommandLineInterface(unittest.TestCase):
         product.open.return_value.__enter__.return_value = mock_stream
         mock_DataStore.return_value.get_product.return_value = product
         command_line = ["download", "-c", "MockCollection", "-p", "MockProduct"]
-        regex = re.compile(f"Output directory: (.*(\r)?\n)+Downloading .*", re.MULTILINE)
+        regex = re.compile(
+            f"((.*(\r)?\n)*)+Output directory: (.*(\r)?\n)+Downloading .*", re.MULTILINE
+        )
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
             self.assertRegex(mock_stdout.getvalue(), regex)
@@ -339,7 +355,9 @@ class TestCommandLineInterface(unittest.TestCase):
             "--entry",
             "*.nc",
         ]
-        regex = re.compile(f"Output directory: (.*(\r)?\n)+Downloading .*", re.MULTILINE)
+        regex = re.compile(
+            f"((.*(\r)?\n)*)+Output directory: (.*(\r)?\n)+Downloading .*", re.MULTILINE
+        )
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
             self.assertRegex(mock_stdout.getvalue(), regex)
