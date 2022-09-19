@@ -17,6 +17,7 @@ from requests.exceptions import HTTPError
 import requests
 import yaml
 import time
+import json
 
 import eumdac
 
@@ -531,6 +532,24 @@ def tailor_get_log(args: argparse.Namespace) -> None:
             )
 
 
+def tailor_quota(args: argparse.Namespace) -> None:
+    token = eumdac.AccessToken(args.credentials)
+    datatailor = eumdac.DataTailor(token)
+    user_name = datatailor.user_info["username"]
+    quota_info = datatailor.quota["data"][user_name]
+    if args.verbose:
+        print(f"Usage: {round(quota_info['space_usage'] / 1024, 1)} Gb")
+        print(f"Percentage: {round(quota_info['space_usage_percentage'], 1)}%")
+        print(f"Available: {round(quota_info['user_quota'] / 1024, 1)} Gb")
+        print(f"Workspace usage: {round(quota_info['workspace_dir_size'] / 1024, 1)} Gb")
+        print(f"Logs space usage: {round(quota_info['log_dir_size'], 3)} Mb")
+        print(f"Output usage: {round(quota_info['output_dir_size'], 1)} Mb")
+        print(f"Jobs: {quota_info['nr_customisations']}")
+    else:
+        print(f"Usage: {round(quota_info['space_usage'] / 1024, 1)} Gb")
+        print(f"Percentage: {round(quota_info['space_usage_percentage'], 1)}%")
+
+
 def tailor_delete_jobs(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
     datatailor = eumdac.DataTailor(token)
@@ -941,6 +960,12 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "job_id", metavar="Customisation ID", type=str, help="Customisation ID"
     )
     tailor_log_parser.set_defaults(func=tailor_get_log)
+
+    tailor_quota_parser = tailor_subparsers.add_parser("quota", help="Get the quota of user")
+    tailor_quota_parser.add_argument(
+        "-v", "--verbose", help="Show all details of quota", action="store_true"
+    )
+    tailor_quota_parser.set_defaults(func=tailor_quota)
 
     tailor_delete_parser = tailor_subparsers.add_parser(
         "delete",
