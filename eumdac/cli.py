@@ -19,6 +19,8 @@ import requests
 import yaml
 
 from requests.exceptions import HTTPError
+import time
+import json
 
 import eumdac
 
@@ -135,19 +137,41 @@ def search(args: argparse.Namespace) -> None:
     datastore = eumdac.DataStore(token)
     for collection in args.collection:
         collection = datastore.get_collection(collection)
-        _query = {
-            "dtstart": args.dtstart,
-            "dtend": args.dtend,
-            "bbox": args.bbox,
-            "geo": args.geo,
-            "sat": args.sat,
-            "sort": args.sort,
-            "cycle": args.cycle,
-            "orbit": args.orbit,
-            "relorbit": args.relorbit,
-            "title": args.filename,
-            "timeliness": args.timeliness,
-        }
+        if (
+            (args.time_range and args.dtstart)
+            or (args.time_range and args.dtend)
+            or (args.time_range and args.dtstart and args.dtend)
+        ):
+            raise ValueError("You can't combine --time-range and --start/--end.")
+        elif (args.time_range and not args.dtstart) and (args.time_range and not args.dtend):
+            start, end = args.time_range
+            _query = {
+                "dtstart": start,
+                "dtend": end,
+                "bbox": args.bbox,
+                "geo": args.geo,
+                "sat": args.sat,
+                "sort": args.sort,
+                "cycle": args.cycle,
+                "orbit": args.orbit,
+                "relorbit": args.relorbit,
+                "title": args.filename,
+                "timeliness": args.timeliness,
+            }
+        else:
+            _query = {
+                "dtstart": args.dtstart,
+                "dtend": args.dtend,
+                "bbox": args.bbox,
+                "geo": args.geo,
+                "sat": args.sat,
+                "sort": args.sort,
+                "cycle": args.cycle,
+                "orbit": args.orbit,
+                "relorbit": args.relorbit,
+                "title": args.filename,
+                "timeliness": args.timeliness,
+            }
         query = {key: value for key, value in _query.items() if value is not None}
         limit = args.limit
         bbox = query.pop("bbox", None)
@@ -493,6 +517,24 @@ def tailor_get_log(args: argparse.Namespace) -> None:
             )
 
 
+def tailor_quota(args: argparse.Namespace) -> None:
+    token = eumdac.AccessToken(args.credentials)
+    datatailor = eumdac.DataTailor(token)
+    user_name = datatailor.user_info["username"]
+    quota_info = datatailor.quota["data"][user_name]
+    if args.verbose:
+        print(f"Usage: {round(quota_info['space_usage'] / 1024, 1)} Gb")
+        print(f"Percentage: {round(quota_info['space_usage_percentage'], 1)}%")
+        print(f"Available: {round(quota_info['user_quota'] / 1024, 1)} Gb")
+        print(f"Workspace usage: {round(quota_info['workspace_dir_size'] / 1024, 1)} Gb")
+        print(f"Logs space usage: {round(quota_info['log_dir_size'], 3)} Mb")
+        print(f"Output usage: {round(quota_info['output_dir_size'], 1)} Mb")
+        print(f"Jobs: {quota_info['nr_customisations']}")
+    else:
+        print(f"Usage: {round(quota_info['space_usage'] / 1024, 1)} Gb")
+        print(f"Percentage: {round(quota_info['space_usage_percentage'], 1)}%")
+
+
 def tailor_delete_jobs(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
     datatailor = eumdac.DataTailor(token)
@@ -745,6 +787,13 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="filter by bounding box, the box is defined in EPSG:4326 decimal degrees",
     )
     parser_search.add_argument(
+        "--time-range",
+        nargs=2,
+        type=datetime.fromisoformat,
+        help="convenience search on UTC time range",
+        metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
+    )
+    parser_search.add_argument(
         "--geometry",
         help="filter by geometry, a custom geomtery in a EPSG:4326 decimal degrees.",
         dest="geo",
@@ -807,6 +856,60 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     parser_download.add_argument(
         "--entry", nargs="+", help="shell-style wildcard pattern(s) to filter product files"
+    )
+    parser_download.add_argument(
+        "-s",
+        "--start",
+        type=datetime.fromisoformat,
+        help="UTC start date e.g. 2002-12-21T12:30:15",
+        metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
+        dest="dtstart",
+    )
+    parser_download.add_argument(
+        "-e",
+        "--end",
+        type=datetime.fromisoformat,
+        help="UTC end date e.g. 2002-12-21T12:30:15",
+        metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
+        dest="dtend",
+    )
+    parser_download.add_argument(
+        "--bbox",
+        nargs=4,
+        type=float,
+        metavar=("W", "S", "E", "N"),
+        help="filter by bounding box, the box is defined in EPSG:4326 decimal degrees",
+    )
+    parser_download.add_argument(
+        "--geometry",
+        help="filter by geometry, a custom geomtery in a EPSG:4326 decimal degrees.",
+        dest="geo",
+    )
+    parser_download.add_argument(
+        "--cycle",
+        help="filter by cycle number, must be a positive integer.",
+        dest="cycle",
+        type=int,
+    )
+    parser_download.add_argument(
+        "--orbit",
+        help="filter by orbit number, must be a positive integer.",
+        dest="orbit",
+        type=int,
+    )
+    parser_download.add_argument(
+        "--relorbit",
+        help="filter by relative orbit number, must be a positive integer.",
+        dest="relorbit",
+        type=int,
+    )
+    parser_download.add_argument(
+        "--timeliness", help="filter by timeliness", dest="timeliness", choices=["NT", "NR", "ST"]
+    )
+    parser_download.add_argument("--satellite", help="filter by satellite", dest="sat")
+    parser_download.add_argument("--sort", help="sort results")
+    parser_download.add_argument(
+        "--limit", type=int, help="Max Items to return, default = %(default)s", default=10
     )
     parser_download.add_argument(
         "--time-range",
@@ -932,6 +1035,12 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "job_id", metavar="Customisation ID", type=str, help="Customisation ID"
     )
     tailor_log_parser.set_defaults(func=tailor_get_log)
+
+    tailor_quota_parser = tailor_subparsers.add_parser("quota", help="Get the quota of user", parents=[common_parser])
+    tailor_quota_parser.add_argument(
+        "-v", "--verbose", help="Show all details of quota", action="store_true"
+    )
+    tailor_quota_parser.set_defaults(func=tailor_quota)
 
     tailor_delete_parser = tailor_subparsers.add_parser(
         "delete",
