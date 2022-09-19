@@ -524,16 +524,16 @@ def tailor_quota(args: argparse.Namespace) -> None:
     user_name = datatailor.user_info["username"]
     quota_info = datatailor.quota["data"][user_name]
     if args.verbose:
-        print(f"Usage: {round(quota_info['space_usage'] / 1024, 1)} Gb")
-        print(f"Percentage: {round(quota_info['space_usage_percentage'], 1)}%")
-        print(f"Available: {round(quota_info['user_quota'] / 1024, 1)} Gb")
-        print(f"Workspace usage: {round(quota_info['workspace_dir_size'] / 1024, 1)} Gb")
-        print(f"Logs space usage: {round(quota_info['log_dir_size'], 3)} Mb")
-        print(f"Output usage: {round(quota_info['output_dir_size'], 1)} Mb")
-        print(f"Jobs: {quota_info['nr_customisations']}")
+        logger.info(f"Usage: {round(quota_info['space_usage'] / 1024, 1)} Gb")
+        logger.info(f"Percentage: {round(quota_info['space_usage_percentage'], 1)}%")
+        logger.info(f"Available: {round(quota_info['user_quota'] / 1024, 1)} Gb")
+        logger.info(f"Workspace usage: {round(quota_info['workspace_dir_size'] / 1024, 1)} Gb")
+        logger.info(f"Logs space usage: {round(quota_info['log_dir_size'], 3)} Mb")
+        logger.info(f"Output usage: {round(quota_info['output_dir_size'], 1)} Mb")
+        logger.info(f"Jobs: {quota_info['nr_customisations']}")
     else:
-        print(f"Usage: {round(quota_info['space_usage'] / 1024, 1)} Gb")
-        print(f"Percentage: {round(quota_info['space_usage_percentage'], 1)}%")
+        logger.info(f"Usage: {round(quota_info['space_usage'] / 1024, 1)} Gb")
+        logger.info(f"Percentage: {round(quota_info['space_usage_percentage'], 1)}%")
 
 
 def tailor_delete_jobs(args: argparse.Namespace) -> None:
