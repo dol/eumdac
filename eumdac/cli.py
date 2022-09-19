@@ -150,19 +150,41 @@ def search(args: argparse.Namespace) -> None:
     datastore = eumdac.DataStore(token)
     for collection in args.collection:
         collection = datastore.get_collection(collection)
-        _query = {
-            "dtstart": args.dtstart,
-            "dtend": args.dtend,
-            "bbox": args.bbox,
-            "geo": args.geo,
-            "sat": args.sat,
-            "sort": args.sort,
-            "cycle": args.cycle,
-            "orbit": args.orbit,
-            "relorbit": args.relorbit,
-            "title": args.filename,
-            "timeliness": args.timeliness,
-        }
+        if (
+            (args.time_range and args.dtstart)
+            or (args.time_range and args.dtend)
+            or (args.time_range and args.dtstart and args.dtend)
+        ):
+            raise ValueError("You can't combine --time-range and --start/--end.")
+        elif (args.time_range and not args.dtstart) and (args.time_range and not args.dtend):
+            start, end = args.time_range
+            _query = {
+                "dtstart": start,
+                "dtend": end,
+                "bbox": args.bbox,
+                "geo": args.geo,
+                "sat": args.sat,
+                "sort": args.sort,
+                "cycle": args.cycle,
+                "orbit": args.orbit,
+                "relorbit": args.relorbit,
+                "title": args.filename,
+                "timeliness": args.timeliness,
+            }
+        else:
+            _query = {
+                "dtstart": args.dtstart,
+                "dtend": args.dtend,
+                "bbox": args.bbox,
+                "geo": args.geo,
+                "sat": args.sat,
+                "sort": args.sort,
+                "cycle": args.cycle,
+                "orbit": args.orbit,
+                "relorbit": args.relorbit,
+                "title": args.filename,
+                "timeliness": args.timeliness,
+            }
         query = {key: value for key, value in _query.items() if value is not None}
         limit = args.limit
         bbox = query.pop("bbox", None)
@@ -184,7 +206,7 @@ def search(args: argparse.Namespace) -> None:
                 file=sys.stderr,
             )
 
-        if products_count > 10000:
+        if products_count > 10000 and limit == 10:
             print(
                 "Notice: EUMETSATs DataStore APIs allow a maximum of 10.000 items in a single request. If more than 10.000 items are needed, please split your requests.",
                 file=sys.stderr,
@@ -222,7 +244,6 @@ def download(args: argparse.Namespace) -> None:
             except requests.exceptions.HTTPError:
                 time.sleep(2000)
                 datastore = eumdac.DataStore(token)
-    datastore = eumdac.DataStore(token)
     collection_id = args.collection
 
     def download_product(product: Product, args: argparse.Namespace) -> None:
@@ -261,12 +282,84 @@ def download(args: argparse.Namespace) -> None:
                         shutil.copyfileobj(fsrc, fdst)
                     tmp.rename(output)
 
-    if not args.product:
-        if not args.time_range:
-            raise ValueError("Please provide either products or a time-range!")
+    if (
+        (args.time_range and args.dtstart)
+        or (args.time_range and args.dtend)
+        or (args.time_range and args.dtstart and args.dtend)
+    ):
+        raise ValueError("You can't combine --time-range and --start/--end.")
+    elif args.time_range and not args.product:
         start, end = args.time_range
         collection = datastore.get_collection(collection_id)
-        args.product = [str(product) for product in collection.search(dtstart=start, dtend=end)]
+        _query = {
+            "dtstart": start,
+            "dtend": end,
+            "bbox": args.bbox,
+            "geo": args.geo,
+            "sat": args.sat,
+            "sort": args.sort,
+            "cycle": args.cycle,
+            "orbit": args.orbit,
+            "relorbit": args.relorbit,
+            "timeliness": args.timeliness,
+        }
+        query = {key: value for key, value in _query.items() if value is not None}
+        if args.limit:
+            limit = args.limit
+        else:
+            limit = 10
+        bbox = query.pop("bbox", None)
+        if bbox is not None:
+            query["bbox"] = ",".join(map(str, bbox))
+        products_query = collection.search(**query)
+        products = itertools.islice(products_query, limit)
+        args.product = [str(product) for product in products]
+    elif not args.product:
+        collection = datastore.get_collection(collection_id)
+        _query = {
+            "dtstart": args.dtstart,
+            "dtend": args.dtend,
+            "bbox": args.bbox,
+            "geo": args.geo,
+            "sat": args.sat,
+            "sort": args.sort,
+            "cycle": args.cycle,
+            "orbit": args.orbit,
+            "relorbit": args.relorbit,
+            "timeliness": args.timeliness,
+        }
+        query = {key: value for key, value in _query.items() if value is not None}
+        if args.limit:
+            limit = args.limit
+        else:
+            limit = 10
+        bbox = query.pop("bbox", None)
+        if bbox is not None:
+            query["bbox"] = ",".join(map(str, bbox))
+        products_query = collection.search(**query)
+        products = itertools.islice(products_query, limit)
+        args.product = [str(product) for product in products]
+
+    if not args.product:
+        products_count = len(products_query)
+
+        if products_count > limit and limit == 10:
+            # show a warning through stderr only when more than 10
+            # products would be shown and limit keyword is not used.
+            print(
+                f"By default, only 10 of {products_count} products are downloaded.",
+                file=sys.stderr,
+            )
+            print(
+                "Please use --limit to increase the number of products if necessary.",
+                file=sys.stderr,
+            )
+
+        if products_count > 10000 and limit == 10:
+            print(
+                "Notice: EUMETSATs DataStore APIs allow a maximum of 10.000 items in a single request. If more than 10.000 items are needed, please split your requests.",
+                file=sys.stderr,
+            )
 
     # Create specified output directory and report
     os.makedirs(args.output_dir, exist_ok=True)
@@ -791,6 +884,13 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="filter by bounding box, the box is defined in EPSG:4326 decimal degrees",
     )
     parser_search.add_argument(
+        "--time-range",
+        nargs=2,
+        type=datetime.fromisoformat,
+        help="convenience search on UTC time range",
+        metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
+    )
+    parser_search.add_argument(
         "--geometry",
         help="filter by geometry, a custom geomtery in a EPSG:4326 decimal degrees.",
         dest="geo",
@@ -851,6 +951,60 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     parser_download.add_argument(
         "--entry", nargs="+", help="shell-style wildcard pattern(s) to filter product files"
+    )
+    parser_download.add_argument(
+        "-s",
+        "--start",
+        type=datetime.fromisoformat,
+        help="UTC start date e.g. 2002-12-21T12:30:15",
+        metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
+        dest="dtstart",
+    )
+    parser_download.add_argument(
+        "-e",
+        "--end",
+        type=datetime.fromisoformat,
+        help="UTC end date e.g. 2002-12-21T12:30:15",
+        metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
+        dest="dtend",
+    )
+    parser_download.add_argument(
+        "--bbox",
+        nargs=4,
+        type=float,
+        metavar=("W", "S", "E", "N"),
+        help="filter by bounding box, the box is defined in EPSG:4326 decimal degrees",
+    )
+    parser_download.add_argument(
+        "--geometry",
+        help="filter by geometry, a custom geomtery in a EPSG:4326 decimal degrees.",
+        dest="geo",
+    )
+    parser_download.add_argument(
+        "--cycle",
+        help="filter by cycle number, must be a positive integer.",
+        dest="cycle",
+        type=int,
+    )
+    parser_download.add_argument(
+        "--orbit",
+        help="filter by orbit number, must be a positive integer.",
+        dest="orbit",
+        type=int,
+    )
+    parser_download.add_argument(
+        "--relorbit",
+        help="filter by relative orbit number, must be a positive integer.",
+        dest="relorbit",
+        type=int,
+    )
+    parser_download.add_argument(
+        "--timeliness", help="filter by timeliness", dest="timeliness", choices=["NT", "NR", "ST"]
+    )
+    parser_download.add_argument("--satellite", help="filter by satellite", dest="sat")
+    parser_download.add_argument("--sort", help="sort results")
+    parser_download.add_argument(
+        "--limit", type=int, help="Max Items to return, default = %(default)s", default=10
     )
     parser_download.add_argument(
         "--time-range",
