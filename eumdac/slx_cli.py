@@ -64,6 +64,7 @@ from eumdac.order import (
 from eumdac.errors import check_error_response
 
 from eumdac.datatailor import DataTailor
+from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
 from eumdac.product import Product
 from eumdac.customisation import Customisation
 from eumdac.datastore import DataStore
@@ -138,7 +139,12 @@ def resolve_order(order_name: str) -> Order:
 
 
 class SlxDtApp:
-    def __init__(self, datastore: DataStore, datatailor: DataTailor, args: Any) -> None:
+    def __init__(
+        self,
+        datastore: Any,
+        datatailor: Any,
+        args: Any,
+    ) -> None:
         # TODO: use information from Order
         self.server_state_monitor_executor = SlxThreadPoolExecutor(max_workers=3)
         self.download_executor = SlxThreadPoolExecutor(max_workers=2)

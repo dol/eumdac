@@ -1,3 +1,5 @@
+# type: ignore
+
 import io
 from contextlib import contextmanager
 

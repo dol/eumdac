@@ -25,7 +25,7 @@ import eumdac
 from eumdac.config import get_config_dir, get_credentials_path, load_credentials
 from eumdac.logging import logger, init_logger
 from eumdac.slx_cli import SlxDtApp, AngrySigIntHandler
-from eumdac.fake import FakeDataStore, FakeDataTailor
+from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
 
 if TYPE_CHECKING:  # pragma: no cover
     from typing import Optional, Any, Union, Dict
@@ -173,7 +173,7 @@ def search(args: argparse.Namespace) -> None:
             logger.info(str(product).replace(CRLF, "-"))
 
 
-def slx_run(args: Dict[str, Any]) -> None:
+def slx_run(args: Dict[str, Any]) -> int:
     if args["--test"]:
         return slx_test_run(args)
 
@@ -200,14 +200,14 @@ def slx_run(args: Dict[str, Any]) -> None:
         raise
 
 
-def slx_test_run(args: Dict[str, Any]) -> None:
+def slx_test_run(args: Dict[str, Any]) -> int:
     datastore = FakeDataStore()
     datatailor = FakeDataTailor()
     app = SlxDtApp(datastore, datatailor, args)
     return app.run()
 
 
-def slx_tailor(args: argparse.Namespace) -> None:
+def slx_tailor(args: argparse.Namespace) -> int:
 
     args_d = {
         "--verbose": args.verbose,
@@ -239,7 +239,7 @@ def slx_tailor(args: argparse.Namespace) -> None:
     return slx_run(args_d)
 
 
-def slx_order(args: argparse.Namespace) -> None:
+def slx_order(args: argparse.Namespace) -> int:
     commands = {
         "list-orders": "list" == args.order_command,
         "status": "status" == args.order_command,
