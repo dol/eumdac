@@ -6,6 +6,8 @@ import datetime
 import sys
 from unittest.mock import patch, mock_open, MagicMock
 
+import pytest
+
 import eumdac
 from eumdac.cli import cli
 from eumdac.collection import Collection
@@ -17,14 +19,17 @@ def get_mock_collection(product_ids):
     mock_stream = io.BytesIO(b"ProductBytes")
     mock_stream.name = "MockProduct.zip"
 
+    mock_collection = MagicMock(spec=Collection)
+    mock_collection._id = "MockCollection"
+
     mock_collection_search_products = []
     for product_id in product_ids:
         mock_product = MagicMock(spec=Product)
         mock_product.open.return_value.__enter__.return_value = mock_stream
         mock_product._id = product_id
+        mock_product.collection = mock_collection
         mock_collection_search_products.append(mock_product)
 
-    mock_collection = MagicMock(spec=Collection)
     mock_collection.search.return_value = mock_collection_search_products
 
     return mock_collection
@@ -293,164 +298,6 @@ class TestCommandLineInterface(unittest.TestCase):
         command_line = ["--debug", "download", "-c", "MockCollection"]
         with self.assertRaisesRegex(ValueError, "Please provide either products or a time-range!"):
             self.cli(command_line)
-
-    @patch("pathlib.Path.rename")
-    @patch("pathlib.Path.open", new_callable=mock_open)
-    @patch("eumdac.cli.load_credentials")
-    @patch("eumdac.DataStore")
-    def test_download_product(
-        self, mock_DataStore, mock_load_credentials, mock_path_open, mock_path_rename
-    ):
-        mock_load_credentials.return_value = self.credentials
-        mock_stream = io.BytesIO(b"ProductBytes")
-        mock_stream.name = "MockProduct.zip"
-        product = MagicMock(spec=Product)
-        product.__str__.return_value = "MockProduct"
-        product.open.return_value.__enter__.return_value = mock_stream
-        mock_DataStore.return_value.get_product.return_value = product
-        command_line = ["download", "-c", "MockCollection", "-p", "MockProduct"]
-        regex = re.compile(f"Output directory: (.*(\r)?\n)+Downloading .*", re.MULTILINE)
-        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
-            self.cli(command_line)
-            self.assertRegex(mock_stdout.getvalue(), regex)
-
-    @patch("pathlib.Path.is_file")
-    @patch("eumdac.cli.load_credentials")
-    @patch("eumdac.DataStore")
-    def test_skip_download_product(self, mock_DataStore, mock_load_credentials, mock_path_is_file):
-        mock_path_is_file.return_value = True
-        mock_load_credentials.return_value = self.credentials
-        mock_stream = io.BytesIO(b"ProductBytes")
-        mock_stream.name = "MockProduct.zip"
-        product = MagicMock(spec=Product)
-        product.__str__.return_value = "MockProduct"
-        product.open.return_value.__enter__.return_value = mock_stream
-        mock_DataStore.return_value.get_product.return_value = product
-        command_line = ["download", "-c", "MockCollection", "-p", "MockProduct"]
-        regex = re.compile(f"Output directory: (.*(\r)?\n)+Skip .* it already exists", re.MULTILINE)
-        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
-            self.cli(command_line)
-            self.assertRegex(mock_stdout.getvalue(), regex)
-
-    @patch("pathlib.Path.rename")
-    @patch("pathlib.Path.open", new_callable=mock_open)
-    @patch("eumdac.cli.load_credentials")
-    @patch("eumdac.DataStore")
-    def test_download_product_entry(
-        self, mock_DataStore, mock_load_credentials, mock_path_open, mock_path_rename
-    ):
-        mock_load_credentials.return_value = self.credentials
-        mock_stream = io.BytesIO(b"ProductBytes")
-        mock_stream.name = "MockProduct.zip"
-        product = MagicMock(spec=Product)
-        product.__str__.return_value = "MockProduct"
-        product.open.return_value.__enter__.return_value = mock_stream
-        product.entries = ["MockProductEntry.nc"]
-        mock_DataStore.return_value.get_product.return_value = product
-        command_line = [
-            "download",
-            "-c",
-            "MockCollection",
-            "-p",
-            "MockProduct",
-            "--entry",
-            "*.nc",
-        ]
-        regex = re.compile(f"Output directory: (.*(\r)?\n)+Downloading .*", re.MULTILINE)
-        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
-            self.cli(command_line)
-            self.assertRegex(mock_stdout.getvalue(), regex)
-
-    @patch("pathlib.Path.rename")
-    @patch("pathlib.Path.open", new_callable=mock_open)
-    @patch("eumdac.cli.load_credentials")
-    @patch("eumdac.DataStore")
-    def test_download_time_range(
-        self, mock_DataStore, mock_load_credentials, mock_path_open, mock_path_rename
-    ):
-
-        mock_stream = io.BytesIO(b"ProductBytes")
-        mock_stream.name = "MockProduct.zip"
-
-        product_ids = [
-            "MSG4-SEVI-MSGCLMK-0100-0100-20200301121500.000000000Z-NA",
-            "MSG4-SEVI-MSGCLMK-0100-0100-20200301120000.000000000Z-NA",
-            "MSG4-SEVI-MSGCLMK-0100-0100-20200301114500.000000000Z-NA",
-            "MSG4-SEVI-MSGCLMK-0100-0100-20200301113000.000000000Z-NA",
-            "MSG4-SEVI-MSGCLMK-0100-0100-20200301111500.000000000Z-NA",
-            "MSG4-SEVI-MSGCLMK-0100-0100-20200301110000.000000000Z-NA",
-            "MSG4-SEVI-MSGCLMK-0100-0100-20200301104500.000000000Z-NA",
-            "MSG4-SEVI-MSGCLMK-0100-0100-20200301103000.000000000Z-NA",
-            "MSG4-SEVI-MSGCLMK-0100-0100-20200301101500.000000000Z-NA",
-            "MSG4-SEVI-MSGCLMK-0100-0100-20200301100000.000000000Z-NA",
-        ]
-        mock_collection = get_mock_collection(product_ids)
-
-        mock_DataStore.return_value.get_collection.return_value = mock_collection
-        mock_load_credentials.return_value = self.credentials
-        product = MagicMock(spec=Product)
-        product.__str__.return_value = "MockProduct"
-        product.open.return_value.__enter__.return_value = mock_stream
-        mock_DataStore.return_value.get_product.return_value = product
-        command_line = [
-            "download",
-            "-c",
-            "EO:EUM:DAT:MSG:CLM",
-            "--time-range",
-            "2020-03-01",
-            "2020-03-01T12:15",
-        ]
-        regex = re.compile(f"Output directory: (.*(\r)?\n)+Downloading .*", re.MULTILINE)
-        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
-            self.cli(command_line)
-            self.assertRegex(mock_stdout.getvalue(), regex)
-
-    @patch("pathlib.Path.rename")
-    @patch("pathlib.Path.open", new_callable=mock_open)
-    @patch("eumdac.cli.load_credentials")
-    @patch("eumdac.DataStore")
-    def test_download_output_dir(
-        self, mock_DataStore, mock_load_credentials, mock_path_open, mock_path_rename
-    ):
-
-        product_ids = [
-            "MSG4-SEVI-MSGCLMK-0100-0100-20200301121500.000000000Z-NA",
-            "MSG4-SEVI-MSGCLMK-0100-0100-20200301120000.000000000Z-NA",
-        ]
-        mock_collection = get_mock_collection(product_ids)
-
-        mock_stream = io.BytesIO(b"ProductBytes")
-        mock_stream.name = "MockProduct.zip"
-
-        mock_DataStore.return_value.get_collection.return_value = mock_collection
-        mock_load_credentials.return_value = self.credentials
-        product = MagicMock(spec=Product)
-        product.__str__.return_value = "MockProduct"
-        product.open.return_value.__enter__.return_value = mock_stream
-        mock_DataStore.return_value.get_product.return_value = product
-        command_line = [
-            "download",
-            "-c",
-            "EO:EUM:DAT:MSG:CLM",
-            "--time-range",
-            "2020-03-01",
-            "2020-03-01T12:15",
-            "--output-dir",
-            "path/to/download",
-        ]
-        regex = re.compile(
-            f"Output directory: (.*?path.+to.+download.*?(\r)?\n)+Downloading .*", re.MULTILINE
-        )
-        # Make sure the target path doesn't exist
-        if os.path.isdir("path/to/download"):
-            os.removedirs("path/to/download")
-        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
-            self.cli(command_line)
-            self.assertRegex(mock_stdout.getvalue(), regex)
-            self.assertTrue(os.path.isdir("path/to/download"), "Output path was not created")
-        # Clean up afterwards
-        if os.path.isdir("path/to/download"):
-            os.removedirs("path/to/download")
 
     @patch("eumdac.cli.load_credentials")
     @patch("eumdac.DataStore")

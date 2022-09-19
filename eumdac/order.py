@@ -19,7 +19,7 @@ class Order:
 
     def initialize(
         self,
-        chain: Chain,
+        chain: Optional[Chain],
         products: Iterable[Product],
         output_dir: Path,
         file_pattern: Optional[Iterable[str]],
@@ -28,23 +28,37 @@ class Order:
         self._products = products
         self._output_dir = output_dir
         self._file_patterns = file_pattern
+
+        order_info: Dict[str, Any] = {
+            "file_patterns": file_pattern,
+            "output_dir": str(output_dir.resolve()),
+        }
+
+        if chain:
+            order_info["type"] = "tailor"
+            order_info["chain"] = chain.asdict()
+            order_info["max_workers"] = 3
+            order_info["products_to_process"] = {
+                p._id: {
+                    "col_id": p.collection._id,
+                    "server_state": "UNSUBMITTED",
+                    "customisation": None,
+                }
+                for p in products
+            }
+        else:
+            order_info["type"] = "download"
+            order_info["products_to_process"] = {
+                p._id: {
+                    "col_id": p.collection._id,
+                }
+                for p in products
+            }
+
         with self._lock:
             with self._order_file.open("w") as orf:
                 yaml.dump(
-                    {
-                        "file_patterns": file_pattern,
-                        "max_workers": 3,
-                        "output_dir": str(output_dir.resolve()),
-                        "chain": chain.asdict(),
-                        "products_to_process": {
-                            p._id: {
-                                "col_id": p.collection._id,
-                                "server_state": "UNSUBMITTED",
-                                "customisation": None,
-                            }
-                            for p in products
-                        },
-                    },
+                    order_info,
                     orf,
                 )
 
