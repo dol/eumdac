@@ -281,6 +281,7 @@ def slx_order(args: argparse.Namespace) -> int:
         "--output_dir": None,
         "--chain": None,
         "credentials": args.credentials,
+        "--test": args.test,
         **commands,
     }
     return slx_run(args_d)
@@ -1036,9 +1037,8 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     tailor_log_parser.set_defaults(func=tailor_get_log)
 
-    tailor_quota_parser = tailor_subparsers.add_parser("quota", help="Get the quota of user", parents=[common_parser])
-    tailor_quota_parser.add_argument(
-        "-v", "--verbose", help="Show all details of quota", action="store_true"
+    tailor_quota_parser = tailor_subparsers.add_parser(
+        "quota", help="Get the quota of user", parents=[common_parser]
     )
     tailor_quota_parser.set_defaults(func=tailor_quota)
 
