@@ -6,38 +6,35 @@ from typing import Iterable
 class CustomFormatter(logging.Formatter):
     """Logging colored formatter, adapted from https://stackoverflow.com/a/56944256/3638629"""
 
-    grey = "\x1b[38;21;1m"
-    blue = "\x1b[94;1m"
-    yellow = "\x1b[93;1m"
-    bold_red = "\x1b[31;1m"
-    bold_red_underline = "\x1b[31;1;4m"
-    reset = "\x1b[0m"
-
-    def __init__(self, fmt: str):
+    def __init__(self, fmt: str, color: bool):
         super().__init__()
         self.fmt = fmt
-        self.formats = (
-            {
-                logging.INFO: self.grey + self.fmt + self.reset,
-                logging.DEBUG: self.blue + self.fmt + self.reset,
-                logging.WARNING: self.yellow + self.fmt + self.reset,
-                logging.ERROR: self.bold_red + self.fmt + self.reset,
-                logging.CRITICAL: self.bold_red_underline + self.fmt + self.reset,
-            }
-            if sys.stdout.isatty() and sys.stderr.isatty()
-            else {
-                logging.INFO: self.fmt,
-                logging.DEBUG: self.fmt,
-                logging.WARNING: self.fmt,
-                logging.ERROR: self.fmt,
-                logging.CRITICAL: self.fmt,
-            }
-        )
+        self.formats = {
+            logging.INFO: colorize(self.fmt, "grey", not color),
+            logging.DEBUG: colorize(self.fmt, "blue", not color),
+            logging.WARNING: colorize(self.fmt, "yellow", not color),
+            logging.ERROR: colorize(self.fmt, "bold_red", not color),
+            logging.CRITICAL: colorize(self.fmt, "bold_red_underline", not color),
+        }
 
     def format(self, record: logging.LogRecord) -> str:
         log_fmt = self.formats.get(record.levelno)
         formatter = logging.Formatter(log_fmt)
         return formatter.format(record)
+
+
+def colorize(txt: str, color: str, no_color: bool = False) -> str:
+    known_colors = {
+        "grey": "\x1b[38;21;1m",
+        "blue": "\x1b[94;1m",
+        "yellow": "\x1b[93;1m",
+        "bold_red": "\x1b[31;1m",
+        "bold_red_underline": "\x1b[31;1;4m",
+    }
+    reset = "\x1b[0m"
+    if no_color:
+        return txt
+    return known_colors[color] + txt + reset
 
 
 class LevelFilter(logging.Filter):
@@ -82,16 +79,16 @@ def init_logger(level: str = "INFO") -> None:
         )
     )
 
-    if sys.stdout.isatty():
-        if level in ["DEBUG"]:
-            formatter = CustomFormatter(
-                "%(asctime)s | %(threadName)s | "
-                "%(funcName)s:%(lineno)d - %(levelname)-8s - %(message)s"
-            )
-        else:
-            formatter = CustomFormatter("%(asctime)s | %(message)s")
+    colorize = sys.stdout.isatty() and sys.stderr.isatty()
+
+    if level in ["DEBUG"]:
+        formatter = CustomFormatter(
+            "%(asctime)s | %(threadName)s | "
+            "%(funcName)s:%(lineno)d - %(levelname)-8s - %(message)s",
+            color=colorize,
+        )
     else:
-        formatter = CustomFormatter("%(message)s")
+        formatter = CustomFormatter("%(message)s", color=colorize)
 
     stdout_handler.setFormatter(formatter)
     stderr_handler.setFormatter(formatter)
