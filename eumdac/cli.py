@@ -23,7 +23,7 @@ import eumdac
 
 from eumdac.config import get_config_dir, get_credentials_path, load_credentials
 from eumdac.logging import logger, init_logger
-from eumdac.slx_cli import SlxDtApp
+from eumdac.slx_tailor_app import SlxTailorApp
 from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
 from .__version__ import __title__, __documentation__, __version__  # noqa
 
@@ -212,7 +212,7 @@ def slx_run(args: Dict[str, Any]) -> int:
     datastore = eumdac.DataStore(token)
     datatailor = eumdac.DataTailor(token)
 
-    app = SlxDtApp(datastore, datatailor, args)
+    app = SlxTailorApp(datastore, datatailor, args)
     try:
         return app.run()
     except KeyboardInterrupt:
@@ -230,7 +230,7 @@ def slx_run(args: Dict[str, Any]) -> int:
 def slx_test_run(args: Dict[str, Any]) -> int:
     datastore = FakeDataStore()
     datatailor = FakeDataTailor()
-    app = SlxDtApp(datastore, datatailor, args)
+    app = SlxTailorApp(datastore, datatailor, args)
     return app.run()
 
 
