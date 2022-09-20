@@ -28,7 +28,7 @@ from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
 from .__version__ import __title__, __documentation__, __version__  # noqa
 
 if TYPE_CHECKING:  # pragma: no cover
-    from typing import Optional, Any, Union, Dict
+    from typing import Optional, Any, Union, Dict, Tuple
     from eumdac.product import Product
 
     if sys.version_info < (3, 9):
@@ -280,33 +280,45 @@ def subscribe_list_subscriptions(args: argparse.Namespace) -> None:
     if not subscriptions:
         logger.error("No subscriptions registered")
     else:
-        logger.info(
-            "{:<40} {:<8} {:<25} {:<20} {:<20}".format(
-                "Subscription ID", "Status", "Collection", "Area of interest", "Listener URL"
-            )
-        )
-        logger.info(
-            "{:<40} {:<8} {:<25} {:<20} {:<20}".format(
-                "----------------------------------------",
-                "--------",
-                "-------------------------",
-                "--------------------",
-                "--------------------",
-            )
-        )
+        content = []
         for subscription in datastore.subscriptions:
-            lines = [
+            line = [
                 str(subscription),
                 str(subscription.status),
                 str(subscription.collection),
                 str(subscription.area_of_interest),
                 str(subscription.url),
             ]
-            logger.info(
-                "{:<40} {:<8} {:<25} {:<20} {:<20}".format(
-                    lines[0], lines[1], lines[2], lines[3], lines[4]
-                )
-            )
+            content.append(line)
+        _print_table(
+            [
+                ("Subscription ID", 40),
+                ("Status", 8),
+                ("Collection", 25),
+                ("Area of interest", 20),
+                ("Listener URL", 20),
+            ],
+            content,
+        )
+
+
+def _print_table(
+    columns: Iterable[Tuple[str, int]],
+    content: Iterable[Iterable[str]],
+    header_sep: str = "-",
+    column_sep: str = " ",
+) -> None:
+    headings = [x[0] for x in columns]
+    colwidths = [x[1] for x in columns]
+
+    fmt_string = column_sep.join(["{:<" + str(x) + "}" for x in colwidths])
+    contentseps = [header_sep * x for x in colwidths]
+
+    logger.info(fmt_string.format(*headings))
+    logger.info(fmt_string.format(*contentseps))
+
+    for c in content:
+        logger.info(fmt_string.format(*[str(x) for x in c]))
 
 
 def subscribe_create_subscriptions(args: argparse.Namespace) -> None:
@@ -317,31 +329,24 @@ def subscribe_create_subscriptions(args: argparse.Namespace) -> None:
         subscription = datastore.new_subscription(
             collection, args.url, area_of_interest=args.area_of_interest
         )
-        logger.info(
-            "{:<40} {:<8} {:<25} {:<20} {:<20}".format(
-                "Subscription ID", "Status", "Collection", "Area of interest", "Listener URL"
-            )
-        )
-        logger.info(
-            "{:<40} {:<8} {:<25} {:<20} {:<20}".format(
-                "----------------------------------------",
-                "--------",
-                "-------------------------",
-                "--------------------",
-                "--------------------",
-            )
-        )
-        lines = [
-            str(subscription),
-            str(subscription.status),
-            str(subscription.collection),
-            str(subscription.area_of_interest),
-            str(subscription.url),
+        content = [
+            [
+                str(subscription),
+                str(subscription.status),
+                str(subscription.collection),
+                str(subscription.area_of_interest),
+                str(subscription.url),
+            ]
         ]
-        logger.info(
-            "{:<40} {:<8} {:<25} {:<20} {:<20}".format(
-                lines[0], lines[1], lines[2], lines[3], lines[4]
-            )
+        _print_table(
+            [
+                ("Subscription ID", 40),
+                ("Status", 8),
+                ("Collection", 25),
+                ("Area of interest", 20),
+                ("Listener URL", 20),
+            ],
+            content,
         )
     except requests.exceptions.HTTPError as exception:
         if exception.response.status_code >= 400 and exception.response.status_code < 500:
