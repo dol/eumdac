@@ -28,7 +28,7 @@ from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
 from .__version__ import __title__, __documentation__, __version__  # noqa
 
 if TYPE_CHECKING:  # pragma: no cover
-    from typing import Optional, Any, Union, Dict, Tuple
+    from typing import Optional, Any, Union, Dict, Tuple, Callable
     from eumdac.product import Product
 
     if sys.version_info < (3, 9):
@@ -273,41 +273,11 @@ def slx_order(args: argparse.Namespace) -> int:
     return slx_run(args_d)
 
 
-def subscribe_list_subscriptions(args: argparse.Namespace) -> None:
-    token = eumdac.AccessToken(args.credentials)
-    datastore = eumdac.DataStore(token)
-    subscriptions = datastore.subscriptions
-    if not subscriptions:
-        logger.error("No subscriptions registered")
-    else:
-        content = []
-        for subscription in datastore.subscriptions:
-            line = [
-                str(subscription),
-                str(subscription.status),
-                str(subscription.collection),
-                str(subscription.area_of_interest),
-                str(subscription.url),
-            ]
-            content.append(line)
-        _print_table(
-            [
-                ("Subscription ID", 40),
-                ("Status", 8),
-                ("Collection", 25),
-                ("Area of interest", 20),
-                ("Listener URL", 20),
-            ],
-            content,
-        )
-
-
-def _print_table(
+def _gen_table_printer(
     columns: Iterable[Tuple[str, int]],
-    content: Iterable[Iterable[str]],
     header_sep: str = "-",
     column_sep: str = " ",
-) -> None:
+) -> Callable[[Iterable[str]], None]:
     headings = [x[0] for x in columns]
     colwidths = [x[1] for x in columns]
 
@@ -317,28 +287,17 @@ def _print_table(
     logger.info(fmt_string.format(*headings))
     logger.info(fmt_string.format(*contentseps))
 
-    for c in content:
-        logger.info(fmt_string.format(*[str(x) for x in c]))
+    return lambda c: logger.info(fmt_string.format(*[str(x) for x in c]))
 
 
-def subscribe_create_subscriptions(args: argparse.Namespace) -> None:
+def subscribe_list_subscriptions(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
     datastore = eumdac.DataStore(token)
-    collection = datastore.get_collection(args.collection)
-    try:
-        subscription = datastore.new_subscription(
-            collection, args.url, area_of_interest=args.area_of_interest
-        )
-        content = [
-            [
-                str(subscription),
-                str(subscription.status),
-                str(subscription.collection),
-                str(subscription.area_of_interest),
-                str(subscription.url),
-            ]
-        ]
-        _print_table(
+    subscriptions = datastore.subscriptions
+    if not subscriptions:
+        logger.error("No subscriptions registered")
+    else:
+        table_printer = _gen_table_printer(
             [
                 ("Subscription ID", 40),
                 ("Status", 8),
@@ -346,7 +305,44 @@ def subscribe_create_subscriptions(args: argparse.Namespace) -> None:
                 ("Area of interest", 20),
                 ("Listener URL", 20),
             ],
-            content,
+        )
+        for subscription in datastore.subscriptions:
+            line = [
+                str(subscription),
+                str(subscription.status),
+                str(subscription.collection),
+                str(subscription.area_of_interest),
+                str(subscription.url),
+            ]
+            table_printer(line)
+
+
+def subscribe_create_subscriptions(args: argparse.Namespace) -> None:
+    token = eumdac.AccessToken(args.credentials)
+    datastore = eumdac.DataStore(token)
+    collection = datastore.get_collection(args.collection)
+    try:
+        table_printer = _gen_table_printer(
+            [
+                ("Subscription ID", 40),
+                ("Status", 8),
+                ("Collection", 25),
+                ("Area of interest", 20),
+                ("Listener URL", 20),
+            ],
+        )
+
+        subscription = datastore.new_subscription(
+            collection, args.url, area_of_interest=args.area_of_interest
+        )
+        table_printer(
+            [
+                str(subscription),
+                str(subscription.status),
+                str(subscription.collection),
+                str(subscription.area_of_interest),
+                str(subscription.url),
+            ]
         )
     except requests.exceptions.HTTPError as exception:
         if exception.response.status_code >= 400 and exception.response.status_code < 500:
@@ -419,24 +415,17 @@ def tailor_list_customisations(args: argparse.Namespace) -> None:
         if not customisations:
             logger.error("No customisations available")
         else:
-            logger.info(
-                "{:<10} {:<8} {:<10} {:<20}".format("Job ID", "Status", "Product", "Creation Time")
-            )
-            logger.info(
-                "{:<10} {:<8} {:<10} {:<20}".format(
-                    "----------", "--------", "----------", "--------------------"
-                )
+            table_printer = _gen_table_printer(
+                [("Job ID", 10), ("Status", 8), ("Product", 10), ("Creation Time", 20)]
             )
             for customisation in datatailor.customisations:
-                lines = [
+                line = [
                     str(customisation),
                     customisation.status,
                     customisation.product_type,
                     str(customisation.creation_time),
                 ]
-                logger.info(
-                    "{:<10} {:<8} {:<10} {:<20}".format(lines[0], lines[1], lines[2], lines[3])
-                )
+                table_printer(line)
     except requests.exceptions.HTTPError as exception:
         report_request_error(exception.response)
 
@@ -445,26 +434,19 @@ def tailor_show_status(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
     datatailor = eumdac.DataTailor(token)
     if args.verbose:
-        logger.info(
-            "{:<10} {:<8} {:<10} {:<20}".format("Job ID", "Status", "Product", "Creation Time")
-        )
-        logger.info(
-            "{:<10} {:<8} {:<10} {:<20}".format(
-                "----------", "--------", "----------", "--------------------"
-            )
+        table_printer = _gen_table_printer(
+            [("Job ID", 10), ("Status", 8), ("Product", 10), ("Creation Time", 20)]
         )
         for customisation_id in args.job_ids:
             try:
                 customisation = datatailor.get_customisation(customisation_id)
-                lines = [
+                line = [
                     str(customisation),
                     customisation.status,
                     customisation.product_type,
                     str(customisation.creation_time),
                 ]
-                logger.info(
-                    "{:<10} {:<8} {:<10} {:<20}".format(lines[0], lines[1], lines[2], lines[3])
-                )
+                table_printer(line)
             except requests.exceptions.HTTPError as exception:
                 if exception.response.status_code >= 400 and exception.response.status_code < 500:
                     report_request_error(
