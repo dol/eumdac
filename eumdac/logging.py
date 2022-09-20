@@ -48,7 +48,7 @@ class LevelFilter(logging.Filter):
         return record.levelname in self.levels
 
 
-logger = logging.getLogger()
+logger = logging.getLogger(__package__)
 
 
 def init_logger(level: str = "INFO") -> None:
@@ -66,7 +66,7 @@ def init_logger(level: str = "INFO") -> None:
 
     global logger
 
-    logger = logging.getLogger()
+    logger = logging.getLogger(__package__)
     logger.handlers.clear()
     stdout_handler = logging.StreamHandler(sys.stdout)
     stdout_handler.addFilter(LevelFilter(["INFO", "WARNING"]))
