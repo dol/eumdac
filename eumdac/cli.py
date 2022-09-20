@@ -1,6 +1,5 @@
 """EUMETSAT Data Access Client"""
 from __future__ import annotations
-from .__version__ import __title__, __documentation__, __version__  # noqa
 
 import argparse
 import itertools
@@ -19,8 +18,6 @@ import requests
 import yaml
 
 from requests.exceptions import HTTPError
-import time
-import json
 
 import eumdac
 
@@ -28,6 +25,7 @@ from eumdac.config import get_config_dir, get_credentials_path, load_credentials
 from eumdac.logging import logger, init_logger
 from eumdac.slx_cli import SlxDtApp, AngrySigIntHandler
 from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
+from .__version__ import __title__, __documentation__, __version__  # noqa
 
 if TYPE_CHECKING:  # pragma: no cover
     from typing import Optional, Any, Union, Dict
