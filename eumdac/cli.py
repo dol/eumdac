@@ -704,6 +704,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     common_parser = argparse.ArgumentParser(add_help=False)
     common_parser.add_argument("--test", action="store_true")
     common_parser.add_argument("-v", "--verbose", action="store_true")
+    common_parser.add_argument("--debug", help="show backtrace for errors", action="store_true")
 
     subparsers = parser.add_subparsers(dest="command", action=CommandAction)
 
@@ -1099,7 +1100,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     order_parsers["list"].set_defaults(func=slx_order)
 
     args = parser.parse_args(command_line)
-    if args.verbose:
+    if args.debug:
         init_logger("DEBUG")
     else:
         init_logger("INFO")

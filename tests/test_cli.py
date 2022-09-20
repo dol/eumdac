@@ -153,7 +153,7 @@ class TestCommandLineInterface(unittest.TestCase):
     @patch("eumdac.cli.load_credentials")
     def test_describe_product_without_collection(self, mock_load_credentials):
         mock_load_credentials.return_value = self.credentials
-        command_line = ["--debug", "describe", "-p", "MockProduct"]
+        command_line = ["describe", "-p", "MockProduct", "--debug"]
         with self.assertRaisesRegex(ValueError, "Product ID requires a Collection ID!"):
             self.cli(command_line)
 
@@ -295,7 +295,7 @@ class TestCommandLineInterface(unittest.TestCase):
         command_line = ["download", "-c", "MockCollection"]
         with self.assertRaises(CliError):
             self.cli(command_line)
-        command_line = ["--debug", "download", "-c", "MockCollection"]
+        command_line = ["download", "-c", "MockCollection", "--debug"]
         with self.assertRaisesRegex(ValueError, "Please provide either products or a time-range!"):
             self.cli(command_line)
 
