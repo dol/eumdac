@@ -111,23 +111,6 @@ class SlxThreadPoolExecutor(concurrent.futures.ThreadPoolExecutor):
         return super().submit(fn, *args, **kwargs)
 
 
-class AngrySigIntHandler:
-    def __init__(self, max_block: int = 3) -> None:
-        self.max_block = max_block
-        self.ints_received = 0
-
-    def __call__(self, *args: Any) -> None:
-        self.ints_received += 1
-        if self.ints_received > self.max_block:
-            logger.warning("Forced shut down.")
-            sys.exit(1)
-        logger.warning(
-            "Currently shutting down. "
-            f"Interrupt {self.max_block - self.ints_received + 1} "
-            "more times to forcefully shutdown."
-        )
-
-
 def resolve_order(order_name: str) -> Order:
     if order_name == "latest":
         filenames = list(all_order_filenames())

@@ -23,7 +23,7 @@ import eumdac
 
 from eumdac.config import get_config_dir, get_credentials_path, load_credentials
 from eumdac.logging import logger, init_logger
-from eumdac.slx_cli import SlxDtApp, AngrySigIntHandler
+from eumdac.slx_cli import SlxDtApp
 from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
 from .__version__ import __title__, __documentation__, __version__  # noqa
 
@@ -181,6 +181,23 @@ def search(args: argparse.Namespace) -> None:
         for product in products:
             CRLF = "\r\n"
             logger.info(str(product).replace(CRLF, "-"))
+
+
+class AngrySigIntHandler:
+    def __init__(self, max_block: int = 3) -> None:
+        self.max_block = max_block
+        self.ints_received = 0
+
+    def __call__(self, *args: Any) -> None:
+        self.ints_received += 1
+        if self.ints_received > self.max_block:
+            logger.warning("Forced shut down.")
+            sys.exit(1)
+        logger.warning(
+            "Currently shutting down. "
+            f"Interrupt {self.max_block - self.ints_received + 1} "
+            "more times to forcefully shutdown."
+        )
 
 
 def slx_run(args: Dict[str, Any]) -> int:
