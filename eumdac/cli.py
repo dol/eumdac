@@ -134,47 +134,35 @@ def search(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
     datastore = eumdac.DataStore(token)
     for collection in args.collection:
-        collection = datastore.get_collection(collection)
-        if (
-            (args.time_range and args.dtstart)
-            or (args.time_range and args.dtend)
-            or (args.time_range and args.dtstart and args.dtend)
-        ):
+        if args.time_range and (args.dtstart or args.dtend):
             raise ValueError("You can't combine --time-range and --start/--end.")
-        elif (args.time_range and not args.dtstart) and (args.time_range and not args.dtend):
+
+        start = args.dtstart
+        end = args.dtend
+        if args.time_range:
             start, end = args.time_range
-            _query = {
-                "dtstart": start,
-                "dtend": end,
-                "bbox": args.bbox,
-                "geo": args.geo,
-                "sat": args.sat,
-                "sort": args.sort,
-                "cycle": args.cycle,
-                "orbit": args.orbit,
-                "relorbit": args.relorbit,
-                "title": args.filename,
-                "timeliness": args.timeliness,
-            }
-        else:
-            _query = {
-                "dtstart": args.dtstart,
-                "dtend": args.dtend,
-                "bbox": args.bbox,
-                "geo": args.geo,
-                "sat": args.sat,
-                "sort": args.sort,
-                "cycle": args.cycle,
-                "orbit": args.orbit,
-                "relorbit": args.relorbit,
-                "title": args.filename,
-                "timeliness": args.timeliness,
-            }
+
+        _query = {
+            "dtstart": start,
+            "dtend": end,
+            "bbox": args.bbox,
+            "geo": args.geo,
+            "sat": args.sat,
+            "sort": args.sort,
+            "cycle": args.cycle,
+            "orbit": args.orbit,
+            "relorbit": args.relorbit,
+            "title": args.filename,
+            "timeliness": args.timeliness,
+        }
+
         query = {key: value for key, value in _query.items() if value is not None}
         limit = args.limit
         bbox = query.pop("bbox", None)
         if bbox is not None:
             query["bbox"] = ",".join(map(str, bbox))
+
+        collection = datastore.get_collection(collection)
         products_query = collection.search(**query)
         products = itertools.islice(products_query, limit)
         products_count = len(products_query)
