@@ -551,10 +551,14 @@ class GetCustomisation:
 def status(order: Order) -> None:
     order_dict = order.deserialize()
 
+    typ = order_dict["type"]
+    logger.info(f"Order type: {typ}")
     pid_max_len = len(max(order_dict["products_to_process"].keys(), key=len))
     for p_id, p_info in order_dict["products_to_process"].items():
         p_id_str = f"{p_id}".ljust(pid_max_len)
-        logger.info(f"{p_id_str}:\t{p_info['server_state']}")
+        if typ == "tailor":
+            p_id_str += ":\t{p_info['server_state']}"
+        logger.info(p_id_str)
 
 
 State = namedtuple("State", "name log")
