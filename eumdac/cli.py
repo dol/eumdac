@@ -30,6 +30,7 @@ from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
 from eumdac.order import all_order_filenames, resolve_order, Order
 from eumdac.product import Product
 from eumdac.slx_download_app import SlxDownloadApp
+from eumdac.tailor_models import Chain
 from .__version__ import __title__, __documentation__, __version__  # noqa
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -224,38 +225,6 @@ def safe_run(app):
         raise
 
 
-def slx_tailor(args: argparse.Namespace) -> int:
-
-    args_d = {
-        "--verbose": args.verbose,
-        "--collection": args.collection,
-        "--product": args.product,
-        "<start>": None,
-        "<stop>": None,
-        "--output_dir": args.output_dir,
-        "--chain": args.tailor,
-        "--file-pattern": args.entry,
-        "list-orders": None,
-        "status": None,
-        "resume": None,
-        "repeat": None,
-        "credentials": args.credentials,
-        "--test": args.test,
-    }
-    if args.time_range and len(args.time_range) > 1:
-        args_d.update(
-            {
-                "<start>": args.time_range[0],
-                "<stop>": args.time_range[1],
-            }
-        )
-    else:
-        if args.product is None:
-            raise ValueError("Please provide either products or a time-range!")
-
-    return slx_run(args_d)
-
-
 def slx_download(args: argparse.Namespace) -> int:
     order = Order()
     datastore = get_datastore(args)
@@ -270,9 +239,15 @@ def slx_download(args: argparse.Namespace) -> int:
     else:
         products = _search(args)
 
-    order.initialize(None, products, Path(args.output_dir), args.entry)
-
-    app = SlxDownloadApp(order, datastore)
+    if args.tailor:
+        with open(args.tailor, "r") as chain_yml:
+            chain_d = yaml.safe_load(chain_yml)
+        chain = Chain(**chain_d)
+        order.initialize(chain, products, Path(args.output_dir), args.entry)
+        app = SlxTailorApp(order, datastore, get_datatailor(args))
+    else:
+        order.initialize(None, products, Path(args.output_dir), args.entry)
+        app = SlxDownloadApp(order, datastore)
     safe_run(app)
 
 
