@@ -12,6 +12,7 @@ import stat
 import sys
 
 from datetime import datetime
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import requests
@@ -21,15 +22,18 @@ from requests.exceptions import HTTPError
 
 import eumdac
 
+from eumdac import DataStore, DataTailor
 from eumdac.config import get_config_dir, get_credentials_path, load_credentials
 from eumdac.logging import logger, init_logger
 from eumdac.slx_tailor_app import SlxTailorApp
 from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
+from eumdac.order import all_order_filenames, resolve_order, Order
+from eumdac.product import Product
+from eumdac.slx_download_app import SlxDownloadApp
 from .__version__ import __title__, __documentation__, __version__  # noqa
 
 if TYPE_CHECKING:  # pragma: no cover
     from typing import Optional, Any, Union, Dict, Tuple, Callable
-    from eumdac.product import Product
 
     if sys.version_info < (3, 9):
         from typing import Sequence, Iterable
@@ -130,7 +134,7 @@ def describe(args: argparse.Namespace) -> None:
         logger.info("\n".join(lines))
 
 
-def search(args: argparse.Namespace) -> None:
+def _search(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
     datastore = eumdac.DataStore(token)
     for collection in args.collection:
@@ -164,23 +168,28 @@ def search(args: argparse.Namespace) -> None:
 
         collection = datastore.get_collection(collection)
         products_query = collection.search(**query)
-        products = itertools.islice(products_query, limit)
-        products_count = len(products_query)
+        return products_query
 
-        if products_count > limit and limit == 10:
-            # show a warning through stderr only when more than 10
-            # products would be shown and limit keyword is not used.
-            logger.error(f"By default, only 10 of {products_count} products are displayed.")
-            logger.error("Please use --limit to increase the number of products if necessary.")
 
-        if products_count > 10000:
-            logger.error(
-                "Notice: EUMETSATs DataStore APIs allow a maximum of 10.000 items in a single request. If more than 10.000 items are needed, please split your requests."
-            )
+def search(args: argparse.Namespace):
+    products_query = _search(args.namespace)
+    products = itertools.islice(products_query, limit)
+    products_count = len(products_query)
 
-        for product in products:
-            CRLF = "\r\n"
-            logger.info(str(product).replace(CRLF, "-"))
+    if products_count > limit and limit == 10:
+        # show a warning through stderr only when more than 10
+        # products would be shown and limit keyword is not used.
+        logger.error(f"By default, only 10 of {products_count} products are displayed.")
+        logger.error("Please use --limit to increase the number of products if necessary.")
+
+    if products_count > 10000:
+        logger.error(
+            "Notice: EUMETSATs DataStore APIs allow a maximum of 10.000 items in a single request. If more than 10.000 items are needed, please split your requests."
+        )
+
+    for product in products:
+        CRLF = "\r\n"
+        logger.info(str(product).replace(CRLF, "-"))
 
 
 class AngrySigIntHandler:
@@ -200,19 +209,7 @@ class AngrySigIntHandler:
         )
 
 
-def slx_run(args: Dict[str, Any]) -> int:
-    if args["--test"]:
-        return slx_test_run(args)
-
-    credentials = args.pop("credentials")
-    if credentials:
-        token = eumdac.AccessToken(credentials)
-    else:
-        token = eumdac.AccessToken(load_credentials(None))
-    datastore = eumdac.DataStore(token)
-    datatailor = eumdac.DataTailor(token)
-
-    app = SlxTailorApp(datastore, datatailor, args)
+def safe_run(app):
     try:
         return app.run()
     except KeyboardInterrupt:
@@ -225,13 +222,6 @@ def slx_run(args: Dict[str, Any]) -> int:
     except Exception as e:
         logger.critical(f"Unexpected exception: {str(e)}")
         raise
-
-
-def slx_test_run(args: Dict[str, Any]) -> int:
-    datastore = FakeDataStore()
-    datatailor = FakeDataTailor()
-    app = SlxTailorApp(datastore, datatailor, args)
-    return app.run()
 
 
 def slx_tailor(args: argparse.Namespace) -> int:
@@ -266,28 +256,76 @@ def slx_tailor(args: argparse.Namespace) -> int:
     return slx_run(args_d)
 
 
+def slx_download(args: argparse.Namespace) -> int:
+    order = Order()
+    datastore = get_datastore(args)
+    if args.product and (args.time_range):
+        raise ValueError("Please provide either products or a time-range!")
+
+    if args.product:
+        if not args.collection:
+            raise ValueError("Please provide a collection")
+        products = [datastore.get_product(args.collection, pid) for pid in args.products]
+
+    else:
+        products = _search(args)
+
+    order.initialize(None, products, Path(args.output_dir), args.entry)
+
+    app = SlxDownloadApp(order, datastore)
+    safe_run(app)
+
+
 def slx_order(args: argparse.Namespace) -> int:
-    commands = {
-        "list-orders": "list" == args.order_command,
-        "status": "status" == args.order_command,
-        "resume": "resume" == args.order_command,
-        "repeat": "restart" == args.order_command,
-    }
-    if args.order_command != "list":
-        commands["<order_name>"] = args.order_id
-    args_d = {
-        "--verbose": args.verbose,
-        "--collection": None,
-        "--product": None,
-        "<start>": None,
-        "<stop>": None,
-        "--output_dir": None,
-        "--chain": None,
-        "credentials": args.credentials,
-        "--test": args.test,
-        **commands,
-    }
-    return slx_run(args_d)
+    if args.order_command == "list":
+        filenames = list(all_order_filenames())
+        logger.info(f"Found {len(filenames)} order(s)")
+        for filename in filenames:
+            logger.info(f"\t{filename.stem}")
+        return 0
+
+    order_name = args.order_id or "latest"
+    order = resolve_order(order_name)
+
+    if args.order_command == "status":
+        logger.info(order.pretty_string())
+        return 0
+
+    if args.order_command == "repeat":
+        order.reset_states()
+
+    order_d = order.deserialize()
+    typ = order_d["type"]
+    if typ == "download":
+        app = SlxDownloadApp(order, get_datastore(args))
+        return safe_run(app)
+
+    elif typ == "tailor":
+        app = SlxTailorApp(order, get_datastore(args), get_datatailor(args))
+        return safe_run(app)
+
+    else:
+        raise Exception(f"Unknown Order Type: {typ}")
+
+
+def get_datastore(args):
+    if args.test:
+        return FakeDataStore()
+    return get_backend(args.credentials, DataStore)
+
+
+def get_datatailor(args):
+    if args.test:
+        return FakeDataTailor()
+    return get_backend(args.credentials, DataTailor)
+
+
+def get_backend(credentials, cls):
+    if credentials:
+        token = eumdac.AccessToken(credentials)
+    else:
+        token = eumdac.AccessToken(load_credentials(None))
+    return cls(token)
 
 
 def _gen_table_printer(
@@ -746,16 +784,11 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     parser_describe.set_defaults(func=describe)
 
     # search parser
-    parser_search = subparsers.add_parser(
-        "search",
-        help="search for products at the collection level",
-        epilog="example: %(prog)s -s 2020-03-01 -e 2020-03-15T12:15 -c EO:EUM:DAT:MSG:CLM",
-        parents=[common_parser],
-    )
-    parser_search.add_argument(
+    search_argument_parser = argparse.ArgumentParser(add_help=False)
+    search_argument_parser.add_argument(
         "-c", "--collection", nargs="+", help="collection ID(s)", required=True
     )
-    parser_search.add_argument(
+    search_argument_parser.add_argument(
         "-s",
         "--start",
         type=datetime.fromisoformat,
@@ -763,7 +796,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
         dest="dtstart",
     )
-    parser_search.add_argument(
+    search_argument_parser.add_argument(
         "-e",
         "--end",
         type=datetime.fromisoformat,
@@ -771,72 +804,77 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
         dest="dtend",
     )
-    parser_search.add_argument(
+    search_argument_parser.add_argument(
         "--bbox",
         nargs=4,
         type=float,
         metavar=("W", "S", "E", "N"),
         help="filter by bounding box, the box is defined in EPSG:4326 decimal degrees",
     )
-    parser_search.add_argument(
+    search_argument_parser.add_argument(
         "--time-range",
         nargs=2,
         type=datetime.fromisoformat,
         help="convenience search on UTC time range",
         metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
     )
-    parser_search.add_argument(
+    search_argument_parser.add_argument(
         "--geometry",
         help="filter by geometry, a custom geomtery in a EPSG:4326 decimal degrees.",
         dest="geo",
     )
-    parser_search.add_argument(
+    search_argument_parser.add_argument(
         "--cycle",
         help="filter by cycle number, must be a positive integer.",
         dest="cycle",
         type=int,
     )
-    parser_search.add_argument(
+    search_argument_parser.add_argument(
         "--orbit",
         help="filter by orbit number, must be a positive integer.",
         dest="orbit",
         type=int,
     )
-    parser_search.add_argument(
+    search_argument_parser.add_argument(
         "--relorbit",
         help="filter by relative orbit number, must be a positive integer.",
         dest="relorbit",
         type=int,
     )
-    parser_search.add_argument(
+    search_argument_parser.add_argument(
         "--filename",
         help="Can be used to define a wildcard search on the product title (product identifier), use set notation as OR and space as AND operator between multiple search terms.",
         dest="filename",
         type=str,
     )
-    parser_search.add_argument(
+    search_argument_parser.add_argument(
         "--timeliness", help="filter by timeliness", dest="timeliness", choices=["NT", "NR", "ST"]
     )
-    parser_search.add_argument("--satellite", help="filter by satellite", dest="sat")
-    parser_search.add_argument("--sort", help="sort results")
-    parser_search.add_argument(
+    search_argument_parser.add_argument("--satellite", help="filter by satellite", dest="sat")
+    search_argument_parser.add_argument("--sort", help="sort results")
+    search_argument_parser.add_argument(
         "--limit", type=int, help="Max Items to return, default = %(default)s", default=10
     )
-    parser_search.add_argument(
+    search_argument_parser.add_argument(
         "--credentials",
         nargs=2,
         default=argparse.SUPPRESS,
         help="consumer key and secret, see https://api.eumetsat.int/api-key",
         metavar=("ConsumerKey", "ConsumerSecret"),
     )
+    parser_search = subparsers.add_parser(
+        "search",
+        help="search for products at the collection level",
+        epilog="example: %(prog)s -s 2020-03-01 -e 2020-03-15T12:15 -c EO:EUM:DAT:MSG:CLM",
+        parents=[common_parser, search_argument_parser],
+    )
     parser_search.set_defaults(func=search)
 
     parser_download = subparsers.add_parser(
         "download",
         help="download product(s) from a collection",
-        parents=[common_parser],
+        parents=[common_parser, search_argument_parser],
     )
-    parser_download.add_argument("-c", "--collection", help="collection ID", required=True)
     parser_download.add_argument("-p", "--product", nargs="*", help="product ID(s)")
     parser_download.add_argument(
         "-o",
@@ -850,77 +888,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--entry", nargs="+", help="shell-style wildcard pattern(s) to filter product files"
     )
     parser_download.add_argument(
-        "-s",
-        "--start",
-        type=datetime.fromisoformat,
-        help="UTC start date e.g. 2002-12-21T12:30:15",
-        metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
-        dest="dtstart",
-    )
-    parser_download.add_argument(
-        "-e",
-        "--end",
-        type=datetime.fromisoformat,
-        help="UTC end date e.g. 2002-12-21T12:30:15",
-        metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
-        dest="dtend",
-    )
-    parser_download.add_argument(
-        "--bbox",
-        nargs=4,
-        type=float,
-        metavar=("W", "S", "E", "N"),
-        help="filter by bounding box, the box is defined in EPSG:4326 decimal degrees",
-    )
-    parser_download.add_argument(
-        "--geometry",
-        help="filter by geometry, a custom geomtery in a EPSG:4326 decimal degrees.",
-        dest="geo",
-    )
-    parser_download.add_argument(
-        "--cycle",
-        help="filter by cycle number, must be a positive integer.",
-        dest="cycle",
-        type=int,
-    )
-    parser_download.add_argument(
-        "--orbit",
-        help="filter by orbit number, must be a positive integer.",
-        dest="orbit",
-        type=int,
-    )
-    parser_download.add_argument(
-        "--relorbit",
-        help="filter by relative orbit number, must be a positive integer.",
-        dest="relorbit",
-        type=int,
-    )
-    parser_download.add_argument(
-        "--timeliness", help="filter by timeliness", dest="timeliness", choices=["NT", "NR", "ST"]
-    )
-    parser_download.add_argument("--satellite", help="filter by satellite", dest="sat")
-    parser_download.add_argument("--sort", help="sort results")
-    parser_download.add_argument(
-        "--limit", type=int, help="Max Items to return, default = %(default)s", default=10
-    )
-    parser_download.add_argument(
-        "--time-range",
-        nargs=2,
-        type=datetime.fromisoformat,
-        help="convenience search on UTC time range",
-        metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
-    )
-    parser_download.add_argument(
-        "--credentials",
-        nargs=2,
-        default=argparse.SUPPRESS,
-        help="consumer key and secret, see https://api.eumetsat.int/api-key",
-        metavar=("ConsumerKey", "ConsumerSecret"),
-    )
-    parser_download.add_argument(
         "--tailor", help="Chain file for tailoring prior to downloading", metavar="CHAINYML"
     )
-    parser_download.set_defaults(func=slx_tailor)
+    parser_download.set_defaults(func=slx_download)
 
     # subscribe parser
     parser_subscribe = subparsers.add_parser(
