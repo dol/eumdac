@@ -162,7 +162,6 @@ def _search(args: argparse.Namespace) -> None:
         }
 
         query = {key: value for key, value in _query.items() if value is not None}
-        limit = args.limit
         bbox = query.pop("bbox", None)
         if bbox is not None:
             query["bbox"] = ",".join(map(str, bbox))
@@ -174,6 +173,7 @@ def _search(args: argparse.Namespace) -> None:
 
 def search(args: argparse.Namespace):
     products_query = _search(args)
+    limit = args.limit
     products = itertools.islice(products_query, limit)
     products_count = len(products_query)
 
