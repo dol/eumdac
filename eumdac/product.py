@@ -51,8 +51,8 @@ class Product:
         r"(?P<end>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3,6})?)?"
     )
 
-    def __init__(self, collection_id: str, prdouct_id: str, datastore: DataStore) -> None:
-        self._id = prdouct_id
+    def __init__(self, collection_id: str, product_id: str, datastore: DataStore) -> None:
+        self._id = product_id
         self.datastore = datastore
         self.collection = self.datastore.get_collection(collection_id)
 
