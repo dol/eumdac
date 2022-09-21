@@ -156,7 +156,7 @@ class Order:
 
     def get_products(self, datastore: Any) -> Iterable[Product]:
         for pinfo in self.iter_products():
-            yield Product(pinfo.collection_id, pinfo.product_id, datastore)
+            yield datastore.get_product(pinfo.collection_id, pinfo.product_id)
 
 
 def get_order_dir() -> Path:

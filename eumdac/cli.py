@@ -151,8 +151,7 @@ class ProductIterables:
 
 
 def _search(args: argparse.Namespace) -> Collection[Product]:
-    token = eumdac.AccessToken(args.credentials)
-    datastore = eumdac.DataStore(token)
+    datastore = get_datastore(args)
     product_queries = []
     for collection in args.collection:
         if args.time_range and (args.dtstart or args.dtend):
@@ -251,7 +250,7 @@ def slx_download(args: argparse.Namespace) -> None:
         if not args.collection:
             raise ValueError("Please provide a collection")
         products: Collection[Product] = [
-            datastore.get_product(args.collection, pid) for pid in args.products
+            datastore.get_product(args.collection, pid) for pid in args.product
         ]
 
     else:

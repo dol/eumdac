@@ -40,10 +40,12 @@ class FakeCollection:
     def __str__(self):
         return str(self._id)
 
-    def search(self, dtstart, dtend):
+    def search(self, **query):
+        dtstart = query["dtstart"]
+        dtend = query["dtend"]
         return [
-            FakeProduct(self._id, f"prod_{dtstart.isoformat()}"),
-            FakeProduct(self._id, f"prod_{dtend.isoformat()}"),
+            FakeProduct(self._id, f"prod_{dtstart.isoformat().strip()}"),
+            FakeProduct(self._id, f"prod_{dtend.isoformat().strip()}"),
         ]
 
 
