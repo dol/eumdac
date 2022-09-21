@@ -173,7 +173,7 @@ def _search(args: argparse.Namespace) -> None:
 
 
 def search(args: argparse.Namespace):
-    products_query = _search(args.namespace)
+    products_query = _search(args)
     products = itertools.islice(products_query, limit)
     products_count = len(products_query)
 
