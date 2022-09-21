@@ -183,7 +183,7 @@ def all_order_filenames(prefix: str = "") -> Iterable[Path]:
     return sorted(order_dir.glob(glob), key=_dt_from_order_filename)
 
 
-def _dt_from_order_filename(fn):
+def _dt_from_order_filename(fn: str) -> datetime:
     date, number = fn.stem.split("#")
     return datetime.fromisoformat(date) + timedelta(milliseconds=int(number))
 
