@@ -115,7 +115,7 @@ class SlxThreadPoolExecutor(concurrent.futures.ThreadPoolExecutor):
 class SlxTailorApp:
     def __init__(
         self,
-        order,
+        order: Order,
         datastore: Any,
         datatailor: Any,
     ) -> None:
@@ -130,13 +130,12 @@ class SlxTailorApp:
         self.output_dir.mkdir(exist_ok=True, parents=True)
         self.chain = Chain(**order_d["chain"])
 
-    def run(self) -> int:
+    def run(self) -> None:
         try:
             return self.resume()
         except FatalEumdacError as fee:
             logger.error(f"Fatal error during execution: {fee}")
             self.order.remote_delete_failed(self.datatailor)
-            return 1
 
     def shutdown(self) -> None:
         self.server_state_monitor_executor.slx_shutdown()

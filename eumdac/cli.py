@@ -24,6 +24,7 @@ import eumdac
 
 from eumdac import DataStore, DataTailor
 from eumdac.config import get_config_dir, get_credentials_path, load_credentials
+from eumdac.collection import SearchResults
 from eumdac.logging import logger, init_logger
 from eumdac.slx_tailor_app import SlxTailorApp
 from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
@@ -34,7 +35,7 @@ from eumdac.tailor_models import Chain
 from .__version__ import __title__, __documentation__, __version__  # noqa
 
 if TYPE_CHECKING:  # pragma: no cover
-    from typing import Optional, Any, Union, Dict, Tuple, Callable
+    from typing import Optional, Any, Union, Dict, Tuple, Callable, Iterator, Collection
 
     if sys.version_info < (3, 9):
         from typing import Sequence, Iterable
@@ -135,9 +136,24 @@ def describe(args: argparse.Namespace) -> None:
         logger.info("\n".join(lines))
 
 
-def _search(args: argparse.Namespace) -> None:
+class ProductIterables:
+    def __init__(self, queries: list[SearchResults]) -> None:
+        self.queries = queries
+
+    def __len__(self) -> int:
+        return sum(len(pq) for pq in self.queries)
+
+    def __iter__(self) -> Iterator[Product]:
+        return itertools.chain(*self.queries)
+
+    def __contains__(self, item: object) -> bool:
+        raise NotImplementedError()
+
+
+def _search(args: argparse.Namespace) -> Collection[Product]:
     token = eumdac.AccessToken(args.credentials)
     datastore = eumdac.DataStore(token)
+    product_queries = []
     for collection in args.collection:
         if args.time_range and (args.dtstart or args.dtend):
             raise ValueError("You can't combine --time-range and --start/--end.")
@@ -167,11 +183,11 @@ def _search(args: argparse.Namespace) -> None:
             query["bbox"] = ",".join(map(str, bbox))
 
         collection = datastore.get_collection(collection)
-        products_query = collection.search(**query)
-        return products_query
+        product_queries.append(collection.search(**query))
+    return ProductIterables(product_queries)
 
 
-def search(args: argparse.Namespace):
+def search(args: argparse.Namespace) -> None:
     products_query = _search(args)
     limit = args.limit
     products = itertools.islice(products_query, limit)
@@ -210,7 +226,7 @@ class AngrySigIntHandler:
         )
 
 
-def safe_run(app):
+def safe_run(app: Any) -> None:
     try:
         return app.run()
     except KeyboardInterrupt:
@@ -225,7 +241,7 @@ def safe_run(app):
         raise
 
 
-def slx_download(args: argparse.Namespace) -> int:
+def slx_download(args: argparse.Namespace) -> None:
     order = Order()
     datastore = get_datastore(args)
     if args.product and (args.time_range):
@@ -234,7 +250,9 @@ def slx_download(args: argparse.Namespace) -> int:
     if args.product:
         if not args.collection:
             raise ValueError("Please provide a collection")
-        products = [datastore.get_product(args.collection, pid) for pid in args.products]
+        products: Collection[Product] = [
+            datastore.get_product(args.collection, pid) for pid in args.products
+        ]
 
     else:
         products = _search(args)
@@ -244,27 +262,24 @@ def slx_download(args: argparse.Namespace) -> int:
             chain_d = yaml.safe_load(chain_yml)
         chain = Chain(**chain_d)
         order.initialize(chain, products, Path(args.output_dir), args.entry)
-        app = SlxTailorApp(order, datastore, get_datatailor(args))
+        safe_run(SlxTailorApp(order, datastore, get_datatailor(args)))
     else:
         order.initialize(None, products, Path(args.output_dir), args.entry)
-        app = SlxDownloadApp(order, datastore)
-    safe_run(app)
+        safe_run(SlxDownloadApp(order, datastore))
 
 
-def slx_order(args: argparse.Namespace) -> int:
+def slx_order(args: argparse.Namespace) -> None:
     if args.order_command == "list":
         filenames = list(all_order_filenames())
         logger.info(f"Found {len(filenames)} order(s)")
         for filename in filenames:
             logger.info(f"\t{filename.stem}")
-        return 0
 
     order_name = args.order_id or "latest"
     order = resolve_order(order_name)
 
     if args.order_command == "status":
         logger.info(order.pretty_string())
-        return 0
 
     if args.order_command == "repeat":
         order.reset_states()
@@ -272,30 +287,28 @@ def slx_order(args: argparse.Namespace) -> int:
     order_d = order.deserialize()
     typ = order_d["type"]
     if typ == "download":
-        app = SlxDownloadApp(order, get_datastore(args))
-        return safe_run(app)
+        safe_run(SlxDownloadApp(order, get_datastore(args)))
 
     elif typ == "tailor":
-        app = SlxTailorApp(order, get_datastore(args), get_datatailor(args))
-        return safe_run(app)
+        safe_run(SlxTailorApp(order, get_datastore(args), get_datatailor(args)))
 
     else:
         raise Exception(f"Unknown Order Type: {typ}")
 
 
-def get_datastore(args):
+def get_datastore(args: argparse.Namespace) -> Any:
     if args.test:
         return FakeDataStore()
     return get_backend(args.credentials, DataStore)
 
 
-def get_datatailor(args):
+def get_datatailor(args: argparse.Namespace) -> Any:
     if args.test:
         return FakeDataTailor()
     return get_backend(args.credentials, DataTailor)
 
 
-def get_backend(credentials, cls):
+def get_backend(credentials: Iterable[str], cls: Any) -> Any:
     if credentials:
         token = eumdac.AccessToken(credentials)
     else:

@@ -15,8 +15,8 @@ from eumdac.product import Product
 class SlxDownloadApp:
     def __init__(
         self,
-        order,
-        datastore,
+        order: Order,
+        datastore: Any,
     ) -> None:
         self.order = order
         self.datastore = datastore
@@ -28,7 +28,7 @@ class SlxDownloadApp:
             logger.error(f"Fatal error during execution: {fee}")
             raise fee
 
-    def shutdown(self):
+    def shutdown(self) -> None:
         pass
 
     def _run_app(self) -> None:
