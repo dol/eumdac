@@ -23,7 +23,7 @@ class SlxDownloadApp:
 
     def run(self) -> None:
         try:
-            logger.info("Starting downloads")
+            logger.debug("Starting download(s)")
             return self._run_app()
         except FatalEumdacError as fee:
             logger.error(f"Fatal error during execution: {fee}")
