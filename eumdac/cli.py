@@ -137,14 +137,18 @@ def describe(args: argparse.Namespace) -> None:
 
 
 class ProductIterables:
-    def __init__(self, queries: list[SearchResults]) -> None:
+    def __init__(self, queries: list[SearchResults], limit: Optional[int]) -> None:
         self.queries = queries
+        self.limit = limit
 
     def __len__(self) -> int:
-        return sum(len(pq) for pq in self.queries)
+        return self.limit or sum(len(pq) for pq in self.queries)
 
     def __iter__(self) -> Iterator[Product]:
-        return itertools.chain(*self.queries)
+        chained_it = itertools.chain(*self.queries)
+        if self.limit:
+            return itertools.islice(chained_it, self.limit)
+        return chained_it
 
     def __contains__(self, item: object) -> bool:
         raise NotImplementedError()
@@ -183,20 +187,21 @@ def _search(args: argparse.Namespace) -> Collection[Product]:
 
         collection = datastore.get_collection(collection)
         product_queries.append(collection.search(**query))
-    return ProductIterables(product_queries)
+
+    return ProductIterables(product_queries, args.limit)
 
 
 def search(args: argparse.Namespace) -> None:
     products_query = _search(args)
-    limit = args.limit
-    products = itertools.islice(products_query, limit)
     products_count = len(products_query)
 
-    if products_count > limit and limit == 10:
+    limit = args.limit or 10
+    products = itertools.islice(products_query, limit)
+    if products_count > limit:
         # show a warning through stderr only when more than 10
         # products would be shown and limit keyword is not used.
-        logger.error(f"By default, only 10 of {products_count} products are displayed.")
-        logger.error("Please use --limit to increase the number of products if necessary.")
+        logger.warning(f"By default, only 10 of {products_count} products are displayed.")
+        logger.warning("Please use --limit to increase the number of products if necessary.")
 
     if products_count > 10000:
         logger.error(
@@ -261,10 +266,12 @@ def slx_download(args: argparse.Namespace) -> None:
             chain_d = yaml.safe_load(chain_yml)
         chain = Chain(**chain_d)
         order.initialize(chain, products, Path(args.output_dir), args.entry)
-        safe_run(SlxTailorApp(order, datastore, get_datatailor(args)))
+        app = SlxTailorApp(order, datastore, get_datatailor(args))
     else:
         order.initialize(None, products, Path(args.output_dir), args.entry)
-        safe_run(SlxDownloadApp(order, datastore))
+        app = SlxDownloadApp(order, datastore)
+    logger.info(f"Processing {len(products)} products.")
+    safe_run(app)
 
 
 def slx_order(args: argparse.Namespace) -> None:
@@ -840,7 +847,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     search_argument_parser.add_argument("--satellite", help="filter by satellite", dest="sat")
     search_argument_parser.add_argument("--sort", help="sort results")
     search_argument_parser.add_argument(
-        "--limit", type=int, help="Max Items to return, default = %(default)s", default=10
+        "--limit", type=int, help="Max Items to return, default = %(default)s"
     )
     search_argument_parser.add_argument(
         "--credentials",

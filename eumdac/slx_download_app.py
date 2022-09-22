@@ -23,6 +23,7 @@ class SlxDownloadApp:
 
     def run(self) -> None:
         try:
+            logger.info("Starting downloads")
             return self._run_app()
         except FatalEumdacError as fee:
             logger.error(f"Fatal error during execution: {fee}")
@@ -35,11 +36,11 @@ class SlxDownloadApp:
         order_d = self.order.deserialize()
         Path(order_d["output_dir"]).mkdir(exist_ok=True, parents=True)
 
-        order_dict = self.order.deserialize()
-        file_patterns = order_dict["file_patterns"]
-        output_dir = Path(order_dict["output_dir"])
+        file_patterns = order_d["file_patterns"]
+        output_dir = Path(order_d["output_dir"])
 
         for product in self.order.get_products(self.datastore):
+            logger.info(f"Downloading {product}")
             if file_patterns:
                 entries = product.entries
                 filtered_entries = []
