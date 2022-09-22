@@ -103,7 +103,8 @@ class TestCommandLineInterface(unittest.TestCase):
 
     @unittest.skipIf(INTEGRATION_TESTING, "Covered by integration testing")
     @patch("eumdac.cli.get_datastore")
-    def test_sen3_search_params(self, mock_get_datastore):
+    @patch("eumdac.cli.load_credentials")
+    def test_sen3_search_params(self, _, mock_get_datastore):
         mock_DataStore = MagicMock(spec=eumdac.DataStore)
         mock_get_datastore.return_value = mock_DataStore
 
