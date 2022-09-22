@@ -157,9 +157,7 @@ class ProductIterables:
 def _search(args: argparse.Namespace) -> Collection[Product]:
     datastore = get_datastore(args)
     product_queries = []
-    for collection in args.collection:
-        if args.time_range and (args.dtstart or args.dtend):
-            raise ValueError("You can't combine --time-range and --start/--end.")
+    for collection_id in args.collection:
 
         start = args.dtstart
         end = args.dtend
@@ -185,13 +183,16 @@ def _search(args: argparse.Namespace) -> Collection[Product]:
         if bbox is not None:
             query["bbox"] = ",".join(map(str, bbox))
 
-        collection = datastore.get_collection(collection)
+        collection = datastore.get_collection(collection_id)
         product_queries.append(collection.search(**query))
 
     return ProductIterables(product_queries, args.limit)
 
 
 def search(args: argparse.Namespace) -> None:
+    if args.time_range and (args.dtstart or args.dtend):
+        raise ValueError("You can't combine --time-range and --start/--end.")
+
     products_query = _search(args)
     products_count = len(products_query)
 
@@ -248,25 +249,32 @@ def safe_run(app: Any) -> None:
 def slx_download(args: argparse.Namespace) -> None:
     order = Order()
     datastore = get_datastore(args)
-    if args.product and (args.time_range):
-        raise ValueError("Please provide either products or a time-range!")
 
-    if args.product:
-        if not args.collection:
-            raise ValueError("Please provide a collection")
+    if not args.collection:
+        raise ValueError("Please provide a collection")
+
+    if args.time_range and (args.dtstart or args.dtend):
+        raise ValueError("You can't combine --time-range and --start/--end.")
+
+    if args.time_range:
+        args.dtstart = args.time_range[0]
+        args.dtend = args.time_range[1]
+
+    if args.product and not (args.dtstart or args.dtend):
         products: Collection[Product] = [
             datastore.get_product(args.collection, pid) for pid in args.product
         ]
-
-    else:
+    elif not args.product and (args.dtstart or args.dtend):
         products = _search(args)
+    else:
+        raise ValueError("Please provide either products or a time-range!")
 
     if args.tailor:
         with open(args.tailor, "r") as chain_yml:
             chain_d = yaml.safe_load(chain_yml)
         chain = Chain(**chain_d)
         order.initialize(chain, products, Path(args.output_dir), args.entry)
-        app = SlxTailorApp(order, datastore, get_datatailor(args))
+        app: Any = SlxTailorApp(order, datastore, get_datatailor(args))
     else:
         order.initialize(None, products, Path(args.output_dir), args.entry)
         app = SlxDownloadApp(order, datastore)
@@ -305,21 +313,19 @@ def slx_order(args: argparse.Namespace) -> None:
 def get_datastore(args: argparse.Namespace) -> Any:
     if args.test:
         return FakeDataStore()
-    return get_backend(args.credentials, DataStore)
+    return DataStore(get_token(args.credentials))
 
 
 def get_datatailor(args: argparse.Namespace) -> Any:
     if args.test:
         return FakeDataTailor()
-    return get_backend(args.credentials, DataTailor)
+    return DataTailor(get_token(args.credentials))
 
 
-def get_backend(credentials: Iterable[str], cls: Any) -> Any:
+def get_token(credentials: Optional[Iterable[str]]) -> eumdac.AccessToken:
     if credentials:
-        token = eumdac.AccessToken(credentials)
-    else:
-        token = eumdac.AccessToken(load_credentials(None))
-    return cls(token)
+        return eumdac.AccessToken(credentials)
+    return eumdac.AccessToken(load_credentials(None))
 
 
 def _gen_table_printer(
