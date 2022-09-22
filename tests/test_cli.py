@@ -191,11 +191,11 @@ class TestCommandLineInterface(unittest.TestCase):
         mock_AccessToken.assert_called_once_with(self.credentials)
         mock_DataStore.assert_called_once_with(mock_AccessToken.return_value)
 
-    @patch("eumdac.cli.pathlib.Path.read_text")
     @patch("eumdac.AccessToken")
     @patch("eumdac.DataStore")
-    def test_load_credentials(self, mock_DataStore, mock_AccessToken, mock_read_text):
-        mock_read_text.return_value = "CONSUMER_KEY,CONSUMER_SECRET"
+    @patch("eumdac.cli.load_credentials")
+    def test_load_credentials(self, mock_load_credentials, mock_DataStore, mock_AccessToken):
+        mock_load_credentials.return_value = ("CONSUMER_KEY", "CONSUMER_SECRET")
         mock_DataStore.return_value.collections = []
         command_line = ["describe"]
         self.cli(command_line)
@@ -222,10 +222,9 @@ class TestCommandLineInterface(unittest.TestCase):
             self.cli(command_line)
         self.mock_error.assert_called_once()
 
+    @patch("eumdac.cli.get_datastore")
     @patch("eumdac.cli.load_credentials")
-    @patch("eumdac.DataStore")
-    def test_search(self, mock_DataStore, mock_load_credentials):
-        mock_load_credentials.return_value = self.credentials
+    def test_search(self, _, mock_get_datastore):
         mock_collection = MagicMock(spec=Collection)
         mock_collection.search.return_value = [
             "MSG4-SEVI-MSGCLMK-0100-0100-20200301121500.000000000Z-NA",
@@ -239,7 +238,9 @@ class TestCommandLineInterface(unittest.TestCase):
             "MSG4-SEVI-MSGCLMK-0100-0100-20200301101500.000000000Z-NA",
             "MSG4-SEVI-MSGCLMK-0100-0100-20200301100000.000000000Z-NA",
         ]
-        mock_DataStore.return_value.get_collection.return_value = mock_collection
+        mock_DataStore = MagicMock(spec=eumdac.DataStore)
+        mock_DataStore.get_collection.return_value = mock_collection
+        mock_get_datastore.return_value = mock_DataStore
         command_line = [
             "search",
             "-s",
@@ -262,10 +263,9 @@ class TestCommandLineInterface(unittest.TestCase):
             self.cli(command_line)
             self.assertEqual(mock_stdout.getvalue(), expected_output)
 
+    @patch("eumdac.cli.get_datastore")
     @patch("eumdac.cli.load_credentials")
-    @patch("eumdac.DataStore")
-    def test_search_bbox(self, mock_DataStore, mock_load_credentials):
-        mock_load_credentials.return_value = self.credentials
+    def test_search_bbox(self, _, mock_get_datastore):
         mock_collection = MagicMock(spec=Collection)
         mock_collection.search.return_value = [
             "MockProduct-a",
@@ -273,7 +273,10 @@ class TestCommandLineInterface(unittest.TestCase):
             "MockProduct-c",
             "MockProduct-d",
         ]
-        mock_DataStore.return_value.get_collection.return_value = mock_collection
+        mock_DataStore = MagicMock(spec=eumdac.DataStore)
+        mock_DataStore.get_collection.return_value = mock_collection
+        mock_get_datastore.return_value = mock_DataStore
+
         command_line = [
             "search",
             "-c",
@@ -287,11 +290,12 @@ class TestCommandLineInterface(unittest.TestCase):
             "3",
         ]
         self.cli(command_line)
+        print(mock_collection.call_count)
         mock_collection.search.assert_called_with(bbox="2.0,10.0,10.0,52.0")
 
+    @patch("eumdac.cli.get_datastore")
     @patch("eumdac.cli.load_credentials")
-    def test_debug(self, mock_load_credentials):
-        mock_load_credentials.return_value = self.credentials
+    def test_debug(self, _, mock_get_datastore):
         command_line = ["download", "-c", "MockCollection"]
         with self.assertRaises(CliError):
             self.cli(command_line)

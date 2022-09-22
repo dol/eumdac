@@ -3,12 +3,11 @@ from __future__ import annotations
 from .__version__ import __title__, __documentation__, __version__  # noqa
 
 import re
-from datetime import datetime
-from contextlib import contextmanager
-from functools import total_ordering
-
 import requests
 
+from contextlib import contextmanager
+from datetime import datetime
+from functools import total_ordering
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -51,8 +50,8 @@ class Product:
         r"(?P<end>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3,6})?)?"
     )
 
-    def __init__(self, collection_id: str, prdouct_id: str, datastore: DataStore) -> None:
-        self._id = prdouct_id
+    def __init__(self, collection_id: str, product_id: str, datastore: DataStore) -> None:
+        self._id = product_id
         self.datastore = datastore
         self.collection = self.datastore.get_collection(collection_id)
 

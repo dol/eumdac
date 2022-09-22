@@ -1,6 +1,6 @@
 import pytest
 from datetime import timedelta
-from eumdac.slx_cli import (
+from eumdac.slx_tailor_app import (
     WaitForDoneCustomisationFutureFunc,
     InvalidStateTransitionError,
     CustomisationError,

@@ -1,18 +1,18 @@
 """Module containing classes to handle the token authentication."""
 from __future__ import annotations
 
-import time
-from typing import NamedTuple
-from datetime import datetime
-from configparser import ConfigParser
-from pkg_resources import resource_filename
-from urllib.parse import quote as url_quote
-import sys
-
 import requests
-from requests.auth import AuthBase, HTTPBasicAuth
+import sys
+import time
 
+from configparser import ConfigParser
+from datetime import datetime
+from typing import NamedTuple
 from typing import TYPE_CHECKING
+from urllib.parse import quote as url_quote
+
+from pkg_resources import resource_filename
+from requests.auth import AuthBase, HTTPBasicAuth
 
 if TYPE_CHECKING:  # pragma: no cover
     from typing import Optional

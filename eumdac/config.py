@@ -1,10 +1,11 @@
 import argparse
 import os
 import re
+
 from pathlib import Path
-from eumdac.logging import logger
-from eumdac.errors import EumdacError
 from typing import Iterable, Optional, Callable
+
+from eumdac.logging import logger
 
 
 def get_config_dir() -> Path:

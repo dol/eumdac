@@ -3,7 +3,7 @@ import pytest
 from pathlib import Path
 from dataclasses import asdict
 
-from eumdac.slx_cli import Chain
+from eumdac.tailor_models import Chain
 from eumdac.order import (
     Order,
     new_order_filename,
