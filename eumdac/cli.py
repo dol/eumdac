@@ -293,6 +293,7 @@ def slx_order(args: argparse.Namespace) -> None:
 
     if args.order_command == "status":
         logger.info(order.pretty_string())
+        return
 
     if args.order_command == "repeat":
         order.reset_states()
