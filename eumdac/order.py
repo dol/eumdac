@@ -159,6 +159,18 @@ class Order:
         for pinfo in self.iter_products():
             yield datastore.get_product(pinfo.collection_id, pinfo.product_id)
 
+    def all_done(self) -> bool:
+        order_d = self.deserialize()
+        if not order_d["type"] == "tailor":
+            raise NotImplementedError()
+        for p_id, p_info in order_d["products_to_process"].items():
+            if not "download_states" in p_info:
+                return False
+            for _fname, state in p_info["download_states"].items():
+                if state != "DOWNLOADED":
+                    return False
+        return True
+
 
 def get_order_dir() -> Path:
     order_dir = get_config_dir() / "orders"

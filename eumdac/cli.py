@@ -304,6 +304,9 @@ def slx_order(args: argparse.Namespace) -> None:
         app: Any = SlxDownloadApp(order, get_datastore(args))
 
     elif typ == "tailor":
+        if order.all_done():
+            logger.info("Order already completed")
+            return
         app = SlxTailorApp(order, get_datastore(args), get_datatailor(args))
 
     else:
