@@ -40,7 +40,6 @@ class SlxDownloadApp:
         output_dir = Path(order_d["output_dir"])
 
         for product in self.order.get_products(self.datastore):
-            logger.info(f"Downloading {product}")
             if file_patterns:
                 entries = product.entries
                 filtered_entries = []
