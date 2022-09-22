@@ -102,13 +102,14 @@ class TestCommandLineInterface(unittest.TestCase):
             self.assertGreater(num_full_query_output_lines, len(output.split("\n")))
 
     @unittest.skipIf(INTEGRATION_TESTING, "Covered by integration testing")
-    @patch("eumdac.cli.load_credentials")
-    @patch("eumdac.DataStore")
-    def test_sen3_search_params(self, mock_DataStore, mock_load_credentials):
-        mock_load_credentials.return_value = self.credentials
+    @patch("eumdac.cli.get_datastore")
+    def test_sen3_search_params(self, mock_get_datastore):
+        mock_DataStore = MagicMock(spec=eumdac.DataStore)
+        mock_get_datastore.return_value = mock_DataStore
+
         mock_collection = MagicMock(spec=Collection)
         mock_collection.search.return_value = []
-        mock_DataStore.return_value.get_collection.return_value = mock_collection
+        mock_DataStore.get_collection.return_value = mock_collection
         command_line = [
             "search",
             "-s",
