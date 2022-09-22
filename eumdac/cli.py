@@ -17,25 +17,23 @@ from typing import TYPE_CHECKING
 
 import requests
 import yaml
-
 from requests.exceptions import HTTPError
 
 import eumdac
-
 from eumdac import DataStore, DataTailor
-from eumdac.config import get_config_dir, get_credentials_path, load_credentials
 from eumdac.collection import SearchResults
-from eumdac.logging import logger, init_logger
-from eumdac.slx_tailor_app import SlxTailorApp
+from eumdac.config import get_config_dir, get_credentials_path, load_credentials
 from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
+from eumdac.logging import logger, init_logger
 from eumdac.order import all_order_filenames, resolve_order, Order
 from eumdac.product import Product
 from eumdac.slx_download_app import SlxDownloadApp
+from eumdac.slx_tailor_app import SlxTailorApp
 from eumdac.tailor_models import Chain
 from .__version__ import __title__, __documentation__, __version__  # noqa
 
 if TYPE_CHECKING:  # pragma: no cover
-    from typing import Optional, Any, Union, Dict, Tuple, Callable, Iterator, Collection
+    from typing import Optional, Any, Union, Tuple, Callable, Iterator, Collection
 
     if sys.version_info < (3, 9):
         from typing import Sequence, Iterable

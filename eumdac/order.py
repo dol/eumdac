@@ -2,16 +2,17 @@ import re
 import threading
 import yaml
 
-from datetime import datetime, timedelta
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from os import linesep
 from pathlib import Path
 from typing import *
+
 from eumdac.config import get_config_dir
 from eumdac.datatailor import DataTailor
 from eumdac.errors import EumdacError
-from eumdac.tailor_models import Chain
 from eumdac.product import Product
+from eumdac.tailor_models import Chain
 
 
 @dataclass

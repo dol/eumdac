@@ -8,7 +8,7 @@ from eumdac.errors import (
     FatalEumdacError,
 )
 from eumdac.logging import logger
-from eumdac.order import Order, resolve_order, new_order_filename
+from eumdac.order import Order
 from eumdac.product import Product
 
 

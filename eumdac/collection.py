@@ -2,14 +2,14 @@
 from __future__ import annotations
 from .__version__ import __title__, __documentation__, __version__  # noqa
 
-import re
-from functools import total_ordering
-from xml.etree import ElementTree
 import json
+import re
+
+from functools import total_ordering
+from typing import TYPE_CHECKING
+from xml.etree import ElementTree
 
 import requests
-
-from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
     import sys

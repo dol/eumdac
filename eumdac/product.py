@@ -3,12 +3,11 @@ from __future__ import annotations
 from .__version__ import __title__, __documentation__, __version__  # noqa
 
 import re
-from datetime import datetime
-from contextlib import contextmanager
-from functools import total_ordering
-
 import requests
 
+from contextlib import contextmanager
+from datetime import datetime
+from functools import total_ordering
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover

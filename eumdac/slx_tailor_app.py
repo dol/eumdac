@@ -27,13 +27,10 @@ from __future__ import annotations
 import concurrent
 import fnmatch
 import os
-import signal
-import sys
 import shutil
 import tempfile
 import threading
 import time
-import traceback
 import typing
 
 from collections import namedtuple
@@ -42,10 +39,9 @@ from datetime import timedelta
 from pathlib import Path
 from typing import *
 
-import yaml
-
-import eumdac
-
+from eumdac.customisation import Customisation
+from eumdac.datastore import DataStore
+from eumdac.datatailor import DataTailor
 from eumdac.errors import (
     EumdacError,
     FatalEumdacError,
@@ -53,24 +49,14 @@ from eumdac.errors import (
     CustomisationError,
     UnableToGetCustomisationError,
 )
-from eumdac.tailor_models import Chain
-from eumdac.order import (
-    all_order_filenames,
-    get_order_dir,
-    Order,
-    latest_order_file,
-    new_order_filename,
-    resolve_order,
-)
 from eumdac.errors import check_error_response
-
-from eumdac.datatailor import DataTailor
 from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
-from eumdac.product import Product
-from eumdac.customisation import Customisation
-from eumdac.datastore import DataStore
-from eumdac.token import AccessToken
 from eumdac.logging import logger
+from eumdac.order import (
+    Order,
+)
+from eumdac.product import Product
+from eumdac.tailor_models import Chain
 
 
 class FailedStateTransitionError(Exception):
