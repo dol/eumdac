@@ -301,13 +301,16 @@ def slx_order(args: argparse.Namespace) -> None:
     order_d = order.deserialize()
     typ = order_d["type"]
     if typ == "download":
-        safe_run(SlxDownloadApp(order, get_datastore(args)))
+        app: Any = SlxDownloadApp(order, get_datastore(args))
 
     elif typ == "tailor":
-        safe_run(SlxTailorApp(order, get_datastore(args), get_datatailor(args)))
+        app = SlxTailorApp(order, get_datastore(args), get_datatailor(args))
 
     else:
         raise Exception(f"Unknown Order Type: {typ}")
+
+    logger.info(f"Processing {sum(1 for _ in order.get_products(get_datastore(args)))} products.")
+    safe_run(app)
 
 
 def get_datastore(args: argparse.Namespace) -> Any:
