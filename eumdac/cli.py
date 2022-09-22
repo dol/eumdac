@@ -286,8 +286,9 @@ def slx_order(args: argparse.Namespace) -> None:
         logger.info(f"Found {len(filenames)} order(s)")
         for filename in filenames:
             logger.info(f"\t{filename.stem}")
+        return
 
-    order_name = args.order_id or "latest"
+    order_name = args.order_id
     order = resolve_order(order_name)
 
     if args.order_command == "status":
