@@ -326,7 +326,7 @@ class DownloadRunFutureFunc(SlxFutureFunc):
 
 def check_invalid_state_transition_changelog(error: FailedStateTransitionError) -> None:
     fatal_error_logs = {
-        "ERROR": ["invalid", "INTERNAL ERROR"],
+        "ERROR": ["invalid", "INTERNAL ERROR", "incompatible"],
     }
     # find messages containing errors
     for severity, filters in fatal_error_logs.items():
