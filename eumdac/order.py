@@ -163,17 +163,16 @@ class Order:
             yaml.dump(order_dict, orf)
 
     def remote_delete_failed(self, datatailor: DataTailor) -> None:
-        with self._lock:
-            order_dict = self.deserialize()
-            for p_info in self.iter_product_info():
-                if p_info.p_dict["server_state"] == "FAILED":
-                    customisation_id = p_info.p_dict["customisation"]
-                    if customisation_id:
-                        try:
-                            customisation = datatailor.get_customisation(customisation_id)
-                            customisation.delete()
-                        except EumdacError:
-                            continue
+        order_dict = self.deserialize()
+        for p_info in self.iter_product_info():
+            if p_info.p_dict["server_state"] == "FAILED":
+                customisation_id = p_info.p_dict["customisation"]
+                if customisation_id:
+                    try:
+                        customisation = datatailor.get_customisation(customisation_id)
+                        customisation.delete()
+                    except EumdacError:
+                        continue
 
     def update(
         self,
