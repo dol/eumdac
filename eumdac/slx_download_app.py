@@ -40,6 +40,10 @@ class SlxDownloadApp:
         output_dir = Path(order_d["output_dir"])
 
         for product in self.order.get_products(self.datastore):
+            with self.order.as_dict() as order_d:
+                state = order_d["products_to_process"][product._id]["server_state"]
+            if state == "DONE":
+                continue
             if file_patterns:
                 entries = product.entries
                 filtered_entries = []
@@ -51,6 +55,7 @@ class SlxDownloadApp:
                     self.download_product(product, entry, output_dir)
             else:
                 self.download_product(product, None, output_dir)
+            self.order.update(None, product._id, "DONE")
 
     @staticmethod
     def download_product(product: Product, entry: Optional[str], output_dir: Path) -> None:

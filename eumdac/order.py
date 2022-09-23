@@ -1,24 +1,40 @@
+import os
 import re
 import threading
 import yaml
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from io import StringIO
 from os import linesep
+from pprint import pformat
 from pathlib import Path
 from typing import *
 
 from eumdac.config import get_config_dir
 from eumdac.datatailor import DataTailor
 from eumdac.errors import EumdacError
+from eumdac.logging import gen_table_printer
 from eumdac.product import Product
 from eumdac.tailor_models import Chain
 
 
 @dataclass
 class ProductInfo:
-    product_id: str
-    collection_id: str
+    p_id: str
+    p_dict: Dict[str, Any]
+
+
+class StringPrint:
+    def __init__(self, string: str) -> None:
+        self.string = string
+
+    def __call__(self, x: str) -> None:
+        self.string += x + "\n"
+
+    def get(self) -> str:
+        return self.string
 
 
 class Order:
@@ -32,6 +48,7 @@ class Order:
         products: Iterable[Product],
         output_dir: Path,
         file_pattern: Optional[Iterable[str]],
+        query: Optional[Dict[str, str]],
     ) -> None:
         self._chain = chain
         self._products = products
@@ -41,6 +58,7 @@ class Order:
         order_info: Dict[str, Any] = {
             "file_patterns": file_pattern,
             "output_dir": str(output_dir.resolve()),
+            "query": query,
         }
 
         if chain:
@@ -60,6 +78,7 @@ class Order:
             order_info["products_to_process"] = {
                 p._id: {
                     "col_id": p.collection._id,
+                    "server_state": "UNSUBMITTED",
                 }
                 for p in products
             }
@@ -74,20 +93,66 @@ class Order:
     def __str__(self) -> str:
         return Path(self._order_file).stem
 
-    def pretty_string(self) -> str:
-        ret_lines = []
-        order_dict = self.deserialize()
-        typ = order_dict["type"]
-        ret_lines.append(str(self))
-        ret_lines.append("----")
-        ret_lines.append(f"Order type: {typ}")
-        pid_max_len = len(max(order_dict["products_to_process"].keys(), key=len))
-        for p_id, p_info in order_dict["products_to_process"].items():
-            p_id_str = f"{p_id}".ljust(pid_max_len)
+    def get_dict_entries(self, *args: str) -> Tuple[Optional[str], ...]:
+        ret: List[Optional[str]] = []
+        with self.as_dict() as order_d:
+            for name in args:
+                try:
+                    ret.append(order_d[name])
+                except KeyError:
+                    ret.append(None)
+        return tuple(ret)
+
+    def status(self) -> str:
+        if self.all_done():
+            return "DONE"
+        for p_info in self.iter_product_info():
+            if p_info.p_dict["server_state"] in ("FAILED", "INACTIVE"):
+                return "FAILED"
+        return "NOT COMPLETED"
+
+    def collections(self) -> List[str]:
+        ret = []
+        for p_info in self.iter_product_info():
+            ret.append(p_info.p_dict["col_id"])
+        return list(set(ret))
+
+    def pretty_string(self, print_products: bool = False) -> str:
+        ret_lines: List[str] = []
+        order_d = self.deserialize()
+        typ = order_d["type"]
+        (query, chain, output_dir) = self.get_dict_entries("query", "chain", "output_dir")
+        ret = (
+            f"Order {str(self)}\n"
+            f"Status: {self.status()}\n"
+            f"Collection: {self.collections()}\n"
+            "Query:\n"
+        )
+        for line in yaml.dump(query).split(os.linesep):
+            ret += f"    {line}\n"
+        if chain:
+            ret += "Chain:\n"
+            for line in yaml.dump(chain).split(os.linesep):
+                ret += f"    {line}\n"
+        ret += f"Output directory: {output_dir}\n"
+        if print_products:
+            print_func = StringPrint(ret)
             if typ == "tailor":
-                p_id_str += f":\t{p_info['server_state']}"
-            ret_lines.append(p_id_str)
-        return linesep.join(ret_lines)
+                printer = gen_table_printer(
+                    print_func, [("Product", 60), ("Job Id", 10), ("Status", 12)]
+                )
+                for p_info in self.iter_product_info():
+                    printer(
+                        [p_info.p_id, p_info.p_dict["customisation"], p_info.p_dict["server_state"]]
+                    )
+            elif typ == "download":
+                printer = gen_table_printer(print_func, [("Product", 60), ("Status", 12)])
+                for p_info in self.iter_product_info():
+                    printer([p_info.p_id, p_info.p_dict["server_state"]])
+            else:
+                raise NotImplementedError(typ)
+            ret = print_func.get()
+        return ret.replace("\n", os.linesep)
 
     def deserialize(self) -> Dict[str, Any]:
         with self._order_file.open("r") as orf:
@@ -100,9 +165,9 @@ class Order:
     def remote_delete_failed(self, datatailor: DataTailor) -> None:
         with self._lock:
             order_dict = self.deserialize()
-            for p_id, p_info in order_dict["products_to_process"].items():
-                if p_info["server_state"] == "FAILED":
-                    customisation_id = p_info["customisation"]
+            for p_info in self.iter_product_info():
+                if p_info.p_dict["server_state"] == "FAILED":
+                    customisation_id = p_info.p_dict["customisation"]
                     if customisation_id:
                         try:
                             customisation = datatailor.get_customisation(customisation_id)
@@ -112,64 +177,76 @@ class Order:
 
     def update(
         self,
-        customisation_id: str,
+        customisation_id: Optional[str],
         product_id: str,
         status: Optional[str] = None,
         download_states: Optional[Dict[str, str]] = None,
-        max_workers: int = 3,
+        max_workers: Optional[int] = 3,
     ) -> None:
         with self._lock:
             order = self.deserialize()
-            order["max_workers"] = max_workers
+            if max_workers:
+                order["max_workers"] = max_workers
             if status:
                 order["products_to_process"][product_id]["server_state"] = status
             if download_states:
                 order["products_to_process"][product_id]["download_states"] = download_states
-            order["products_to_process"][product_id]["customisation"] = customisation_id
+            if customisation_id:
+                order["products_to_process"][product_id]["customisation"] = customisation_id
             self._serialize(order)
 
     def set_num_workers(self, number: int) -> None:
-        with self._lock:
-            order = self.deserialize()
-            order["max_workers"] = number
-            self._serialize(order)
+        with self.as_dict() as order_d:
+            order_d["max_workers"] = number
+        self._serialize(order_d)
 
     def reset_states(self) -> None:
         with self._lock:
             order = self.deserialize()
-            if order["type"] == "download":
-                return
-
             for product in order["products_to_process"]:
                 _prod_id, prod_info = product.items()[0]
                 if "download_states" in prod_info:
                     del prod_info["download_states"]
                 prod_info["server_state"] = "UNSUBMITTED"
-                prod_info["customisation"] = None
+                if order["type"] == "tailor":
+                    prod_info["customisation"] = None
             self._serialize(order)
 
-    def iter_products(self) -> Iterable[ProductInfo]:
+    def iter_product_info(self) -> Iterable[ProductInfo]:
         with self._lock:
             order = self.deserialize()
-        for p_id, p_info in order["products_to_process"].items():
-            col_id = p_info["col_id"]
-            yield ProductInfo(p_id, col_id)
+        for p_id, p_dict in order["products_to_process"].items():
+            yield ProductInfo(p_id, p_dict)
 
     def get_products(self, datastore: Any) -> Iterable[Product]:
-        for pinfo in self.iter_products():
-            yield datastore.get_product(pinfo.collection_id, pinfo.product_id)
+        for p_info in self.iter_product_info():
+            yield datastore.get_product(p_info.p_dict["col_id"], p_info.p_id)
 
     def all_done(self) -> bool:
-        order_d = self.deserialize()
-        if not order_d["type"] == "tailor":
-            raise NotImplementedError()
-        for p_id, p_info in order_d["products_to_process"].items():
-            if not "download_states" in p_info:
+        (typ,) = self.get_dict_entries("type")
+        if typ == "tailor":
+            return self._all_done_tailor()
+        elif typ == "download":
+            return self._all_done_download()
+        else:
+            raise NotImplementedError(typ)
+
+    def _all_done_tailor(self) -> bool:
+        for p_info in self.iter_product_info():
+            if not "download_states" in p_info.p_dict:
                 return False
-            for _fname, state in p_info["download_states"].items():
+            for _fname, state in p_info.p_dict["download_states"].items():
                 if state != "DOWNLOADED":
                     return False
         return True
+
+    def _all_done_download(self) -> bool:
+        return all([pi.p_dict["server_state"] == "DONE" for pi in self.iter_product_info()])
+
+    @contextmanager
+    def as_dict(self) -> Generator[Dict[str, Any], None, None]:
+        with self._lock:
+            yield self.deserialize()
 
 
 def get_order_dir() -> Path:
