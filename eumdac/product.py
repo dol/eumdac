@@ -192,6 +192,18 @@ class Product:
             self._load_sip_entries()
         return tuple(self._entries)  # type: ignore[arg-type]
 
+    @property
+    def url(self) -> str:
+        """URL of the product"""
+        auth = str(self.datastore.token.access_token)
+        url = self.datastore.urls.get(
+            "datastore",
+            "download product",
+            vars={"collection_id": self.collection._id, "product_id": self._id},
+        )
+        download_url = str(url) + "?access_token=" + auth
+        return download_url
+
     @contextmanager
     def open(self, entry: Optional[str] = None) -> Generator[IO[bytes], None, None]:
         """Opens a stream to download the product content.
