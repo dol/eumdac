@@ -273,12 +273,20 @@ def slx_download(args: argparse.Namespace) -> None:
         query = products.search_query  # type: ignore
     except AttributeError:
         query = None
-    if args.tailor:
-        with open(args.tailor, "r") as chain_yml:
-            chain_d = yaml.safe_load(chain_yml)
+
+    if args.tailor and args.chain:
+        raise ValueError("Please provide either a tailor file or chain yaml string!")
+    elif args.tailor or args.chain:
+        if args.tailor:
+            with open(args.tailor, "r") as chain_yml:
+                chain_d = yaml.safe_load(chain_yml)
+        else:
+            chain_d = yaml.safe_load(args.chain)
+
         chain = Chain(**chain_d)
         order.initialize(chain, products, Path(args.output_dir), args.entry, query)
         app: Any = SlxTailorApp(order, datastore, get_datatailor(args))
+
     else:
         order.initialize(None, products, Path(args.output_dir), args.entry, query)
         app = SlxDownloadApp(order, datastore)
@@ -885,6 +893,11 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     parser_download.add_argument(
         "--tailor", help="Chain file for tailoring prior to downloading", metavar="CHAINYML"
+    )
+    parser_download.add_argument(
+        "--chain",
+        help="Chain YAML string for tailoring prior to downloading",
+        metavar="CHAINYMLSTR",
     )
     parser_download.set_defaults(func=slx_download)
 
