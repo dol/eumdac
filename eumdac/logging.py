@@ -1,4 +1,5 @@
 import logging
+import platform
 import sys
 from typing import Iterable, Tuple, Callable
 
@@ -107,7 +108,7 @@ def init_logger(level: str = "INFO") -> None:
         )
     )
 
-    colorize = sys.stdout.isatty() and sys.stderr.isatty()
+    colorize = (sys.stdout.isatty() and sys.stderr.isatty()) and not platform.system() == "Windows"
 
     if level in ["DEBUG"]:
         formatter = CustomFormatter(
