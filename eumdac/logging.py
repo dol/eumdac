@@ -3,6 +3,16 @@ import sys
 from typing import Iterable, Tuple, Callable
 
 
+class OrderNumPrinter:
+    def __init__(self, log_func: Callable[[str], None], p_num: int, p_total_num: int):
+        self.log_func = log_func
+        self.p_num = p_num
+        self.p_total_num = p_total_num
+
+    def __call__(self, msg: str) -> None:
+        self.log_func(f"({self.p_num} / {self.p_total_num}) {msg}")
+
+
 def gen_table_printer(
     print_func: Callable[[str], None],
     columns: Iterable[Tuple[str, int]],

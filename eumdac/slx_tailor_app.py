@@ -51,7 +51,7 @@ from eumdac.errors import (
 )
 from eumdac.errors import check_error_response
 from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
-from eumdac.logging import logger
+from eumdac.logging import logger, OrderNumPrinter
 from eumdac.order import (
     Order,
 )
@@ -283,6 +283,8 @@ class DownloadRunFutureFunc(SlxFutureFunc):
             download_states=download_states,
         )
 
+        num_total, num = self.order.resolve_product_num(product_id)
+        log_func = OrderNumPrinter(logger.info, num, num_total)
         for result in results:
             if self.aborted:
                 break
@@ -290,10 +292,10 @@ class DownloadRunFutureFunc(SlxFutureFunc):
             try:
                 product_path = os.path.join(self.output_dir, os.path.basename(result))
                 if os.path.isfile(product_path):
-                    logger.info(f"Skipping download. File exists: {product_path}")
+                    log_func(f"Skipping download. File exists: {product_path}")
                     download_states[result] = "DOWNLOADED"
                 else:
-                    logger.info(f"Downloading output of job {customisation._id} for {product_id}")
+                    log_func(f"Downloading output of job {customisation._id} for {product_id}")
                     with tempfile.TemporaryFile() as prod_tmp_obj:
                         with customisation.stream_output_iter_content(result) as chunks:
                             for chunk in chunks:
@@ -302,7 +304,7 @@ class DownloadRunFutureFunc(SlxFutureFunc):
                                 prod_tmp_obj.write(chunk)
                             with open(product_path, "wb") as prod_obj:
                                 shutil.copyfileobj(prod_tmp_obj, prod_obj)
-                            logger.info(f"{os.path.basename(result)} has been downloaded.")
+                            log_func(f"{os.path.basename(result)} has been downloaded.")
                             download_states[result] = "DOWNLOADED"
             except Exception as exc:
                 logger.error(f"Error while downloading: {exc}")
@@ -316,7 +318,7 @@ class DownloadRunFutureFunc(SlxFutureFunc):
 
         # delete serverside customisation on success
         if "DOWNLOAD_ERROR" not in download_states.values():
-            logger.info(f"Deleting customization {customisation._id} for {product_id}")
+            log_func(f"Deleting customization {customisation._id} for {product_id}")
             customisation.delete()
         else:
             logger.warning(f"{customisation} download failed. Keeping customisation.")
@@ -520,7 +522,9 @@ class WaitForDoneCustomisationFutureFunc(SlxFutureFunc):
         new_state = customisation.status
         if self.state.name != new_state:
             logger.debug(f"{customisation}: State change: {self.state.name} -> {new_state}")
-            notify_user(product_id, customisation._id, new_state)
+            num_total, num = self.order.resolve_product_num(product_id)
+            log_func = OrderNumPrinter(logger.info, num, num_total)
+            notify_user(product_id, customisation._id, new_state, log_func)
         if new_state not in self.state_transitions[self.state.name]:
             self.state_timer.cancel()
             raise InvalidStateTransitionError(
@@ -568,7 +572,9 @@ class CustomisationTimeoutError(Exception):
     pass
 
 
-def notify_user(product_id: str, customisation_id: str, state: str) -> None:
+def notify_user(
+    product_id: str, customisation_id: str, state: str, log_func: Callable[[str], None]
+) -> None:
     suffix = {
         "QUEUED": "is now queued",
         "RUNNING": "is now running",
@@ -576,4 +582,4 @@ def notify_user(product_id: str, customisation_id: str, state: str) -> None:
         "FAILED": "has failed",
         "INACTIVE": "is inactive",
     }
-    logger.info(f"Job {customisation_id} for {product_id} {suffix[state]}")
+    log_func(f"Job {customisation_id} for {product_id} {suffix[state]}")

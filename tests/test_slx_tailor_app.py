@@ -31,6 +31,9 @@ class MockOrder:
     def update(self, customisation_id, product_id, status=None, download_states=None):
         pass
 
+    def resolve_product_num(self, p_id):
+        return -1, -1
+
 
 valid_transitions = [
     ["RUNNING", "DONE"],

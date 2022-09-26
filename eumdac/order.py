@@ -183,6 +183,13 @@ class Order:
                     except EumdacError:
                         continue
 
+    def resolve_product_num(self, product_id: str) -> Tuple[int, int]:
+        num_products = len(list(self.iter_product_info()))
+        for num, p_info in enumerate(self.iter_product_info(), 1):
+            if p_info.p_id == product_id:
+                return num_products, num
+        raise KeyError(product_id)
+
     def update(
         self,
         customisation_id: Optional[str],
