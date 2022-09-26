@@ -266,7 +266,7 @@ class DownloadRunFutureFunc(SlxFutureFunc):
     ) -> None:
         results = customisation.outputs
         # compare with file_patterns from order_file
-        file_patterns = self.order.deserialize()["file_patterns"]
+        (file_patterns,) = self.order.get_dict_entries("file_patterns")
         if file_patterns:
             filtered_results = []
             for pattern in file_patterns:
