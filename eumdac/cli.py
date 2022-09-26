@@ -274,7 +274,9 @@ def slx_download(args: argparse.Namespace) -> None:
     except AttributeError:
         query = None
 
-    if args.tailor or args.chain:
+    if args.tailor and args.chain:
+        raise ValueError("Please provide either a tailor file or chain yaml string!")
+    elif args.tailor or args.chain:
         if args.tailor:
             with open(args.tailor, "r") as chain_yml:
                 chain_d = yaml.safe_load(chain_yml)
