@@ -95,7 +95,7 @@ class Order:
 
     def get_dict_entries(self, *args: str) -> Tuple[Optional[str], ...]:
         ret: List[Optional[str]] = []
-        with self.as_dict() as order_d:
+        with self.dict_from_file() as order_d:
             for name in args:
                 try:
                     ret.append(order_d[name])
@@ -119,9 +119,9 @@ class Order:
 
     def pretty_string(self, print_products: bool = False) -> str:
         ret_lines: List[str] = []
-        order_d = self.deserialize()
-        typ = order_d["type"]
-        (query, chain, output_dir) = self.get_dict_entries("query", "chain", "output_dir")
+        (typ, query, chain, output_dir) = self.get_dict_entries(
+            "type", "query", "chain", "output_dir"
+        )
         ret = (
             f"Order {str(self)}\n"
             f"Status: {self.status()}\n"
@@ -154,16 +154,25 @@ class Order:
             ret = print_func.get()
         return ret.replace("\n", os.linesep)
 
-    def deserialize(self) -> Dict[str, Any]:
-        with self._order_file.open("r") as orf:
-            return yaml.safe_load(orf)
+    def _locked_serialize(self, order_dict: Dict[str, Any]) -> None:
+        with self._lock:
+            with self._order_file.open("w") as orf:
+                yaml.dump(order_dict, orf)
 
-    def _serialize(self, order_dict: Dict[str, Any]) -> None:
-        with self._order_file.open("w") as orf:
-            yaml.dump(order_dict, orf)
+    @contextmanager
+    def dict_from_file(self) -> Generator[Dict[str, Any], None, None]:
+        with self._lock:
+            ret_dict = self._deserialize()
+        yield ret_dict
+
+    def _deserialize(self) -> Dict[str, Any]:
+        with self._order_file.open("r") as orf:
+            ret_val = yaml.safe_load(orf)
+        if ret_val is None:
+            raise EumdacError(f"{self._order_file.resolve()} is corrupted.")
+        return ret_val
 
     def remote_delete_failed(self, datatailor: DataTailor) -> None:
-        order_dict = self.deserialize()
         for p_info in self.iter_product_info():
             if p_info.p_dict["server_state"] == "FAILED":
                 customisation_id = p_info.p_dict["customisation"]
@@ -182,8 +191,7 @@ class Order:
         download_states: Optional[Dict[str, str]] = None,
         max_workers: Optional[int] = 3,
     ) -> None:
-        with self._lock:
-            order = self.deserialize()
+        with self.dict_from_file() as order:
             if max_workers:
                 order["max_workers"] = max_workers
             if status:
@@ -192,29 +200,29 @@ class Order:
                 order["products_to_process"][product_id]["download_states"] = download_states
             if customisation_id:
                 order["products_to_process"][product_id]["customisation"] = customisation_id
-            self._serialize(order)
+        self._locked_serialize(order)
 
     def set_num_workers(self, number: int) -> None:
-        with self.as_dict() as order_d:
+        with self.dict_from_file() as order_d:
             order_d["max_workers"] = number
-        self._serialize(order_d)
+        self._locked_serialize(order_d)
 
     def reset_states(self) -> None:
-        with self._lock:
-            order = self.deserialize()
-            for product in order["products_to_process"]:
-                _prod_id, prod_info = product.items()[0]
-                if "download_states" in prod_info:
-                    del prod_info["download_states"]
-                prod_info["server_state"] = "UNSUBMITTED"
-                if order["type"] == "tailor":
-                    prod_info["customisation"] = None
-            self._serialize(order)
+        with self.dict_from_file() as order:
+            products = order["products_to_process"]
+        for product in products:
+            _prod_id, prod_info = product.items()[0]
+            if "download_states" in prod_info:
+                del prod_info["download_states"]
+            prod_info["server_state"] = "UNSUBMITTED"
+            if order["type"] == "tailor":
+                prod_info["customisation"] = None
+        self._locked_serialize(order)
 
     def iter_product_info(self) -> Iterable[ProductInfo]:
-        with self._lock:
-            order = self.deserialize()
-        for p_id, p_dict in order["products_to_process"].items():
+        with self.dict_from_file() as order:
+            orders = order["products_to_process"].items()
+        for p_id, p_dict in orders:
             yield ProductInfo(p_id, p_dict)
 
     def get_products(self, datastore: Any) -> Iterable[Product]:
@@ -241,11 +249,6 @@ class Order:
 
     def _all_done_download(self) -> bool:
         return all([pi.p_dict["server_state"] == "DONE" for pi in self.iter_product_info()])
-
-    @contextmanager
-    def as_dict(self) -> Generator[Dict[str, Any], None, None]:
-        with self._lock:
-            yield self.deserialize()
 
 
 def get_order_dir() -> Path:
