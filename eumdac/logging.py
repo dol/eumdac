@@ -1,6 +1,24 @@
 import logging
 import sys
-from typing import Iterable
+from typing import Iterable, Tuple, Callable
+
+
+def gen_table_printer(
+    print_func: Callable[[str], None],
+    columns: Iterable[Tuple[str, int]],
+    header_sep: str = "-",
+    column_sep: str = " ",
+) -> Callable[[Iterable[str]], None]:
+    headings = [x[0] for x in columns]
+    colwidths = [x[1] for x in columns]
+
+    fmt_string = column_sep.join(["{:<" + str(x) + "}" for x in colwidths])
+    contentseps = [header_sep * x for x in colwidths]
+
+    print_func(fmt_string.format(*headings))
+    print_func(fmt_string.format(*contentseps))
+
+    return lambda c: print_func(fmt_string.format(*[str(x) for x in c]))
 
 
 class CustomFormatter(logging.Formatter):

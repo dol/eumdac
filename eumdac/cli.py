@@ -24,7 +24,7 @@ from eumdac import DataStore, DataTailor
 from eumdac.collection import SearchResults
 from eumdac.config import get_config_dir, get_credentials_path, load_credentials
 from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
-from eumdac.logging import logger, init_logger
+from eumdac.logging import logger, init_logger, gen_table_printer
 from eumdac.order import all_order_filenames, resolve_order, Order
 from eumdac.product import Product
 from eumdac.slx_download_app import SlxDownloadApp
@@ -33,7 +33,7 @@ from eumdac.tailor_models import Chain
 from .__version__ import __title__, __documentation__, __version__  # noqa
 
 if TYPE_CHECKING:  # pragma: no cover
-    from typing import Optional, Any, Union, Tuple, Callable, Iterator, Collection
+    from typing import Optional, Any, Union, Tuple, Callable, Iterator, Collection, Dict
 
     if sys.version_info < (3, 9):
         from typing import Sequence, Iterable
@@ -135,15 +135,18 @@ def describe(args: argparse.Namespace) -> None:
 
 
 class ProductIterables:
-    def __init__(self, queries: list[SearchResults], limit: Optional[int]) -> None:
-        self.queries = queries
+    def __init__(
+        self, query_results: list[SearchResults], limit: Optional[int], search_query: Dict[str, str]
+    ) -> None:
+        self.query_results = query_results
+        self.search_query = search_query
         self.limit = limit
 
     def __len__(self) -> int:
-        return self.limit or sum(len(pq) for pq in self.queries)
+        return self.limit or sum(len(pq) for pq in self.query_results)
 
     def __iter__(self) -> Iterator[Product]:
-        chained_it = itertools.chain(*self.queries)
+        chained_it = itertools.chain(*self.query_results)
         if self.limit:
             return itertools.islice(chained_it, self.limit)
         return chained_it
@@ -154,37 +157,36 @@ class ProductIterables:
 
 def _search(args: argparse.Namespace) -> Collection[Product]:
     datastore = get_datastore(args)
-    product_queries = []
+    query_results = []
+    start = args.dtstart
+    end = args.dtend
+    if args.time_range:
+        start, end = args.time_range
+
+    _query = {
+        "dtstart": start,
+        "dtend": end,
+        "bbox": args.bbox,
+        "geo": args.geo,
+        "sat": args.sat,
+        "sort": args.sort,
+        "cycle": args.cycle,
+        "orbit": args.orbit,
+        "relorbit": args.relorbit,
+        "title": args.filename,
+        "timeliness": args.timeliness,
+    }
+
+    query = {key: value for key, value in _query.items() if value is not None}
+    bbox = query.pop("bbox", None)
+    if bbox is not None:
+        query["bbox"] = ",".join(map(str, bbox))
+
     for collection_id in args.collection:
-
-        start = args.dtstart
-        end = args.dtend
-        if args.time_range:
-            start, end = args.time_range
-
-        _query = {
-            "dtstart": start,
-            "dtend": end,
-            "bbox": args.bbox,
-            "geo": args.geo,
-            "sat": args.sat,
-            "sort": args.sort,
-            "cycle": args.cycle,
-            "orbit": args.orbit,
-            "relorbit": args.relorbit,
-            "title": args.filename,
-            "timeliness": args.timeliness,
-        }
-
-        query = {key: value for key, value in _query.items() if value is not None}
-        bbox = query.pop("bbox", None)
-        if bbox is not None:
-            query["bbox"] = ",".join(map(str, bbox))
-
         collection = datastore.get_collection(collection_id)
-        product_queries.append(collection.search(**query))
+        query_results.append(collection.search(**query))
 
-    return ProductIterables(product_queries, args.limit)
+    return ProductIterables(query_results, args.limit, query)
 
 
 def search(args: argparse.Namespace) -> None:
@@ -267,14 +269,18 @@ def slx_download(args: argparse.Namespace) -> None:
     else:
         raise ValueError("Please provide either products or a time-range!")
 
+    try:
+        query = products.search_query  # type: ignore
+    except AttributeError:
+        query = None
     if args.tailor:
         with open(args.tailor, "r") as chain_yml:
             chain_d = yaml.safe_load(chain_yml)
         chain = Chain(**chain_d)
-        order.initialize(chain, products, Path(args.output_dir), args.entry)
+        order.initialize(chain, products, Path(args.output_dir), args.entry, query)
         app: Any = SlxTailorApp(order, datastore, get_datatailor(args))
     else:
-        order.initialize(None, products, Path(args.output_dir), args.entry)
+        order.initialize(None, products, Path(args.output_dir), args.entry, query)
         app = SlxDownloadApp(order, datastore)
     logger.info(f"Processing {len(products)} products.")
     safe_run(app)
@@ -292,14 +298,13 @@ def slx_order(args: argparse.Namespace) -> None:
     order = resolve_order(order_name)
 
     if args.order_command == "status":
-        logger.info(order.pretty_string())
+        logger.info(order.pretty_string(print_products=args.verbose))
         return
 
     if args.order_command == "repeat":
         order.reset_states()
 
-    order_d = order.deserialize()
-    typ = order_d["type"]
+    (typ,) = order.get_dict_entries("type")
     if typ == "download":
         app: Any = SlxDownloadApp(order, get_datastore(args))
 
@@ -334,23 +339,6 @@ def get_token(credentials: Optional[Iterable[str]]) -> eumdac.AccessToken:
     return eumdac.AccessToken(load_credentials(None))
 
 
-def _gen_table_printer(
-    columns: Iterable[Tuple[str, int]],
-    header_sep: str = "-",
-    column_sep: str = " ",
-) -> Callable[[Iterable[str]], None]:
-    headings = [x[0] for x in columns]
-    colwidths = [x[1] for x in columns]
-
-    fmt_string = column_sep.join(["{:<" + str(x) + "}" for x in colwidths])
-    contentseps = [header_sep * x for x in colwidths]
-
-    logger.info(fmt_string.format(*headings))
-    logger.info(fmt_string.format(*contentseps))
-
-    return lambda c: logger.info(fmt_string.format(*[str(x) for x in c]))
-
-
 def subscribe_list_subscriptions(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
     datastore = eumdac.DataStore(token)
@@ -358,7 +346,8 @@ def subscribe_list_subscriptions(args: argparse.Namespace) -> None:
     if not subscriptions:
         logger.error("No subscriptions registered")
     else:
-        table_printer = _gen_table_printer(
+        table_printer = gen_table_printer(
+            logger.info,
             [
                 ("Subscription ID", 40),
                 ("Status", 8),
@@ -383,7 +372,8 @@ def subscribe_create_subscriptions(args: argparse.Namespace) -> None:
     datastore = eumdac.DataStore(token)
     collection = datastore.get_collection(args.collection)
     try:
-        table_printer = _gen_table_printer(
+        table_printer = gen_table_printer(
+            logger.info,
             [
                 ("Subscription ID", 40),
                 ("Status", 8),
@@ -476,8 +466,8 @@ def tailor_list_customisations(args: argparse.Namespace) -> None:
         if not customisations:
             logger.error("No customisations available")
         else:
-            table_printer = _gen_table_printer(
-                [("Job ID", 10), ("Status", 8), ("Product", 10), ("Creation Time", 20)]
+            table_printer = gen_table_printer(
+                logger.info, [("Job ID", 10), ("Status", 8), ("Product", 10), ("Creation Time", 20)]
             )
             for customisation in datatailor.customisations:
                 line = [
@@ -495,8 +485,8 @@ def tailor_show_status(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
     datatailor = eumdac.DataTailor(token)
     if args.verbose:
-        table_printer = _gen_table_printer(
-            [("Job ID", 10), ("Status", 8), ("Product", 10), ("Creation Time", 20)]
+        table_printer = gen_table_printer(
+            logger.info, [("Job ID", 10), ("Status", 8), ("Product", 10), ("Creation Time", 20)]
         )
         for customisation_id in args.job_ids:
             try:
