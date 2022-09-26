@@ -33,14 +33,15 @@ class SlxDownloadApp:
         pass
 
     def _run_app(self) -> None:
-        order_d = self.order.deserialize()
-        Path(order_d["output_dir"]).mkdir(exist_ok=True, parents=True)
+        with self.order.dict_from_file() as order_d:
+            output_dir = order_d["output_dir"]
+            output_dir = Path(output_dir)
+            output_dir.mkdir(exist_ok=True, parents=True)
 
-        file_patterns = order_d["file_patterns"]
-        output_dir = Path(order_d["output_dir"])
+        (file_patterns,) = self.order.get_dict_entries("file_patterns")
 
         for product in self.order.get_products(self.datastore):
-            with self.order.as_dict() as order_d:
+            with self.order.dict_from_file() as order_d:
                 state = order_d["products_to_process"][product._id]["server_state"]
             if state == "DONE":
                 continue

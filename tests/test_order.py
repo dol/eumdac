@@ -50,17 +50,17 @@ def test_order_deserialization():
     order.initialize(
         fake_chain, products=products, output_dir=output_dir, file_pattern=None, query=None
     )
-    order_dict = order.deserialize()
-    assert isinstance(order_dict, dict)
-    assert "max_workers" in order_dict
-    assert "output_dir" in order_dict
-    assert order_dict["output_dir"] == str(output_dir.resolve())
-    assert "chain" in order_dict
-    assert "products_to_process" in order_dict
-    for ptp in order_dict["products_to_process"].values():
-        assert ptp["col_id"] is not None
-        assert ptp["server_state"] == "UNSUBMITTED"
-        assert ptp["customisation"] is None
+    with order.dict_from_file() as order_dict:
+        assert isinstance(order_dict, dict)
+        assert "max_workers" in order_dict
+        assert "output_dir" in order_dict
+        assert order_dict["output_dir"] == str(output_dir.resolve())
+        assert "chain" in order_dict
+        assert "products_to_process" in order_dict
+        for ptp in order_dict["products_to_process"].values():
+            assert ptp["col_id"] is not None
+            assert ptp["server_state"] == "UNSUBMITTED"
+            assert ptp["customisation"] is None
     if order_test_path.exists():
         order_test_path.unlink()
 
@@ -79,13 +79,13 @@ def test_order_update():
     )
     order.update(collection_id, product_id, status, download_states, max_workers)
 
-    order_dict = order.deserialize()
-    assert isinstance(order_dict, dict)
-    assert order_dict["max_workers"] == max_workers
-    assert order_dict["query"] == query
-    for ptp in order_dict["products_to_process"].values():
-        assert ptp["server_state"] == status
-        assert ptp["download_states"] == download_states
+    with order.dict_from_file() as order_dict:
+        assert isinstance(order_dict, dict)
+        assert order_dict["max_workers"] == max_workers
+        assert order_dict["query"] == query
+        for ptp in order_dict["products_to_process"].values():
+            assert ptp["server_state"] == status
+            assert ptp["download_states"] == download_states
     if order_test_path.exists():
         order_test_path.unlink()
 
@@ -101,9 +101,9 @@ def test_order_set_max_workers():
     )
     order.set_num_workers(max_workers)
 
-    order_dict = order.deserialize()
-    assert isinstance(order_dict, dict)
-    assert order_dict["max_workers"] == max_workers
+    with order.dict_from_file() as order_dict:
+        assert isinstance(order_dict, dict)
+        assert order_dict["max_workers"] == max_workers
 
 
 def test_order_remote_delete_failed():
@@ -116,10 +116,10 @@ def test_order_remote_delete_failed():
     order.initialize(
         fake_chain, products=products, output_dir=output_dir, file_pattern=None, query=None
     )
-    order_dict = order.deserialize()
-    for ptp in order_dict["products_to_process"].values():
-        ptp["server_state"] = "FAILED"
-    order._serialize(order_dict)
+    with order.dict_from_file() as order_dict:
+        for ptp in order_dict["products_to_process"].values():
+            ptp["server_state"] = "FAILED"
+    order._locked_serialize(order_dict)
 
     order.remote_delete_failed(FakeTailor())
 

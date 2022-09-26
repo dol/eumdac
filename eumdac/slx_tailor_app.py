@@ -111,10 +111,10 @@ class SlxTailorApp:
         self.datatailor = datatailor
         self.order = order
 
-        order_d = self.order.deserialize()
-        self.output_dir = Path(order_d["output_dir"])
-        self.output_dir.mkdir(exist_ok=True, parents=True)
-        self.chain = Chain(**order_d["chain"])
+        with self.order.dict_from_file() as order_d:
+            self.output_dir = Path(order_d["output_dir"])
+            self.output_dir.mkdir(exist_ok=True, parents=True)
+            self.chain = Chain(**order_d["chain"])
 
     def run(self) -> None:
         try:
@@ -204,8 +204,6 @@ class SlxTailorApp:
         _ = concurrent.futures.wait(download_futures, return_when=concurrent.futures.ALL_COMPLETED)
 
     def resume(self) -> None:
-        order_dict = self.order.deserialize()
-
         # handle existing customisations
         customisations = []
         products_to_resume = []
@@ -213,10 +211,14 @@ class SlxTailorApp:
 
         # query all customisation states
         success_customisation_product_futures = []
-        for p_id, p_info in order_dict["products_to_process"].items():
+        for p_info in self.order.iter_product_info():
             success_customisation_product_futures.append(
                 self.server_state_monitor_executor.slx_submit(
-                    StateQueryFutureFunc(), p_id, p_info, self.datatailor, self.datastore
+                    StateQueryFutureFunc(),
+                    p_info.p_id,
+                    p_info.p_dict,
+                    self.datatailor,
+                    self.datastore,
                 )
             )
 

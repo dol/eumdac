@@ -304,8 +304,7 @@ def slx_order(args: argparse.Namespace) -> None:
     if args.order_command == "repeat":
         order.reset_states()
 
-    order_d = order.deserialize()
-    typ = order_d["type"]
+    (typ,) = order.get_dict_entries("type")
     if typ == "download":
         app: Any = SlxDownloadApp(order, get_datastore(args))
 
