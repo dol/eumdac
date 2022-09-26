@@ -115,5 +115,5 @@ def test_download_time_range(temp_credentials, temp_output_dir):
 
 def test_download_output_dir(temp_credentials, temp_output_dir):
     args = f"download -c MockCollection --time-range 2020-03-01 2020-03-01T12:15 -o {temp_output_dir} --test".split()
-    regex = f".*(Output directory: (.*/" + str(temp_output_dir) + r")\r?\nDownloading .*\r?\n){2}"
+    regex = f".*(Output directory: (.*" + str(temp_output_dir) + r")\r?\nDownloading .*\r?\n){2}"
     assert_eumdac_output(args, regex)
