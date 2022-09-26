@@ -44,8 +44,8 @@ class FakeCollection:
         dtstart = query["dtstart"]
         dtend = query["dtend"]
         return [
-            FakeProduct(self._id, f"prod_{dtstart.isoformat().strip()}"),
-            FakeProduct(self._id, f"prod_{dtend.isoformat().strip()}"),
+            FakeProduct(self._id, f"prod_{dtstart.isoformat().strip().replace(':', '-')}"),
+            FakeProduct(self._id, f"prod_{dtend.isoformat().strip().replace(':', '-')}"),
         ]
 
 
