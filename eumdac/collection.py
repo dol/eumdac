@@ -271,7 +271,8 @@ class Collection:
             # load remote options
             # this lines may change when the new version of DT offers
             # a way to load collection specific options
-            url = self.datastore.urls.get("datastore", "search")
+            url_static = self.datastore.urls.get("datastore", "search options")
+            url = url_static + "?pi=" + self._id
             auth = self.datastore.token.auth
             response = requests.get(
                 url,
