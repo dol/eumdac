@@ -246,12 +246,14 @@ def safe_run(app: Any, force: bool = False) -> None:
         user_in = input("Do you want to continue (Y/n)?")
         if user_in.lower() == "n":
             return
-    logger.info(f"Using order: {app.order._order_file.stem}")
+    logger.info(f"Using order: {app.order}")
     try:
         return app.run()
     except KeyboardInterrupt:
         signal.signal(signal.SIGINT, AngrySigIntHandler())
         logger.info("Received request to shut down.")
+        logger.info("Resume this order with the following command:")
+        logger.info(f"$ eumdac order resume {app.order}")
         logger.info("Finishing Threads..")
         app.shutdown()
         logger.info("Good Bye.")
