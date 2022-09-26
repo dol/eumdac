@@ -46,7 +46,7 @@ class SearchResults:
         params = self._get_request_params()
         with requests.Session() as session:
             page_json = self._load_page(params, session=session)
-            self._total_results = int(page_json["properties"]["totalResults"])
+            self._total_results = int(page_json["totalResults"])
             yield from self._yield_products(page_json)
             for start_index in range(
                 self._items_per_page, self._total_results, self._items_per_page
@@ -67,7 +67,7 @@ class SearchResults:
             params = self._get_request_params()
             params["c"] = 0
             page_json = self._load_page(params)
-            self._total_results = int(page_json["properties"]["totalResults"])
+            self._total_results = int(page_json["totalResults"])
         return self._total_results
 
     @property
@@ -93,7 +93,7 @@ class SearchResults:
         params = self._get_request_params()
         params["c"] = 1
         page_json = self._load_page(params)
-        self._total_results = page_json["properties"]["totalResults"]
+        self._total_results = page_json["totalResults"]
         if self._total_results == 0:
             return None
         return next(self._yield_products(page_json))
