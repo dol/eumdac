@@ -282,7 +282,12 @@ def slx_download(args: argparse.Namespace) -> None:
     else:
         order.initialize(None, products, Path(args.output_dir), args.entry, query)
         app = SlxDownloadApp(order, datastore)
-    logger.info(f"Processing {len(products)} products.")
+        chain = None
+    logger.info(f"Processing {len(products)} product(s).")
+    if chain:
+        logger.info("They will be customized with the following parameters:")
+        for line in yaml.dump(chain_d).splitlines():
+            logger.info(f"   {line}")
     safe_run(app)
 
 
