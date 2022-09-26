@@ -231,7 +231,7 @@ class AngrySigIntHandler:
         )
 
 
-def safe_run(app: Any) -> None:
+def safe_run(app: Any, force: bool = False) -> None:
     num_products = len(list(app.order.iter_product_info()))
     plural = "" if num_products == 1 else "s"
     logger.info(f"Processing {num_products} product{plural}.")
@@ -242,6 +242,10 @@ def safe_run(app: Any) -> None:
         logger.info(f"{plural} will be customized with the following parameters:")
         for line in yaml.dump(chain).splitlines():
             logger.info(f"   {line}")
+    if num_products >= 10 and not force:
+        user_in = input("Do you want to continue (Y/n)?")
+        if user_in.lower() == "n":
+            return
     try:
         return app.run()
     except KeyboardInterrupt:
@@ -292,7 +296,7 @@ def slx_download(args: argparse.Namespace) -> None:
     else:
         order.initialize(None, products, Path(args.output_dir), args.entry, query)
         app = SlxDownloadApp(order, datastore)
-    safe_run(app)
+    safe_run(app, args.yes)
 
 
 def slx_order(args: argparse.Namespace) -> None:
@@ -325,7 +329,7 @@ def slx_order(args: argparse.Namespace) -> None:
 
     else:
         raise Exception(f"Unknown Order Type: {typ}")
-    safe_run(app)
+    safe_run(app, True)
 
 
 def get_datastore(args: argparse.Namespace) -> Any:
@@ -892,6 +896,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     parser_download.add_argument(
         "--tailor", help="Chain file for tailoring prior to downloading", metavar="CHAINYML"
+    )
+    parser_download.add_argument(
+        "-y", "--yes", help="Skip interactive user input", action="store_true"
     )
     parser_download.set_defaults(func=slx_download)
 
