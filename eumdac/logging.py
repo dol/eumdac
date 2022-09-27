@@ -65,6 +65,7 @@ class LevelFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         return record.levelname in self.levels
 
+
 class TraceFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         filename = Path(record.pathname).parts[-1]
@@ -112,8 +113,7 @@ def init_logger(level: str = "INFO") -> None:
 
     if level in ["DEBUG"]:
         formatter = CustomFormatter(
-            "%(asctime)s | %(threadName)s | "
-            "%(func_trace)-40s - %(levelname)-8s - %(message)s",
+            "%(asctime)s | %(threadName)s | " "%(func_trace)-40s - %(levelname)-8s - %(message)s",
             color=colorize,
         )
     else:

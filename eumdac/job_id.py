@@ -1,4 +1,6 @@
 from threading import Lock
+from typing import Any, Dict
+
 from eumdac.errors import EumdacError
 
 
@@ -7,14 +9,14 @@ class JobIdentifactor:
         self.current_count = 0
         self.total_jobs = total_jobs
         self._lock = Lock()
-        self.registered_objects = {}
+        self.registered_objects: Dict[Any, int] = {}
 
-    def register(self, obj):
+    def register(self, obj: Any) -> None:
         if obj in self.registered_objects:
             raise JobIdError(f"Object '{obj}' already registered.")
         self.registered_objects[obj] = self._make_new_job_id()
 
-    def job_id_str(self, obj):
+    def job_id_str(self, obj: Any) -> str:
         try:
             return f"({self.registered_objects[obj]} / {self.total_jobs})"
         except KeyError as exc:

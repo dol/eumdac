@@ -257,7 +257,7 @@ class Order:
         return all([pi.p_dict["server_state"] == "DONE" for pi in self.iter_product_info()])
 
 
-def _compute_state(p_dict):
+def _compute_state(p_dict: Dict[str, Any]) -> str:
     server_state = p_dict["server_state"]
     if server_state != "DONE":
         return server_state

@@ -480,7 +480,9 @@ class WaitForDoneCustomisationFutureFunc(SlxFutureFunc):
                 )
                 time.sleep(self.wait_timedelta.total_seconds())
 
-    def wait_for_success(self, customisation: Customisation, product: Product) -> Customisation:
+    def wait_for_success(
+        self, customisation: Customisation, product: Product
+    ) -> Tuple[Customisation, Product]:
         retries = 0
         timeouts = 0
         while retries < self.max_retries:

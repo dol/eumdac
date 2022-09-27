@@ -70,7 +70,7 @@ class Product:
     def __lt__(self, other: Product) -> bool:
         return (self.collection._id, self._id) < (other.collection._id, other._id)
 
-    def __hash__(self):
+    def __hash__(self) -> int:
         return hash(repr(self))
 
     def _ensure_properties(self) -> None:
