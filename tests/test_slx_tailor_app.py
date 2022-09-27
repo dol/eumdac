@@ -8,6 +8,7 @@ from eumdac.slx_tailor_app import (
     StateQueryFutureFunc,
 )
 from eumdac.errors import EumdacError, FatalEumdacError
+from eumdac.job_id import JobIdentifactor
 
 from tests.base import FakeProduct, FakeCollection, FakeCustomisation, FakeTailor, FakeStore
 
@@ -52,6 +53,7 @@ def test_valid_transitions(transitions):
         customization_add_func=add_func,
         order=MockOrder(),
         polling_interval=0,
+        job_identificator=JobIdentifactor(total_jobs=1),
     )(FakeProduct())
 
 
@@ -71,6 +73,7 @@ def test_invalid_transitions(transitions):
             customization_add_func=add_func,
             order=MockOrder(),
             polling_interval=0,
+            job_identificator=JobIdentifactor(total_jobs=1),
         )(FakeProduct())
 
 
@@ -90,7 +93,10 @@ def test_timeout_raised(transitions):
             return FakeCustomisation(transitions)
 
         WaitForDoneCustomisationFutureFunc(
-            customization_add_func=mock_add_func, order=MockOrder(), timeout=0.001
+            customization_add_func=mock_add_func,
+            order=MockOrder(),
+            timeout=0.001,
+            job_identificator=JobIdentifactor(total_jobs=1),
         )(FakeProduct())
 
 
@@ -108,7 +114,10 @@ def test_inactive_transitions(transitions):
             return FakeCustomisation(transitions)
 
         fut = WaitForDoneCustomisationFutureFunc(
-            customization_add_func=mock_add_func, order=MockOrder(), timeout=1000
+            customization_add_func=mock_add_func,
+            order=MockOrder(),
+            timeout=1000,
+            job_identificator=JobIdentifactor(total_jobs=1),
         )
         fut(FakeProduct())
         assert fut.state.name == "INACTIVE"
@@ -158,6 +167,7 @@ def test_concurrent_download_fail_400(description):
         WaitForDoneCustomisationFutureFunc(
             customization_add_func=mock_add_func,
             order=MockOrder(),
+            job_identificator=JobIdentifactor(total_jobs=1),
         )(FakeProduct())
 
 
@@ -219,9 +229,11 @@ def test_wait_for_done_fail(log):
         return FakeFailCustomisation(logfile=log)
 
     with pytest.raises(FatalEumdacError):
-        WaitForDoneCustomisationFutureFunc(order=MockOrder(), customization_add_func=mock_add_func)(
-            FakeProduct()
-        )
+        WaitForDoneCustomisationFutureFunc(
+            order=MockOrder(),
+            customization_add_func=mock_add_func,
+            job_identificator=JobIdentifactor(total_jobs=1),
+        )(FakeProduct())
 
 
 def test_state_query():
