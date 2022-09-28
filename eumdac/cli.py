@@ -68,9 +68,10 @@ class SetCredentials(argparse.Action):
                 )
         except HTTPError as e:
             if e.response.status_code == 401:
+                token_url = token.urls.get("token", "token")
                 logger.error(
                     "The provided credentials are not valid. "
-                    "Get your personal credentials at https://api.eumetsat.int/api-key",
+                    f"Get your personal credentials at {token_url}",
                 )
             else:
                 report_request_error(e.response)
