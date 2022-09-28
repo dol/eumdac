@@ -18,7 +18,7 @@ class JobIdentifactor:
 
     def job_id_str(self, obj: Any) -> str:
         try:
-            return f"({self.registered_objects[obj]} / {self.total_jobs})"
+            return f"Job {self.registered_objects[obj]}:"
         except KeyError as exc:
             raise JobIdError(
                 f"No Job ID for '{obj}'. Available ones: {list(self.registered_objects.keys())}"

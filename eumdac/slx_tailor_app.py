@@ -448,6 +448,10 @@ class WaitForDoneCustomisationFutureFunc(SlxFutureFunc):
         # (somwhat) correct ordering.
         self.job_identificator.register(product)
         self.job_id = self.job_identificator.job_id_str(product)
+        logger.info(
+            f"Job {self.job_identificator.registered_objects[product]} of "
+            f"{self.job_identificator.total_jobs} starting."
+        )
         customisation = self.try_to_add_customisation(product)
         if customisation:
             return self.wait_for_success(customisation, product)
@@ -573,7 +577,7 @@ class WaitForDoneCustomisationFutureFunc(SlxFutureFunc):
                 "INACTIVE": "is inactive",
             }
             logger.info(
-                f"{self.job_id} Job {customisation._id} for {product_id} {suffix[new_state]}"
+                f"{self.job_id} Customisation {customisation._id} for {product_id} {suffix[new_state]}"
             )
         if new_state not in self.state_transitions[self.state.name]:
             self.state_timer.cancel()
