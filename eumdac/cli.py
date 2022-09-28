@@ -198,6 +198,10 @@ def search(args: argparse.Namespace) -> None:
 
     limit = args.limit or 10
     products = itertools.islice(products_query, limit)
+    if products_count < 1:
+        logger.error(f"No products were found for the given search parameters")
+        return
+
     if products_count > limit:
         # show a warning through stderr only when more than 10
         # products would be shown and limit keyword is not used.
