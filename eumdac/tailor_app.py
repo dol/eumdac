@@ -1,27 +1,3 @@
-"""slx_dt
-Usage:
-    slx_dt -c <collection_id> ((--time-range <start> <stop>) | (-p <product_id>)...) --output_dir=<out_dir> [--chain=<chain>] [--file-pattern=<filepattern>] ][--verbose]
-    slx_dt resume <order_name> [--verbose]
-    slx_dt resume-latest [--verbose]
-    slx_dt repeat <order_name> [--verbose]
-    slx_dt status <order_name> [--verbose]
-    slx_dt list-orders [--verbose]
-
-Options:
-  -h --help     Show this screen.
-  --version     Show version.
-  -c <collection_id> --collection=<collection_id>
-  -p <product_id> --product=<product_id>
-  --chain=<chain>
-  -o <out_dir> --output_dir=<out_dir>
-  -r <order_name> --resume=<order_name>
-  repeat <order_name>
-  resume <order_name>
-  resume-latest
-  --status=<order_name>
-  -l --list-orders
-  --verbose     Increase logging level
-"""
 from __future__ import annotations
 
 import concurrent
@@ -48,6 +24,7 @@ from eumdac.errors import (
     ExceedingNumberOfCustomisationsEumdacError,
     CustomisationError,
     UnableToGetCustomisationError,
+    GracefulAbortError,
 )
 from eumdac.errors import check_error_response
 from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
@@ -73,7 +50,7 @@ class FailedStateTransitionError(Exception):
                     yield result_text
 
 
-class SlxFutureFunc:
+class TailorFutureFunc:
     def __init__(self) -> None:
         self.aborted = False
 
@@ -84,30 +61,30 @@ class SlxFutureFunc:
         self.aborted = True
 
 
-class SlxThreadPoolExecutor(concurrent.futures.ThreadPoolExecutor):
+class TailorThreadPoolExecutor(concurrent.futures.ThreadPoolExecutor):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
-        self.functors: List[SlxFutureFunc] = []
+        self.functors: List[TailorFutureFunc] = []
         super().__init__(*args, **kwargs)
 
-    def slx_shutdown(self) -> None:
+    def pool_shutdown(self) -> None:
         for f in self.functors:
             f.abort()
         return super().shutdown()
 
-    def slx_submit(self, fn: SlxFutureFunc, *args: Any, **kwargs: Any) -> Future[Any]:
+    def pool_submit(self, fn: TailorFutureFunc, *args: Any, **kwargs: Any) -> Future[Any]:
         self.functors.append(fn)
         return super().submit(fn, *args, **kwargs)
 
 
-class SlxTailorApp:
+class TailorApp:
     def __init__(
         self,
         order: Order,
         datastore: Any,
         datatailor: Any,
     ) -> None:
-        self.server_state_monitor_executor = SlxThreadPoolExecutor(max_workers=3)
-        self.download_executor = SlxThreadPoolExecutor(max_workers=2)
+        self.server_state_monitor_executor = TailorThreadPoolExecutor(max_workers=3)
+        self.download_executor = TailorThreadPoolExecutor(max_workers=2)
         self.datastore = datastore
         self.datatailor = datatailor
         self.order = order
@@ -125,8 +102,8 @@ class SlxTailorApp:
             self.order.remote_delete_failed(self.datatailor)
 
     def shutdown(self) -> None:
-        self.server_state_monitor_executor.slx_shutdown()
-        self.download_executor.slx_shutdown()
+        self.server_state_monitor_executor.pool_shutdown()
+        self.download_executor.pool_shutdown()
 
     def concurrent_download(
         self,
@@ -146,7 +123,7 @@ class SlxTailorApp:
 
         for product in products:
             customisation_futures.append(
-                self.server_state_monitor_executor.slx_submit(
+                self.server_state_monitor_executor.pool_submit(
                     WaitForDoneCustomisationFutureFunc(
                         customization_add_func, self.order, job_identificator
                     ),
@@ -177,10 +154,13 @@ class SlxTailorApp:
                 try:
                     completed_customistation, product = done_future.result()
                     done_customistations.append(completed_customistation)
+                except GracefulAbortError as graceful_abort_error:
+                    logger.debug(f'External abort for {done_future}: {graceful_abort_error}')
+                    continue
                 except FatalEumdacError as fatal_eumdac_error:
                     for future in customisation_futures:
                         future.cancel()
-                    self.server_state_monitor_executor.slx_shutdown()
+                    self.server_state_monitor_executor.pool_shutdown()
                     if fatal_eumdac_error.extra_info:
                         logger.error(
                             f"Fatal error: {fatal_eumdac_error} - {fatal_eumdac_error.extra_info['title']}: {fatal_eumdac_error.extra_info['description']}"
@@ -197,21 +177,19 @@ class SlxTailorApp:
                     failed_customisations.append(done_future)
                     continue
 
-                if completed_customistation:
-                    logger.debug(f"{completed_customistation} processed and ready to download.")
-                    download_futures.append(
-                        self.download_executor.slx_submit(
-                            DownloadRunFutureFunc(
-                                self.order,
-                                output_dir,
-                                job_identificator.job_id_str(product),
-                            ),
-                            completed_customistation,
-                            product,
-                        )
+                logger.debug(f"{completed_customistation} processed and ready to download.")
+                download_futures.append(
+                    self.download_executor.pool_submit(
+                        DownloadRunFutureFunc(
+                            self.order,
+                            output_dir,
+                            job_identificator.job_id_str(product),
+                        ),
+                        completed_customistation,
+                        product,
                     )
-                else:
-                    logger.warning(f"Serverside failure. Maximum retries reached. Aborting.")
+                )
+
         _ = concurrent.futures.wait(download_futures, return_when=concurrent.futures.ALL_COMPLETED)
 
     def resume(self) -> None:
@@ -225,7 +203,7 @@ class SlxTailorApp:
 
         for p_info in self.order.iter_product_info():
             success_customisation_product_futures.append(
-                self.server_state_monitor_executor.slx_submit(
+                self.server_state_monitor_executor.pool_submit(
                     StateQueryFutureFunc(),
                     p_info.p_id,
                     p_info.p_dict,
@@ -264,7 +242,7 @@ class SlxTailorApp:
             )
 
 
-class DownloadRunFutureFunc(SlxFutureFunc):
+class DownloadRunFutureFunc(TailorFutureFunc):
     def __init__(self, order: Order, output_dir: Path, job_id: str):
         super().__init__()
         self.order = order
@@ -358,7 +336,7 @@ def check_invalid_state_transition_changelog(error: FailedStateTransitionError) 
                 raise FatalEumdacError(EumdacError(line, desc))
 
 
-class StateQueryFutureFunc(SlxFutureFunc):
+class StateQueryFutureFunc(TailorFutureFunc):
     @typing.no_type_check
     def __call__(
         self, p_id: str, p_info: Dict[str, Any], datatailor: DataTailor, datastore: DataStore
@@ -402,7 +380,7 @@ class GetCustomisation:
 State = namedtuple("State", "name log")
 
 
-class WaitForDoneCustomisationFutureFunc(SlxFutureFunc):
+class WaitForDoneCustomisationFutureFunc(TailorFutureFunc):
     def __init__(
         self,
         customization_add_func: Callable[[Product], Customisation],
@@ -444,27 +422,26 @@ class WaitForDoneCustomisationFutureFunc(SlxFutureFunc):
         self,
         product: Product,
     ) -> Optional[Customisation]:
+        if self.aborted:
+            return
+
         # Set the job id only when the Future is actually called by the Scheduler to ensure
-        # (somwhat) correct ordering.
+        # (somewhat) correct ordering.
         self.job_identificator.register(product)
         self.job_id = self.job_identificator.job_id_str(product)
+
         logger.info(
             f"Job {self.job_identificator.registered_objects[product]} of "
             f"{self.job_identificator.total_jobs} starting."
         )
         customisation = self.try_to_add_customisation(product)
-        if customisation:
-            return self.wait_for_success(customisation, product)
-        else:
-            # TODO this seems ugly
-            return None, product
+        return self.wait_for_success(customisation, product)
 
     def try_to_add_customisation(self, product: Product) -> Optional[Customisation]:
         retries = 0
         while True:
             if self.aborted:
-                # TODO: returning None here looks wrong
-                return None
+                raise GracefulAbortError('Abort requested.')
 
             if retries >= self.max_retries:
                 raise CustomisationError(
@@ -561,7 +538,6 @@ class WaitForDoneCustomisationFutureFunc(SlxFutureFunc):
         self,
         customisation: Customisation,
         product_id: str,
-        extra_info: Optional[Dict[str, Any]] = {},
     ) -> None:
         new_state = customisation.status
         if self.state.name != new_state:

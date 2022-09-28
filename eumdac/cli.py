@@ -27,8 +27,8 @@ from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
 from eumdac.logging import logger, init_logger, gen_table_printer
 from eumdac.order import all_order_filenames, resolve_order, Order
 from eumdac.product import Product
-from eumdac.slx_download_app import SlxDownloadApp
-from eumdac.slx_tailor_app import SlxTailorApp
+from eumdac.download_app import DownloadApp
+from eumdac.tailor_app import TailorApp
 from eumdac.tailor_models import Chain
 from .__version__ import __title__, __documentation__, __version__  # noqa
 
@@ -268,7 +268,7 @@ def safe_run(app: Any, force: bool = False) -> None:
         raise
 
 
-def slx_download(args: argparse.Namespace) -> None:
+def download(args: argparse.Namespace) -> None:
     order = Order()
     datastore = get_datastore(args)
 
@@ -311,14 +311,14 @@ def slx_download(args: argparse.Namespace) -> None:
 
         chain = Chain(**chain_d)
         order.initialize(chain, products, Path(args.output_dir), args.entry, query)
-        app: Any = SlxTailorApp(order, datastore, get_datatailor(args))
+        app: Any = TailorApp(order, datastore, get_datatailor(args))
     else:
         order.initialize(None, products, Path(args.output_dir), args.entry, query)
-        app = SlxDownloadApp(order, datastore)
+        app = DownloadApp(order, datastore)
     safe_run(app, args.yes)
 
 
-def slx_order(args: argparse.Namespace) -> None:
+def order(args: argparse.Namespace) -> None:
     if args.order_command == "list":
         filenames = list(all_order_filenames())
         logger.info(f"Found {len(filenames)} order(s)")
@@ -338,13 +338,13 @@ def slx_order(args: argparse.Namespace) -> None:
 
     (typ,) = order.get_dict_entries("type")
     if typ == "download":
-        app: Any = SlxDownloadApp(order, get_datastore(args))
+        app: Any = DownloadApp(order, get_datastore(args))
 
     elif typ == "tailor":
         if order.all_done():
             logger.info("Order already completed")
             return
-        app = SlxTailorApp(order, get_datastore(args), get_datatailor(args))
+        app = TailorApp(order, get_datastore(args), get_datatailor(args))
 
     else:
         raise Exception(f"Unknown Order Type: {typ}")
@@ -924,7 +924,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="Chain YAML string for tailoring prior to downloading",
         metavar="CHAINYMLSTR",
     )
-    parser_download.set_defaults(func=slx_download)
+    parser_download.set_defaults(func=download)
 
     # subscribe parser
     parser_subscribe = subparsers.add_parser(
@@ -1110,7 +1110,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
             parents=[common_parser],
         )
         subparser.add_argument("order_id", metavar="ORDERID", nargs="?", default="latest")
-        subparser.set_defaults(func=slx_order)
+        subparser.set_defaults(func=order)
         order_parsers[action] = subparser
 
     order_parsers["list"] = order_subparsers.add_parser(
@@ -1118,7 +1118,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         description="Order list",
         parents=[common_parser],
     )
-    order_parsers["list"].set_defaults(func=slx_order)
+    order_parsers["list"].set_defaults(func=order)
 
     args = parser.parse_args(command_line)
     if args.debug:
