@@ -1,10 +1,13 @@
 import io
-from typing import Dict
 import unittest
 import re
 import os
 import datetime
 import sys
+
+from datetime import datetime, timedelta
+from typing import Dict
+
 from unittest.mock import patch, mock_open, MagicMock
 
 import eumdac
@@ -49,14 +52,17 @@ class TestCommandLineInterface(unittest.TestCase):
 
     @unittest.skipIf(not INTEGRATION_TESTING, "To be tested only on integration testing phase")
     def test_search_timeliness(self):
+        aweekago = datetime.now() - timedelta(days=7)
+        start = aweekago.strftime("%Y-%m-%d")
+        end = aweekago.strftime("%Y-%m-%dT03")
         command_line = [
             "search",
             "-c",
             "EO:EUM:DAT:0409",
             "-s",
-            "2022-07-01",
+            start,
             "-e",
-            "2022-07-01T03",
+            end,
             "--limit",
             "3",
         ]
