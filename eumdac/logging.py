@@ -1,5 +1,8 @@
 import logging
+import platform
 import sys
+
+from pathlib import Path
 from typing import Iterable, Tuple, Callable
 
 
@@ -63,6 +66,13 @@ class LevelFilter(logging.Filter):
         return record.levelname in self.levels
 
 
+class TraceFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        filename = Path(record.pathname).parts[-1]
+        record.func_trace = f"{filename}:{record.lineno} {record.funcName}()"
+        return True
+
+
 logger = logging.getLogger(__package__)
 
 
@@ -85,6 +95,7 @@ def init_logger(level: str = "INFO") -> None:
     logger.handlers.clear()
     stdout_handler = logging.StreamHandler(sys.stdout)
     stdout_handler.addFilter(LevelFilter(["INFO", "WARNING"]))
+    stdout_handler.addFilter(TraceFilter())
 
     stderr_handler = logging.StreamHandler(sys.stderr)
     stderr_handler.addFilter(
@@ -96,13 +107,13 @@ def init_logger(level: str = "INFO") -> None:
             ]
         )
     )
+    stderr_handler.addFilter(TraceFilter())
 
-    colorize = sys.stdout.isatty() and sys.stderr.isatty()
+    colorize = (sys.stdout.isatty() and sys.stderr.isatty()) and not platform.system() == "Windows"
 
     if level in ["DEBUG"]:
         formatter = CustomFormatter(
-            "%(asctime)s | %(threadName)s | "
-            "%(funcName)s:%(lineno)d - %(levelname)-8s - %(message)s",
+            "%(asctime)s | %(threadName)s | " "%(func_trace)-40s - %(levelname)-8s - %(message)s",
             color=colorize,
         )
     else:

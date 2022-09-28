@@ -142,9 +142,8 @@ class Order:
                     print_func, [("Product", 60), ("Job Id", 10), ("Status", 12)]
                 )
                 for p_info in self.iter_product_info():
-                    printer(
-                        [p_info.p_id, p_info.p_dict["customisation"], p_info.p_dict["server_state"]]
-                    )
+                    state = _compute_state(p_info.p_dict)
+                    printer([p_info.p_id, p_info.p_dict["customisation"], state])
             elif typ == "download":
                 printer = gen_table_printer(print_func, [("Product", 60), ("Status", 12)])
                 for p_info in self.iter_product_info():
@@ -182,6 +181,13 @@ class Order:
                         customisation.delete()
                     except EumdacError:
                         continue
+
+    def resolve_product_num(self, product_id: str) -> Tuple[int, int]:
+        num_products = len(list(self.iter_product_info()))
+        for num, p_info in enumerate(self.iter_product_info(), 1):
+            if p_info.p_id == product_id:
+                return num_products, num
+        raise KeyError(product_id)
 
     def update(
         self,
@@ -249,6 +255,18 @@ class Order:
 
     def _all_done_download(self) -> bool:
         return all([pi.p_dict["server_state"] == "DONE" for pi in self.iter_product_info()])
+
+
+def _compute_state(p_dict: Dict[str, Any]) -> str:
+    server_state = p_dict["server_state"]
+    if server_state != "DONE":
+        return server_state
+    if not "download_states" in p_dict:
+        return "DONE (NOT DOWNLOADED)"
+    for _fname, state in p_dict["download_states"].items():
+        if state != "DOWNLOADED":
+            return "DONE (NOT DOWNLOADED)"
+    return "DONE"
 
 
 def get_order_dir() -> Path:

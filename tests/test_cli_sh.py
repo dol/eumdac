@@ -58,6 +58,7 @@ def eumdac(args):
 def assert_eumdac_output(args, regex):
     out, err = eumdac(args)
 
+    print(out)
     mat = re.search(regex, out)
 
     assert mat, (
@@ -78,7 +79,7 @@ def test_set_credentials(temp_config_dir):
     args = "--set-credentials user password".split()
     regex = (
         r"Credentials are correct. Token was generated.*\n"
-        r"Credentials are written to file " + str(temp_config_dir / "credentials")
+        r"Credentials are written to file .*credentials"
     )
     with patch("eumdac.token.AccessToken._update_token_data"):
         assert_eumdac_output(args, regex)
@@ -86,13 +87,13 @@ def test_set_credentials(temp_config_dir):
 
 def test_download_product(temp_credentials, temp_output_dir):
     args = f"download -c MockCollection -p MockProduct -o {temp_output_dir} --test".split()
-    regex = r"Output directory: (.*)\r?\nDownloading .*"
+    regex = r".*Downloading.*MockProduct.*\r?\n"
     assert_eumdac_output(args, regex)
 
 
 def test_skip_download_product(temp_credentials, temp_output_dir):
     args = f"download -c MockCollection -p MockProduct -o {temp_output_dir} --test".split()
-    regex = r"Output directory: (.*(\r)?\n)+Skip .* it already exists"
+    regex = r"Skip .* it already exists"
 
     # First run to ensure the file exists already
     eumdac(args)
@@ -101,19 +102,12 @@ def test_skip_download_product(temp_credentials, temp_output_dir):
 
 def test_download_product_entry(temp_credentials, temp_output_dir):
     args = f"download -c MockCollection -p MockProduct --entry *.nc -o {temp_output_dir} --test".split()
-    regex = r"Output directory: (.*(\r)?\n)+Downloading .*"
-    assert_eumdac_output(args, regex)
-
-
-def test_download_time_range(temp_credentials, temp_output_dir):
-    args = f"download -c MockCollection --time-range 2020-03-01 2020-03-01T12:15 -o {temp_output_dir} --test".split()
-    # assert to download two items, beacause the FakeCollections search
-    # will return 2 Products
-    regex = r"(Output directory: (.*)\r?\nDownloading .*\r?\n){2}"
+    # we expect a folder with the product name to be created when --entry is given
+    regex = r".*Downloading.*MockProduct.*MockProduct.*\r?\n"
     assert_eumdac_output(args, regex)
 
 
 def test_download_output_dir(temp_credentials, temp_output_dir):
     args = f"download -c MockCollection --time-range 2020-03-01 2020-03-01T12:15 -o {temp_output_dir} --test".split()
-    regex = f".*(Output directory: (.*/" + str(temp_output_dir) + r")\r?\nDownloading .*\r?\n){2}"
+    regex = r"Output directory: .*\r?\n(.*Downloading.*\r?\n){2}"
     assert_eumdac_output(args, regex)
