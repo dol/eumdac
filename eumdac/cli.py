@@ -298,6 +298,10 @@ def slx_download(args: argparse.Namespace) -> None:
             with open(args.tailor, "r") as chain_yml:
                 chain_d = yaml.safe_load(chain_yml)
         else:
+            # curly braces are optional for the YAML string, add them when applicable
+            args.chain = args.chain.strip()
+            if not args.chain.startswith("{") and not args.chain.endswith("}"):
+                args.chain = "{" + args.chain + "}"
             chain_d = yaml.safe_load(args.chain)
 
         chain = Chain(**chain_d)
