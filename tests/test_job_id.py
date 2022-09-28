@@ -34,7 +34,7 @@ def test_total_jobs_exceed():
 def test_job_id_str():
     uut = JobIdentifactor(1)
     uut.register("a")
-    assert uut.job_id_str("a") == "(1 / 1)"
+    assert uut.job_id_str("a") == "Job 1:"
 
 
 def test_request_non_existent_object():
