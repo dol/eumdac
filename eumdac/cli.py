@@ -747,7 +747,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     if not sys.stdin.isatty():
         sys.argv.extend(shlex.split(sys.stdin.read()))
 
-    init_logger()
+    init_logger("INFO")
 
     # main parser
     parser = argparse.ArgumentParser(description=__doc__, fromfile_prefix_chars="@")
@@ -1102,8 +1102,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     args = parser.parse_args(command_line)
     if args.debug:
         init_logger("DEBUG")
-    else:
-        init_logger("INFO")
+
     if args.command:
         if args.test:
             return args.func(args)
