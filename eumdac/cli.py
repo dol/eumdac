@@ -231,12 +231,29 @@ class AngrySigIntHandler:
         )
 
 
-def safe_run(app: Any) -> None:
+def safe_run(app: Any, force: bool = False) -> None:
+    num_products = len(list(app.order.iter_product_info()))
+    plural = "" if num_products == 1 else "s"
+    logger.info(f"Processing {num_products} product{plural}.")
+    (chain,) = app.order.get_dict_entries("chain")
+
+    if chain:
+        plural = "It" if num_products == 1 else "They"
+        logger.info(f"{plural} will be customized with the following parameters:")
+        for line in yaml.dump(chain).splitlines():
+            logger.info(f"   {line}")
+    if num_products >= 10 and not force:
+        user_in = input("Do you want to continue (Y/n)?")
+        if user_in.lower() == "n":
+            return
+    logger.info(f"Using order: {app.order}")
     try:
         return app.run()
     except KeyboardInterrupt:
         signal.signal(signal.SIGINT, AngrySigIntHandler())
         logger.info("Received request to shut down.")
+        logger.info("Resume this order with the following command:")
+        logger.info(f"$ eumdac order resume {app.order}")
         logger.info("Finishing Threads..")
         app.shutdown()
         logger.info("Good Bye.")
@@ -286,12 +303,10 @@ def slx_download(args: argparse.Namespace) -> None:
         chain = Chain(**chain_d)
         order.initialize(chain, products, Path(args.output_dir), args.entry, query)
         app: Any = SlxTailorApp(order, datastore, get_datatailor(args))
-
     else:
         order.initialize(None, products, Path(args.output_dir), args.entry, query)
         app = SlxDownloadApp(order, datastore)
-    logger.info(f"Processing {len(products)} products.")
-    safe_run(app)
+    safe_run(app, args.yes)
 
 
 def slx_order(args: argparse.Namespace) -> None:
@@ -324,9 +339,7 @@ def slx_order(args: argparse.Namespace) -> None:
 
     else:
         raise Exception(f"Unknown Order Type: {typ}")
-
-    logger.info(f"Processing {sum(1 for _ in order.get_products(get_datastore(args)))} products.")
-    safe_run(app)
+    safe_run(app, True)
 
 
 def get_datastore(args: argparse.Namespace) -> Any:
@@ -741,7 +754,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     if not sys.stdin.isatty():
         sys.argv.extend(shlex.split(sys.stdin.read()))
 
-    init_logger()
+    init_logger("INFO")
 
     # main parser
     parser = argparse.ArgumentParser(description=__doc__, fromfile_prefix_chars="@")
@@ -893,6 +906,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     parser_download.add_argument(
         "--tailor", help="Chain file for tailoring prior to downloading", metavar="CHAINYML"
+    )
+    parser_download.add_argument(
+        "-y", "--yes", help="Skip interactive user input", action="store_true"
     )
     parser_download.add_argument(
         "--chain",
@@ -1098,8 +1114,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     args = parser.parse_args(command_line)
     if args.debug:
         init_logger("DEBUG")
-    else:
-        init_logger("INFO")
+
     if args.command:
         if args.test:
             return args.func(args)
