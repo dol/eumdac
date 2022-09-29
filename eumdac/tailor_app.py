@@ -155,7 +155,7 @@ class TailorApp:
                     completed_customistation, product = done_future.result()
                     done_customistations.append(completed_customistation)
                 except GracefulAbortError as graceful_abort_error:
-                    logger.debug(f'External abort for {done_future}: {graceful_abort_error}')
+                    logger.debug(f"External abort for {done_future}: {graceful_abort_error}")
                     continue
                 except FatalEumdacError as fatal_eumdac_error:
                     for future in customisation_futures:
@@ -441,7 +441,7 @@ class WaitForDoneCustomisationFutureFunc(TailorFutureFunc):
         retries = 0
         while True:
             if self.aborted:
-                raise GracefulAbortError('Abort requested.')
+                raise GracefulAbortError("Abort requested.")
 
             if retries >= self.max_retries:
                 raise CustomisationError(

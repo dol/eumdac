@@ -426,14 +426,13 @@ def subscribe_create_subscriptions(args: argparse.Namespace) -> None:
             ]
         )
     except requests.exceptions.HTTPError as exception:
-        if exception.response.status_code >= 400 and exception.response.status_code < 500:
-            report_request_error(
-                exception.response, "Please provide a correct collection and URL. See below:"
-            )
-        elif exception.response.status_code >= 500:
-            report_request_error(
-                exception.response, "There was an issue on server side. See below:"
-            )
+        messages = {
+            400: "Please provide a correct collection and URL. See below:",
+            500: "There was an issue on server side. See below:",
+            0: "An error occurred. See below:",
+            -1: "An unexpected error has occurred.",
+        }
+        report_request_error(exception.response, None, messages=messages)
 
 
 def subscribe_delete_subscriptions(args: argparse.Namespace) -> None:
@@ -445,14 +444,13 @@ def subscribe_delete_subscriptions(args: argparse.Namespace) -> None:
             subscription.delete()
             logger.info(f"Deleted subscription {subscription_id}")
         except requests.exceptions.HTTPError as exception:
-            if exception.response.status_code >= 400 and exception.response.status_code < 500:
-                report_request_error(
-                    exception.response, "Subscription ID does not seem to be a valid. See below:"
-                )
-            elif exception.response.status_code >= 500:
-                report_request_error(
-                    exception.response, "There was an issue on server side. See below:"
-                )
+            messages = {
+                400: "Subscription ID does not seem to be a valid. See below:",
+                500: "There was an issue on server side. See below:",
+                0: "An error occurred. See below:",
+                -1: "An unexpected error has occurred.",
+            }
+            report_request_error(exception.response, None, messages=messages)
 
 
 def tailor_post_job(args: argparse.Namespace) -> None:
@@ -477,15 +475,13 @@ def tailor_post_job(args: argparse.Namespace) -> None:
         logger.info("Customisation(s) has been started.")
         logger.info(jobidsToStr)
     except requests.exceptions.HTTPError as exception:
-        if exception.response.status_code >= 400 and exception.response.status_code < 500:
-            report_request_error(
-                exception.response,
-                "Collection ID and/or Product ID does not seem to be a valid. See below:",
-            )
-        elif exception.response.status_code >= 500:
-            report_request_error(
-                exception.response, "There was an issue on server side. See below:"
-            )
+        messages = {
+            400: "Collection ID and/or Product ID does not seem to be a valid. See below:",
+            500: "There was an issue on server side. See below:",
+            0: "An error occurred. See below:",
+            -1: "An unexpected error has occurred.",
+        }
+        report_request_error(exception.response, None, messages=messages)
 
 
 def tailor_list_customisations(args: argparse.Namespace) -> None:
@@ -529,30 +525,14 @@ def tailor_show_status(args: argparse.Namespace) -> None:
                 ]
                 table_printer(line)
             except requests.exceptions.HTTPError as exception:
-                if exception.response.status_code >= 400 and exception.response.status_code < 500:
-                    report_request_error(
-                        exception.response,
-                        f"{customisation_id} does not seem to be a valid job id. See below:",
-                    )
-                elif exception.response.status_code >= 500:
-                    report_request_error(
-                        exception.response, "There was an issue on server side. See below:"
-                    )
+                report_request_error(exception.response, customisation_id)
     else:
         for customisation_id in args.job_ids:
             try:
                 customisation = datatailor.get_customisation(customisation_id)
                 logger.info(customisation.status)
             except requests.exceptions.HTTPError as exception:
-                if exception.response.status_code >= 400 and exception.response.status_code < 500:
-                    report_request_error(
-                        exception.response,
-                        f"{customisation_id} does not seem to be a valid job id. See below:",
-                    )
-                elif exception.response.status_code >= 500:
-                    report_request_error(
-                        exception.response, "There was an issue on server side. See below:"
-                    )
+                report_request_error(exception.response, customisation_id)
 
 
 def tailor_get_log(args: argparse.Namespace) -> None:
@@ -562,14 +542,7 @@ def tailor_get_log(args: argparse.Namespace) -> None:
         customisation = datatailor.get_customisation(args.job_id)
         logger.info(customisation.logfile)
     except requests.exceptions.HTTPError as exception:
-        if exception.response.status_code >= 400 and exception.response.status_code < 500:
-            report_request_error(
-                exception.response, f"{args.job_id} does not seem to be a valid job id. See below:"
-            )
-        elif exception.response.status_code >= 500:
-            report_request_error(
-                exception.response, "There was an issue on server side. See below:"
-            )
+        report_request_error(exception.response, args.job_id)
 
 
 def tailor_quota(args: argparse.Namespace) -> None:
@@ -600,10 +573,7 @@ def tailor_delete_jobs(args: argparse.Namespace) -> None:
             logger.info(f"Customisation {customisation_id} has been deleted.")
         except requests.exceptions.HTTPError as exception:
             if exception.response.status_code >= 400:
-                report_request_error(
-                    exception.response,
-                    f"{customisation_id} does not seem to be a valid job id or there was an issue on server side. See below:",
-                )
+                report_request_error(exception.response, customisation_id)
 
 
 def tailor_cancel_jobs(args: argparse.Namespace) -> None:
@@ -616,15 +586,13 @@ def tailor_cancel_jobs(args: argparse.Namespace) -> None:
             customisation.kill()
             logger.info(f"Customisation {customisation_id} has been cancelled.")
         except requests.exceptions.HTTPError as exception:
-            if exception.response.status_code >= 400 and exception.response.status_code < 500:
-                report_request_error(
-                    exception.response,
-                    f"{customisation_id} is already cancelled or job id is invalid. See below:",
-                )
-            elif exception.response.status_code >= 500:
-                report_request_error(
-                    exception.response, "There was an issue on server side. See below:"
-                )
+            messages = {
+                400: f"{customisation_id} is already cancelled or job id is invalid. See below:",
+                500: "There was an issue on server side. See below:",
+                0: "An error occurred. See below:",
+                -1: "An unexpected error has occurred.",
+            }
+            report_request_error(exception.response, None, messages=messages)
 
 
 def tailor_clear_jobs(args: argparse.Namespace) -> None:
@@ -659,23 +627,19 @@ def tailor_clear_jobs(args: argparse.Namespace) -> None:
                 customisation.kill()
                 logger.info(f"Customisation {customisation_id} has been cancelled.")
         except requests.exceptions.HTTPError as exception:
-            if exception.response.status_code >= 400 and exception.response.status_code < 500:
-                report_request_error(
-                    exception.response,
-                    f"{customisation_id} is already cancelled or job id is invalid. See below:",
-                )
-            elif exception.response.status_code >= 500:
-                report_request_error(
-                    exception.response, "There was an issue on server side. See below:"
-                )
+            messages = {
+                400: f"{customisation_id} is already cancelled or job id is invalid. See below:",
+                500: "There was an issue on server side. See below:",
+                0: "An error occurred. See below:",
+                -1: "An unexpected error has occurred.",
+            }
+            report_request_error(exception.response, None, messages=messages)
+
         try:
             customisation.delete()
             logger.info(f"Customisation {customisation_id} has been deleted.")
         except requests.exceptions.HTTPError as exception:
-            report_request_error(
-                exception.response,
-                f"{customisation_id} does not seem to be a valid job id or there was an issue on server side. See below:",
-            )
+            report_request_error(exception.response, customisation_id)
 
 
 def tailor_download(args: argparse.Namespace) -> None:
@@ -719,32 +683,52 @@ def tailor_download(args: argparse.Namespace) -> None:
                 open(product_path, "wb").write(response.content)
                 logger.info(f"{os.path.basename(result)} has been downloaded.")
             else:
-                report_request_error(
-                    response, f"{os.path.basename(result)} couldn't be downloaded:"
-                )
-    elif response.status_code >= 400 and response.status_code < 500:
-        report_request_error(
-            response, f"{customisation_id} does not seem to be a valid job id. See below:"
-        )
-    elif response.status_code >= 500:
-        report_request_error(response)
+                messages = {
+                    400: f"{os.path.basename(result)} couldn't be downloaded:",
+                    500: f"{os.path.basename(result)} couldn't be downloaded:",
+                    0: f"{os.path.basename(result)} couldn't be downloaded:",
+                    -1: f"{os.path.basename(result)} couldn't be downloaded:",
+                }
+                report_request_error(response, None, messages=messages)
+
+    else:
+        report_request_error(response, customisation_id)
 
 
-def report_request_error(response: requests.Response, message: Optional[str] = None) -> None:
-    if response is None:
-        if not message:
-            logger.error("An unexpected error has occurred.")
-        else:
-            logger.error(message)
-        return
+def report_request_error(
+    response: requests.Response,
+    id: str,
+    message_func: Callable[[int], str] = None,
+    messages: Dict[int, str] = None,
+) -> None:
+    if messages == None:
+        messages = {
+            400: f"{id} does not seem to be a valid job id. See below:",
+            500: "There was an issue on server side. See below:",
+            0: "An error occurred. See below:",
+            -1: "An unexpected error has occurred.",
+        }
 
-    if message is None:
-        if response.status_code >= 400 and response.status_code < 500:
-            message = "The provided inputs were not accepted by the server. See below:"
-        elif response.status_code >= 500:
-            message = "There was an issue on server side. See below:"
-        else:
-            message = "An error occurred. See below:"
+    if message_func is None:
+
+        def message_func(response: requests.Response) -> Optional[str]:
+            try:
+                if not response:
+                    messages[-1]
+
+                status = response.status_code
+                if 400 <= status < 500:
+                    return messages[400]
+
+                elif status >= 500:
+                    return messages[500]
+
+                return messages[0]
+            except KeyError:
+                return "Error description not found"
+
+    message = message_func(response.status_code)
+
     logger.error(message)
     logger.error(f"{response.status_code} - {response.text}")
 
