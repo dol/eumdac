@@ -137,7 +137,10 @@ def describe(args: argparse.Namespace) -> None:
 
 class ProductIterables:
     def __init__(
-        self, query_results: list[SearchResults], limit: Optional[int], search_query: Dict[str, str]
+        self,
+        query_results: list[SearchResults],
+        limit: Optional[int],
+        search_query: Dict[str, str],
     ) -> None:
         self.query_results = query_results
         self.search_query = search_query
@@ -493,7 +496,8 @@ def tailor_list_customisations(args: argparse.Namespace) -> None:
             logger.error("No customisations available")
         else:
             table_printer = gen_table_printer(
-                logger.info, [("Job ID", 10), ("Status", 8), ("Product", 10), ("Creation Time", 20)]
+                logger.info,
+                [("Job ID", 10), ("Status", 8), ("Product", 10), ("Creation Time", 20)],
             )
             for customisation in datatailor.customisations:
                 line = [
@@ -512,7 +516,8 @@ def tailor_show_status(args: argparse.Namespace) -> None:
     datatailor = eumdac.DataTailor(token)
     if args.verbose:
         table_printer = gen_table_printer(
-            logger.info, [("Job ID", 10), ("Status", 8), ("Product", 10), ("Creation Time", 20)]
+            logger.info,
+            [("Job ID", 10), ("Status", 8), ("Product", 10), ("Creation Time", 20)],
         )
         for customisation_id in args.job_ids:
             try:
@@ -646,7 +651,7 @@ def tailor_download(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
     # for customisation_id in customisation_ids:  # type: ignore[union-attr]
     customisation_id = args.job_id
-    url = "https://api.eumetsat.int/epcs/customisations/" + customisation_id
+    url = token.urls.get("tailor", "customisations") + f"/{customisation_id}"
     response = requests.get(
         url,
         headers={
@@ -668,7 +673,7 @@ def tailor_download(args: argparse.Namespace) -> None:
         logger.info(f"Downloading {len(results)} output products")
         for result in results:
             logger.info("Downloading " + os.path.basename(result))
-            url = "https://api.eumetsat.int/epcs/download?path=" + result
+            url = token.urls.get("tailor", "download") + f"?path={result}"
             response = requests.get(
                 url,
                 headers={
@@ -697,37 +702,37 @@ def tailor_download(args: argparse.Namespace) -> None:
 
 def report_request_error(
     response: requests.Response,
-    id: str,
-    message_func: Callable[[int], str] = None,
-    messages: Dict[int, str] = None,
+    cust_id: Optional[str] = None,
+    messages: Optional[Dict[int, str]] = None,
 ) -> None:
-    if messages == None:
-        messages = {
-            400: f"{id} does not seem to be a valid job id. See below:",
+    if messages is not None:
+        _messages = messages
+    else:
+        _messages = {
+            400: "There was an issue on client side. See below:",
             500: "There was an issue on server side. See below:",
             0: "An error occurred. See below:",
             -1: "An unexpected error has occurred.",
         }
+        if cust_id is not None:
+            _messages[400] = f"{cust_id} does not seem to be a valid job id. See below:"
 
-    if message_func is None:
+    def _message_func(status_code: Optional[int] = None) -> str:
+        try:
+            if not status_code:
+                return _messages[-1]
 
-        def message_func(response: requests.Response) -> Optional[str]:
-            try:
-                if not response:
-                    messages[-1]
+            if 400 <= status_code < 500:
+                return _messages[400]
 
-                status = response.status_code
-                if 400 <= status < 500:
-                    return messages[400]
+            elif status_code >= 500:
+                return _messages[500]
+            return _messages[0]
+        except KeyError:
+            return "Error description not found"
+        return "Unexpected error"
 
-                elif status >= 500:
-                    return messages[500]
-
-                return messages[0]
-            except KeyError:
-                return "Error description not found"
-
-    message = message_func(response.status_code)
+    message = _message_func(response.status_code)
 
     logger.error(message)
     logger.error(f"{response.status_code} - {response.text}")
@@ -858,7 +863,10 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         type=str,
     )
     search_argument_parser.add_argument(
-        "--timeliness", help="filter by timeliness", dest="timeliness", choices=["NT", "NR", "ST"]
+        "--timeliness",
+        help="filter by timeliness",
+        dest="timeliness",
+        choices=["NT", "NR", "ST"],
     )
     search_argument_parser.add_argument("--satellite", help="filter by satellite", dest="sat")
     search_argument_parser.add_argument("--sort", help="sort results")
@@ -895,10 +903,14 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         default=pathlib.Path.cwd(),
     )
     parser_download.add_argument(
-        "--entry", nargs="+", help="shell-style wildcard pattern(s) to filter product files"
+        "--entry",
+        nargs="+",
+        help="shell-style wildcard pattern(s) to filter product files",
     )
     parser_download.add_argument(
-        "--tailor", help="Chain file for tailoring prior to downloading", metavar="CHAINYML"
+        "--tailor",
+        help="Chain file for tailoring prior to downloading",
+        metavar="CHAINYML",
     )
     parser_download.add_argument(
         "-y", "--yes", help="Skip interactive user input", action="store_true"
