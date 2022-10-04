@@ -340,6 +340,25 @@ def slx_order(args: argparse.Namespace) -> None:
     if args.order_command == "repeat":
         order.reset_states()
 
+    if args.order_command == "delete":
+        if order._order_file.is_file() == True:
+            order_id = str(order)
+            user_in = input(f"Are you sure to delete order {order_name} (Y/n)?")
+            if user_in.lower() == "y":
+                try:
+                    order.delete()
+                    logger.info(f"Order {order_name} successfully deleted.")
+                except:
+                    logger.warning(f"Order {order_name} can't be deleted.")
+                exit()
+            else:
+                logger.info(f"Order {order_name} wasn't deleted.")
+                exit()
+        else:
+            logger.info(f"Order {order_name} doesn't exist.")
+            exit()
+
+
     (typ,) = order.get_dict_entries("type")
     if typ == "download":
         app: Any = SlxDownloadApp(order, get_datastore(args))
@@ -1107,7 +1126,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     order_subparsers = parser_order.add_subparsers(dest="order_command")
     order_parsers = {}
-    for action in ["restart", "status", "resume"]:
+    for action in ["restart", "status", "resume", "delete"]:
         subparser = order_subparsers.add_parser(
             action,
             description=f"Order {action}",
