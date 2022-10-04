@@ -375,12 +375,16 @@ class StateQueryFutureFunc(SlxFutureFunc):
             _ = customisation.status
             success = True
         except (CustomisationError, CustomisationTimeoutError) as ce:
-            logger.warning(f"Could not restore customisation for {customisation_id}: {ce}")
-            try:
-                if customisation:
-                    customisation.delete()
-            except:
-                pass
+            download_states = p_info["download_states"]
+            if "DOWNLOADED" in download_states.values():
+                logger.warning(f"Customisation {customisation_id} has already been finished and downloaded.")
+            else:
+                logger.warning(f"Could not restore customisation for {customisation_id}: {ce}")
+                try:
+                    if customisation:
+                        customisation.delete()
+                except:
+                    pass
 
         return success, customisation, product
 
