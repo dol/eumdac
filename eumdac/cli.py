@@ -275,8 +275,8 @@ def download(args: argparse.Namespace) -> None:
     order = Order()
     datastore = get_datastore(args)
 
-    if not args.collection:
-        raise ValueError("Please provide a collection")
+    if not args.collection or len(args.collection) > 1:
+        raise ValueError("Please provide a (single) collection")
 
     if args.time_range and (args.dtstart or args.dtend):
         raise ValueError("You can't combine --time-range and --start/--end.")
@@ -285,9 +285,10 @@ def download(args: argparse.Namespace) -> None:
         args.dtstart = args.time_range[0]
         args.dtend = args.time_range[1]
 
+    _collection = args.collection[0]
     if args.product and not (args.dtstart or args.dtend):
         products: Collection[Product] = [
-            datastore.get_product(args.collection, pid) for pid in args.product
+            datastore.get_product(_collection, pid) for pid in args.product
         ]
     elif not args.product and (args.dtstart or args.dtend):
         products = _search(args)
@@ -891,7 +892,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     parser_download = subparsers.add_parser(
         "download",
         help="download product(s) from a collection",
-        parents=[common_parser, search_argument_parser],
+        parents=[common_parser, search_argument_parser], # this inherits collection lists
     )
     parser_download.add_argument("-p", "--product", nargs="*", help="product ID(s)")
     parser_download.add_argument(
