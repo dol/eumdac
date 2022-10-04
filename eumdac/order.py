@@ -111,6 +111,9 @@ class Order:
                 return "FAILED"
         return "NOT COMPLETED"
 
+    def delete(self):
+        os.remove(self._order_file)
+
     def collections(self) -> List[str]:
         ret = []
         for p_info in self.iter_product_info():
