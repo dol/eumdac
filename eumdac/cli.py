@@ -362,7 +362,6 @@ def order(args: argparse.Namespace) -> None:
             logger.info(f"Order {order_name} doesn't exist.")
             exit()
 
-
     (typ,) = order.get_dict_entries("type")
     if typ == "download":
         app: Any = DownloadApp(order, get_datastore(args))
@@ -915,7 +914,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     parser_download = subparsers.add_parser(
         "download",
         help="download product(s) from a collection",
-        parents=[common_parser, search_argument_parser], # this inherits collection lists
+        parents=[common_parser, search_argument_parser],  # this inherits collection lists
     )
     parser_download.add_argument("-p", "--product", nargs="*", help="product ID(s)")
     parser_download.add_argument(

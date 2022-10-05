@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import concurrent
 import fnmatch
-import os
 import shutil
 import tempfile
 import threading
@@ -280,26 +279,17 @@ class DownloadRunFutureFunc(TailorFutureFunc):
                 break
             download_states[result] = "DOWNLOAD_ERROR"
             try:
-                product_path = os.path.join(self.output_dir, os.path.basename(result))
-                if os.path.isfile(product_path):
-                    logger.info(f"{self.job_id} Skipping download. File exists: {product_path}")
-                    download_states[result] = "DOWNLOADED"
-                else:
-                    logger.info(
-                        f"{self.job_id} Downloading output of job {customisation._id} for {product._id}"
-                    )
-                    with tempfile.TemporaryFile() as prod_tmp_obj:
-                        with customisation.stream_output_iter_content(result) as chunks:
-                            for chunk in chunks:
-                                if self.aborted:
-                                    break
-                                prod_tmp_obj.write(chunk)
-                            with open(product_path, "wb") as prod_obj:
-                                shutil.copyfileobj(prod_tmp_obj, prod_obj)
-                            logger.info(
-                                f"{self.job_id} {os.path.basename(result)} has been downloaded."
-                            )
-                            download_states[result] = "DOWNLOADED"
+                logger.info(
+                    f"{self.job_id} Downloading output of job {customisation._id} for {product._id}"
+                )
+                self.download_customisation_result(customisation, result)
+                logger.info(f"{self.job_id} {Path(result).parts[-1]} has been downloaded.")
+                download_states[result] = "DOWNLOADED"
+            except DownloadExistsError as err:
+                logger.info(f"{self.job_id} Skipping download. File exists: {err.product_path}")
+                download_states[result] = "DOWNLOADED"
+            except DownloadAbortedError as err:
+                logger.warning(f"{self.job_id} Download of {err.product_path} aborted")
             except Exception as exc:
                 logger.error(f"{self.job_id} Error while downloading: {exc}")
 
@@ -323,6 +313,21 @@ class DownloadRunFutureFunc(TailorFutureFunc):
         "ERROR": ["invalid", "INTERNAL ERROR"],
     }
 
+    def download_customisation_result(self, customisation, result):
+        product_path = self.output_dir / Path(result).parts[-1]
+        if product_path.is_file():
+            raise DownloadExistsError(product_path)
+
+        with tempfile.TemporaryDirectory() as tempdir:
+            tmp_prod_p = Path(tempdir) / product_path.parts[-1]
+            with tmp_prod_p.open("wb") as tmp_prod:
+                with customisation.stream_output_iter_content(result) as chunks:
+                    for chunk in chunks:
+                        if self.aborted:
+                            raise DownloadAbortedError(product_path)
+                        tmp_prod.write(chunk)
+            shutil.move(str(tmp_prod_p), str(product_path))
+
 
 def check_invalid_state_transition_changelog(error: FailedStateTransitionError) -> None:
     fatal_error_logs = {
@@ -331,7 +336,7 @@ def check_invalid_state_transition_changelog(error: FailedStateTransitionError) 
     # find messages containing errors
     for severity, filters in fatal_error_logs.items():
         for line in error.find_lines(severity):
-            if any(filter in line for filter in filters):
+            if any(f in line for f in filters):
                 desc = {"status": 200, "title": severity, "description": line}
                 raise FatalEumdacError(EumdacError(line, desc))
 
@@ -339,7 +344,11 @@ def check_invalid_state_transition_changelog(error: FailedStateTransitionError) 
 class StateQueryFutureFunc(TailorFutureFunc):
     @typing.no_type_check
     def __call__(
-        self, p_id: str, p_info: Dict[str, Any], datatailor: DataTailor, datastore: DataStore
+        self,
+        p_id: str,
+        p_info: Dict[str, Any],
+        datatailor: DataTailor,
+        datastore: DataStore,
     ) -> Tuple[bool, Optional[Customisation], Optional[Product]]:
         if self.aborted:
             return False, None, None
@@ -355,7 +364,9 @@ class StateQueryFutureFunc(TailorFutureFunc):
         except (CustomisationError, CustomisationTimeoutError) as ce:
             download_states = p_info["download_states"]
             if "DOWNLOADED" in download_states.values():
-                logger.warning(f"Customisation {customisation_id} has already been finished and downloaded.")
+                logger.warning(
+                    f"Customisation {customisation_id} has already been finished and downloaded."
+                )
             else:
                 logger.warning(f"Could not restore customisation for {customisation_id}: {ce}")
                 try:
@@ -603,4 +614,17 @@ class InvalidStateTransitionError(Exception):
 
 
 class CustomisationTimeoutError(Exception):
+    pass
+
+
+class DownloadError(Exception):
+    def __init__(self, product_path):
+        self.product_path = product_path
+
+
+class DownloadAbortedError(DownloadError):
+    pass
+
+
+class DownloadExistsError(DownloadError):
     pass
