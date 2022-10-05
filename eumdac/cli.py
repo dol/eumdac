@@ -147,7 +147,10 @@ class ProductIterables:
         self.limit = limit
 
     def __len__(self) -> int:
-        return self.limit or sum(len(pq) for pq in self.query_results)
+        result_lengths = sum(len(pq) for pq in self.query_results)
+        if self.limit:
+            return min(self.limit, result_lengths)
+        return result_lengths
 
     def __iter__(self) -> Iterator[Product]:
         chained_it = itertools.chain(*self.query_results)
