@@ -30,14 +30,14 @@ class TestCollection(DataServiceTestCase):
 
     def test_search(self):
         products = self.collection.search(
-            dtstart=datetime(2021, 1, 1, 0, 0, 0), dtend=datetime(2021, 1, 1, 1, 0, 0)
+            dtstart=datetime(2022, 10, 1, 0, 0, 0), dtend=datetime(2022, 10, 1, 1, 0, 0)
         )
         product_ids = [str(product) for product in products]
         expected_product_ids = [
-            "MSG4-SEVI-MSG15-0100-NA-20210101005743.653000000Z-NA",
-            "MSG4-SEVI-MSG15-0100-NA-20210101004243.429000000Z-NA",
-            "MSG4-SEVI-MSG15-0100-NA-20210101002743.204000000Z-NA",
-            "MSG4-SEVI-MSG15-0100-NA-20210101001242.979000000Z-NA",
+            "MSG4-SEVI-MSG15-0100-NA-20221001005743.037000000Z-NA",
+            "MSG4-SEVI-MSG15-0100-NA-20221001004242.893000000Z-NA",
+            "MSG4-SEVI-MSG15-0100-NA-20221001002742.762000000Z-NA",
+            "MSG4-SEVI-MSG15-0100-NA-20221001001242.637000000Z-NA",
         ]
         self.assertEqual(product_ids, expected_product_ids)
         first = products.first()
