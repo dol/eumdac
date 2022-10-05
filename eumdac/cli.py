@@ -290,14 +290,15 @@ def download(args: argparse.Namespace) -> None:
         args.dtend = args.time_range[1]
 
     _collection = args.collection[0]
-    if args.product and not (args.dtstart or args.dtend):
+    if args.product and (args.dtstart or args.dtend):
+        raise ValueError("Please provide either products or a time-range!")
+
+    if args.product:
         products: Collection[Product] = [
             datastore.get_product(_collection, pid) for pid in args.product
         ]
-    elif not args.product and (args.dtstart or args.dtend):
-        products = _search(args)
     else:
-        raise ValueError("Please provide either products or a time-range!")
+        products = _search(args)
 
     try:
         query = products.search_query  # type: ignore
