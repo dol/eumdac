@@ -229,7 +229,7 @@ class Collection:
         """Product type"""
         self._ensure_properties()
         auth = self.datastore.token._access_token
-        url = "https://api.eumetsat.int/epcs/0.1.0/products"
+        url = self.datastore.urls.get("tailor", "products")
         response = requests.get(
             url,
             headers={

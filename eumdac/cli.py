@@ -27,8 +27,8 @@ from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
 from eumdac.logging import logger, init_logger, gen_table_printer
 from eumdac.order import all_order_filenames, resolve_order, Order
 from eumdac.product import Product
-from eumdac.slx_download_app import SlxDownloadApp
-from eumdac.slx_tailor_app import SlxTailorApp
+from eumdac.download_app import DownloadApp
+from eumdac.tailor_app import TailorApp
 from eumdac.tailor_models import Chain
 from .__version__ import __title__, __documentation__, __version__  # noqa
 
@@ -137,7 +137,10 @@ def describe(args: argparse.Namespace) -> None:
 
 class ProductIterables:
     def __init__(
-        self, query_results: list[SearchResults], limit: Optional[int], search_query: Dict[str, str]
+        self,
+        query_results: list[SearchResults],
+        limit: Optional[int],
+        search_query: Dict[str, str],
     ) -> None:
         self.query_results = query_results
         self.search_query = search_query
@@ -272,12 +275,12 @@ def safe_run(app: Any, force: bool = False) -> None:
         raise
 
 
-def slx_download(args: argparse.Namespace) -> None:
+def download(args: argparse.Namespace) -> None:
     order = Order()
     datastore = get_datastore(args)
 
-    if not args.collection:
-        raise ValueError("Please provide a collection")
+    if not args.collection or len(args.collection) > 1:
+        raise ValueError("Please provide a (single) collection")
 
     if args.time_range and (args.dtstart or args.dtend):
         raise ValueError("You can't combine --time-range and --start/--end.")
@@ -286,9 +289,10 @@ def slx_download(args: argparse.Namespace) -> None:
         args.dtstart = args.time_range[0]
         args.dtend = args.time_range[1]
 
+    _collection = args.collection[0]
     if args.product and not (args.dtstart or args.dtend):
         products: Collection[Product] = [
-            datastore.get_product(args.collection, pid) for pid in args.product
+            datastore.get_product(_collection, pid) for pid in args.product
         ]
     elif not args.product and (args.dtstart or args.dtend):
         products = _search(args)
@@ -315,14 +319,14 @@ def slx_download(args: argparse.Namespace) -> None:
 
         chain = Chain(**chain_d)
         order.initialize(chain, products, Path(args.output_dir), args.entry, query)
-        app: Any = SlxTailorApp(order, datastore, get_datatailor(args))
+        app: Any = TailorApp(order, datastore, get_datatailor(args))
     else:
         order.initialize(None, products, Path(args.output_dir), args.entry, query)
-        app = SlxDownloadApp(order, datastore)
+        app = DownloadApp(order, datastore)
     safe_run(app, args.yes)
 
 
-def slx_order(args: argparse.Namespace) -> None:
+def order(args: argparse.Namespace) -> None:
     if args.order_command == "list":
         filenames = list(all_order_filenames())
         logger.info(f"Found {len(filenames)} order(s)")
@@ -361,13 +365,13 @@ def slx_order(args: argparse.Namespace) -> None:
 
     (typ,) = order.get_dict_entries("type")
     if typ == "download":
-        app: Any = SlxDownloadApp(order, get_datastore(args))
+        app: Any = DownloadApp(order, get_datastore(args))
 
     elif typ == "tailor":
         if order.all_done():
             logger.info("Order already completed")
             return
-        app = SlxTailorApp(order, get_datastore(args), get_datatailor(args))
+        app = TailorApp(order, get_datastore(args), get_datatailor(args))
 
     else:
         raise Exception(f"Unknown Order Type: {typ}")
@@ -449,14 +453,13 @@ def subscribe_create_subscriptions(args: argparse.Namespace) -> None:
             ]
         )
     except requests.exceptions.HTTPError as exception:
-        if exception.response.status_code >= 400 and exception.response.status_code < 500:
-            report_request_error(
-                exception.response, "Please provide a correct collection and URL. See below:"
-            )
-        elif exception.response.status_code >= 500:
-            report_request_error(
-                exception.response, "There was an issue on server side. See below:"
-            )
+        messages = {
+            400: "Please provide a correct collection and URL. See below:",
+            500: "There was an issue on server side. See below:",
+            0: "An error occurred. See below:",
+            -1: "An unexpected error has occurred.",
+        }
+        report_request_error(exception.response, None, messages=messages)
 
 
 def subscribe_delete_subscriptions(args: argparse.Namespace) -> None:
@@ -468,14 +471,13 @@ def subscribe_delete_subscriptions(args: argparse.Namespace) -> None:
             subscription.delete()
             logger.info(f"Deleted subscription {subscription_id}")
         except requests.exceptions.HTTPError as exception:
-            if exception.response.status_code >= 400 and exception.response.status_code < 500:
-                report_request_error(
-                    exception.response, "Subscription ID does not seem to be a valid. See below:"
-                )
-            elif exception.response.status_code >= 500:
-                report_request_error(
-                    exception.response, "There was an issue on server side. See below:"
-                )
+            messages = {
+                400: "Subscription ID does not seem to be a valid. See below:",
+                500: "There was an issue on server side. See below:",
+                0: "An error occurred. See below:",
+                -1: "An unexpected error has occurred.",
+            }
+            report_request_error(exception.response, None, messages=messages)
 
 
 def tailor_post_job(args: argparse.Namespace) -> None:
@@ -500,15 +502,13 @@ def tailor_post_job(args: argparse.Namespace) -> None:
         logger.info("Customisation(s) has been started.")
         logger.info(jobidsToStr)
     except requests.exceptions.HTTPError as exception:
-        if exception.response.status_code >= 400 and exception.response.status_code < 500:
-            report_request_error(
-                exception.response,
-                "Collection ID and/or Product ID does not seem to be a valid. See below:",
-            )
-        elif exception.response.status_code >= 500:
-            report_request_error(
-                exception.response, "There was an issue on server side. See below:"
-            )
+        messages = {
+            400: "Collection ID and/or Product ID does not seem to be a valid. See below:",
+            500: "There was an issue on server side. See below:",
+            0: "An error occurred. See below:",
+            -1: "An unexpected error has occurred.",
+        }
+        report_request_error(exception.response, None, messages=messages)
 
 
 def tailor_list_customisations(args: argparse.Namespace) -> None:
@@ -520,7 +520,8 @@ def tailor_list_customisations(args: argparse.Namespace) -> None:
             logger.error("No customisations available")
         else:
             table_printer = gen_table_printer(
-                logger.info, [("Job ID", 10), ("Status", 8), ("Product", 10), ("Creation Time", 20)]
+                logger.info,
+                [("Job ID", 10), ("Status", 8), ("Product", 10), ("Creation Time", 20)],
             )
             for customisation in datatailor.customisations:
                 line = [
@@ -539,7 +540,8 @@ def tailor_show_status(args: argparse.Namespace) -> None:
     datatailor = eumdac.DataTailor(token)
     if args.verbose:
         table_printer = gen_table_printer(
-            logger.info, [("Job ID", 10), ("Status", 8), ("Product", 10), ("Creation Time", 20)]
+            logger.info,
+            [("Job ID", 10), ("Status", 8), ("Product", 10), ("Creation Time", 20)],
         )
         for customisation_id in args.job_ids:
             try:
@@ -552,30 +554,14 @@ def tailor_show_status(args: argparse.Namespace) -> None:
                 ]
                 table_printer(line)
             except requests.exceptions.HTTPError as exception:
-                if exception.response.status_code >= 400 and exception.response.status_code < 500:
-                    report_request_error(
-                        exception.response,
-                        f"{customisation_id} does not seem to be a valid job id. See below:",
-                    )
-                elif exception.response.status_code >= 500:
-                    report_request_error(
-                        exception.response, "There was an issue on server side. See below:"
-                    )
+                report_request_error(exception.response, customisation_id)
     else:
         for customisation_id in args.job_ids:
             try:
                 customisation = datatailor.get_customisation(customisation_id)
                 logger.info(customisation.status)
             except requests.exceptions.HTTPError as exception:
-                if exception.response.status_code >= 400 and exception.response.status_code < 500:
-                    report_request_error(
-                        exception.response,
-                        f"{customisation_id} does not seem to be a valid job id. See below:",
-                    )
-                elif exception.response.status_code >= 500:
-                    report_request_error(
-                        exception.response, "There was an issue on server side. See below:"
-                    )
+                report_request_error(exception.response, customisation_id)
 
 
 def tailor_get_log(args: argparse.Namespace) -> None:
@@ -585,14 +571,7 @@ def tailor_get_log(args: argparse.Namespace) -> None:
         customisation = datatailor.get_customisation(args.job_id)
         logger.info(customisation.logfile)
     except requests.exceptions.HTTPError as exception:
-        if exception.response.status_code >= 400 and exception.response.status_code < 500:
-            report_request_error(
-                exception.response, f"{args.job_id} does not seem to be a valid job id. See below:"
-            )
-        elif exception.response.status_code >= 500:
-            report_request_error(
-                exception.response, "There was an issue on server side. See below:"
-            )
+        report_request_error(exception.response, args.job_id)
 
 
 def tailor_quota(args: argparse.Namespace) -> None:
@@ -623,10 +602,7 @@ def tailor_delete_jobs(args: argparse.Namespace) -> None:
             logger.info(f"Customisation {customisation_id} has been deleted.")
         except requests.exceptions.HTTPError as exception:
             if exception.response.status_code >= 400:
-                report_request_error(
-                    exception.response,
-                    f"{customisation_id} does not seem to be a valid job id or there was an issue on server side. See below:",
-                )
+                report_request_error(exception.response, customisation_id)
 
 
 def tailor_cancel_jobs(args: argparse.Namespace) -> None:
@@ -639,15 +615,13 @@ def tailor_cancel_jobs(args: argparse.Namespace) -> None:
             customisation.kill()
             logger.info(f"Customisation {customisation_id} has been cancelled.")
         except requests.exceptions.HTTPError as exception:
-            if exception.response.status_code >= 400 and exception.response.status_code < 500:
-                report_request_error(
-                    exception.response,
-                    f"{customisation_id} is already cancelled or job id is invalid. See below:",
-                )
-            elif exception.response.status_code >= 500:
-                report_request_error(
-                    exception.response, "There was an issue on server side. See below:"
-                )
+            messages = {
+                400: f"{customisation_id} is already cancelled or job id is invalid. See below:",
+                500: "There was an issue on server side. See below:",
+                0: "An error occurred. See below:",
+                -1: "An unexpected error has occurred.",
+            }
+            report_request_error(exception.response, None, messages=messages)
 
 
 def tailor_clear_jobs(args: argparse.Namespace) -> None:
@@ -682,30 +656,26 @@ def tailor_clear_jobs(args: argparse.Namespace) -> None:
                 customisation.kill()
                 logger.info(f"Customisation {customisation_id} has been cancelled.")
         except requests.exceptions.HTTPError as exception:
-            if exception.response.status_code >= 400 and exception.response.status_code < 500:
-                report_request_error(
-                    exception.response,
-                    f"{customisation_id} is already cancelled or job id is invalid. See below:",
-                )
-            elif exception.response.status_code >= 500:
-                report_request_error(
-                    exception.response, "There was an issue on server side. See below:"
-                )
+            messages = {
+                400: f"{customisation_id} is already cancelled or job id is invalid. See below:",
+                500: "There was an issue on server side. See below:",
+                0: "An error occurred. See below:",
+                -1: "An unexpected error has occurred.",
+            }
+            report_request_error(exception.response, None, messages=messages)
+
         try:
             customisation.delete()
             logger.info(f"Customisation {customisation_id} has been deleted.")
         except requests.exceptions.HTTPError as exception:
-            report_request_error(
-                exception.response,
-                f"{customisation_id} does not seem to be a valid job id or there was an issue on server side. See below:",
-            )
+            report_request_error(exception.response, customisation_id)
 
 
 def tailor_download(args: argparse.Namespace) -> None:
     token = eumdac.AccessToken(args.credentials)
     # for customisation_id in customisation_ids:  # type: ignore[union-attr]
     customisation_id = args.job_id
-    url = "https://api.eumetsat.int/epcs/customisations/" + customisation_id
+    url = token.urls.get("tailor", "customisations") + f"/{customisation_id}"
     response = requests.get(
         url,
         headers={
@@ -727,7 +697,7 @@ def tailor_download(args: argparse.Namespace) -> None:
         logger.info(f"Downloading {len(results)} output products")
         for result in results:
             logger.info("Downloading " + os.path.basename(result))
-            url = "https://api.eumetsat.int/epcs/download?path=" + result
+            url = token.urls.get("tailor", "download") + f"?path={result}"
             response = requests.get(
                 url,
                 headers={
@@ -742,32 +712,52 @@ def tailor_download(args: argparse.Namespace) -> None:
                 open(product_path, "wb").write(response.content)
                 logger.info(f"{os.path.basename(result)} has been downloaded.")
             else:
-                report_request_error(
-                    response, f"{os.path.basename(result)} couldn't be downloaded:"
-                )
-    elif response.status_code >= 400 and response.status_code < 500:
-        report_request_error(
-            response, f"{customisation_id} does not seem to be a valid job id. See below:"
-        )
-    elif response.status_code >= 500:
-        report_request_error(response)
+                messages = {
+                    400: f"{os.path.basename(result)} couldn't be downloaded:",
+                    500: f"{os.path.basename(result)} couldn't be downloaded:",
+                    0: f"{os.path.basename(result)} couldn't be downloaded:",
+                    -1: f"{os.path.basename(result)} couldn't be downloaded:",
+                }
+                report_request_error(response, None, messages=messages)
+
+    else:
+        report_request_error(response, customisation_id)
 
 
-def report_request_error(response: requests.Response, message: Optional[str] = None) -> None:
-    if response is None:
-        if not message:
-            logger.error("An unexpected error has occurred.")
-        else:
-            logger.error(message)
-        return
+def report_request_error(
+    response: requests.Response,
+    cust_id: Optional[str] = None,
+    messages: Optional[Dict[int, str]] = None,
+) -> None:
+    if messages is not None:
+        _messages = messages
+    else:
+        _messages = {
+            400: "There was an issue on client side. See below:",
+            500: "There was an issue on server side. See below:",
+            0: "An error occurred. See below:",
+            -1: "An unexpected error has occurred.",
+        }
+        if cust_id is not None:
+            _messages[400] = f"{cust_id} does not seem to be a valid job id. See below:"
 
-    if message is None:
-        if response.status_code >= 400 and response.status_code < 500:
-            message = "The provided inputs were not accepted by the server. See below:"
-        elif response.status_code >= 500:
-            message = "There was an issue on server side. See below:"
-        else:
-            message = "An error occurred. See below:"
+    def _message_func(status_code: Optional[int] = None) -> str:
+        try:
+            if not status_code:
+                return _messages[-1]
+
+            if 400 <= status_code < 500:
+                return _messages[400]
+
+            elif status_code >= 500:
+                return _messages[500]
+            return _messages[0]
+        except KeyError:
+            return "Error description not found"
+        return "Unexpected error"
+
+    message = _message_func(response.status_code)
+
     logger.error(message)
     logger.error(f"{response.status_code} - {response.text}")
 
@@ -897,7 +887,10 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         type=str,
     )
     search_argument_parser.add_argument(
-        "--timeliness", help="filter by timeliness", dest="timeliness", choices=["NT", "NR", "ST"]
+        "--timeliness",
+        help="filter by timeliness",
+        dest="timeliness",
+        choices=["NT", "NR", "ST"],
     )
     search_argument_parser.add_argument("--satellite", help="filter by satellite", dest="sat")
     search_argument_parser.add_argument("--sort", help="sort results")
@@ -922,7 +915,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     parser_download = subparsers.add_parser(
         "download",
         help="download product(s) from a collection",
-        parents=[common_parser, search_argument_parser],
+        parents=[common_parser, search_argument_parser], # this inherits collection lists
     )
     parser_download.add_argument("-p", "--product", nargs="*", help="product ID(s)")
     parser_download.add_argument(
@@ -934,10 +927,14 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         default=pathlib.Path.cwd(),
     )
     parser_download.add_argument(
-        "--entry", nargs="+", help="shell-style wildcard pattern(s) to filter product files"
+        "--entry",
+        nargs="+",
+        help="shell-style wildcard pattern(s) to filter product files",
     )
     parser_download.add_argument(
-        "--tailor", help="Chain file for tailoring prior to downloading", metavar="CHAINYML"
+        "--tailor",
+        help="Chain file for tailoring prior to downloading",
+        metavar="CHAINYML",
     )
     parser_download.add_argument(
         "-y", "--yes", help="Skip interactive user input", action="store_true"
@@ -947,7 +944,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="Chain YAML string for tailoring prior to downloading",
         metavar="CHAINYMLSTR",
     )
-    parser_download.set_defaults(func=slx_download)
+    parser_download.set_defaults(func=download)
 
     # subscribe parser
     parser_subscribe = subparsers.add_parser(
@@ -1133,7 +1130,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
             parents=[common_parser],
         )
         subparser.add_argument("order_id", metavar="ORDERID", nargs="?", default="latest")
-        subparser.set_defaults(func=slx_order)
+        subparser.set_defaults(func=order)
         order_parsers[action] = subparser
 
     order_parsers["list"] = order_subparsers.add_parser(
@@ -1141,7 +1138,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         description="Order list",
         parents=[common_parser],
     )
-    order_parsers["list"].set_defaults(func=slx_order)
+    order_parsers["list"].set_defaults(func=order)
 
     args = parser.parse_args(command_line)
     if args.debug:

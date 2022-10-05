@@ -31,6 +31,10 @@ class EumdacError(Exception):
         super().__init__(msg)
 
 
+class GracefulAbortError(EumdacError):
+    """Error related to abort conditions when creating customisations"""
+
+
 class DataTailorError(EumdacError):
     """Errors related to DataTailor operations"""
 

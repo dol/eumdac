@@ -13,7 +13,7 @@ from eumdac.order import Order
 from eumdac.product import Product
 
 
-class SlxDownloadApp:
+class DownloadApp:
     def __init__(
         self,
         order: Order,
