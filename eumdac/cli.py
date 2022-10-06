@@ -23,6 +23,7 @@ import eumdac
 from eumdac import DataStore, DataTailor
 from eumdac.collection import SearchResults
 from eumdac.config import get_config_dir, get_credentials_path, load_credentials
+from eumdac.errors import EumdacError
 from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
 from eumdac.logging import logger, init_logger, gen_table_printer
 from eumdac.order import all_order_filenames, resolve_order, Order
@@ -174,13 +175,28 @@ def _search(args: argparse.Namespace) -> Collection[Product]:
     if args.time_range:
         start, end = args.time_range
 
+    sort_query = None
+    if args.sort:
+        if args.sort == "ingestion":
+            sort_prefix = "publicationDate,,"
+        elif args.sort == "sensing":
+            sort_prefix = "start,time,"
+        else:
+            raise EumdacError("Unexpected sorting argument: {args.sort}")
+        direction = 1
+        if args.desc:
+            direction = 0
+        if args.asc:
+            direction = 1
+        sort_query = f"{sort_prefix}{direction}"
+
     _query = {
         "dtstart": start,
         "dtend": end,
         "bbox": args.bbox,
         "geo": args.geo,
         "sat": args.sat,
-        "sort": args.sort,
+        "sort": sort_query,
         "cycle": args.cycle,
         "orbit": args.orbit,
         "relorbit": args.relorbit,
@@ -896,7 +912,12 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         choices=["NT", "NR", "ST"],
     )
     search_argument_parser.add_argument("--satellite", help="filter by satellite", dest="sat")
-    search_argument_parser.add_argument("--sort", help="sort results")
+    search_argument_parser.add_argument(
+        "--sort", choices=("ingestion", "sensing"), help="sort results accordingly"
+    )
+    sorting_direction = search_argument_parser.add_mutually_exclusive_group(required=False)
+    sorting_direction.add_argument("--asc", action="store_true", help="sort ascending")
+    sorting_direction.add_argument("--desc", action="store_true", help="sort descending")
     search_argument_parser.add_argument(
         "--limit", type=int, help="Max Items to return, default = %(default)s"
     )
