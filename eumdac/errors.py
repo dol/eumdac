@@ -39,6 +39,10 @@ class DataTailorError(EumdacError):
     """Errors related to DataTailor operations"""
 
 
+class ProductError(EumdacError):
+    """Errors related to products"""
+
+
 class CustomisationError(EumdacError):
     """Errors related to customisations"""
 
@@ -76,7 +80,7 @@ number_of_customisation_responses = {
 
 
 def check_error_response(error: Exception) -> None:
-    """helper function to check error respnses from the server"""
+    """helper function to check error responses from the server"""
     if isinstance(error, EumdacError):
         if error.extra_info and error.extra_info["status"] in fatal_error_responses:
             if any(
