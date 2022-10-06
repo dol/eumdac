@@ -1170,6 +1170,5 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
             if args.debug:
                 raise
             logger.error(str(error))
-            parser.error(str(error))
     else:
         parser.print_help()
