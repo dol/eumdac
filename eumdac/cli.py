@@ -774,6 +774,16 @@ class TailorHelpAction(argparse.Action):
             parser.exit()
 
 
+def parse_isoformat(input_string):
+    try:
+        datetime.fromisoformat(input_string)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            "The format of the provided date was not recognized. "
+            "Expecting YYYY-MM-DD[THH[:MM[:SS]]]"
+        )
+
+
 def cli(command_line: Optional[Sequence[str]] = None) -> None:
     # append piped args
     if not sys.stdin.isatty():
@@ -833,7 +843,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     search_argument_parser.add_argument(
         "-s",
         "--start",
-        type=datetime.fromisoformat,
+        type=parse_isoformat,
         help="UTC start date e.g. 2002-12-21T12:30:15",
         metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
         dest="dtstart",
@@ -841,7 +851,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     search_argument_parser.add_argument(
         "-e",
         "--end",
-        type=datetime.fromisoformat,
+        type=parse_isoformat,
         help="UTC end date e.g. 2002-12-21T12:30:15",
         metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
         dest="dtend",
@@ -856,7 +866,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     search_argument_parser.add_argument(
         "--time-range",
         nargs=2,
-        type=datetime.fromisoformat,
+        type=parse_isoformat,
         help="convenience search on UTC time range",
         metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
     )
