@@ -385,7 +385,10 @@ def get_datastore(args: argparse.Namespace, anonymous_allowed=False) -> Any:
 def get_datatailor(args: argparse.Namespace) -> Any:
     if args.test:
         return FakeDataTailor()
-    creds = load_credentials()
+    try:
+        creds = load_credentials()
+    except CredentialsFileNotFoundError as exc:
+        raise EumdacError("No credentials found! Please set credentials!") from exc
     token = AccessToken(creds)
     return DataTailor(token)
 
@@ -1153,7 +1156,6 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
             if args.debug:
                 raise
             logger.error(str(error))
-            parser.error(str(error))
     else:
         parser.print_help()
 
