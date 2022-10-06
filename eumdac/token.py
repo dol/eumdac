@@ -123,3 +123,9 @@ class AccessToken:
         token_data = response.json()
         self._expiration = now + token_data["expires_in"]
         self._access_token = token_data["access_token"]
+
+
+class AnonymousAccessToken:
+    def __init__(self, urls: Optional[URLs] = None):
+        self.auth = None
+        self.urls = urls or URLs()
