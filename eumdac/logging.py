@@ -94,13 +94,14 @@ def init_logger(level: str = "INFO") -> None:
     logger = logging.getLogger(__package__)
     logger.handlers.clear()
     stdout_handler = logging.StreamHandler(sys.stdout)
-    stdout_handler.addFilter(LevelFilter(["INFO", "WARNING"]))
+    stdout_handler.addFilter(LevelFilter(["INFO"]))
     stdout_handler.addFilter(TraceFilter())
 
     stderr_handler = logging.StreamHandler(sys.stderr)
     stderr_handler.addFilter(
         LevelFilter(
             [
+                "WARNING",
                 "DEBUG",
                 "ERROR",
                 "CRITICAL",
