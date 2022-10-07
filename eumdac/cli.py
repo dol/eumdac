@@ -332,9 +332,35 @@ def download(args: argparse.Namespace) -> None:
 def order(args: argparse.Namespace) -> None:
     if args.order_command == "list":
         filenames = list(all_order_filenames())
-        logger.info(f"Found {len(filenames)} order(s)")
+        logger.info(f"Found {len(filenames)} order(s):")
+        table_printer = gen_table_printer(
+            logger.info,
+            [
+                ("Order ID", 15),
+                ("Created on", 10),
+                ("Products", 8),
+                ("Tailor", 6),
+                ("Status", 15),
+                ("Collection", 28),
+            ],
+            column_sep="  "
+        )
         for filename in filenames:
-            logger.info(f"\t{filename.stem}")
+            try:
+                order = Order(filename)
+                with order.dict_from_file() as order_d:
+                    table_printer(
+                        {
+                            "order_id": filename.stem,
+                            "created": filename.stem.split("#")[0],
+                            "products": len(order_d["products_to_process"]),
+                            "tailor": "Yes" if order_d["type"] == "tailor" else "No",
+                            "status": order.status(),
+                            "collection": ", ".join(order.collections()),
+                        }.values()
+                    )
+            except EumdacError:
+                logger.error(f"{filename} is corrupted.")
         return
 
     order_name = args.order_id
