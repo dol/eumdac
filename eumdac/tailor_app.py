@@ -103,6 +103,8 @@ class TailorApp:
     def shutdown(self) -> None:
         self.server_state_monitor_executor.pool_shutdown()
         self.download_executor.pool_shutdown()
+        with self.order._lock:
+            return
 
     def concurrent_download(
         self,

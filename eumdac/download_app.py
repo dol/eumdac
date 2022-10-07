@@ -33,7 +33,8 @@ class DownloadApp:
             raise fee
 
     def shutdown(self) -> None:
-        pass
+        with self.order._lock:
+            return
 
     def _run_app(self) -> None:
         with self.order.dict_from_file() as order_d:
