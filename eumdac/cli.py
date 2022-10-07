@@ -366,6 +366,10 @@ def order(args: argparse.Namespace) -> None:
             logger.info(f"Order {order_name} doesn't exist.")
             exit()
 
+    if not order._order_file.is_file():
+        logger.info(f"Order {order_name} doesn't exist.")
+        exit()
+
     (typ,) = order.get_dict_entries("type")
     if typ == "download":
         app: Any = DownloadApp(order, get_datastore(args))
