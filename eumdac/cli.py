@@ -23,14 +23,16 @@ import eumdac
 from eumdac import DataStore, DataTailor
 from eumdac.collection import SearchResults
 from eumdac.config import get_config_dir, get_credentials_path, load_credentials
+from eumdac.download_app import DownloadApp
+from eumdac.errors import EumdacError
 from eumdac.errors import EumdacError
 from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
 from eumdac.logging import logger, init_logger, gen_table_printer
 from eumdac.order import all_order_filenames, resolve_order, Order
 from eumdac.product import Product
-from eumdac.download_app import DownloadApp
 from eumdac.tailor_app import TailorApp
 from eumdac.tailor_models import Chain
+from eumdac.token import AccessToken, AnonymousAccessToken
 from .__version__ import __title__, __documentation__, __version__  # noqa
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -80,27 +82,8 @@ class SetCredentials(argparse.Action):
         parser.exit()
 
 
-class CommandAction(argparse._SubParsersAction):  # type: ignore[type-arg]
-    def __call__(
-        self,
-        parser: argparse.ArgumentParser,
-        namespace: argparse.Namespace,
-        values: Union[str, Sequence[Any], None],
-        option_string: Optional[str] = None,
-    ) -> None:
-        super().__call__(parser, namespace, values, option_string=option_string)
-        requires_credentials = [
-            command
-            for command, parser in self._name_parser_map.items()
-            if any(action.dest == "credentials" for action in parser._actions)
-        ]
-        if namespace.command in requires_credentials and namespace.credentials is None:
-            namespace.credentials = load_credentials(parser)
-
-
 def describe(args: argparse.Namespace) -> None:
-    token = eumdac.AccessToken(args.credentials)
-    datastore = eumdac.DataStore(token)
+    datastore = get_datastore(args, anonymous_allowed=True)
     if args.collection is None and args.product is None:
         for collection in datastore.collections:
             logger.info(f"{collection} - {collection.title}")
@@ -164,7 +147,7 @@ class ProductIterables:
 
 
 def _search(args: argparse.Namespace) -> Collection[Product]:
-    datastore = get_datastore(args)
+    datastore = get_datastore(args, anonymous_allowed=True)
     query_results = []
     start = args.dtstart
     end = args.dtend
@@ -401,27 +384,49 @@ def order(args: argparse.Namespace) -> None:
     safe_run(app, True)
 
 
-def get_datastore(args: argparse.Namespace) -> Any:
+def get_datastore(args: argparse.Namespace, anonymous_allowed=False) -> Any:
     if args.test:
         return FakeDataStore()
-    return DataStore(get_token(args.credentials))
+    try:
+        creds = load_credentials()
+    except CredentialsFileNotFoundError as exc:
+        if anonymous_allowed:
+            creds = None
+        else:
+            raise EumdacError("No credentials found! Please set credentials!") from exc
+
+    if creds is None:
+        token = AnonymousAccessToken()
+    else:
+        token = AccessToken(creds)
+    return DataStore(token)
 
 
 def get_datatailor(args: argparse.Namespace) -> Any:
     if args.test:
         return FakeDataTailor()
-    return DataTailor(get_token(args.credentials))
+    try:
+        creds = load_credentials()
+    except CredentialsFileNotFoundError as exc:
+        raise EumdacError("No credentials found! Please set credentials!") from exc
+    token = AccessToken(creds)
+    return DataTailor(token)
 
 
-def get_token(credentials: Optional[Iterable[str]]) -> eumdac.AccessToken:
-    if credentials:
-        return eumdac.AccessToken(credentials)
-    return eumdac.AccessToken(load_credentials(None))
+def load_credentials() -> Iterable[str]:
+    credentials_path = get_credentials_path()
+    try:
+        content = credentials_path.read_text()
+    except FileNotFoundError as exc:
+        raise CredentialsFileNotFoundError(credentials_path) from exc
+    match = re.match(r"(\w+),(\w+)$", content)
+    if match is None:
+        raise EumdacError(f'Corrupted file "{credentials_path}"! Please reset credentials!')
+    return match.groups()
 
 
 def subscribe_list_subscriptions(args: argparse.Namespace) -> None:
-    token = eumdac.AccessToken(args.credentials)
-    datastore = eumdac.DataStore(token)
+    datastore = get_datastore(args)
     subscriptions = datastore.subscriptions
     if not subscriptions:
         logger.error("No subscriptions registered")
@@ -448,8 +453,7 @@ def subscribe_list_subscriptions(args: argparse.Namespace) -> None:
 
 
 def subscribe_create_subscriptions(args: argparse.Namespace) -> None:
-    token = eumdac.AccessToken(args.credentials)
-    datastore = eumdac.DataStore(token)
+    datastore = get_datastore(args)
     collection = datastore.get_collection(args.collection)
     try:
         table_printer = gen_table_printer(
@@ -486,8 +490,7 @@ def subscribe_create_subscriptions(args: argparse.Namespace) -> None:
 
 
 def subscribe_delete_subscriptions(args: argparse.Namespace) -> None:
-    token = eumdac.AccessToken(args.credentials)
-    datastore = eumdac.DataStore(token)
+    datastore = get_datastore(args)
     for subscription_id in args.sub_ids:
         try:
             subscription = datastore.get_subscription(subscription_id)
@@ -506,9 +509,8 @@ def subscribe_delete_subscriptions(args: argparse.Namespace) -> None:
 def tailor_post_job(args: argparse.Namespace) -> None:
     from eumdac.tailor_models import Chain
 
-    token = eumdac.AccessToken(args.credentials)
-    datastore = eumdac.DataStore(token)
-    datatailor = eumdac.DataTailor(token)
+    datastore = get_datastore(args)
+    datatailor = get_datatailor(args)
     collection_id = args.collection
     product_ids = args.product
     chain_file = args.chain
@@ -535,8 +537,7 @@ def tailor_post_job(args: argparse.Namespace) -> None:
 
 
 def tailor_list_customisations(args: argparse.Namespace) -> None:
-    token = eumdac.AccessToken(args.credentials)
-    datatailor = eumdac.DataTailor(token)
+    datatailor = get_datatailor(args)
     try:
         customisations = datatailor.customisations
         if not customisations:
@@ -559,8 +560,7 @@ def tailor_list_customisations(args: argparse.Namespace) -> None:
 
 
 def tailor_show_status(args: argparse.Namespace) -> None:
-    token = eumdac.AccessToken(args.credentials)
-    datatailor = eumdac.DataTailor(token)
+    datatailor = get_datatailor(args)
     if args.verbose:
         table_printer = gen_table_printer(
             logger.info,
@@ -588,8 +588,7 @@ def tailor_show_status(args: argparse.Namespace) -> None:
 
 
 def tailor_get_log(args: argparse.Namespace) -> None:
-    token = eumdac.AccessToken(args.credentials)
-    datatailor = eumdac.DataTailor(token)
+    datatailor = get_datatailor(args)
     try:
         customisation = datatailor.get_customisation(args.job_id)
         logger.info(customisation.logfile)
@@ -598,8 +597,7 @@ def tailor_get_log(args: argparse.Namespace) -> None:
 
 
 def tailor_quota(args: argparse.Namespace) -> None:
-    token = eumdac.AccessToken(args.credentials)
-    datatailor = eumdac.DataTailor(token)
+    datatailor = get_datatailor(args)
     user_name = datatailor.user_info["username"]
     quota_info = datatailor.quota["data"][user_name]
     if args.verbose:
@@ -616,8 +614,7 @@ def tailor_quota(args: argparse.Namespace) -> None:
 
 
 def tailor_delete_jobs(args: argparse.Namespace) -> None:
-    token = eumdac.AccessToken(args.credentials)
-    datatailor = eumdac.DataTailor(token)
+    datatailor = get_datatailor(args)
     for customisation_id in args.job_ids:
         customisation = datatailor.get_customisation(customisation_id)
         try:
@@ -629,8 +626,7 @@ def tailor_delete_jobs(args: argparse.Namespace) -> None:
 
 
 def tailor_cancel_jobs(args: argparse.Namespace) -> None:
-    token = eumdac.AccessToken(args.credentials)
-    datatailor = eumdac.DataTailor(token)
+    datatailor = get_datatailor(args)
 
     for customisation_id in args.job_ids:
         customisation = datatailor.get_customisation(customisation_id)
@@ -648,8 +644,7 @@ def tailor_cancel_jobs(args: argparse.Namespace) -> None:
 
 
 def tailor_clear_jobs(args: argparse.Namespace) -> None:
-    token = eumdac.AccessToken(args.credentials)
-    datatailor = eumdac.DataTailor(token)
+    datatailor = get_datatailor(args)
 
     jobs_to_clean = args.job_ids
 
@@ -695,7 +690,8 @@ def tailor_clear_jobs(args: argparse.Namespace) -> None:
 
 
 def tailor_download(args: argparse.Namespace) -> None:
-    token = eumdac.AccessToken(args.credentials)
+    creds = load_credentials()
+    token = AccessToken(creds)
     # for customisation_id in customisation_ids:  # type: ignore[union-attr]
     customisation_id = args.job_id
     url = token.urls.get("tailor", "customisations") + f"/{customisation_id}"
@@ -833,7 +829,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     common_parser.add_argument("-v", "--verbose", action="store_true")
     common_parser.add_argument("--debug", help="show backtrace for errors", action="store_true")
 
-    subparsers = parser.add_subparsers(dest="command", action=CommandAction)
+    subparsers = parser.add_subparsers(dest="command")
 
     # describe parser
     parser_describe = subparsers.add_parser(
@@ -1197,3 +1193,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
             logger.error(str(error))
     else:
         parser.print_help()
+
+
+class CredentialsFileNotFoundError(EumdacError):
+    pass
