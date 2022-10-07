@@ -26,17 +26,6 @@ class ProductInfo:
     p_dict: Dict[str, Any]
 
 
-class StringPrint:
-    def __init__(self, string: str) -> None:
-        self.string = string
-
-    def __call__(self, x: str) -> None:
-        self.string += x + "\n"
-
-    def get(self) -> str:
-        return self.string
-
-
 class Order:
     def __init__(self, order_file: Optional[Path] = None):
         self._order_file = order_file or new_order_filename()
@@ -125,21 +114,21 @@ class Order:
         (typ, query, chain, output_dir) = self.get_dict_entries(
             "type", "query", "chain", "output_dir"
         )
-        ret = (
-            f"Order {str(self)}\n"
-            f"Status: {self.status()}\n"
-            f"Collection: {self.collections()}\n"
-            "Query:\n"
-        )
+        ret = [
+            f"Order {str(self)}",
+            f"Status: {self.status()}",
+            f"Collection: {self.collections()}",
+            "Query:",
+        ]
         for line in yaml.dump(query).split(os.linesep):
-            ret += f"    {line}\n"
+            ret.append(f"    {line.rstrip()}")
         if chain:
-            ret += "Chain:\n"
+            ret.append("Chain:")
             for line in yaml.dump(chain).split(os.linesep):
-                ret += f"    {line}\n"
-        ret += f"Output directory: {output_dir}\n"
+                ret.append(f"    {line.rstrip()}")
+        ret.append(f"Output directory: {output_dir}")
         if print_products:
-            print_func = StringPrint(ret)
+            print_func = ret.append
             if typ == "tailor":
                 printer = gen_table_printer(
                     print_func, [("Product", 60), ("Job Id", 10), ("Status", 12)]
@@ -153,8 +142,7 @@ class Order:
                     printer([p_info.p_id, p_info.p_dict["server_state"]])
             else:
                 raise NotImplementedError(typ)
-            ret = print_func.get()
-        return ret.replace("\n", os.linesep)
+        return os.linesep.join(ret)
 
     def _locked_serialize(self, order_dict: Dict[str, Any]) -> None:
         with self._lock:

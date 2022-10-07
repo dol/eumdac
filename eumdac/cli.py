@@ -368,6 +368,9 @@ def order(args: argparse.Namespace) -> None:
 
     if args.order_command == "status":
         logger.info(order.pretty_string(print_products=args.verbose))
+        if not args.verbose:
+            logger.info("")
+            logger.info("Use the -v flag to see more details")
         return
 
     if args.order_command == "repeat":
