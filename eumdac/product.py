@@ -22,6 +22,8 @@ if TYPE_CHECKING:  # pragma: no cover
     from eumdac.datastore import DataStore
     from eumdac.collection import Collection
 
+from eumdac.errors import ProductError, eumdac_raise_for_status
+
 
 @total_ordering
 class Product:
@@ -91,7 +93,9 @@ class Product:
                 "User-Agent": str(__title__ + "/" + __version__),
             },
         )
-        response.raise_for_status()
+        eumdac_raise_for_status(
+            f"Product {self._id} not found in {self.collection._id}", response, ProductError
+        )
         geometry = response.json()["geometry"]
         properties = response.json()["properties"]
         properties.pop("parentIdentifier")
@@ -116,7 +120,9 @@ class Product:
                 "User-Agent": str(__title__ + "/" + __version__),
             },
         )
-        response.raise_for_status()
+        eumdac_raise_for_status(
+            f"Product {self._id} not found in {self.collection._id}", response, ProductError
+        )
         properties = response.json()["properties"]
         links = properties.pop("links")
         self._entries = [link["title"] for link in links["sip-entries"]]
@@ -237,7 +243,11 @@ class Product:
                 "User-Agent": str(__title__ + "/" + __version__),
             },
         ) as response:
-            response.raise_for_status()
+            eumdac_raise_for_status(
+                f"Could not download Product {self._id} of Collection {self.collection._id}",
+                response,
+                ProductError,
+            )
             match = self._extract_filename.search(response.headers["Content-Disposition"])
             filename = match.group(1)  # type: ignore[union-attr]
             response.raw.name = filename
