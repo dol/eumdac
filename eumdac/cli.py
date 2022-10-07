@@ -825,7 +825,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     parser.add_argument("--debug", help="show backtrace for errors", action="store_true")
 
     common_parser = argparse.ArgumentParser(add_help=False)
-    common_parser.add_argument("--test", action="store_true")
+    common_parser.add_argument("--test", action="store_true", help=argparse.SUPPRESS)
     common_parser.add_argument("-v", "--verbose", action="store_true")
     common_parser.add_argument("--debug", help="show backtrace for errors", action="store_true")
 
