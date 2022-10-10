@@ -821,7 +821,7 @@ class TailorHelpAction(argparse.Action):
 
 def parse_isoformat(input_string):
     try:
-        datetime.fromisoformat(input_string)
+        return datetime.fromisoformat(input_string)
     except ValueError:
         raise argparse.ArgumentTypeError(
             "The format of the provided date was not recognized. "
