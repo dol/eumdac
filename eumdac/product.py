@@ -22,7 +22,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from eumdac.datastore import DataStore
     from eumdac.collection import Collection
 
-from eumdac.errors import ProductError, eumdac_raise_for_status
+from eumdac.errors import eumdac_raise_for_status, EumdacError
 
 
 @total_ordering
@@ -253,3 +253,7 @@ class Product:
             response.raw.name = filename
             response.raw.decode_content = True
             yield response.raw
+
+
+class ProductError(EumdacError):
+    """Errors related to products"""

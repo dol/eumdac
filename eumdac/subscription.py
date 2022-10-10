@@ -19,6 +19,9 @@ if TYPE_CHECKING:  # pragma: no cover
         from collections.abc import Mapping
 
 
+from eumdac.errors import eumdac_raise_for_status, EumdacError
+
+
 class Subscription:
     _id: str
     datastore: DataStore
@@ -57,7 +60,9 @@ class Subscription:
                     "User-Agent": str(__title__ + "/" + __version__),
                 },
             )
-            response.raise_for_status()
+            eumdac_raise_for_status(
+                "Update properties of subscription {self._id} failed", response, SubscriptionError
+            )
             self._properties = response.json()
             self._last_update = now
 
@@ -87,4 +92,10 @@ class Subscription:
             "datastore", "subscription", vars={"subscription_id": self._id}
         )
         response = requests.delete(url, auth=self.datastore.token.auth)
-        response.raise_for_status()
+        eumdac_raise_for_status(
+            "Delete subscription {self._id} failed", response, SubscriptionError
+        )
+
+
+class SubscriptionError(EumdacError):
+    """Errors related to subscriptions"""

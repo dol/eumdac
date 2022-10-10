@@ -23,6 +23,8 @@ if TYPE_CHECKING:  # pragma: no cover
     from eumdac.datastore import DataStore
     from eumdac.product import Product
 
+from eumdac.errors import eumdac_raise_for_status, EumdacError
+
 
 class SearchResults:
     collection: Collection
@@ -80,7 +82,7 @@ class SearchResults:
         new_keys = set(query)
         diff = new_keys.difference(valid_keys)
         if diff:
-            raise ValueError(f"invalid search options {diff}")
+            raise CollectionError(f"invalid search options {diff}")
         self._query = {
             key: None if query.get(key) is None else str(query.get(key)) for key in valid_keys
         }
@@ -119,7 +121,11 @@ class SearchResults:
             )
         else:
             response = session.get(url, params=params, auth=auth)
-        response.raise_for_status()
+        eumdac_raise_for_status(
+            f"Search query load page failed for {self.collection} with {self._query}",
+            response,
+            CollectionError,
+        )
         return response.json()
 
     def _yield_products(self, page_json: Mapping[str, Any]) -> Generator[Product, None, None]:
@@ -192,7 +198,9 @@ class Collection:
                 "User-Agent": str(__title__ + "/" + __version__),
             },
         )
-        response.raise_for_status()
+        eumdac_raise_for_status(
+            f"Could not get properties of {self._id}", response, CollectionError
+        )
         geometry = response.json()["collection"]["geometry"]
         properties = response.json()["collection"]["properties"]
         properties.pop("links")
@@ -282,7 +290,7 @@ class Collection:
                     "User-Agent": str(__title__ + "/" + __version__),
                 },
             )
-            response.raise_for_status()
+            eumdac_raise_for_status("Could not get search options", response, CollectionError)
             root = ElementTree.fromstring(response.text)
             (element,) = [
                 ele
@@ -300,3 +308,7 @@ class Collection:
                 and e.get("name") is not None
             }
         return self._search_options
+
+
+class CollectionError(EumdacError):
+    """Errors related to collections"""

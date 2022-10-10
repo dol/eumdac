@@ -10,12 +10,7 @@ from contextlib import contextmanager
 import requests
 
 from typing import TYPE_CHECKING
-from eumdac.errors import (
-    CustomisationError,
-    AlreadyDeletedCustomisationError,
-    UnableToGetCustomisationError,
-    eumdac_raise_for_status,
-)
+from eumdac.errors import eumdac_raise_for_status, EumdacError
 
 if TYPE_CHECKING:  # pragma: no cover
     if sys.version_info < (3, 9):
@@ -207,3 +202,15 @@ class Customisation:
                 "Failed to put tailor customisation", response, CustomisationError
             )
             self._killed = True
+
+
+class CustomisationError(EumdacError):
+    """Errors related to customisations"""
+
+
+class AlreadyDeletedCustomisationError(CustomisationError):
+    """Error for delete on customisations that are already deleted"""
+
+
+class UnableToGetCustomisationError(CustomisationError):
+    """Error when retrieval of customisation fails"""

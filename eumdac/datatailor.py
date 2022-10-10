@@ -14,7 +14,7 @@ from eumdac.tailor_models import (
     Chain,
     DataTailorCRUD,
 )
-from eumdac.errors import DataTailorError, eumdac_raise_for_status
+from eumdac.errors import eumdac_raise_for_status, EumdacError
 
 from typing import TYPE_CHECKING
 
@@ -147,3 +147,7 @@ class DataTailor:
 
         customisation_ids = response.json()["data"]
         return [self.get_customisation(customisation_id) for customisation_id in customisation_ids]
+
+
+class DataTailorError(EumdacError):
+    """Errors related to DataTailor operations"""
