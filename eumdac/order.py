@@ -100,7 +100,7 @@ class Order:
                 return "FAILED"
         return "NOT COMPLETED"
 
-    def delete(self):
+    def delete(self) -> None:
         os.remove(self._order_file)
 
     def collections(self) -> List[str]:

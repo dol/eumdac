@@ -15,7 +15,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import *
 
-from eumdac.customisation import Customisation, UnableToGetCustomisationError
+from eumdac.customisation import Customisation, UnableToGetCustomisationError, CustomisationError
 from eumdac.datastore import DataStore
 from eumdac.datatailor import DataTailor
 from eumdac.errors import (
@@ -310,7 +310,7 @@ class DownloadRunFutureFunc(TailorFutureFunc):
         "ERROR": ["invalid", "INTERNAL ERROR"],
     }
 
-    def download_customisation_result(self, customisation, result):
+    def download_customisation_result(self, customisation: Customisation, result: str) -> None:
         product_path = self.output_dir / Path(result).parts[-1]
         if product_path.is_file():
             raise DownloadExistsError(product_path)
@@ -617,7 +617,7 @@ class CustomisationTimeoutError(EumdacError):
 class DownloadError(EumdacError):
     """Error raised during downloads"""
 
-    def __init__(self, product_path, *args):
+    def __init__(self, product_path: Path, *args: Any) -> None:
         super().__init__(*args)
         self.product_path = product_path
 
