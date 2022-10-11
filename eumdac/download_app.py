@@ -4,9 +4,6 @@ import shutil
 from pathlib import Path
 from typing import *
 
-from eumdac.errors import (
-    FatalEumdacError,
-)
 from eumdac.job_id import JobIdentifactor
 from eumdac.logging import logger
 from eumdac.order import Order
@@ -25,12 +22,8 @@ class DownloadApp:
         self.job_identificator = JobIdentifactor(num_jobs)
 
     def run(self) -> None:
-        try:
-            logger.debug("Starting download(s)")
-            return self._run_app()
-        except FatalEumdacError as fee:
-            logger.error(f"Fatal error during execution: {fee}")
-            raise fee
+        logger.debug("Starting download(s)")
+        return self._run_app()
 
     def shutdown(self) -> None:
         with self.order._lock:

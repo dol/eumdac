@@ -22,7 +22,7 @@ from requests.exceptions import HTTPError
 import eumdac
 from eumdac import DataStore, DataTailor
 from eumdac.collection import SearchResults
-from eumdac.config import get_config_dir, get_credentials_path, load_credentials
+from eumdac.config import get_config_dir, get_credentials_path
 from eumdac.download_app import DownloadApp
 from eumdac.errors import EumdacError
 from eumdac.errors import EumdacError
@@ -343,21 +343,21 @@ def order(args: argparse.Namespace) -> None:
                 ("Status", 15),
                 ("Collection", 28),
             ],
-            column_sep="  "
+            column_sep="  ",
         )
         for filename in filenames:
             try:
                 order = Order(filename)
                 with order.dict_from_file() as order_d:
                     table_printer(
-                        {
-                            "order_id": filename.stem,
-                            "created": filename.stem.split("#")[0],
-                            "products": len(order_d["products_to_process"]),
-                            "tailor": "Yes" if order_d["type"] == "tailor" else "No",
-                            "status": order.status(),
-                            "collection": ", ".join(order.collections()),
-                        }.values()
+                        [
+                            filename.stem,  # order_id
+                            filename.stem.split("#")[0],  # created
+                            str(len(order_d["products_to_process"])),  # products
+                            "Yes" if order_d["type"] == "tailor" else "No",  # tailor
+                            order.status(),  # status
+                            ", ".join(order.collections()),  # collection
+                        ]
                     )
             except EumdacError:
                 logger.error(f"{filename} is corrupted.")
@@ -413,7 +413,7 @@ def order(args: argparse.Namespace) -> None:
     safe_run(app, True)
 
 
-def get_datastore(args: argparse.Namespace, anonymous_allowed=False) -> Any:
+def get_datastore(args: argparse.Namespace, anonymous_allowed: bool = False) -> Any:
     if args.test:
         return FakeDataStore()
     try:
@@ -425,7 +425,7 @@ def get_datastore(args: argparse.Namespace, anonymous_allowed=False) -> Any:
             raise EumdacError("No credentials found! Please set credentials!") from exc
 
     if creds is None:
-        token = AnonymousAccessToken()
+        token: Any = AnonymousAccessToken()
     else:
         token = AccessToken(creds)
     return DataStore(token)
@@ -447,7 +447,7 @@ def load_credentials() -> Iterable[str]:
     try:
         content = credentials_path.read_text()
     except FileNotFoundError as exc:
-        raise CredentialsFileNotFoundError(credentials_path) from exc
+        raise CredentialsFileNotFoundError(str(credentials_path)) from exc
     match = re.match(r"(\w+),(\w+)$", content)
     if match is None:
         raise EumdacError(f'Corrupted file "{credentials_path}"! Please reset credentials!')
@@ -819,9 +819,9 @@ class TailorHelpAction(argparse.Action):
             parser.exit()
 
 
-def parse_isoformat(input_string):
+def parse_isoformat(input_string: str) -> datetime:
     try:
-        datetime.fromisoformat(input_string)
+        return datetime.fromisoformat(input_string)
     except ValueError:
         raise argparse.ArgumentTypeError(
             "The format of the provided date was not recognized. "

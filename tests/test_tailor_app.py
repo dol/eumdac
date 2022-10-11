@@ -1,13 +1,14 @@
 import pytest
 from datetime import timedelta
+from eumdac.customisation import CustomisationError
 from eumdac.tailor_app import (
     WaitForDoneCustomisationFutureFunc,
     InvalidStateTransitionError,
-    CustomisationError,
     DownloadRunFutureFunc,
     StateQueryFutureFunc,
+    FatalEumdacError,
 )
-from eumdac.errors import EumdacError, FatalEumdacError
+from eumdac.errors import EumdacError
 from eumdac.job_id import JobIdentifactor
 
 from tests.base import FakeProduct, FakeCollection, FakeCustomisation, FakeTailor, FakeStore

@@ -11,6 +11,7 @@ import pytest
 import eumdac
 from eumdac.cli import cli
 from eumdac.collection import Collection
+from eumdac.errors import EumdacError
 from eumdac.product import Product
 from eumdac.subscription import Subscription
 
@@ -82,11 +83,8 @@ class TestCommandLineInterface(unittest.TestCase):
         )
 
     @patch("eumdac.cli.load_credentials")
-    @patch("eumdac.AccessToken")
-    @patch("eumdac.DataStore")
-    def test_describe_list_collections(
-        self, mock_DataStore, mock_AccessToken, mock_load_credentials
-    ):
+    @patch("eumdac.cli.DataStore")
+    def test_describe_list_collections(self, mock_DataStore, mock_load_credentials):
         mock_load_credentials.return_value = self.credentials
         collection = MagicMock(spec=Collection)
         collection.__str__.return_value = "MockCollection"
@@ -96,8 +94,6 @@ class TestCommandLineInterface(unittest.TestCase):
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
             self.assertRegex(mock_stdout.getvalue(), "MockCollection - MockTitle")
-        mock_AccessToken.assert_called_once_with(self.credentials)
-        mock_DataStore.assert_called_once_with(mock_AccessToken.return_value)
 
     def test_print_help(self):
         regex = re.compile(f"usage: (.*(\r)?\n)+EUMETSAT Data Access Client", re.MULTILINE)
@@ -128,9 +124,8 @@ class TestCommandLineInterface(unittest.TestCase):
             self.assertRegex(mock_stdout.getvalue(), re.escape(eumdac.__version__))
 
     @patch("eumdac.cli.load_credentials")
-    @patch("eumdac.AccessToken")
-    @patch("eumdac.DataStore")
-    def test_describe_collection(self, mock_DataStore, mock_AccessToken, mock_load_credentials):
+    @patch("eumdac.cli.DataStore")
+    def test_describe_collection(self, mock_DataStore, mock_load_credentials):
         mock_load_credentials.return_value = self.credentials
         collection = MagicMock(spec=Collection)
         collection.__str__.return_value = "MockCollection"
@@ -145,10 +140,8 @@ class TestCommandLineInterface(unittest.TestCase):
                 f"MockCollection.*MockTitle(.*(\r)?\n)+Date:(.*(\r)?\n)+MockAbstract",
                 re.MULTILINE,
             )
-            self.assertRegex(mock_stdout.getvalue(), regex)
-        mock_DataStore.return_value.get_collection.assert_called_once_with("MockCollection")
-        mock_AccessToken.assert_called_once_with(self.credentials)
-        mock_DataStore.assert_called_once_with(mock_AccessToken.return_value)
+            out = mock_stdout.getvalue()
+            self.assertRegex(out, regex)
 
     @patch("eumdac.cli.load_credentials")
     def test_describe_product_without_collection(self, mock_load_credentials):
@@ -158,9 +151,8 @@ class TestCommandLineInterface(unittest.TestCase):
             self.cli(command_line)
 
     @patch("eumdac.cli.load_credentials")
-    @patch("eumdac.AccessToken")
-    @patch("eumdac.DataStore")
-    def test_describe_product(self, mock_DataStore, mock_AccessToken, mock_load_credentials):
+    @patch("eumdac.cli.DataStore")
+    def test_describe_product(self, mock_DataStore, mock_load_credentials):
         mock_load_credentials.return_value = self.credentials
         product = MagicMock(spec=Product)
         product.__str__.return_value = "MockProduct"
@@ -185,14 +177,9 @@ class TestCommandLineInterface(unittest.TestCase):
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
             self.assertEqual(mock_stdout.getvalue(), expected_output)
-        mock_DataStore.return_value.get_product.assert_called_once_with(
-            "MockCollection", "MockProduct"
-        )
-        mock_AccessToken.assert_called_once_with(self.credentials)
-        mock_DataStore.assert_called_once_with(mock_AccessToken.return_value)
 
-    @patch("eumdac.AccessToken")
-    @patch("eumdac.DataStore")
+    @patch("eumdac.cli.AccessToken")
+    @patch("eumdac.cli.DataStore")
     @patch("eumdac.cli.load_credentials")
     def test_load_credentials(self, mock_load_credentials, mock_DataStore, mock_AccessToken):
         mock_load_credentials.return_value = ("CONSUMER_KEY", "CONSUMER_SECRET")
@@ -201,26 +188,28 @@ class TestCommandLineInterface(unittest.TestCase):
         self.cli(command_line)
         mock_AccessToken.assert_called_once_with(("CONSUMER_KEY", "CONSUMER_SECRET"))
 
-    @patch("eumdac.cli.pathlib.Path.read_text")
-    def test_load_credentials_file_not_found(self, mock_read_text):
+    @patch("pathlib.Path.read_text")
+    @patch("eumdac.cli.DataStore")
+    def test_load_credentials_file_not_found(self, mock_DataStore, mock_read_text):
         mock_read_text.side_effect = FileNotFoundError
-        command_line = ["describe"]
-        with self.assertRaises(CliError):
+        command_line = (
+            "download -c EO:EUM:DAT:MSG:MSG15-RSS "
+            "--time-range 2021-09-20 2022-09-30 --limit 1 --debug"
+        ).split()
+        with self.assertRaises(EumdacError):
             self.cli(command_line)
-        self.mock_error.assert_called_once_with("No credentials found! Please set credentials!")
 
-    @patch("eumdac.cli.pathlib.Path.read_text")
-    @patch("eumdac.AccessToken")
-    @patch("eumdac.DataStore")
+    @patch("eumdac.cli.get_credentials_path")
+    @patch("eumdac.cli.AccessToken")
+    @patch("eumdac.cli.DataStore")
     def test_load_credentials_corrupted_file(
-        self, mock_DataStore, mock_AccessToken, mock_read_text
+        self, mock_DataStore, mock_AccessToken, mock_get_credentials_path
     ):
-        mock_read_text.return_value = "corrupted!"
+        mock_get_credentials_path.return_value.read_text.return_value = "corrupted!"
         mock_DataStore.return_value.collections = []
-        command_line = ["describe"]
-        with self.assertRaises(CliError):
+        command_line = ["describe", "--debug"]
+        with self.assertRaises(EumdacError):
             self.cli(command_line)
-        self.mock_error.assert_called_once()
 
     @patch("eumdac.cli.get_datastore")
     @patch("eumdac.cli.load_credentials")
@@ -293,18 +282,8 @@ class TestCommandLineInterface(unittest.TestCase):
         print(mock_collection.call_count)
         mock_collection.search.assert_called_with(bbox="2.0,10.0,10.0,52.0")
 
-    @patch("eumdac.cli.get_datastore")
     @patch("eumdac.cli.load_credentials")
-    def test_debug(self, _, mock_get_datastore):
-        command_line = ["download", "-c", "MockCollection"]
-        with self.assertRaises(CliError):
-            self.cli(command_line)
-        command_line = ["download", "-c", "MockCollection", "--debug"]
-        with self.assertRaisesRegex(ValueError, "Please provide either products or a time-range!"):
-            self.cli(command_line)
-
-    @patch("eumdac.cli.load_credentials")
-    @patch("eumdac.DataStore")
+    @patch("eumdac.cli.DataStore")
     def test_subscribe_list(self, mock_DataStore, mock_load_credentials):
         mock_load_credentials.return_value = self.credentials
         mock_subscription = MagicMock(spec=Subscription)
@@ -320,7 +299,7 @@ class TestCommandLineInterface(unittest.TestCase):
             self.assertRegex(mock_stdout.getvalue(), r"Subscription ID .*")
 
     @patch("eumdac.cli.load_credentials")
-    @patch("eumdac.DataStore")
+    @patch("eumdac.cli.DataStore")
     def test_subscribe_list_empty(self, mock_DataStore, mock_load_credentials):
         mock_load_credentials.return_value = self.credentials
         mock_DataStore.return_value.subscriptions = []
@@ -330,7 +309,7 @@ class TestCommandLineInterface(unittest.TestCase):
             self.assertRegex(mock_stderr.getvalue(), r"No subscriptions registered")
 
     @patch("eumdac.cli.load_credentials")
-    @patch("eumdac.DataStore")
+    @patch("eumdac.cli.DataStore")
     def test_subscribe_delete(self, mock_DataStore, mock_load_credentials):
         mock_load_credentials.return_value = self.credentials
         mock_subscription = MagicMock(spec=Subscription)
@@ -342,7 +321,7 @@ class TestCommandLineInterface(unittest.TestCase):
         mock_subscription.delete.assert_called_once()
 
     @patch("eumdac.cli.load_credentials")
-    @patch("eumdac.DataStore")
+    @patch("eumdac.cli.DataStore")
     def test_subscribe(self, mock_DataStore, mock_load_credentials):
         mock_load_credentials.return_value = self.credentials
         mock_subscription = MagicMock(spec=Subscription)

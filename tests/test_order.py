@@ -12,7 +12,6 @@ from eumdac.order import (
     highest_number_in_order_filenames,
     get_order_dir,
 )
-from eumdac.errors import EumdacError, FatalEumdacError
 
 from tests.base import FakeProduct, FakeCollection, FakeCustomisation, FakeTailor
 

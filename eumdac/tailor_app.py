@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import concurrent
 import fnmatch
+import re
 import shutil
 import tempfile
 import threading
@@ -14,18 +15,12 @@ from datetime import timedelta
 from pathlib import Path
 from typing import *
 
-from eumdac.customisation import Customisation
+from eumdac.customisation import Customisation, UnableToGetCustomisationError, CustomisationError
 from eumdac.datastore import DataStore
 from eumdac.datatailor import DataTailor
 from eumdac.errors import (
     EumdacError,
-    FatalEumdacError,
-    ExceedingNumberOfCustomisationsEumdacError,
-    CustomisationError,
-    UnableToGetCustomisationError,
-    GracefulAbortError,
 )
-from eumdac.errors import check_error_response
 from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
 from eumdac.job_id import JobIdentifactor
 from eumdac.logging import logger
@@ -315,7 +310,7 @@ class DownloadRunFutureFunc(TailorFutureFunc):
         "ERROR": ["invalid", "INTERNAL ERROR"],
     }
 
-    def download_customisation_result(self, customisation, result):
+    def download_customisation_result(self, customisation: Customisation, result: str) -> None:
         product_path = self.output_dir / Path(result).parts[-1]
         if product_path.is_file():
             raise DownloadExistsError(product_path)
@@ -608,25 +603,81 @@ class WaitForDoneCustomisationFutureFunc(TailorFutureFunc):
             return "Unable to get logs"
 
 
-class InvalidStateTransitionError(Exception):
+class InvalidStateTransitionError(EumdacError):
     def __init__(self, msg: str, old_state: State, new_state: State) -> None:
         self.old_state = old_state
         self.new_state = new_state
         super().__init__(msg)
 
 
-class CustomisationTimeoutError(Exception):
-    pass
+class CustomisationTimeoutError(EumdacError):
+    """Error raised during downloads"""
 
 
-class DownloadError(Exception):
-    def __init__(self, product_path):
+class DownloadError(EumdacError):
+    """Error raised during downloads"""
+
+    def __init__(self, product_path: Path, *args: Any) -> None:
+        super().__init__(*args)
         self.product_path = product_path
 
 
 class DownloadAbortedError(DownloadError):
-    pass
+    """Error raised when a download is aborted"""
 
 
 class DownloadExistsError(DownloadError):
-    pass
+    """Error raised when a download file already exists"""
+
+
+class GracefulAbortError(EumdacError):
+    """Error related to abort conditions when creating customisations"""
+
+
+class FatalEumdacError(EumdacError):
+    """Unrecoverable Error"""
+
+    def __init__(self, eumdac_error: EumdacError):
+        super().__init__(eumdac_error.args[0], eumdac_error.extra_info)
+
+
+class ExceedingNumberOfCustomisationsEumdacError(EumdacError):
+    """Error for server responding that maximum number of customisations is reached"""
+
+    def __init__(self, eumdac_error: EumdacError, number_of_customisations: int):
+        super().__init__(eumdac_error.args[0], eumdac_error.extra_info)
+        self.number_of_customisations = number_of_customisations
+
+
+def check_error_response(error: Exception) -> None:
+    """helper function to check error responses from the server"""
+    fatal_error_responses = {
+        400: [""],
+    }
+
+    number_of_customisation_responses = {
+        500: ["You are exceeding your maximum number"],
+    }
+
+    if isinstance(error, EumdacError):
+        if error.extra_info and error.extra_info["status"] in fatal_error_responses:
+            if any(
+                fatal_response in error.extra_info["description"]
+                for fatal_response in fatal_error_responses[error.extra_info["status"]]
+            ):
+                raise FatalEumdacError(error)
+
+        if error.extra_info and error.extra_info["status"] in number_of_customisation_responses:
+            if any(
+                number_response in error.extra_info["description"]
+                for number_response in number_of_customisation_responses[error.extra_info["status"]]
+            ):
+                response_match = re.search(r"([\d]+)", error.extra_info["description"])
+                if response_match:
+                    number = int(response_match[0])
+                else:
+                    number = -1
+                raise ExceedingNumberOfCustomisationsEumdacError(error, number)
+
+    else:
+        return

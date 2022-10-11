@@ -18,6 +18,8 @@ if TYPE_CHECKING:  # pragma: no cover
         from collections.abc import MutableMapping, Sequence
     from eumdac.datatailor import DataTailor
 
+from eumdac.errors import eumdac_raise_for_status, EumdacError
+
 
 def _none_filter(*args: Any, **kwargs: Any) -> MutableMapping[str, Any]:
     return {k: v for k, v in dict(*args, **kwargs).items() if v is not None}
@@ -142,5 +144,5 @@ class DataTailorCRUD:
 
     def _request(self, method: str, url: str, **options: Any) -> requests.Response:
         response = requests.request(method, url, **options)
-        response.raise_for_status()
+        eumdac_raise_for_status(f"Request for {self.Model} failed.", response, EumdacError)
         return response

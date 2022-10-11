@@ -2,7 +2,7 @@ from datetime import datetime
 
 from eumdac.token import AccessToken
 from eumdac.datastore import DataStore
-from eumdac.collection import Collection
+from eumdac.collection import Collection, CollectionError
 from eumdac.product import Product
 from .base import INTEGRATION_TESTING, DataServiceTestCase
 
@@ -62,7 +62,7 @@ class TestSearchResults(DataServiceTestCase):
         self.datastore = DataStore(token=self.token)
         self.collection = Collection(self.collection_id, self.datastore)
         self.search_results = self.collection.search(
-            dtstart=datetime(2021, 1, 1, 0, 0, 0), dtend=datetime(2021, 1, 1, 1, 0, 0)
+            dtstart=datetime(2022, 10, 1, 0, 0, 0), dtend=datetime(2022, 10, 1, 1, 0, 0)
         )
 
     def test_string_representation(self):
@@ -78,7 +78,7 @@ class TestSearchResults(DataServiceTestCase):
         self.assertIn("dtend", query)
 
     def test_update_query(self):
-        new_results = self.search_results.update_query(dtend=datetime(2021, 1, 1, 2, 0, 0))
+        new_results = self.search_results.update_query(dtend=datetime(2022, 10, 1, 2, 0, 0))
         # check that we created a new instance
         self.assertIsNot(self.search_results, new_results)
 
@@ -122,11 +122,11 @@ class TestSearchResults(DataServiceTestCase):
         self.assertNotIn(other, self.search_results)
 
     def test_invalid_search_argument(self):
-        with self.assertRaisesRegex(ValueError, r"invalid search options .*"):
+        with self.assertRaisesRegex(CollectionError, r"invalid search options .*"):
             self.collection.search(foo="bar")
 
     def test_search_no_starttime(self):
-        results = self.collection.search(dtend=datetime(2021, 1, 1, 1, 0, 0))
+        results = self.collection.search(dtend=datetime(2022, 10, 1, 1, 0, 0))
 
     def test_search_no_endtime(self):
         results = self.collection.search(dtstart=datetime(2000, 1, 1, 0, 0, 0))
