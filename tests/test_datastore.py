@@ -1,5 +1,5 @@
 from eumdac.token import AccessToken
-from eumdac.datastore import DataStore
+from eumdac.datastore import DataStore, DataStoreError
 from eumdac.collection import Collection
 
 from .base import DataServiceTestCase
@@ -19,7 +19,7 @@ class TestDataStore(DataServiceTestCase):
 
     def test_unkonwn_collection_error(self):
         collection_id = "AB:CDE:FGH:IJK:LMNOPQ"
-        with self.assertRaisesRegex(KeyError, f"unknown collection {collection_id}"):
+        with self.assertRaisesRegex(DataStoreError, f"unknown collection {collection_id}"):
             self.datastore.get_collection(collection_id)
 
     def test_property_subscriptions(self):

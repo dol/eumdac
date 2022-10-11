@@ -8,15 +8,15 @@ from .base import DataServiceTestCase
 
 class TestProduct(DataServiceTestCase):
     collection_id = "EO:EUM:DAT:MSG:HRSEVIRI"
-    product_id = "MSG4-SEVI-MSG15-0100-NA-20190101122743.644000000Z-NA"
+    product_id = "MSG4-SEVI-MSG15-0100-NA-20221010104242.601000000Z-NA"
     product_manifest = b"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <informationPackage xmlns="http://www.eumetsat.int/sip">
     <dataSection>
-        <dataObject ID="MSG4-SEVI-MSG15-0100-NA-20190101122743.644000000Z-NA.nat">
+        <dataObject ID="MSG4-SEVI-MSG15-0100-NA-20221010104242.601000000Z-NA.nat">
             <fileType>Data</fileType>
             <format>Native</format>
             <size>271175723</size>
-            <path>MSG4-SEVI-MSG15-0100-NA-20190101122743.644000000Z-NA.nat</path>
+            <path>MSG4-SEVI-MSG15-0100-NA-20221010104242.601000000Z-NA.nat</path>
         </dataObject>
     </dataSection>
     <eopmetadataSection>
