@@ -314,7 +314,7 @@ def download(args: argparse.Namespace) -> None:
             chain_config = args.tailor
         elif args.chain:
             chain_config = args.chain
-        if chain_config.endswith('.yml') or chain_config.endswith('.yaml'):
+        if chain_config.endswith(".yml") or chain_config.endswith(".yaml"):
             with open(chain_config, "r") as file:
                 chain = yaml.safe_load(file)
         else:
@@ -548,7 +548,7 @@ def tailor_post_job(args: argparse.Namespace) -> None:
 
     if not args.collection or not args.product or not args.chain:
         raise ValueError("Please provide collection ID, product ID and a chain file!")
-    if chain_config.endswith('.yml') or chain_config.endswith('.yaml'):
+    if chain_config.endswith(".yml") or chain_config.endswith(".yaml"):
         with open(chain_config, "r") as file:
             chain = yaml.safe_load(file)
     else:
