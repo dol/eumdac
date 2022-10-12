@@ -1177,7 +1177,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     #  Order parser
     parser_order = subparsers.add_parser(
         "order",
-        description="Manage Data Tailor orders",
+        description="Manage Data Store and Data Tailor orders",
         help="manage orders",
         parents=[common_parser],
     )
