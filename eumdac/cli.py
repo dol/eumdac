@@ -311,16 +311,18 @@ def download(args: argparse.Namespace) -> None:
         raise ValueError("Please provide either a tailor file or chain yaml string!")
     elif args.tailor or args.chain:
         if args.tailor:
-            with open(args.tailor, "r") as chain_yml:
-                chain_d = yaml.safe_load(chain_yml)
+            chain_config = args.tailor
+        elif args.chain:
+            chain_config = args.chain
+        if chain_config.endswith('.yml') or chain_config.endswith('.yaml'):
+            with open(chain_config, "r") as file:
+                chain = yaml.safe_load(file)
         else:
-            # curly braces are optional for the YAML string, add them when applicable
-            args.chain = args.chain.strip()
-            if not args.chain.startswith("{") and not args.chain.endswith("}"):
-                args.chain = "{" + args.chain + "}"
-            chain_d = yaml.safe_load(args.chain)
-
-        chain = Chain(**chain_d)
+            chain_config = chain_config.strip()
+            if not chain_config.startswith("{") and not chain_config.endswith("}"):
+                chain_config = "{" + chain_config + "}"
+            chain = yaml.safe_load(chain_config)
+        chain = Chain(**chain)
         order.initialize(chain, products, Path(args.output_dir), args.entry, query)
         app: Any = TailorApp(order, datastore, get_datatailor(args))
     else:
@@ -542,12 +544,18 @@ def tailor_post_job(args: argparse.Namespace) -> None:
     datatailor = get_datatailor(args)
     collection_id = args.collection
     product_ids = args.product
-    chain_file = args.chain
+    chain_config = args.chain
 
     if not args.collection or not args.product or not args.chain:
         raise ValueError("Please provide collection ID, product ID and a chain file!")
-    with open(chain_file, "r") as file:
-        chain = yaml.safe_load(file)
+    if chain_config.endswith('.yml') or chain_config.endswith('.yaml'):
+        with open(chain_config, "r") as file:
+            chain = yaml.safe_load(file)
+    else:
+        chain_config = chain_config.strip()
+        if not chain_config.startswith("{") and not chain_config.endswith("}"):
+            chain_config = "{" + chain_config + "}"
+        chain = yaml.safe_load(chain_config)
     chain = Chain(**chain)
     products = [datastore.get_product(collection_id, product_id) for product_id in product_ids]
     try:
