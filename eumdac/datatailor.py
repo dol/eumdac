@@ -1,33 +1,29 @@
 """Module contianing the data tailor class"""
 from __future__ import annotations
-from .__version__ import __title__, __documentation__, __version__  # noqa
 
 import json
+from typing import TYPE_CHECKING
 
 import requests
 
 from eumdac.customisation import Customisation
-from eumdac.tailor_models import (
-    Filter,
-    RegionOfInterest,
-    Quicklook,
-    Chain,
-    DataTailorCRUD,
-)
-from eumdac.errors import eumdac_raise_for_status, EumdacError
+from eumdac.errors import EumdacError, eumdac_raise_for_status
+from eumdac.tailor_models import (Chain, DataTailorCRUD, Filter, Quicklook,
+                                  RegionOfInterest)
 
-from typing import TYPE_CHECKING
+from .__version__ import __documentation__, __title__, __version__  # noqa
 
 if TYPE_CHECKING:  # pragma: no cover
     import sys
-    from typing import Optional, Any
-    from eumdac.token import AccessToken, URLs
+    from typing import Any, Optional
+
     from eumdac.product import Product
+    from eumdac.token import AccessToken, URLs
 
     if sys.version_info < (3, 9):
-        from typing import Mapping, Sequence, Iterable
+        from typing import Iterable, Mapping, Sequence
     else:
-        from collections.abc import Mapping, Sequence, Iterable
+        from collections.abc import Iterable, Mapping, Sequence
 
 
 class DataTailor:

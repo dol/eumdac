@@ -8,25 +8,21 @@ import tempfile
 import threading
 import time
 import typing
-
 from collections import namedtuple
 from concurrent.futures import Future
 from datetime import timedelta
 from pathlib import Path
 from typing import *
 
-from eumdac.customisation import Customisation, UnableToGetCustomisationError, CustomisationError
+from eumdac.customisation import (Customisation, CustomisationError,
+                                  UnableToGetCustomisationError)
 from eumdac.datastore import DataStore
 from eumdac.datatailor import DataTailor
-from eumdac.errors import (
-    EumdacError,
-)
+from eumdac.errors import EumdacError
 from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
 from eumdac.job_id import JobIdentifactor
 from eumdac.logging import logger
-from eumdac.order import (
-    Order,
-)
+from eumdac.order import Order
 from eumdac.product import Product
 from eumdac.tailor_models import Chain
 

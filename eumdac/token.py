@@ -1,16 +1,14 @@
 """Module containing classes to handle the token authentication."""
 from __future__ import annotations
 
-import requests
 import sys
 import time
-
 from configparser import ConfigParser
 from datetime import datetime
-from typing import NamedTuple
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 from urllib.parse import quote as url_quote
 
+import requests
 from pkg_resources import resource_filename
 from requests.auth import AuthBase, HTTPBasicAuth
 
@@ -18,9 +16,9 @@ if TYPE_CHECKING:  # pragma: no cover
     from typing import Optional
 
     if sys.version_info < (3, 9):
-        from typing import Mapping, Iterable
+        from typing import Iterable, Mapping
     else:
-        from collections.abc import Mapping, Iterable
+        from collections.abc import Iterable, Mapping
 
 
 class URLs(ConfigParser):

@@ -1,24 +1,25 @@
 from __future__ import annotations
-from .__version__ import __title__, __documentation__, __version__  # noqa
+
+from typing import TYPE_CHECKING
 
 import requests
 
 from eumdac.collection import Collection
-from eumdac.errors import eumdac_raise_for_status, EumdacError
+from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.product import Product
 from eumdac.subscription import Subscription
 from eumdac.token import AccessToken, URLs
 
-from typing import TYPE_CHECKING
+from .__version__ import __documentation__, __title__, __version__  # noqa
 
 if TYPE_CHECKING:  # pragma: no cover
     import sys
     from typing import Optional
 
     if sys.version_info < (3, 9):
-        from typing import Mapping, Iterable
+        from typing import Iterable, Mapping
     else:
-        from collections.abc import Mapping, Iterable
+        from collections.abc import Iterable, Mapping
 
 
 class DataStore:

@@ -1,28 +1,30 @@
 """Module containing the Data Store Product class."""
 from __future__ import annotations
-from .__version__ import __title__, __documentation__, __version__  # noqa
 
 import re
-import requests
-
 from contextlib import contextmanager
 from datetime import datetime
 from functools import total_ordering
 from typing import TYPE_CHECKING
 
+import requests
+
+from .__version__ import __documentation__, __title__, __version__  # noqa
+
 if TYPE_CHECKING:  # pragma: no cover
     import sys
-    from typing import Optional, Any, IO
+    from typing import IO, Any, Optional
 
     if sys.version_info < (3, 9):
-        from typing import Mapping, MutableMapping, Generator, Pattern, Sequence
+        from typing import (Generator, Mapping, MutableMapping, Pattern,
+                            Sequence)
     else:
         from collections.abc import Mapping, MutableMapping, Generator, Sequence
         from re import Pattern
     from eumdac.datastore import DataStore
     from eumdac.collection import Collection
 
-from eumdac.errors import eumdac_raise_for_status, EumdacError
+from eumdac.errors import EumdacError, eumdac_raise_for_status
 
 
 @total_ordering

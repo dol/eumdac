@@ -1,9 +1,8 @@
 import argparse
 import os
 import re
-
 from pathlib import Path
-from typing import Iterable, Optional, Callable
+from typing import Callable, Iterable, Optional
 
 from eumdac.logging import logger
 

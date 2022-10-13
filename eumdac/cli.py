@@ -10,7 +10,6 @@ import shlex
 import signal
 import stat
 import sys
-
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -25,23 +24,24 @@ from eumdac.collection import SearchResults
 from eumdac.config import get_config_dir, get_credentials_path
 from eumdac.download_app import DownloadApp
 from eumdac.errors import EumdacError
-from eumdac.errors import EumdacError
 from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
-from eumdac.logging import logger, init_logger, gen_table_printer
-from eumdac.order import all_order_filenames, resolve_order, Order
+from eumdac.logging import gen_table_printer, init_logger, logger
+from eumdac.order import Order, all_order_filenames, resolve_order
 from eumdac.product import Product
 from eumdac.tailor_app import TailorApp
 from eumdac.tailor_models import Chain
 from eumdac.token import AccessToken, AnonymousAccessToken
-from .__version__ import __title__, __documentation__, __version__  # noqa
+
+from .__version__ import __documentation__, __title__, __version__  # noqa
 
 if TYPE_CHECKING:  # pragma: no cover
-    from typing import Optional, Any, Union, Tuple, Callable, Iterator, Collection, Dict
+    from typing import (Any, Callable, Collection, Dict, Iterator, Optional,
+                        Tuple, Union)
 
     if sys.version_info < (3, 9):
-        from typing import Sequence, Iterable
+        from typing import Iterable, Sequence
     else:
-        from collections.abc import Sequence, Iterable
+        from collections.abc import Iterable, Sequence
 
 
 class SetCredentials(argparse.Action):

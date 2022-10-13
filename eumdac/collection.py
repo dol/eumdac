@@ -1,29 +1,29 @@
 """Module containing the Data Store Collection class."""
 from __future__ import annotations
-from .__version__ import __title__, __documentation__, __version__  # noqa
 
 import json
 import re
-
 from functools import total_ordering
 from typing import TYPE_CHECKING
 from xml.etree import ElementTree
 
 import requests
 
+from .__version__ import __documentation__, __title__, __version__  # noqa
+
 if TYPE_CHECKING:  # pragma: no cover
     import sys
-    from typing import Optional, Any
+    from typing import Any, Optional
 
     if sys.version_info < (3, 9):
-        from typing import Mapping, MutableMapping, Generator, Pattern
+        from typing import Generator, Mapping, MutableMapping, Pattern
     else:
         from collections.abc import Mapping, MutableMapping, Generator
         from re import Pattern
     from eumdac.datastore import DataStore
     from eumdac.product import Product
 
-from eumdac.errors import eumdac_raise_for_status, EumdacError
+from eumdac.errors import EumdacError, eumdac_raise_for_status
 
 
 class SearchResults:

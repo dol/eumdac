@@ -1,9 +1,8 @@
 import logging
 import platform
 import sys
-
 from pathlib import Path
-from typing import Iterable, Tuple, Callable
+from typing import Callable, Iterable, Tuple
 
 
 def gen_table_printer(

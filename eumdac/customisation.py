@@ -1,24 +1,26 @@
 """Module contianing the customisation class"""
 from __future__ import annotations
-from .__version__ import __title__, __documentation__, __version__  # noqa
 
 import sys
 import time
-from datetime import datetime
 from contextlib import contextmanager
+from datetime import datetime
+from typing import TYPE_CHECKING
 
 import requests
 
-from typing import TYPE_CHECKING
-from eumdac.errors import eumdac_raise_for_status, EumdacError
+from eumdac.errors import EumdacError, eumdac_raise_for_status
+
+from .__version__ import __documentation__, __title__, __version__  # noqa
 
 if TYPE_CHECKING:  # pragma: no cover
     if sys.version_info < (3, 9):
-        from typing import MutableMapping, Mapping, Iterable, Generator
+        from typing import Generator, Iterable, Mapping, MutableMapping
     else:
         from collections.abc import MutableMapping, Mapping, Iterable, Generator
-    from typing import Optional, Any, IO, Type
     from types import TracebackType
+    from typing import IO, Any, Optional, Type
+
     from eumdac.datatailor import DataTailor
 
 
