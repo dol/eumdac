@@ -316,12 +316,20 @@ def download(args: argparse.Namespace) -> None:
             chain_config = args.chain
         if chain_config.endswith(".yml") or chain_config.endswith(".yaml"):
             with open(chain_config, "r") as file:
-                chain = yaml.safe_load(file)
+                try:
+                    chain = yaml.safe_load(file)
+                except:
+                    logger.error("YAML file is corrupted. Please, check the YAML syntax.")
+                    exit()
         else:
             chain_config = chain_config.strip()
-            if not chain_config.startswith("{") and not chain_config.endswith("}"):
+            if not chain_config.startswith("{"):
                 chain_config = "{" + chain_config + "}"
-            chain = yaml.safe_load(chain_config)
+            try:
+                chain = yaml.safe_load(chain_config)
+            except:
+                logger.error("YAML string is corrupted. Please, check the YAML syntax.")
+                exit()
         chain = Chain(**chain)
         order.initialize(chain, products, Path(args.output_dir), args.entry, query)
         app: Any = TailorApp(order, datastore, get_datatailor(args))
@@ -550,12 +558,20 @@ def tailor_post_job(args: argparse.Namespace) -> None:
         raise ValueError("Please provide collection ID, product ID and a chain file!")
     if chain_config.endswith(".yml") or chain_config.endswith(".yaml"):
         with open(chain_config, "r") as file:
-            chain = yaml.safe_load(file)
+            try:
+                chain = yaml.safe_load(file)
+            except:
+                logger.error("YAML file is corrupted. Please, check the YAML syntax.")
+                exit()
     else:
         chain_config = chain_config.strip()
-        if not chain_config.startswith("{") and not chain_config.endswith("}"):
+        if not chain_config.startswith("{"):
             chain_config = "{" + chain_config + "}"
-        chain = yaml.safe_load(chain_config)
+        try:
+            chain = yaml.safe_load(chain_config)
+        except:
+            logger.error("YAML string is corrupted. Please, check the YAML syntax.")
+            exit()
     chain = Chain(**chain)
     products = [datastore.get_product(collection_id, product_id) for product_id in product_ids]
     try:
