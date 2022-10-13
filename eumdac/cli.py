@@ -154,7 +154,7 @@ def _search(args: argparse.Namespace) -> Collection[Product]:
     if args.dtend:
         if not (end.hour or end.minute or end.second):
             end = end + timedelta(hours=23, minutes=59, seconds=59)
-            logger.warning(f"As no time was given in -e/--end, it was set to 23:59:59.")
+            logger.warning("As no time was given in -e/--end, it was set to 23:59:59.")
     if args.time_range:
         start, end = args.time_range
 
