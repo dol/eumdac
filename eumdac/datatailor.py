@@ -8,8 +8,7 @@ import requests
 
 from eumdac.customisation import Customisation
 from eumdac.errors import EumdacError, eumdac_raise_for_status
-from eumdac.tailor_models import (Chain, DataTailorCRUD, Filter, Quicklook,
-                                  RegionOfInterest)
+from eumdac.tailor_models import Chain, DataTailorCRUD, Filter, Quicklook, RegionOfInterest
 
 from .__version__ import __documentation__, __title__, __version__  # noqa
 

@@ -35,8 +35,7 @@ from eumdac.token import AccessToken, AnonymousAccessToken
 from .__version__ import __documentation__, __title__, __version__  # noqa
 
 if TYPE_CHECKING:  # pragma: no cover
-    from typing import (Any, Callable, Collection, Dict, Iterator, Optional,
-                        Tuple, Union)
+    from typing import Any, Callable, Collection, Dict, Iterator, Optional, Tuple, Union
 
     if sys.version_info < (3, 9):
         from typing import Iterable, Sequence

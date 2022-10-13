@@ -16,8 +16,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from typing import IO, Any, Optional
 
     if sys.version_info < (3, 9):
-        from typing import (Generator, Mapping, MutableMapping, Pattern,
-                            Sequence)
+        from typing import Generator, Mapping, MutableMapping, Pattern, Sequence
     else:
         from collections.abc import Mapping, MutableMapping, Generator, Sequence
         from re import Pattern

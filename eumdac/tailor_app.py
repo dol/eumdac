@@ -14,8 +14,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import *
 
-from eumdac.customisation import (Customisation, CustomisationError,
-                                  UnableToGetCustomisationError)
+from eumdac.customisation import Customisation, CustomisationError, UnableToGetCustomisationError
 from eumdac.datastore import DataStore
 from eumdac.datatailor import DataTailor
 from eumdac.errors import EumdacError
