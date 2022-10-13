@@ -266,11 +266,10 @@ def safe_run(app: Any, force: bool = False) -> None:
     except KeyboardInterrupt:
         signal.signal(signal.SIGINT, AngrySigIntHandler())
         logger.info("Received request to shut down.")
-        logger.info("Resume this order with the following command:")
-        logger.info(f"$ eumdac order resume {app.order}")
         logger.info("Finishing Threads..")
         app.shutdown()
-        logger.info("Good Bye.")
+        logger.info("Resume this order with the following command:")
+        logger.info(f"$ eumdac order resume {app.order}")
         raise
     except Exception as e:
         logger.critical(f"Unexpected exception: {str(e)}")
