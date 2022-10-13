@@ -374,11 +374,11 @@ def order(args: argparse.Namespace) -> None:
             logger.info("Use the -v flag to see more details")
         return
 
-    if args.order_command == "repeat":
+    if args.order_command == "restart":
         order.reset_states()
 
     if args.order_command == "delete":
-        if order._order_file.is_file() == True:
+        if order._order_file.is_file():
             order_id = str(order)
             user_in = input(f"Are you sure to delete order {order_name} (Y/n)?")
             if user_in.lower() == "y":
