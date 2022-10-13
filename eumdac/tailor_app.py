@@ -1,3 +1,5 @@
+"""module containing the TailorApp which will be used when using 
+eumdac download **with** the --tailor argument."""
 from __future__ import annotations
 
 import concurrent

@@ -44,6 +44,8 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class SetCredentials(argparse.Action):
+    """eumdac --set-credntials entry point"""
+
     def __call__(
         self,
         parser: argparse.ArgumentParser,
@@ -82,6 +84,7 @@ class SetCredentials(argparse.Action):
 
 
 def describe(args: argparse.Namespace) -> None:
+    """eumdac describe entrypoint"""
     datastore = get_datastore(args, anonymous_allowed=True)
     if args.collection is None and args.product is None:
         for collection in datastore.collections:
@@ -119,6 +122,8 @@ def describe(args: argparse.Namespace) -> None:
 
 
 class ProductIterables:
+    """Helper class to manage the length of one or more SearchResults which are iterators"""
+
     def __init__(
         self,
         query_results: list[SearchResults],
@@ -146,6 +151,7 @@ class ProductIterables:
 
 
 def _search(args: argparse.Namespace) -> Collection[Product]:
+    """given search query arguments will return the list of matching products"""
     datastore = get_datastore(args, anonymous_allowed=True)
     query_results = []
     start = args.dtstart
@@ -199,6 +205,7 @@ def _search(args: argparse.Namespace) -> Collection[Product]:
 
 
 def search(args: argparse.Namespace) -> None:
+    """eumdac search entrypoint"""
     if args.time_range and (args.dtstart or args.dtend):
         raise ValueError("You can't combine --time-range and --start/--end.")
 
@@ -228,6 +235,8 @@ def search(args: argparse.Namespace) -> None:
 
 
 class AngrySigIntHandler:
+    """class that will block a SigInt `max_block` times before exiting the program"""
+
     def __init__(self, max_block: int = 3) -> None:
         self.max_block = max_block
         self.ints_received = 0
@@ -245,6 +254,8 @@ class AngrySigIntHandler:
 
 
 def safe_run(app: Any, force: bool = False) -> None:
+    """wrapper around app.run() for exception handling and logging"""
+
     num_products = len(list(app.order.iter_product_info()))
     plural = "" if num_products == 1 else "s"
     logger.info(f"Processing {num_products} product{plural}.")
@@ -276,6 +287,7 @@ def safe_run(app: Any, force: bool = False) -> None:
 
 
 def download(args: argparse.Namespace) -> None:
+    """eumdac download entrypoint"""
     order = Order()
     datastore = get_datastore(args)
 
@@ -338,6 +350,7 @@ def download(args: argparse.Namespace) -> None:
 
 
 def order(args: argparse.Namespace) -> None:
+    """eumdac order entrypoint"""
     if args.order_command == "list":
         filenames = list(all_order_filenames())
         logger.info(f"Found {len(filenames)} order(s):")
@@ -422,6 +435,7 @@ def order(args: argparse.Namespace) -> None:
 
 
 def get_datastore(args: argparse.Namespace, anonymous_allowed: bool = False) -> Any:
+    """get an instance of DataStore"""
     if args.test:
         return FakeDataStore()
     try:
@@ -440,6 +454,7 @@ def get_datastore(args: argparse.Namespace, anonymous_allowed: bool = False) -> 
 
 
 def get_datatailor(args: argparse.Namespace) -> Any:
+    """get an instance of DataTailor"""
     if args.test:
         return FakeDataTailor()
     try:
@@ -451,6 +466,7 @@ def get_datatailor(args: argparse.Namespace) -> Any:
 
 
 def load_credentials() -> Iterable[str]:
+    """load the credentials and do error handling"""
     credentials_path = get_credentials_path()
     try:
         content = credentials_path.read_text()
@@ -463,6 +479,7 @@ def load_credentials() -> Iterable[str]:
 
 
 def subscribe_list_subscriptions(args: argparse.Namespace) -> None:
+    """eumdac subscribe list entrypoint"""
     datastore = get_datastore(args)
     subscriptions = datastore.subscriptions
     if not subscriptions:
@@ -490,6 +507,7 @@ def subscribe_list_subscriptions(args: argparse.Namespace) -> None:
 
 
 def subscribe_create_subscriptions(args: argparse.Namespace) -> None:
+    """eumdac subscribe create entrypoint"""
     datastore = get_datastore(args)
     collection = datastore.get_collection(args.collection)
     try:
@@ -527,6 +545,7 @@ def subscribe_create_subscriptions(args: argparse.Namespace) -> None:
 
 
 def subscribe_delete_subscriptions(args: argparse.Namespace) -> None:
+    """eumdac subscribe delete entrypoint"""
     datastore = get_datastore(args)
     for subscription_id in args.sub_ids:
         try:
@@ -544,6 +563,7 @@ def subscribe_delete_subscriptions(args: argparse.Namespace) -> None:
 
 
 def tailor_post_job(args: argparse.Namespace) -> None:
+    """eumdac tailor post entrypoint"""
     from eumdac.tailor_models import Chain
 
     datastore = get_datastore(args)
@@ -588,6 +608,7 @@ def tailor_post_job(args: argparse.Namespace) -> None:
 
 
 def tailor_list_customisations(args: argparse.Namespace) -> None:
+    """eumdac tailor list entrypoint"""
     datatailor = get_datatailor(args)
     try:
         customisations = datatailor.customisations
@@ -611,6 +632,7 @@ def tailor_list_customisations(args: argparse.Namespace) -> None:
 
 
 def tailor_show_status(args: argparse.Namespace) -> None:
+    """eumdac tailor status entrypoint"""
     datatailor = get_datatailor(args)
     if args.verbose:
         table_printer = gen_table_printer(
@@ -639,6 +661,7 @@ def tailor_show_status(args: argparse.Namespace) -> None:
 
 
 def tailor_get_log(args: argparse.Namespace) -> None:
+    """eumdac tailor log entrypoint"""
     datatailor = get_datatailor(args)
     try:
         customisation = datatailor.get_customisation(args.job_id)
@@ -648,6 +671,7 @@ def tailor_get_log(args: argparse.Namespace) -> None:
 
 
 def tailor_quota(args: argparse.Namespace) -> None:
+    """eumdac tailor quota entrypoint"""
     datatailor = get_datatailor(args)
     user_name = datatailor.user_info["username"]
     quota_info = datatailor.quota["data"][user_name]
@@ -665,6 +689,7 @@ def tailor_quota(args: argparse.Namespace) -> None:
 
 
 def tailor_delete_jobs(args: argparse.Namespace) -> None:
+    """eumdac tailor delete entrypoint"""
     datatailor = get_datatailor(args)
     for customisation_id in args.job_ids:
         customisation = datatailor.get_customisation(customisation_id)
@@ -677,6 +702,7 @@ def tailor_delete_jobs(args: argparse.Namespace) -> None:
 
 
 def tailor_cancel_jobs(args: argparse.Namespace) -> None:
+    """eumdac tailor cancel entrypoint"""
     datatailor = get_datatailor(args)
 
     for customisation_id in args.job_ids:
@@ -695,6 +721,7 @@ def tailor_cancel_jobs(args: argparse.Namespace) -> None:
 
 
 def tailor_clear_jobs(args: argparse.Namespace) -> None:
+    """eumdac tailor clear entrypoint"""
     datatailor = get_datatailor(args)
 
     jobs_to_clean = args.job_ids
@@ -741,6 +768,7 @@ def tailor_clear_jobs(args: argparse.Namespace) -> None:
 
 
 def tailor_download(args: argparse.Namespace) -> None:
+    """eumdac tailor download entrypoint"""
     creds = load_credentials()
     token = AccessToken(creds)
     # for customisation_id in customisation_ids:  # type: ignore[union-attr]
@@ -799,6 +827,7 @@ def report_request_error(
     cust_id: Optional[str] = None,
     messages: Optional[Dict[int, str]] = None,
 ) -> None:
+    """helper function report requests errors to the user"""
     if messages is not None:
         _messages = messages
     else:
@@ -833,6 +862,8 @@ def report_request_error(
 
 
 class TailorHelpAction(argparse.Action):
+    """eumdac tailor -h entrypoint"""
+
     def __call__(self, parser: argparse.ArgumentParser, *args: Any, **kwargs: Any) -> None:
         # Print the help if the command has 2 args,
         # meaning it's just $ eumdac tailor
@@ -842,6 +873,8 @@ class TailorHelpAction(argparse.Action):
 
 
 def parse_isoformat(input_string: str) -> datetime:
+    """helper function to provide a user readable message when argparse encounters
+    a wrongly formatted date"""
     try:
         return datetime.fromisoformat(input_string)
     except ValueError:
@@ -852,6 +885,7 @@ def parse_isoformat(input_string: str) -> datetime:
 
 
 def cli(command_line: Optional[Sequence[str]] = None) -> None:
+    """eumdac entrypoint"""
     # append piped args
     if not sys.stdin.isatty():
         sys.argv.extend(shlex.split(sys.stdin.read()))
@@ -1247,4 +1281,4 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
 
 class CredentialsFileNotFoundError(EumdacError):
-    pass
+    """Error that will be raised when no credentials file is found"""

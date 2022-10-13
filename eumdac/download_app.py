@@ -1,3 +1,5 @@
+"""module containing the DownloadApp which will be used when using 
+eumdac download **without** the --tailor argument."""
 import fnmatch
 import shutil
 from pathlib import Path

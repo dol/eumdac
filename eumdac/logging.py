@@ -1,3 +1,4 @@
+"""module that is used for logging in eumdac"""
 import logging
 import platform
 import sys
