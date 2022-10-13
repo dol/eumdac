@@ -1,16 +1,14 @@
 import os
 import re
 import threading
-import yaml
 
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from io import StringIO
-from os import linesep
-from pprint import pformat
 from pathlib import Path
 from typing import *
+
+import yaml
 
 from eumdac.config import get_config_dir
 from eumdac.datatailor import DataTailor
@@ -120,11 +118,13 @@ class Order:
             f"Collection: {self.collections()}",
             "Query:",
         ]
-        for line in yaml.dump(query).split(os.linesep):
+        query_dump = yaml.dump(query).strip()
+        for line in query_dump.split("\n"):
             ret.append(f"    {line.rstrip()}")
         if chain:
             ret.append("Chain:")
-            for line in yaml.dump(chain).split(os.linesep):
+            chain_dump = yaml.dump(chain).strip()
+            for line in chain_dump.split("\n"):
                 ret.append(f"    {line.rstrip()}")
         ret.append(f"Output directory: {output_dir}")
         if print_products:
@@ -142,7 +142,7 @@ class Order:
                     printer([p_info.p_id, p_info.p_dict["server_state"]])
             else:
                 raise NotImplementedError(typ)
-        return os.linesep.join(ret)
+        return "\n".join(ret)
 
     def _locked_serialize(self, order_dict: Dict[str, Any]) -> None:
         with self._lock:
