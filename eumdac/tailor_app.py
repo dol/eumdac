@@ -618,7 +618,7 @@ class DownloadError(EumdacError):
     """Error raised during downloads"""
 
     def __init__(self, product_path: Path, *args: Any) -> None:
-        super().__init__(*args)
+        super().__init__(msg=str(product_path))
         self.product_path = product_path
 
 
