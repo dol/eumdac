@@ -16,7 +16,10 @@ def eumdac_raise_for_status(
         response.raise_for_status()
     except requests.HTTPError as exc:
         url = urlparse(response.url)
-        extra_info = json.loads(response.text)
+        try:
+            extra_info = json.loads(response.text)
+        except json.decoder.JSONDecodeError:
+            extra_info = {"text": response.text}
         extra_info.update({"url": url, "status": response.status_code})
         exception = exc_cls(msg, extra_info)
         raise exception from exc

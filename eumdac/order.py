@@ -207,8 +207,7 @@ class Order:
     def reset_states(self) -> None:
         with self.dict_from_file() as order:
             products = order["products_to_process"]
-        for product in products:
-            _prod_id, prod_info = product.items()[0]
+        for prod_id, prod_info in products.items():
             if "download_states" in prod_info:
                 del prod_info["download_states"]
             prod_info["server_state"] = "UNSUBMITTED"

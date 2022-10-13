@@ -154,7 +154,7 @@ def _search(args: argparse.Namespace) -> Collection[Product]:
     if args.dtend:
         if not (end.hour or end.minute or end.second):
             end = end + timedelta(hours=23, minutes=59, seconds=59)
-            logger.warning(f"As no time was given in -e/--end, it was set to 23:59:59.")
+            logger.warning("As no time was given in -e/--end, it was set to 23:59:59.")
     if args.time_range:
         start, end = args.time_range
 
@@ -266,11 +266,10 @@ def safe_run(app: Any, force: bool = False) -> None:
     except KeyboardInterrupt:
         signal.signal(signal.SIGINT, AngrySigIntHandler())
         logger.info("Received request to shut down.")
-        logger.info("Resume this order with the following command:")
-        logger.info(f"$ eumdac order resume {app.order}")
         logger.info("Finishing Threads..")
         app.shutdown()
-        logger.info("Good Bye.")
+        logger.info("Resume this order with the following command:")
+        logger.info(f"$ eumdac order resume {app.order}")
         raise
     except Exception as e:
         logger.critical(f"Unexpected exception: {str(e)}")
@@ -383,11 +382,11 @@ def order(args: argparse.Namespace) -> None:
             logger.info("Use the -v flag to see more details")
         return
 
-    if args.order_command == "repeat":
+    if args.order_command == "restart":
         order.reset_states()
 
     if args.order_command == "delete":
-        if order._order_file.is_file() == True:
+        if order._order_file.is_file():
             order_id = str(order)
             user_in = input(f"Are you sure to delete order {order_name} (Y/n)?")
             if user_in.lower() == "y":
