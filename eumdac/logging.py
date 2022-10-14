@@ -46,7 +46,7 @@ class CustomFormatter(logging.Formatter):
 
 def colorize(txt: str, color: str, no_color: bool = False) -> str:
     known_colors = {
-        "grey": "\x1b[38;21;1m",
+        "grey": "\x1b[37;1m",
         "blue": "\x1b[94;1m",
         "yellow": "\x1b[93;1m",
         "bold_red": "\x1b[31;1m",
