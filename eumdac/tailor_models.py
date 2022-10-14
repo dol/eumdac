@@ -1,22 +1,23 @@
 """This module contains classes to interact with customisations"""
 from __future__ import annotations
 
-from dataclasses import dataclass, asdict
 from collections.abc import Mapping
+from dataclasses import asdict, dataclass
+from typing import TYPE_CHECKING
 
 import requests
 
-from typing import TYPE_CHECKING
-
 if TYPE_CHECKING:  # pragma: no cover
     import sys
-    from typing import Any, Type, Optional, Union
+    from typing import Any, Optional, Type, Union
 
     if sys.version_info < (3, 9):
         from typing import MutableMapping, Sequence
     else:
         from collections.abc import MutableMapping, Sequence
     from eumdac.datatailor import DataTailor
+
+from eumdac.errors import EumdacError, eumdac_raise_for_status
 
 
 def _none_filter(*args: Any, **kwargs: Any) -> MutableMapping[str, Any]:
@@ -142,5 +143,5 @@ class DataTailorCRUD:
 
     def _request(self, method: str, url: str, **options: Any) -> requests.Response:
         response = requests.request(method, url, **options)
-        response.raise_for_status()
+        eumdac_raise_for_status(f"Request for {self.Model} failed.", response, EumdacError)
         return response

@@ -1,26 +1,24 @@
 """Module containing classes to handle the token authentication."""
 from __future__ import annotations
 
-import time
-from typing import NamedTuple
-from datetime import datetime
-from configparser import ConfigParser
-from pkg_resources import resource_filename
-from urllib.parse import quote as url_quote
 import sys
+import time
+from configparser import ConfigParser
+from datetime import datetime
+from typing import TYPE_CHECKING, NamedTuple
+from urllib.parse import quote as url_quote
 
 import requests
+from pkg_resources import resource_filename
 from requests.auth import AuthBase, HTTPBasicAuth
-
-from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
     from typing import Optional
 
     if sys.version_info < (3, 9):
-        from typing import Mapping, Iterable
+        from typing import Iterable, Mapping
     else:
-        from collections.abc import Mapping, Iterable
+        from collections.abc import Iterable, Mapping
 
 
 class URLs(ConfigParser):
@@ -37,7 +35,7 @@ class URLs(ConfigParser):
         fallback: str = "",
     ) -> str:
         if vars is not None:
-            vars = {k: url_quote(v).replace("%", "%%") for k, v in vars.items()}
+            vars = {k: url_quote(str(v).encode()).replace("%", "%%") for k, v in vars.items()}
         return super().get(section, option, raw=raw, vars=vars, fallback=fallback)
 
 
@@ -123,3 +121,9 @@ class AccessToken:
         token_data = response.json()
         self._expiration = now + token_data["expires_in"]
         self._access_token = token_data["access_token"]
+
+
+class AnonymousAccessToken:
+    def __init__(self, urls: Optional[URLs] = None):
+        self.auth = None
+        self.urls = urls or URLs()
