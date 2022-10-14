@@ -1,16 +1,20 @@
 import io
 import unittest
+import re
 import os
+import datetime
 import sys
+
+from datetime import datetime, timedelta
+from typing import Dict
+
 from unittest.mock import patch, mock_open, MagicMock
 
+import eumdac
 from eumdac.cli import cli
 from eumdac.collection import Collection
 
 from .base import INTEGRATION_TESTING
-
-CONSUMER_KEY = os.getenv("CONSUMER_KEY")
-CONSUMER_SECRET = os.getenv("CONSUMER_SECRET")
 
 
 class CliExit(Exception):
@@ -21,11 +25,8 @@ class CliError(Exception):
     pass
 
 
-class TestCommandLineInterfaceS3(unittest.TestCase):
-    credentials = (
-        CONSUMER_KEY or "pewh0CiBQ5Gl8BX7K2i8vww9tsr0",
-        CONSUMER_SECRET or "cP58wJbenKRPaK9RKA8ODPxHmkw1",
-    )
+class TestCommandLineInterface(unittest.TestCase):
+    credentials = ("abc", "xyz")
 
     def setUp(self):
         super().setUp()
@@ -50,17 +51,18 @@ class TestCommandLineInterfaceS3(unittest.TestCase):
         return mock
 
     @unittest.skipIf(not INTEGRATION_TESTING, "To be tested only on integration testing phase")
-    @patch("eumdac.cli.load_credentials")
-    def test_search_timeliness(self, mock_load_credentials):
-        mock_load_credentials.return_value = self.credentials
+    def test_search_timeliness(self):
+        aweekago = datetime.now() - timedelta(days=7)
+        start = aweekago.strftime("%Y-%m-%d")
+        end = aweekago.strftime("%Y-%m-%dT03")
         command_line = [
             "search",
             "-c",
             "EO:EUM:DAT:0409",
             "-s",
-            "2022-07-01",
+            start,
             "-e",
-            "2022-07-30",
+            end,
             "--limit",
             "3",
         ]
@@ -80,9 +82,7 @@ class TestCommandLineInterfaceS3(unittest.TestCase):
             )
 
     @unittest.skipIf(not INTEGRATION_TESTING, "To be tested only on integration testing phase")
-    @patch("eumdac.cli.load_credentials")
-    def test_search_orbit_number(self, mock_load_credentials):
-        mock_load_credentials.return_value = self.credentials
+    def test_search_orbit_number(self):
         command_line = [
             "search",
             "-c",
@@ -90,7 +90,7 @@ class TestCommandLineInterfaceS3(unittest.TestCase):
             "-s",
             "2022-07-01",
             "-e",
-            "2022-07-02",
+            "2022-07-01T03",
             "--limit",
             "100",
         ]
@@ -108,13 +108,15 @@ class TestCommandLineInterfaceS3(unittest.TestCase):
             self.assertGreater(num_full_query_output_lines, len(output.split("\n")))
 
     @unittest.skipIf(INTEGRATION_TESTING, "Covered by integration testing")
+    @patch("eumdac.cli.get_datastore")
     @patch("eumdac.cli.load_credentials")
-    @patch("eumdac.DataStore")
-    def test_sen3_search_params(self, mock_DataStore, mock_load_credentials):
-        mock_load_credentials.return_value = self.credentials
+    def test_sen3_search_params(self, _, mock_get_datastore):
+        mock_DataStore = MagicMock(spec=eumdac.DataStore)
+        mock_get_datastore.return_value = mock_DataStore
+
         mock_collection = MagicMock(spec=Collection)
         mock_collection.search.return_value = []
-        mock_DataStore.return_value.get_collection.return_value = mock_collection
+        mock_DataStore.get_collection.return_value = mock_collection
         command_line = [
             "search",
             "-s",

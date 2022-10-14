@@ -1,25 +1,27 @@
 """Module contianing the customisation class"""
 from __future__ import annotations
-from .__version__ import __title__, __documentation__, __version__  # noqa
 
+import sys
 import time
-from datetime import datetime
 from contextlib import contextmanager
+from datetime import datetime
+from typing import TYPE_CHECKING
 
 import requests
 
-from typing import TYPE_CHECKING
+from eumdac.errors import EumdacError, eumdac_raise_for_status
+
+from .__version__ import __documentation__, __title__, __version__  # noqa
 
 if TYPE_CHECKING:  # pragma: no cover
-    import sys
-    from typing import Optional, Any, IO, Type
-    from eumdac.datatailor import DataTailor
-    from types import TracebackType
-
     if sys.version_info < (3, 9):
-        from typing import MutableMapping, Mapping, Iterable, Generator
+        from typing import Generator, Iterable, Mapping, MutableMapping
     else:
         from collections.abc import MutableMapping, Mapping, Iterable, Generator
+    from types import TracebackType
+    from typing import IO, Any, Optional, Type
+
+    from eumdac.datatailor import DataTailor
 
 
 class Customisation:
@@ -65,7 +67,7 @@ class Customisation:
 
     def _update_properties(self) -> None:
         if self._deleted:
-            raise RuntimeError("Customisation already deleted.")
+            raise AlreadyDeletedCustomisationError("Customisation already deleted.")
         now = time.time()
         expired = now - self._last_update > self.update_margin
         if expired or self._properties is None:
@@ -80,7 +82,9 @@ class Customisation:
                     "User-Agent": str(__title__ + "/" + __version__),
                 },
             )
-            response.raise_for_status()
+            eumdac_raise_for_status(
+                "Failed to get customisation", response, UnableToGetCustomisationError
+            )
             self._properties = response.json()[self._id]
             self._last_update = now
 
@@ -129,7 +133,7 @@ class Customisation:
     @property
     def logfile(self) -> str:
         if self._deleted:
-            raise RuntimeError("Customisation already deleted.")
+            raise AlreadyDeletedCustomisationError("Customisation already deleted.")
         url = self.datatailor.urls.get(
             "tailor", "customisation log", vars={"customisation_id": self._id}
         )
@@ -141,13 +145,13 @@ class Customisation:
                 "User-Agent": str(__title__ + "/" + __version__),
             },
         )
-        response.raise_for_status()
+        eumdac_raise_for_status("Failed to get customisation log", response, CustomisationError)
         return response.json()["log_content"]
 
     @contextmanager
-    def stream_output(self, output: str) -> Generator[IO[bytes], None, None]:
+    def _download_response(self, output: str) -> Generator[requests.Response, None, None]:
         if self._deleted:
-            raise RuntimeError("Customisation already deleted.")
+            raise AlreadyDeletedCustomisationError("Customisation already deleted.")
         if output not in self.outputs:
             raise ValueError(f"{output} not in {self.outputs}")
         url = self.datatailor.urls.get("tailor", "download")
@@ -163,10 +167,22 @@ class Customisation:
                 "User-Agent": str(__title__ + "/" + __version__),
             },
         ) as response:
-            response.raise_for_status()
+            eumdac_raise_for_status("Failed to get tailor download", response, CustomisationError)
             response.raw.name = output.split("/")[-1]
             response.raw.decode_content = True
-            yield response.raw
+            yield response
+
+    @contextmanager
+    def stream_output_iter_content(
+        self, output: str, chunks: int = 1024 * 1024
+    ) -> Generator[Iterable[bytes], None, None]:
+        with self._download_response(output) as resp:
+            yield resp.iter_content(chunks)
+
+    @contextmanager
+    def stream_output(self, output: str) -> Generator[IO[bytes], None, None]:
+        with self._download_response(output) as resp:
+            yield resp.raw
 
     def delete(self) -> None:
         if not self._deleted:
@@ -174,7 +190,7 @@ class Customisation:
             payload = {"uuids": [self._id]}
             auth = self.datatailor.token.auth
             response = requests.patch(url, auth=auth, json=payload)
-            response.raise_for_status()
+            eumdac_raise_for_status("Failed to patch tailor delete", response, CustomisationError)
             self._deleted = True
 
     def kill(self) -> None:
@@ -184,5 +200,19 @@ class Customisation:
             )
             auth = self.datatailor.token.auth
             response = requests.put(url, json={"status": "killed"}, auth=auth)
-            response.raise_for_status()
+            eumdac_raise_for_status(
+                "Failed to put tailor customisation", response, CustomisationError
+            )
             self._killed = True
+
+
+class CustomisationError(EumdacError):
+    """Errors related to customisations"""
+
+
+class AlreadyDeletedCustomisationError(CustomisationError):
+    """Error for delete on customisations that are already deleted"""
+
+
+class UnableToGetCustomisationError(CustomisationError):
+    """Error when retrieval of customisation fails"""
