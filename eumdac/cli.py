@@ -380,8 +380,8 @@ def order(args: argparse.Namespace) -> None:
                             ", ".join(order.collections()),  # collection
                         ]
                     )
-            except EumdacError:
-                logger.error(f"{filename} is corrupted.")
+            except (EumdacError, KeyError):
+                logger.error(f"{filename.stem}  is corrupted.")
         return
 
     order_name = args.order_id
