@@ -20,9 +20,15 @@ Basic DataStore usage:
    EO:EUM:DAT:0081 - MVIRI Level 1.5 Climate Data Record - MFG - 57 degree
    ...
 """
-from .__version__ import __title__, __description__, __url__, __version__  # noqa
-from .__version__ import __author__, __author_email__, __license__  # noqa
-
-from .token import AccessToken  # noqa
+from .__version__ import (
+    __author__,
+    __author_email__,  # noqa
+    __description__,
+    __license__,
+    __title__,
+    __url__,
+    __version__,
+)
 from .datastore import DataStore  # noqa
 from .datatailor import DataTailor  # noqa
+from .token import AccessToken  # noqa

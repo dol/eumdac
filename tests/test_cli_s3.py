@@ -1,10 +1,13 @@
 import io
-from typing import Dict
 import unittest
 import re
 import os
 import datetime
 import sys
+
+from datetime import datetime, timedelta
+from typing import Dict
+
 from unittest.mock import patch, mock_open, MagicMock
 
 import eumdac
@@ -47,16 +50,20 @@ class TestCommandLineInterface(unittest.TestCase):
         self.addCleanup(patcher.stop)
         return mock
 
-    @unittest.skipIf(not INTEGRATION_TESTING, "To be tested only on integration testing phase")
+    # @unittest.skipIf(not INTEGRATION_TESTING, "To be tested only on integration testing phase")
+    @unittest.skip("Skipping for integration testing temporarily")
     def test_search_timeliness(self):
+        aweekago = datetime.now() - timedelta(days=7)
+        start = aweekago.strftime("%Y-%m-%d")
+        end = aweekago.strftime("%Y-%m-%dT03")
         command_line = [
             "search",
             "-c",
             "EO:EUM:DAT:0409",
             "-s",
-            "2022-07-01",
+            start,
             "-e",
-            "2022-07-01T03",
+            end,
             "--limit",
             "3",
         ]
@@ -75,7 +82,8 @@ class TestCommandLineInterface(unittest.TestCase):
                 "Expected NT products were not received",
             )
 
-    @unittest.skipIf(not INTEGRATION_TESTING, "To be tested only on integration testing phase")
+    # @unittest.skipIf(not INTEGRATION_TESTING, "To be tested only on integration testing phase")
+    @unittest.skip("Skipping for integration testing temporarily")
     def test_search_orbit_number(self):
         command_line = [
             "search",
@@ -102,13 +110,15 @@ class TestCommandLineInterface(unittest.TestCase):
             self.assertGreater(num_full_query_output_lines, len(output.split("\n")))
 
     @unittest.skipIf(INTEGRATION_TESTING, "Covered by integration testing")
+    @patch("eumdac.cli.get_datastore")
     @patch("eumdac.cli.load_credentials")
-    @patch("eumdac.DataStore")
-    def test_sen3_search_params(self, mock_DataStore, mock_load_credentials):
-        mock_load_credentials.return_value = self.credentials
+    def test_sen3_search_params(self, _, mock_get_datastore):
+        mock_DataStore = MagicMock(spec=eumdac.DataStore)
+        mock_get_datastore.return_value = mock_DataStore
+
         mock_collection = MagicMock(spec=Collection)
         mock_collection.search.return_value = []
-        mock_DataStore.return_value.get_collection.return_value = mock_collection
+        mock_DataStore.get_collection.return_value = mock_collection
         command_line = [
             "search",
             "-s",

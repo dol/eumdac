@@ -126,3 +126,51 @@ class DataServiceTestCase(ReplayResponsesTestCase):
             sanitized = pickled.replace(sensitive, crossed)
             with gzip.open(cls.recordpath, mode="wb") as file:
                 file.write(sanitized)
+
+
+class FakeProduct:
+    def __init__(self, id=None, collection=None):
+        self._id = id or "product"
+        self.collection = collection or FakeCollection()
+
+
+class FakeCollection:
+    def __init__(self, id=None):
+        self._id = id or "collection"
+
+
+class FakeCustomisation:
+    def __init__(self, states_to_return, cid=None):
+        self.states_to_return = iter(states_to_return)
+        self.logfile = f"Fake Log: {states_to_return}"
+        self._id = cid or "foo"
+        self.deleted = False
+
+    @property
+    def status(self):
+        return next(self.states_to_return)
+
+    @property
+    def outputs(self):
+        return ["prod1.nc", "prod2.nc"]
+
+    def kill(self):
+        pass
+
+    def delete(self):
+        if not self.deleted:
+            self.deleted = True
+        else:
+            from eumdac.errors import CustomisationError
+
+            raise CustomisationError("double deletion")
+
+
+class FakeTailor:
+    def get_customisation(self, id):
+        return FakeCustomisation(["QUEUED", "RUNNING", "DONE"], cid=id)
+
+
+class FakeStore:
+    def get_product(self, col_id, p_id):
+        return FakeProduct(id=p_id, collection=FakeCollection(id=col_id))
