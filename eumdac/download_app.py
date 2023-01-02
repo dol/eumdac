@@ -81,4 +81,4 @@ class DownloadApp:
                     # build a progress bar. In case it is added in future,
                     # just check fsrc.getheader("Content-Length")
                     shutil.copyfileobj(fsrc, fdst)
-                tmp.rename(output)
+                shutil.move(str(tmp), output)
