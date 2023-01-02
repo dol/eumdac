@@ -137,6 +137,10 @@ class DataTailor:
             self.urls.get("tailor", "customisations"),
             auth=self.token.auth,
             params=params,
+            headers={
+                "referer": __documentation__,
+                "User-Agent": str(__title__ + "/" + __version__),
+            }
         )
         eumdac_raise_for_status("Could not add customizations", response, DataTailorError)
 
