@@ -6,6 +6,7 @@ from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING
 
 import requests
+import eumdac.common
 
 if TYPE_CHECKING:  # pragma: no cover
     import sys
@@ -142,6 +143,6 @@ class DataTailorCRUD:
         self._request("DELETE", url, auth=auth)
 
     def _request(self, method: str, url: str, **options: Any) -> requests.Response:
-        response = requests.request(method, url, **options)
+        response = requests.request(method, url, headers=eumdac.common.headers, **options)
         eumdac_raise_for_status(f"Request for {self.Model} failed.", response, EumdacError)
         return response
