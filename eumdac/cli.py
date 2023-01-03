@@ -31,8 +31,7 @@ from eumdac.product import Product
 from eumdac.tailor_app import TailorApp
 from eumdac.tailor_models import Chain
 from eumdac.token import AccessToken, AnonymousAccessToken
-
-from .__version__ import __documentation__, __title__, __version__  # noqa
+import eumdac.common
 
 if TYPE_CHECKING:  # pragma: no cover
     from typing import Any, Callable, Collection, Dict, Iterator, Optional, Tuple, Union
@@ -320,6 +319,7 @@ def download(args: argparse.Namespace) -> None:
     if args.tailor and args.chain:
         raise ValueError("Please provide either a tailor file or chain yaml string!")
     elif args.tailor or args.chain:
+        chain_config = ""
         if args.tailor:
             chain_config = args.tailor
         elif args.chain:
@@ -776,11 +776,7 @@ def tailor_download(args: argparse.Namespace) -> None:
     url = token.urls.get("tailor", "customisations") + f"/{customisation_id}"
     response = requests.get(
         url,
-        headers={
-            "Authorization": "Bearer {}".format(token),
-            "referer": __documentation__,
-            "User-Agent": str(__title__ + "/" + __version__),
-        },
+        headers=dict(eumdac.common.headers, **{"Authorization": "Bearer {}".format(token)}),
     )
     if response.status_code == 200:
         results = response.json()[customisation_id]["output_products"]
@@ -798,11 +794,12 @@ def tailor_download(args: argparse.Namespace) -> None:
             url = token.urls.get("tailor", "download") + f"?path={result}"
             response = requests.get(
                 url,
-                headers={
-                    "Authorization": "Bearer {}".format(token),
-                    "referer": __documentation__,
-                    "User-Agent": str(__title__ + "/" + __version__),
-                },
+                headers=dict(
+                    eumdac.common.headers,
+                    **{
+                        "Authorization": "Bearer {}".format(token),
+                    },
+                ),
             )
             output = args.output_dir
             if response.status_code == 200:

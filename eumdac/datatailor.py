@@ -9,8 +9,7 @@ import requests
 from eumdac.customisation import Customisation
 from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.tailor_models import Chain, DataTailorCRUD, Filter, Quicklook, RegionOfInterest
-
-from .__version__ import __documentation__, __title__, __version__  # noqa
+import eumdac.common
 
 if TYPE_CHECKING:  # pragma: no cover
     import sys
@@ -49,10 +48,7 @@ class DataTailor:
         response = requests.get(
             url,
             auth=self.token.auth,
-            headers={
-                "referer": __documentation__,
-                "User-Agent": str(__title__ + "/" + __version__),
-            },
+            headers=eumdac.common.headers,
         )
         eumdac_raise_for_status("Could not get customisations", response, DataTailorError)
         customisations = response.json()["data"]
@@ -66,10 +62,7 @@ class DataTailor:
             response = requests.get(
                 url,
                 auth=auth,
-                headers={
-                    "referer": __documentation__,
-                    "User-Agent": str(__title__ + "/" + __version__),
-                },
+                headers=eumdac.common.headers,
             )
             eumdac_raise_for_status("Could not get info", response, DataTailorError)
             self._info = response.json()
@@ -83,10 +76,7 @@ class DataTailor:
             response = requests.get(
                 url,
                 auth=auth,
-                headers={
-                    "referer": __documentation__,
-                    "User-Agent": str(__title__ + "/" + __version__),
-                },
+                headers=eumdac.common.headers,
             )
             eumdac_raise_for_status("Could not get user_info", response, DataTailorError)
             self._user_info = response.json()
@@ -99,10 +89,7 @@ class DataTailor:
         response = requests.get(
             url,
             auth=auth,
-            headers={
-                "referer": __documentation__,
-                "User-Agent": str(__title__ + "/" + __version__),
-            },
+            headers=eumdac.common.headers,
         )
         eumdac_raise_for_status("Could not get quota", response, DataTailorError)
         return response.json()
@@ -137,10 +124,7 @@ class DataTailor:
             self.urls.get("tailor", "customisations"),
             auth=self.token.auth,
             params=params,
-            headers={
-                "referer": __documentation__,
-                "User-Agent": str(__title__ + "/" + __version__),
-            }
+            headers=eumdac.common.headers,
         )
         eumdac_raise_for_status("Could not add customizations", response, DataTailorError)
 
