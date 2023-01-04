@@ -291,7 +291,7 @@ def download(args: argparse.Namespace) -> None:
     datastore = get_datastore(args)
 
     if not args.collection or len(args.collection) > 1:
-        raise ValueError("Please provide a (single) collection")
+        raise ValueError("Please provide a (single) collection.")
 
     if args.time_range and (args.dtstart or args.dtend):
         raise ValueError("You can't combine --time-range and --start/--end.")
@@ -306,10 +306,31 @@ def download(args: argparse.Namespace) -> None:
 
     if args.product:
         products: Collection[Product] = [
-            datastore.get_product(_collection, pid) for pid in args.product
+            datastore.get_product(_collection, pid) for pid in products
         ]
     else:
         products = _search(args)
+    
+    products_count = len(products)
+
+    limit = args.limit or 10
+    products = itertools.islice(products, limit)
+
+    if products_count < 1:
+        logger.error(f"No products were found for the given download parameters.")
+        return
+
+    if products_count > limit:
+        # show a warning through stderr only when more than 10
+        # products would be shown and limit keyword is not used.
+        logger.warning(f"By default, only 10 of {products_count} products will be downloaded.")
+        logger.warning("Please use --limit to increase the number of products if necessary.")
+
+    if products_count > 10000:
+        logger.error(
+            "Notice: EUMETSATs DataStore APIs allow a maximum of 10.000 items in a single request. If more than 10.000 items are needed, please split your requests."
+        )
+        
 
     try:
         query = products.search_query  # type: ignore
