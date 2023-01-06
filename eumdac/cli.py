@@ -211,16 +211,16 @@ def search(args: argparse.Namespace) -> None:
     products_query = _search(args)
     products_count = len(products_query)
 
-    limit = args.limit or 10
+    limit = args.limit or 10000
     products = itertools.islice(products_query, limit)
     if products_count < 1:
         logger.error(f"No products were found for the given search parameters")
         return
 
     if products_count > limit:
-        # show a warning through stderr only when more than 10
+        # show a warning through stderr only when more than 10000
         # products would be shown and limit keyword is not used.
-        logger.warning(f"By default, only 10 of {products_count} products are displayed.")
+        logger.warning(f"By default, only 10000 of {products_count} products are displayed.")
         logger.warning("Please use --limit to increase the number of products if necessary.")
 
     if products_count > 10000:
@@ -306,14 +306,14 @@ def download(args: argparse.Namespace) -> None:
 
     if args.product:
         products: Collection[Product] = [
-            datastore.get_product(_collection, pid) for pid in products
+            datastore.get_product(_collection, pid) for pid in args.product
         ]
     else:
         products = _search(args)
-    
+
     products_count = len(products)
 
-    limit = args.limit or 10
+    limit = args.limit or 10000
     products = itertools.islice(products, limit)
 
     if products_count < 1:
@@ -321,16 +321,15 @@ def download(args: argparse.Namespace) -> None:
         return
 
     if products_count > limit:
-        # show a warning through stderr only when more than 10
+        # show a warning through stderr only when more than 10000
         # products would be shown and limit keyword is not used.
-        logger.warning(f"By default, only 10 of {products_count} products will be downloaded.")
+        logger.warning(f"By default, only 10000 of {products_count} products will be downloaded.")
         logger.warning("Please use --limit to increase the number of products if necessary.")
 
     if products_count > 10000:
         logger.error(
             "Notice: EUMETSATs DataStore APIs allow a maximum of 10.000 items in a single request. If more than 10.000 items are needed, please split your requests."
         )
-        
 
     try:
         query = products.search_query  # type: ignore
