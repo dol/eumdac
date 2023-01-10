@@ -252,23 +252,21 @@ class AngrySigIntHandler:
         )
 
 
-def safe_run(app: Any, force: bool = False) -> None:
+def safe_run(app: Any, num_products : int = -1, force: bool = False) -> None:
     """wrapper around app.run() for exception handling and logging"""
 
-    num_products = len(list(app.order.iter_product_info()))
-    plural = "" if num_products == 1 else "s"
-    logger.info(f"Processing {num_products} product{plural}.")
+    if (num_products < 0):
+        num_products = len(list(app.order.iter_product_info()))
+        plural = "" if num_products == 1 else "s"
+        logger.info(f"Processing {num_products} product{plural}.")
     (chain,) = app.order.get_dict_entries("chain")
 
     if chain:
-        plural = "It" if num_products == 1 else "They"
-        logger.info(f"{plural} will be customized with the following parameters:")
+        plural = "" if num_products == 1 else "s"
+        logger.info(f"Product{plural} will be customized with the following parameters:")
         for line in yaml.dump(chain).splitlines():
             logger.info(f"   {line}")
-    if num_products >= 10 and not force:
-        user_in = input("Do you want to continue (Y/n)?")
-        if user_in.lower() == "n":
-            return
+    
     logger.info(f"Using order: {app.order}")
     try:
         return app.run()
@@ -313,23 +311,21 @@ def download(args: argparse.Namespace) -> None:
 
     products_count = len(products)
 
-    limit = args.limit or 10000
-    products = itertools.islice(products, limit)
-
-    if products_count < 1:
-        logger.error(f"No products were found for the given download parameters.")
-        return
-
-    if products_count > limit:
-        # show a warning through stderr only when more than 10000
-        # products would be shown and limit keyword is not used.
-        logger.warning(f"By default, only 10000 of {products_count} products will be downloaded.")
-        logger.warning("Please use --limit to increase the number of products if necessary.")
-
     if products_count > 10000:
+        logger.info(f"Processing 10000 out of the total {products_count} products.")
+        products = itertools.islice(products, 10000)
+        products_count = 10000
         logger.error(
             "Notice: EUMETSATs DataStore APIs allow a maximum of 10.000 items in a single request. If more than 10.000 items are needed, please split your requests."
         )
+    else:
+        plural = "" if products_count == 1 else "s"
+        logger.info(f"Processing {products_count} product{plural}.")
+
+    if products_count >= 10 and not args.yes:
+        user_in = input("Do you want to continue (Y/n)? ")
+        if user_in.lower() == "n":
+            return
 
     try:
         query = products.search_query  # type: ignore
@@ -366,7 +362,7 @@ def download(args: argparse.Namespace) -> None:
     else:
         order.initialize(None, products, Path(args.output_dir), args.entry, query)
         app = DownloadApp(order, datastore)
-    safe_run(app, args.yes)
+    safe_run(app, num_products=products_count, force=args.yes)
 
 
 def order(args: argparse.Namespace) -> None:
@@ -451,7 +447,7 @@ def order(args: argparse.Namespace) -> None:
 
     else:
         raise Exception(f"Unknown Order Type: {typ}")
-    safe_run(app, True)
+    safe_run(app, force=True)
 
 
 def get_datastore(args: argparse.Namespace, anonymous_allowed: bool = False) -> Any:
