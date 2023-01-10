@@ -252,10 +252,10 @@ class AngrySigIntHandler:
         )
 
 
-def safe_run(app: Any, num_products : int = -1, force: bool = False) -> None:
+def safe_run(app: Any, num_products: int = -1, force: bool = False) -> None:
     """wrapper around app.run() for exception handling and logging"""
 
-    if (num_products < 0):
+    if num_products < 0:
         num_products = len(list(app.order.iter_product_info()))
         plural = "" if num_products == 1 else "s"
         logger.info(f"Processing {num_products} product{plural}.")
@@ -266,7 +266,7 @@ def safe_run(app: Any, num_products : int = -1, force: bool = False) -> None:
         logger.info(f"Product{plural} will be customized with the following parameters:")
         for line in yaml.dump(chain).splitlines():
             logger.info(f"   {line}")
-    
+
     logger.info(f"Using order: {app.order}")
     try:
         return app.run()
@@ -302,10 +302,9 @@ def download(args: argparse.Namespace) -> None:
     if args.product and (args.dtstart or args.dtend):
         raise ValueError("Please provide either products or a time-range!")
 
+    products: Collection[Product]
     if args.product:
-        products: Collection[Product] = [
-            datastore.get_product(_collection, pid) for pid in args.product
-        ]
+        products = [datastore.get_product(_collection, pid) for pid in args.product]
     else:
         products = _search(args)
 
@@ -313,7 +312,7 @@ def download(args: argparse.Namespace) -> None:
 
     if products_count > 10000:
         logger.info(f"Processing 10000 out of the total {products_count} products.")
-        products = itertools.islice(products, 10000)
+        products = itertools.islice(products, 10000)  # type: ignore
         products_count = 10000
         logger.error(
             "Notice: EUMETSATs DataStore APIs allow a maximum of 10.000 items in a single request. If more than 10.000 items are needed, please split your requests."
