@@ -83,8 +83,8 @@ class Chain(AsDictMixin):
     resample_method: Optional[str] = None
     resample_resolution: Optional[list] = None  # type: ignore[type-arg]
     compression: Optional[dict] = None  # type: ignore[type-arg]
-    xrit_segments: Optional[list] = None # type: ignore[type-arg]
- 
+    xrit_segments: Optional[list] = None  # type: ignore[type-arg]
+
     def __post_init__(self) -> None:
         for name, Model in self.__submodels.items():
             attr = getattr(self, name)
