@@ -165,7 +165,13 @@ def _search(args: argparse.Namespace) -> Collection[Product]:
     if args.publication_after and args.publication_before:
         publication = f"[{args.publication_after.isoformat(timespec='milliseconds')}Z,{args.publication_before.isoformat(timespec='milliseconds')}Z]"
     else:
-        publication = f"[{args.publication_after.isoformat(timespec='milliseconds')}Z" if args.publication_after else "" + f"{args.publication_before.isoformat(timespec='milliseconds')}Z]" if args.publication_before else ""
+        publication = (
+            f"[{args.publication_after.isoformat(timespec='milliseconds')}Z"
+            if args.publication_after
+            else "" + f"{args.publication_before.isoformat(timespec='milliseconds')}Z]"
+            if args.publication_before
+            else ""
+        )
 
     sort_query = None
     if args.sort:
@@ -971,14 +977,14 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--publication-after",
         type=parse_isoformat,
         help="filter by publication date, products ingested after this UTC date e.g. 2002-12-21T12:30:15",
-        metavar="YYYY-MM-DD[THH[:MM[:SS]]]"
+        metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
     )
     search_argument_parser.add_argument(
         "--publication-before",
         type=parse_isoformat,
         help="filter by publication date, products ingested before this UTC date e.g. 2002-12-21T12:30:15",
-        metavar="YYYY-MM-DD[THH[:MM[:SS]]]"
-    )        
+        metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
+    )
     search_argument_parser.add_argument(
         "--bbox",
         nargs=4,
@@ -1046,7 +1052,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     parser_search.add_argument(
         dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
-    )    
+    )
     parser_search.set_defaults(func=search)
 
     parser_download = subparsers.add_parser(
@@ -1083,7 +1089,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     parser_download.add_argument(
         dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
-    )     
+    )
     parser_download.set_defaults(func=download)
 
     # subscribe parser
@@ -1258,9 +1264,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="manage orders",
         parents=[common_parser],
     )
-    parser_order.add_argument(
-        dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
-    )
+    parser_order.add_argument(dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS)
     order_subparsers = parser_order.add_subparsers(dest="order_command")
     order_parsers = {}
     for action in ["restart", "status", "resume", "delete"]:
