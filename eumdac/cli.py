@@ -162,15 +162,14 @@ def _search(args: argparse.Namespace) -> Collection[Product]:
     if args.time_range:
         start, end = args.time_range
     # See https://docs.opengeospatial.org/is/13-026r9/13-026r9.html#20 for the mathematical notation expected by the publication filter
+    publication = None
     if args.publication_after and args.publication_before:
         publication = f"[{args.publication_after.isoformat(timespec='milliseconds')}Z,{args.publication_before.isoformat(timespec='milliseconds')}Z]"
     else:
         publication = (
             f"[{args.publication_after.isoformat(timespec='milliseconds')}Z"
             if args.publication_after
-            else "" + f"{args.publication_before.isoformat(timespec='milliseconds')}Z]"
-            if args.publication_before
-            else ""
+            else f"{args.publication_before.isoformat(timespec='milliseconds')}Z]"
         )
 
     sort_query = None
