@@ -163,6 +163,16 @@ def _search(args: argparse.Namespace) -> Tuple[Collection[Product], int]:
     if args.time_range:
         start, end = args.time_range
 
+    # See https://docs.opengeospatial.org/is/13-026r9/13-026r9.html#20 for the mathematical notation expected by the publication filter
+    if args.publication_after and args.publication_before:
+        publication = f"[{args.publication_after.isoformat(timespec='milliseconds')}Z,{args.publication_before.isoformat(timespec='milliseconds')}Z]"
+    elif args.publication_after:
+        publication = f"[{args.publication_after.isoformat(timespec='milliseconds')}Z"
+    elif args.publication_before:
+        publication = f"{args.publication_before.isoformat(timespec='milliseconds')}Z]"
+    else:
+        publication = None
+
     sort_query = None
     if args.sort:
         if args.sort == "ingestion":
@@ -181,6 +191,7 @@ def _search(args: argparse.Namespace) -> Tuple[Collection[Product], int]:
     _query = {
         "dtstart": start,
         "dtend": end,
+        "publication": publication,
         "bbox": args.bbox,
         "geo": args.geo,
         "sat": args.sat,
@@ -885,8 +896,8 @@ def report_request_error(
     logger.error(f"{response.status_code} - {response.text}")
 
 
-class TailorHelpAction(argparse.Action):
-    """eumdac tailor -h entrypoint"""
+class HelpAction(argparse.Action):
+    """eumdac tailor/search/download/subscribe/order -h entrypoint"""
 
     def __call__(self, parser: argparse.ArgumentParser, *args: Any, **kwargs: Any) -> None:
         # Print the help if the command has 2 args,
@@ -969,7 +980,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "-s",
         "--start",
         type=parse_isoformat,
-        help="UTC start date e.g. 2002-12-21T12:30:15",
+        help="UTC sensing start date e.g. 2002-12-21T12:30:15",
         metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
         dest="dtstart",
     )
@@ -977,16 +988,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "-e",
         "--end",
         type=parse_isoformat,
-        help="UTC end date e.g. 2002-12-21T12:30:15",
+        help="UTC sensing end date e.g. 2002-12-21T12:30:15",
         metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
         dest="dtend",
-    )
-    search_argument_parser.add_argument(
-        "--bbox",
-        nargs=4,
-        type=float,
-        metavar=("W", "S", "E", "N"),
-        help="filter by bounding box, the box is defined in EPSG:4326 decimal degrees",
     )
     search_argument_parser.add_argument(
         "--time-range",
@@ -994,6 +998,25 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         type=parse_isoformat,
         help="convenience search on UTC time range",
         metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
+    )
+    search_argument_parser.add_argument(
+        "--publication-after",
+        type=parse_isoformat,
+        help="filter by publication date, products ingested after this UTC date e.g. 2002-12-21T12:30:15",
+        metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
+    )
+    search_argument_parser.add_argument(
+        "--publication-before",
+        type=parse_isoformat,
+        help="filter by publication date, products ingested before this UTC date e.g. 2002-12-21T12:30:15",
+        metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
+    )
+    search_argument_parser.add_argument(
+        "--bbox",
+        nargs=4,
+        type=float,
+        metavar=("W", "S", "E", "N"),
+        help="filter by bounding box, the box is defined in EPSG:4326 decimal degrees",
     )
     search_argument_parser.add_argument(
         "--geometry",
@@ -1053,6 +1076,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         epilog="example: %(prog)s -s 2020-03-01 -e 2020-03-15T12:15 -c EO:EUM:DAT:MSG:CLM",
         parents=[common_parser, search_argument_parser],
     )
+    parser_search.add_argument(
+        dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
+    )
     parser_search.set_defaults(func=search)
 
     parser_download = subparsers.add_parser(
@@ -1087,6 +1113,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="Chain YAML string for tailoring prior to downloading",
         metavar="CHAINYMLSTR",
     )
+    parser_download.add_argument(
+        dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
+    )
     parser_download.set_defaults(func=download)
 
     # subscribe parser
@@ -1096,7 +1125,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         parents=[common_parser],
     )
     parser_subscribe.add_argument(
-        dest="print_help", nargs=0, action=TailorHelpAction, help=argparse.SUPPRESS
+        dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
     )
 
     subscribe_subparsers = parser_subscribe.add_subparsers(dest="subscribe-command")
@@ -1150,7 +1179,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         parents=[common_parser],
     )
     parser_tailor.add_argument(
-        dest="print_help", nargs=0, action=TailorHelpAction, help=argparse.SUPPRESS
+        dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
     )
     tailor_subparsers = parser_tailor.add_subparsers(dest="tailor-command")
 
@@ -1261,9 +1290,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="manage orders",
         parents=[common_parser],
     )
-    parser_order.add_argument(
-        dest="print_help", nargs=0, action=TailorHelpAction, help=argparse.SUPPRESS
-    )
+    parser_order.add_argument(dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS)
     order_subparsers = parser_order.add_subparsers(dest="order_command")
     order_parsers = {}
     for action in ["restart", "status", "resume", "delete"]:
