@@ -150,28 +150,7 @@ class ProductIterables:
         raise NotImplementedError()
 
 
-def collection_validation(collection: str) -> None:
-    """Used to validate the existence of a collection"""
-    # url = "https://api.eumetsat.int/data/browse/collections/" + args.collection[0].replace(":", "%3A") + "?format=html"
-    base_url = "https://api.eumetsat.int/data/browse/collections/"
-    url = base_url + urllib.parse.quote(collection)
-    token = AccessToken(load_credentials())
-    auth = token.auth
-    response = requests.get(
-        url,
-        auth=auth,
-        headers=eumdac.common.headers,
-    )
-    if response.status_code == 403:
-        eumdac_raise_for_status(
-            "The collection you are searching for does not exist or you do not have authorisation to access it",
-            response,
-            CollectionNotFoundError,
-        )
-    return
-
-
-def _search(args: argparse.Namespace) -> Collection[Product]:
+def _search(args: argparse.Namespace) -> Tuple[Collection[Product], int]:
     """given search query arguments will return the list of matching products"""
     datastore = get_datastore(args, anonymous_allowed=True)
     query_results = []
@@ -218,13 +197,18 @@ def _search(args: argparse.Namespace) -> Collection[Product]:
     if bbox is not None:
         query["bbox"] = ",".join(map(str, bbox))
 
+    products: Collection[Product] = []
+    num_products: int = 0
     for collection_id in args.collection:
         try:
             collection = datastore.get_collection(collection_id)
             query_results.append(collection.search(**query))
+            products = ProductIterables(query_results, args.limit, query)
+            # Check the number of products to execute the search
+            num_products = len(products)
         except:
-            collection_validation(args.collection[0])
-    return ProductIterables(query_results, args.limit, query)
+            datastore.check_collection_id(collection_id)
+    return products, num_products
 
 
 def search(args: argparse.Namespace) -> None:
@@ -232,9 +216,8 @@ def search(args: argparse.Namespace) -> None:
 
     if args.time_range and (args.dtstart or args.dtend):
         raise ValueError("You can't combine --time-range and --start/--end.")
-    # try:
-    products_query = _search(args)
-    products_count = len(products_query)
+
+    products_query, products_count = _search(args)
 
     limit = args.limit or 10
     products = itertools.islice(products_query, limit)
@@ -303,12 +286,10 @@ def safe_run(app: Any, collection: Optional[str] = None, force: bool = False) ->
         raise
     except ProductError:
         if collection:
-            collection_validation(collection)
+            app.datastore.check_collection_id(collection)
             raise
         else:
             raise
-            # eumdac_raise_for_status("The product you are searching for can not be found in this collection", response, ProductError)
-            # raise ProductError
     except Exception as e:
         logger.critical(f"Unexpected exception: {str(e)}")
         raise
@@ -338,7 +319,7 @@ def download(args: argparse.Namespace) -> None:
             datastore.get_product(_collection, pid) for pid in args.product
         ]
     else:
-        products = _search(args)
+        products = _search(args)[0]
 
     try:
         query = products.search_query  # type: ignore
@@ -1308,7 +1289,3 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
 class CredentialsFileNotFoundError(EumdacError):
     """Error that will be raised when no credentials file is found"""
-
-
-class CollectionNotFoundError(EumdacError):
-    """Error that will be raised when a collection does not exist"""

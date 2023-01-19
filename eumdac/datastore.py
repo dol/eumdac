@@ -64,6 +64,22 @@ class DataStore:
         """collection factory"""
         return Collection(collection_id, self)
 
+    def check_collection_id(self, collection_id: str) -> None:
+        """Used to validate the existence of a collection"""
+        url = self.urls.get("datastore", "browse collection", vars={"collection_id": collection_id})
+        response = requests.get(url, auth=self.token.auth, headers=eumdac.common.headers)
+        if (
+            response.status_code == 401
+            or response.status_code == 403
+            or response.status_code == 404
+        ):
+            eumdac_raise_for_status(
+                "The collection you are searching for does not exist or you do not have authorisation to access it",
+                response,
+                CollectionNotFoundError,
+            )
+        return
+
     def get_product(self, collection_id: str, product_id: str) -> Product:
         """product factory"""
         return Product(collection_id, product_id, self)
@@ -90,3 +106,7 @@ class DataStore:
 
 class DataStoreError(EumdacError):
     "Errors related to the DataStore"
+
+
+class CollectionNotFoundError(EumdacError):
+    """Error that will be raised when a collection does not exist"""
