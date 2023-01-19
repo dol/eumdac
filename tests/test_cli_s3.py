@@ -14,7 +14,7 @@ import eumdac
 from eumdac.cli import cli
 from eumdac.collection import Collection
 
-from .base import INTEGRATION_TESTING
+from .base import INTEGRATION_TESTING, CONSUMER_KEY, CONSUMER_SECRET
 
 
 class CliExit(Exception):
@@ -31,7 +31,6 @@ class TestCommandLineInterface(unittest.TestCase):
     def setUp(self):
         super().setUp()
         self.patch_argv()
-        self.cli = cli
         self.get_mock("argparse.ArgumentParser.exit", new=MagicMock(side_effect=CliExit))
         self.mock_error = self.get_mock(
             "argparse.ArgumentParser.error", new=MagicMock(side_effect=CliError)
@@ -66,20 +65,22 @@ class TestCommandLineInterface(unittest.TestCase):
             "--limit",
             "3",
         ]
-        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
-            self.cli(command_line + ["--timeliness", "NR"])
-            self.assertRegex(
-                mock_stdout.getvalue(),
-                "(.*?_NR_.*?(\r)?\n){3}",
-                "Expected NR products were not received",
-            )
-        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
-            self.cli(command_line + ["--timeliness", "NT"])
-            self.assertRegex(
-                mock_stdout.getvalue(),
-                "(.*?_NT_.*?(\r)?\n){3}",
-                "Expected NT products were not received",
-            )
+        with patch.object(eumdac.cli, "load_credentials") as mock_load_credentials:
+            mock_load_credentials.return_value = (CONSUMER_KEY, CONSUMER_SECRET)
+            with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+                cli(command_line + ["--timeliness", "NR"])
+                self.assertRegex(
+                    mock_stdout.getvalue(),
+                    "(.*?_NR_.*?(\r)?\n){3}",
+                    "Expected NR products were not received",
+                )
+            with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+                cli(command_line + ["--timeliness", "NT"])
+                self.assertRegex(
+                    mock_stdout.getvalue(),
+                    "(.*?_NT_.*?(\r)?\n){3}",
+                    "Expected NT products were not received",
+                )
 
     @unittest.skipIf(not INTEGRATION_TESTING, "To be tested only on integration testing phase")
     def test_search_orbit_number(self):
@@ -95,17 +96,19 @@ class TestCommandLineInterface(unittest.TestCase):
             "100",
         ]
         num_full_query_output_lines: int = 0
-        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
-            self.cli(command_line)
-            output = mock_stdout.getvalue()
-            self.assertRegex(output, "(.*?.SEN3(\r)?\n)+", "Products not received")
-            num_full_query_output_lines = len(output.split("\n"))
+        with patch.object(eumdac.cli, "load_credentials") as mock_load_credentials:
+            mock_load_credentials.return_value = (CONSUMER_KEY, CONSUMER_SECRET)
+            with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+                cli(command_line)
+                output = mock_stdout.getvalue()
+                self.assertRegex(output, "(.*?.SEN3(\r)?\n)+", "Products not received")
+                num_full_query_output_lines = len(output.split("\n"))
 
-        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
-            self.cli(command_line + ["--orbit", "33172"])
-            output = mock_stdout.getvalue()
-            self.assertRegex(output, "(.*?.SEN3(\r)?\n)+", "Products not received")
-            self.assertGreater(num_full_query_output_lines, len(output.split("\n")))
+            with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+                cli(command_line + ["--orbit", "33172"])
+                output = mock_stdout.getvalue()
+                self.assertRegex(output, "(.*?.SEN3(\r)?\n)+", "Products not received")
+                self.assertGreater(num_full_query_output_lines, len(output.split("\n")))
 
     @unittest.skipIf(INTEGRATION_TESTING, "Covered by integration testing")
     @patch("eumdac.cli.get_datastore")
@@ -139,7 +142,7 @@ class TestCommandLineInterface(unittest.TestCase):
             "*file*expr*.SEN3",
         ]
 
-        self.cli(command_line)
+        cli(command_line)
 
         search_kwargs = mock_collection.search.call_args[1]
         self.assertTrue(search_kwargs.get("orbit") == 20, "Unexpected orbit value")
