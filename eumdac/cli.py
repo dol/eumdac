@@ -10,6 +10,7 @@ import shlex
 import signal
 import stat
 import sys
+import urllib
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -23,11 +24,11 @@ from eumdac import DataStore, DataTailor
 from eumdac.collection import SearchResults
 from eumdac.config import get_config_dir, get_credentials_path
 from eumdac.download_app import DownloadApp
-from eumdac.errors import EumdacError
+from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
 from eumdac.logging import gen_table_printer, init_logger, logger
 from eumdac.order import Order, all_order_filenames, resolve_order
-from eumdac.product import Product
+from eumdac.product import Product, ProductError
 from eumdac.tailor_app import TailorApp
 from eumdac.tailor_models import Chain
 from eumdac.token import AccessToken, AnonymousAccessToken
@@ -149,7 +150,7 @@ class ProductIterables:
         raise NotImplementedError()
 
 
-def _search(args: argparse.Namespace) -> Collection[Product]:
+def _search(args: argparse.Namespace) -> Tuple[Collection[Product], int]:
     """given search query arguments will return the list of matching products"""
     datastore = get_datastore(args, anonymous_allowed=True)
     query_results = []
@@ -196,38 +197,42 @@ def _search(args: argparse.Namespace) -> Collection[Product]:
     if bbox is not None:
         query["bbox"] = ",".join(map(str, bbox))
 
+    products: Collection[Product] = []
+    num_products: int = 0
     for collection_id in args.collection:
-        collection = datastore.get_collection(collection_id)
-        query_results.append(collection.search(**query))
-
-    return ProductIterables(query_results, args.limit, query)
+        try:
+            collection = datastore.get_collection(collection_id)
+            query_results.append(collection.search(**query))
+            products = ProductIterables(query_results, args.limit, query)
+            # Check the number of products to execute the search
+            num_products = len(products)
+        except:
+            datastore.check_collection_id(collection_id)
+    return products, num_products
 
 
 def search(args: argparse.Namespace) -> None:
     """eumdac search entrypoint"""
+
     if args.time_range and (args.dtstart or args.dtend):
         raise ValueError("You can't combine --time-range and --start/--end.")
 
-    products_query = _search(args)
-    products_count = len(products_query)
+    products_query, products_count = _search(args)
 
     limit = args.limit or 10000
     products = itertools.islice(products_query, limit)
     if products_count < 1:
         logger.error(f"No products were found for the given search parameters")
         return
-
     if products_count > limit:
         # show a warning through stderr only when more than 10000
         # products would be shown and limit keyword is not used.
         logger.warning(f"By default, only 10000 of {products_count} products are displayed.")
         logger.warning("Please use --limit to increase the number of products if necessary.")
-
     if products_count > 10000:
         logger.error(
             "Notice: EUMETSATs DataStore APIs allow a maximum of 10.000 items in a single request. If more than 10.000 items are needed, please split your requests."
         )
-
     for product in products:
         CRLF = "\r\n"
         logger.info(str(product).replace(CRLF, "-"))
@@ -252,7 +257,9 @@ class AngrySigIntHandler:
         )
 
 
-def safe_run(app: Any, num_products: int = -1, force: bool = False) -> None:
+def safe_run(
+    app: Any, collection: Optional[str] = None, num_products: int = -1, force: bool = False
+) -> None:
     """wrapper around app.run() for exception handling and logging"""
 
     if num_products < 0:
@@ -260,7 +267,6 @@ def safe_run(app: Any, num_products: int = -1, force: bool = False) -> None:
         plural = "" if num_products == 1 else "s"
         logger.info(f"Processing {num_products} product{plural}.")
     (chain,) = app.order.get_dict_entries("chain")
-
     if chain:
         plural = "" if num_products == 1 else "s"
         logger.info(f"Product{plural} will be customized with the following parameters:")
@@ -278,6 +284,12 @@ def safe_run(app: Any, num_products: int = -1, force: bool = False) -> None:
         logger.info("Resume this order with the following command:")
         logger.info(f"$ eumdac order resume {app.order}")
         raise
+    except ProductError:
+        if collection:
+            app.datastore.check_collection_id(collection)
+            raise
+        else:
+            raise
     except Exception as e:
         logger.critical(f"Unexpected exception: {str(e)}")
         raise
@@ -306,7 +318,7 @@ def download(args: argparse.Namespace) -> None:
     if args.product:
         products = [datastore.get_product(_collection, pid) for pid in args.product]
     else:
-        products = _search(args)
+        products = _search(args)[0]
 
     products_count = len(products)
 
@@ -361,7 +373,7 @@ def download(args: argparse.Namespace) -> None:
     else:
         order.initialize(None, products, Path(args.output_dir), args.entry, query)
         app = DownloadApp(order, datastore)
-    safe_run(app, num_products=products_count, force=args.yes)
+    safe_run(app, collection=args.collection[0], num_products=products_count, force=args.yes)
 
 
 def order(args: argparse.Namespace) -> None:
