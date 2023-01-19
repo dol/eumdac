@@ -257,7 +257,9 @@ class AngrySigIntHandler:
         )
 
 
-def safe_run(app: Any, collection: Optional[str] = None, num_products: int = -1, force: bool = False) -> None:
+def safe_run(
+    app: Any, collection: Optional[str] = None, num_products: int = -1, force: bool = False
+) -> None:
     """wrapper around app.run() for exception handling and logging"""
 
     if num_products < 0:
