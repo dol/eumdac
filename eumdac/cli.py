@@ -217,8 +217,9 @@ def _search(args: argparse.Namespace) -> Tuple[Collection[Product], int]:
             products = ProductIterables(query_results, args.limit, query)
             # Check the number of products to execute the search
             num_products = len(products)
-        except:
+        except Exception as err:
             datastore.check_collection_id(collection_id)
+            raise
     return products, num_products
 
 
