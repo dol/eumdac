@@ -78,6 +78,7 @@ def assert_eumdac_output(args, regex):
     )
     assert not err, "stderr not empty!\n" "Contents:\n" f"{err}"
 
+
 @unittest.skipIf(INTEGRATION_TESTING, "Covered by integration testing")
 def test_set_credentials(temp_config_dir):
     args = "--set-credentials user password".split()
@@ -88,11 +89,13 @@ def test_set_credentials(temp_config_dir):
     with patch("eumdac.token.AccessToken._update_token_data"):
         assert_eumdac_output(args, regex)
 
+
 @unittest.skipIf(INTEGRATION_TESTING, "Covered by integration testing")
 def test_download_product(temp_credentials, temp_output_dir):
     args = f"download -c MockCollection -p MockProduct -o {temp_output_dir} --test".split()
     regex = r".*Downloading.*MockProduct.*\r?\n"
     assert_eumdac_output(args, regex)
+
 
 @unittest.skipIf(INTEGRATION_TESTING, "Covered by integration testing")
 def test_skip_download_product(temp_credentials, temp_output_dir):
@@ -103,12 +106,14 @@ def test_skip_download_product(temp_credentials, temp_output_dir):
     eumdac(args)
     assert_eumdac_output(args, regex)
 
+
 @unittest.skipIf(INTEGRATION_TESTING, "Covered by integration testing")
 def test_download_product_entry(temp_credentials, temp_output_dir):
     args = f"download -c MockCollection -p MockProduct --entry *.nc -o {temp_output_dir} --test".split()
     # we expect a folder with the product name to be created when --entry is given
     regex = r".*Downloading.*MockProduct.*MockProduct.*\r?\n"
     assert_eumdac_output(args, regex)
+
 
 @unittest.skipIf(INTEGRATION_TESTING, "Covered by integration testing")
 def test_download_output_dir(temp_credentials, temp_output_dir):
