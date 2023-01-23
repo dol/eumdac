@@ -369,7 +369,7 @@ def download(args: argparse.Namespace) -> None:
                     chain = yaml.safe_load(file)
                 except:
                     logger.error("YAML file is corrupted. Please, check the YAML syntax.")
-                    exit()
+                    sys.exit()
         else:
             chain_config = chain_config.strip()
             if not chain_config.startswith("{"):
@@ -378,7 +378,7 @@ def download(args: argparse.Namespace) -> None:
                 chain = yaml.safe_load(chain_config)
             except:
                 logger.error("YAML string is corrupted. Please, check the YAML syntax.")
-                exit()
+                sys.exit()
         chain = Chain(**chain)
         order.initialize(chain, products, Path(args.output_dir), args.entry, query)
         app: Any = TailorApp(order, datastore, get_datatailor(args))
@@ -446,17 +446,17 @@ def order(args: argparse.Namespace) -> None:
                     logger.info(f"Order {order_name} successfully deleted.")
                 except:
                     logger.warning(f"Order {order_name} can't be deleted.")
-                exit()
+                sys.exit()
             else:
                 logger.info(f"Order {order_name} wasn't deleted.")
-                exit()
+                sys.exit()
         else:
             logger.info(f"Order {order_name} doesn't exist.")
-            exit()
+            sys.exit()
 
     if not order._order_file.is_file():
         logger.info(f"Order {order_name} doesn't exist.")
-        exit()
+        sys.exit()
 
     (typ,) = order.get_dict_entries("type")
     if typ == "download":
@@ -619,7 +619,7 @@ def tailor_post_job(args: argparse.Namespace) -> None:
                 chain = yaml.safe_load(file)
             except:
                 logger.error("YAML file is corrupted. Please, check the YAML syntax.")
-                exit()
+                sys.exit()
     else:
         chain_config = chain_config.strip()
         if not chain_config.startswith("{"):
@@ -628,7 +628,7 @@ def tailor_post_job(args: argparse.Namespace) -> None:
             chain = yaml.safe_load(chain_config)
         except:
             logger.error("YAML string is corrupted. Please, check the YAML syntax.")
-            exit()
+            sys.exit()
     chain = Chain(**chain)
     products = [datastore.get_product(collection_id, product_id) for product_id in product_ids]
     try:
