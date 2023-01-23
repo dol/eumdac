@@ -9,8 +9,6 @@ from typing import TYPE_CHECKING
 
 import requests
 
-from .__version__ import __documentation__, __title__, __version__  # noqa
-
 if TYPE_CHECKING:  # pragma: no cover
     import sys
     from typing import IO, Any, Optional
@@ -24,6 +22,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from eumdac.collection import Collection
 
 from eumdac.errors import EumdacError, eumdac_raise_for_status
+import eumdac.common
 
 
 @total_ordering
@@ -89,10 +88,7 @@ class Product:
             url,
             params={"format": "json"},
             auth=auth,
-            headers={
-                "referer": __documentation__,
-                "User-Agent": str(__title__ + "/" + __version__),
-            },
+            headers=eumdac.common.headers,
         )
         eumdac_raise_for_status(
             f"Product {self._id} not found in {self.collection._id}", response, ProductError
@@ -116,10 +112,7 @@ class Product:
             url,
             params={"format": "json"},
             auth=auth,
-            headers={
-                "referer": __documentation__,
-                "User-Agent": str(__title__ + "/" + __version__),
-            },
+            headers=eumdac.common.headers,
         )
         eumdac_raise_for_status(
             f"Product {self._id} not found in {self.collection._id}", response, ProductError
@@ -239,10 +232,7 @@ class Product:
             auth=auth,
             params=params,
             stream=True,
-            headers={
-                "referer": __documentation__,
-                "User-Agent": str(__title__ + "/" + __version__),
-            },
+            headers=eumdac.common.headers,
         ) as response:
             eumdac_raise_for_status(
                 f"Could not download Product {self._id} of Collection {self.collection._id}",

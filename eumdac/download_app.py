@@ -74,11 +74,11 @@ class DownloadApp:
                 logger.info(f"{job_id} Skip {output} it already exists")
             else:
                 logger.info(f"{job_id} Downloading {output}")
-                tmp = Path(output.stem + ".tmp")
+                tmp = Path(str(output) + ".tmp")
                 with tmp.open(mode="wb") as fdst:
                     # note: currently, there is no content-length header
                     # in the data store http response, so it is not simple to
                     # build a progress bar. In case it is added in future,
                     # just check fsrc.getheader("Content-Length")
                     shutil.copyfileobj(fsrc, fdst)
-                tmp.rename(output)
+                shutil.move(str(tmp), output)

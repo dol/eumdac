@@ -9,8 +9,7 @@ from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.product import Product
 from eumdac.subscription import Subscription
 from eumdac.token import AccessToken, URLs
-
-from .__version__ import __documentation__, __title__, __version__  # noqa
+import eumdac.common
 
 if TYPE_CHECKING:  # pragma: no cover
     import sys
@@ -37,13 +36,7 @@ class DataStore:
             return
         url = self.urls.get("datastore", "browse collections")
         response = requests.get(
-            url,
-            params={"format": "json"},
-            auth=self.token.auth,
-            headers={
-                "referer": __documentation__,
-                "User-Agent": str(__title__ + "/" + __version__),
-            },
+            url, params={"format": "json"}, auth=self.token.auth, headers=eumdac.common.headers
         )
         eumdac_raise_for_status("Load collections failed", response, DataStoreError)
         collection_ids = [item["title"] for item in response.json()["links"]]
@@ -62,21 +55,30 @@ class DataStore:
         response = requests.get(
             url,
             auth=self.token.auth,
-            headers={
-                "referer": __documentation__,
-                "User-Agent": str(__title__ + "/" + __version__),
-            },
+            headers=eumdac.common.headers,
         )
         eumdac_raise_for_status("Get subscriptions failed", response, DataStoreError)
         return [Subscription(properties["uuid"], self) for properties in response.json()]
 
     def get_collection(self, collection_id: str) -> Collection:
         """collection factory"""
-        self._load_collections()
-        try:
-            return self._collections[collection_id]
-        except KeyError as error:
-            raise DataStoreError(f"unknown collection {collection_id}") from error
+        return Collection(collection_id, self)
+
+    def check_collection_id(self, collection_id: str) -> None:
+        """Used to validate the existence of a collection"""
+        url = self.urls.get("datastore", "browse collection", vars={"collection_id": collection_id})
+        response = requests.get(url, auth=self.token.auth, headers=eumdac.common.headers)
+        if (
+            response.status_code == 401
+            or response.status_code == 403
+            or response.status_code == 404
+        ):
+            eumdac_raise_for_status(
+                "The collection you are searching for does not exist or you do not have authorisation to access it",
+                response,
+                CollectionNotFoundError,
+            )
+        return
 
     def get_product(self, collection_id: str, product_id: str) -> Product:
         """product factory"""
@@ -94,7 +96,9 @@ class DataStore:
         if area_of_interest is not None:
             parameters["aoi"] = area_of_interest
         subscriptions_url = self.urls.get("datastore", "subscriptions")
-        response = requests.post(subscriptions_url, json=parameters, auth=self.token.auth)
+        response = requests.post(
+            subscriptions_url, json=parameters, auth=self.token.auth, headers=eumdac.common.headers
+        )
         eumdac_raise_for_status("Creation of new subscription failed", response, DataStoreError)
         subscription_id = response.json()
         return Subscription(subscription_id, self)
@@ -102,3 +106,7 @@ class DataStore:
 
 class DataStoreError(EumdacError):
     "Errors related to the DataStore"
+
+
+class CollectionNotFoundError(EumdacError):
+    """Error that will be raised when a collection does not exist"""
