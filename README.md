@@ -51,6 +51,7 @@ If you feel like something is missing, should work differently or you find a bug
 * [**Paulo Carmo**](mailto://ops@eumetsat.int) - [EUMETSAT](http://www.eumetsat.int)
 * [**Christopher Saloman**](mailto://ops@eumetsat.int) - [EUMETSAT](http://www.eumetsat.int)
 * [**Matthias Schwarz**](mailto://ops@eumetsat.int) - [EUMETSAT](http://www.eumetsat.int)
+* [**Joaquin Rodríguez-Guerra**](mailto://ops@eumetsat.int) - [EUMETSAT](https://eumetsat.int)
 * [**Rafa de la Hoz**](mailto://ops@eumetsat.int) - [EUMETSAT](http://www.eumetsat.int)
 
 ## Dependencies
