@@ -7,6 +7,7 @@ import os
 import pathlib
 import re
 import shlex
+import shutil
 import signal
 import stat
 import sys
@@ -807,6 +808,31 @@ def tailor_clear_jobs(args: argparse.Namespace) -> None:
 
 
 def tailor_download(args: argparse.Namespace) -> None:
+    """eumdac tailor download entrypoint"""
+    creds = load_credentials()
+    token = AccessToken(creds)
+    customisation = eumdac.datatailor.Customisation(args.job_id, datatailor=DataTailor(token))
+    results = customisation.outputs
+    logger.info(f"Output directory: {os.path.abspath(args.output_dir)}")
+    if not os.path.exists(args.output_dir):
+        logger.info(f"Output directory {args.output_dir} does not exist. It will be created.")
+        os.makedirs(args.output_dir)
+    # Download all the output files into the output path
+    logger.info(f"Downloading {len(results)} output products")
+    for result in results:    
+        product_name = os.path.basename(result)
+        logger.info("Downloading " + product_name)
+        tmp_prod_p = Path(args.output_dir) / str(product_name + ".tmp")
+        with tmp_prod_p.open("wb") as tmp_prod:
+            with customisation.stream_output_iter_content(result) as chunks:
+                for chunk in chunks:
+                    tmp_prod.write(chunk)
+        shutil.move(str(tmp_prod_p), str(args.output_dir) + "/" + product_name)
+        logger.info(f"{product_name} has been downloaded.")
+
+
+# TODO: to be removed
+def tailor_download_old(args: argparse.Namespace) -> None:
     """eumdac tailor download entrypoint"""
     creds = load_credentials()
     token = AccessToken(creds)
