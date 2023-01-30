@@ -10,7 +10,7 @@ import shlex
 import signal
 import stat
 import sys
-import urllib
+import urllib.parse
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -830,7 +830,7 @@ def tailor_download(args: argparse.Namespace) -> None:
         logger.info(f"Downloading {len(results)} output products")
         for result in results:
             logger.info("Downloading " + os.path.basename(result))
-            url = token.urls.get("tailor", "download") + f"?path={result}"
+            url = token.urls.get("tailor", "download") + f"?path={urllib.parse.quote(result)}"
             response = requests.get(
                 url,
                 headers=dict(
