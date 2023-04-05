@@ -98,6 +98,25 @@ class Product:
         properties.pop("parentIdentifier")
         properties.pop("links", None)
 
+        ## Fix product size by fetching it from the Browse endpoint
+        url = self.datastore.urls.get(
+            "datastore",
+            "browse product",
+            vars={"collection_id": self.collection._id, "product_id": self._id}
+        )
+        auth = self.datastore.token.auth
+        response = requests.get(
+            url,
+            params={"format": "json"},
+            auth=auth,
+            headers=eumdac.common.headers,
+        )
+        eumdac_raise_for_status(
+            f"Product {self._id} not found in {self.collection._id}", response, ProductError
+        )
+        browse_size = response.json()["properties"]["productInformation"]["size"]
+        properties["productInformation"]["size"] = browse_size
+
         self._geometry = geometry
         self._properties = properties
 
