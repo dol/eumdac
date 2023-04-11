@@ -129,6 +129,7 @@ def describe(args: argparse.Namespace) -> None:
         ## Add additional attributes for LEO products
         if product.orbit_is_LEO is True:
             LEO_attributes = {
+                "Timeliness": product.timeliness,
                 "Orbit Number": product.orbit_number,
                 "Orbit Direction": product.orbit_direction,
                 "Relative Orbit": product.relative_orbit,

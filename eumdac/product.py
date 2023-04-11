@@ -203,10 +203,12 @@ class Product:
         return self._properties["productInformation"]["size"]  # type: ignore[index]
 
     @property
-    def timeliness(self) -> int:
+    def timeliness(self) -> int or bool:
         """Timeliness of the product"""
         self._ensure_properties()
-        return self._properties["productInformation"]["timeliness"]  # type: ignore[index]
+        if "timeliness" in self._properties["productInformation"]:
+            return self._properties["productInformation"]["timeliness"]  # type: ignore[index]
+        return False
 
     @property
     def md5(self) -> str or bool:
