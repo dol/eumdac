@@ -51,6 +51,8 @@ class Product:
         r"\d*Z?[\\/]+"
         r"(?P<end>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3,6})?)?"
     )
+    _extract_ingestion_time: Pattern[str] = re.compile(
+        r"(?P<updated>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3,6})?)?")
 
     def __init__(self, collection_id: str, product_id: str, datastore: DataStore) -> None:
         self._id = product_id
@@ -114,8 +116,13 @@ class Product:
         eumdac_raise_for_status(
             f"Product {self._id} not found in {self.collection._id}", response, ProductError
         )
-        browse_size = response.json()["properties"]["productInformation"]["size"]
+        browse_properties = response.json()["properties"]
+        browse_size = browse_properties["productInformation"]["size"]
         properties["productInformation"]["size"] = browse_size
+
+        ## Add MD5 and time of publication from the Browse endpoint
+        properties.update({"md5": browse_properties["extraInformation"]["md5"]})
+        properties["updated"] = browse_properties["updated"]
 
         self._geometry = geometry
         self._properties = properties
@@ -197,6 +204,68 @@ class Product:
         """Timeliness of the product"""
         self._ensure_properties()
         return self._properties["productInformation"]["timeliness"]  # type: ignore[index]
+
+    @property
+    def md5(self) -> str:
+        """MD5 checksum of the product SIP"""
+        self._ensure_properties()
+        return self._properties["md5"]
+
+    @property
+    def ingested(self) -> datetime or bool:
+        """Date of publication"""
+        self._ensure_properties()
+        ingestion_time = self._extract_ingestion_time.search(
+            self._properties["updated"]).groupdict()
+        ingestion_time = ingestion_time["updated"]
+        if ingestion_time is None:
+            return False
+        else:
+            return datetime.fromisoformat(ingestion_time)
+
+    @property
+    def orbit_is_LEO(self) -> bool:
+        """Is Orbit Type LEO?"""
+        self._ensure_properties()
+        if self._properties["acquisitionInformation"][0]["platform"]["orbitType"] == "LEO":
+            return True
+        return False
+
+    @property
+    def orbit_number(self) -> int or bool:
+        """Orbit Number of LEO product"""
+        self._ensure_properties()
+        if self._properties["acquisitionInformation"][0]["platform"]["orbitType"] == "LEO":
+            if "orbitNumber" in self._properties["acquisitionInformation"][0]["acquisitionParameters"]:
+                return self._properties["acquisitionInformation"][0]["acquisitionParameters"]["orbitNumber"]
+        return False
+
+    @property
+    def orbit_direction(self) -> str or bool:
+        """Orbit Direction of LEO product"""
+        self._ensure_properties()
+        if self._properties["acquisitionInformation"][0]["platform"]["orbitType"] == "LEO":
+            if "orbitDirection" in self._properties["acquisitionInformation"][0]["acquisitionParameters"]:
+                return self._properties["acquisitionInformation"][0]["acquisitionParameters"]["orbitDirection"]
+        return False
+    
+    @property
+    def relative_orbit(self) -> int or bool:
+        """Relative Orbit Number of LEO product"""
+        self._ensure_properties()
+        if self._properties["acquisitionInformation"][0]["platform"]["orbitType"] == "LEO":
+            if "relOrbitStart" in self._properties["acquisitionInformation"][0]["acquisitionParameters"]:
+                return self._properties["acquisitionInformation"][0]["acquisitionParameters"]["relOrbitStart"]
+        return False
+
+    @property
+    def cycle_number(self) -> int or bool:
+        """Cycle Number of LEO product"""
+        self._ensure_properties()
+        if self._properties["acquisitionInformation"][0]["platform"]["orbitType"] == "LEO":
+            if "cycleNumber" in self._properties["acquisitionInformation"][0]["acquisitionParameters"]:
+                return self._properties["acquisitionInformation"][0]["acquisitionParameters"]["cycleNumber"]
+        return False
 
     @property
     def metadata(self) -> MutableMapping[str, Any]:
