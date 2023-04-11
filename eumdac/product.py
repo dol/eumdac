@@ -121,7 +121,10 @@ class Product:
         properties["productInformation"]["size"] = browse_size
 
         ## Add MD5 and time of publication from the Browse endpoint
-        properties.update({"md5": browse_properties["extraInformation"]["md5"]})
+        if "md5" in browse_properties["extraInformation"]:
+            properties.update({"md5": browse_properties["extraInformation"]["md5"]})
+        else:
+            properties.update({"md5": None})
         properties["updated"] = browse_properties["updated"]
 
         self._geometry = geometry
@@ -206,10 +209,14 @@ class Product:
         return self._properties["productInformation"]["timeliness"]  # type: ignore[index]
 
     @property
-    def md5(self) -> str:
+    def md5(self) -> str or bool:
         """MD5 checksum of the product SIP"""
         self._ensure_properties()
-        return self._properties["md5"]
+        md5 = self._properties["md5"]
+        if md5 is None:
+            return False
+        else:
+            return md5
 
     @property
     def ingested(self) -> datetime or bool:

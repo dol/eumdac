@@ -117,7 +117,9 @@ def describe(args: argparse.Namespace) -> None:
             "Published": "none"
             if (product.ingested is False)
             else f"{product.ingested.isoformat(timespec='milliseconds')}Z",
-            "MD5": product.md5,
+            "MD5": "none"
+            if (product.md5 is False)
+            else product.md5,
         }
         lines = [f"{product.collection} - {product}"] + [
             f"{key}: {value}" for key, value in attributes.items()
