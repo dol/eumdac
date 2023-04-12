@@ -47,11 +47,11 @@ class SetCredentials(argparse.Action):
     """eumdac --set-credntials entry point"""
 
     def __call__(
-        self,
-        parser: argparse.ArgumentParser,
-        namespace: argparse.Namespace,
-        values: Union[str, Sequence[Any], None],
-        option_string: Optional[str] = None,
+            self,
+            parser: argparse.ArgumentParser,
+            namespace: argparse.Namespace,
+            values: Union[str, Sequence[Any], None],
+            option_string: Optional[str] = None,
     ) -> None:
         token = eumdac.AccessToken(values)  # type: ignore[arg-type]
         config_dir = get_config_dir()
@@ -125,10 +125,10 @@ class ProductIterables:
     """Helper class to manage the length of one or more SearchResults which are iterators"""
 
     def __init__(
-        self,
-        query_results: list[SearchResults],
-        limit: Optional[int],
-        search_query: Dict[str, str],
+            self,
+            query_results: list[SearchResults],
+            limit: Optional[int],
+            search_query: Dict[str, str],
     ) -> None:
         self.query_results = query_results
         self.search_query = search_query
@@ -270,7 +270,7 @@ class AngrySigIntHandler:
 
 
 def safe_run(
-    app: Any, collection: Optional[str] = None, num_products: int = -1, force: bool = False
+        app: Any, collection: Optional[str] = None, num_products: int = -1, force: bool = False
 ) -> None:
     """wrapper around app.run() for exception handling and logging"""
 
@@ -322,9 +322,27 @@ def download(args: argparse.Namespace) -> None:
         args.dtstart = args.time_range[0]
         args.dtend = args.time_range[1]
 
+    if args.product:
+        if args.dtstart or args.dtend or args.time_range:
+            logger.warning("Parameter(s) for filtering using sensing time ignored as specific product ID was given.")
+        if args.publication_after or args.publication_before:
+            logger.warning("Parameter(s) for filtering using sensing time ignored as specific product ID was given.")
+        if args.bbox or args.geo:
+            logger.warning(
+                "Parameter(s) for filtering using spatial geometry ignored as specific product ID was given.")
+        if args.sat:
+            logger.warning("Parameter for filtering using satellite/platform ignored as specific product ID was given.")
+        if args.cycle or args.orbit or args.relorbit:
+            logger.warning(
+                "Parameter(s) for filtering using acquisition parameters ignored as specific product ID was given.")
+        if args.filename:
+            logger.warning("Parameter for filtering using filename/title ignored as specific product ID was given.")
+        if args.timeliness:
+            logger.warning("Parameter for filtering using timeliness ignored as specific product ID was given.")
+
     _collection = args.collection[0]
-    if args.product and (args.dtstart or args.dtend):
-        raise ValueError("Please provide either products or a time-range!")
+    # if args.product and (args.dtstart or args.dtend):
+    #     raise ValueError("Please provide either products or a time-range!")
 
     products: Collection[Product]
     if args.product:
@@ -784,9 +802,9 @@ def tailor_clear_jobs(args: argparse.Namespace) -> None:
 
         try:
             if (
-                customisation.status == "QUEUED"
-                or customisation.status == "RUNNING"
-                or customisation.status == "INACTIVE"
+                    customisation.status == "QUEUED"
+                    or customisation.status == "RUNNING"
+                    or customisation.status == "INACTIVE"
             ):
                 customisation.kill()
                 logger.info(f"Customisation {customisation_id} has been cancelled.")
@@ -859,9 +877,9 @@ def tailor_download(args: argparse.Namespace) -> None:
 
 
 def report_request_error(
-    response: requests.Response,
-    cust_id: Optional[str] = None,
-    messages: Optional[Dict[int, str]] = None,
+        response: requests.Response,
+        cust_id: Optional[str] = None,
+        messages: Optional[Dict[int, str]] = None,
 ) -> None:
     """helper function report requests errors to the user"""
     if messages is not None:
