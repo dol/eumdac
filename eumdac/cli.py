@@ -473,6 +473,45 @@ def order(args: argparse.Namespace) -> None:
     safe_run(app, force=True)
 
 
+def config(args: argparse.Namespace) -> None:
+    if args.config_command == "set":
+        if args.config_set_command == "local-tailor":
+            from eumdac.token import new_url_filename, URLs
+            fp = new_url_filename(args.localtailor_id[0])
+            fp.parent.mkdir(exist_ok=True, parents=True)
+            with fp.open('w') as f:
+                new_url = URLs()
+                new_url.set("DEFAULT", "api", f"{args.localtailor_url[0]}/api/v1")
+                new_url.write(f)
+        else:
+            raise EumdacError(f"Unsupported set command: {args.config_set_command}")
+    elif args.config_command == "clear":
+        if args.config_clear_command == "local-tailor":
+            from eumdac.token import remove_url
+            remove_url(args.localtailor_id[0])
+        else:
+            raise EumdacError(f"Unsupported clear command: {args.config_clear_command}")
+    elif args.config_command == "list":
+        if args.config_list_command == "local-tailor":
+            from eumdac.token import all_url_filenames, URLs
+            table_printer = gen_table_printer(
+                logger.info,
+                [("Name", 10), ("URL", 40)],
+            )
+            for filepath in all_url_filenames():
+                if filepath.exists():
+                    try:
+                        furl = URLs(str(filepath))
+                        line = [
+                            filepath.stem,
+                            furl.get("DEFAULT", "api"),
+                        ]
+                        table_printer(line)
+                    except:
+                        continue
+        else:
+            raise EumdacError(f"Unsupported clear command: {args.config_list_command}")
+
 def get_datastore(args: argparse.Namespace, anonymous_allowed: bool = False) -> Any:
     """get an instance of DataStore"""
     if args.test:
@@ -1310,6 +1349,69 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         parents=[common_parser],
     )
     order_parsers["list"].set_defaults(func=order)
+
+    parser_config = subparsers.add_parser(
+        "config",
+        description="Configure eumdac",
+        help="manage configuration",
+        parents=[common_parser],
+    )
+    parser_config.add_argument(dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS)
+    config_subparsers = parser_config.add_subparsers(dest="config_command")
+
+    config_set_parser = config_subparsers.add_parser(
+        "set",
+        description=f"set configuration",
+        parents=[common_parser],
+    )
+    config_set_subparsers = config_set_parser.add_subparsers(dest="config_set_command")
+    config_set_localtailor_parser = config_set_subparsers.add_parser(
+        "local-tailor",
+        description="set configuration for local tailor",
+        parents=[common_parser],
+    )
+    config_set_localtailor_parser.add_argument(
+        "localtailor_id",
+        metavar="LOCALTAILORID",
+        nargs=1,
+    )
+    config_set_localtailor_parser.add_argument(
+        "localtailor_url",
+        metavar="LOCALTAILORURL",
+        nargs=1,
+    )
+    config_set_localtailor_parser.set_defaults(func=config)
+
+    config_clear_parser = config_subparsers.add_parser(
+        "clear",
+        description="clear configuration",
+        parents=[common_parser],
+    )
+    config_clear_subparsers = config_clear_parser.add_subparsers(dest="config_clear_command")
+    config_clear_localtailor_parser = config_clear_subparsers.add_parser(
+        "local-tailor",
+        description="set configuration for local tailor",
+        parents=[common_parser],
+    )
+    config_clear_localtailor_parser.add_argument(
+        "localtailor_id",
+        metavar="LOCALTAILORID",
+        nargs=1,
+    )
+    config_clear_localtailor_parser.set_defaults(func=config)
+
+    config_list_parser = config_subparsers.add_parser(
+        "list",
+        description="clear configuration",
+        parents=[common_parser],
+    )
+    config_list_subparsers = config_list_parser.add_subparsers(dest="config_list_command")
+    config_list_localtailor_parser = config_list_subparsers.add_parser(
+        "local-tailor",
+        description="set configuration for local tailor",
+        parents=[common_parser],
+    )
+    config_list_localtailor_parser.set_defaults(func=config)
 
     args = parser.parse_args(command_line)
     if args.debug:
