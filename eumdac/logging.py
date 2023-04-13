@@ -31,7 +31,7 @@ class CustomFormatter(logging.Formatter):
         super().__init__()
         self.fmt = fmt
         self.formats = {
-            logging.INFO: colorize(self.fmt, "grey", not color),
+            logging.INFO: colorize(self.fmt, "grey", True),
             logging.DEBUG: colorize(self.fmt, "blue", not color),
             logging.WARNING: colorize(self.fmt, "yellow", not color),
             logging.ERROR: colorize(self.fmt, "bold_red", not color),
@@ -110,7 +110,7 @@ def init_logger(level: str = "INFO") -> None:
     )
     stderr_handler.addFilter(TraceFilter())
 
-    colorize = (sys.stdout.isatty() and sys.stderr.isatty()) and not platform.system() == "Windows"
+    colorize = sys.stderr.isatty() and not platform.system() == "Windows"
 
     if level in ["DEBUG"]:
         formatter = CustomFormatter(
