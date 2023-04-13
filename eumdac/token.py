@@ -40,32 +40,12 @@ class URLs(ConfigParser):
         fallback: str = "",
     ) -> str:
         if vars is not None:
-            vars = {k: url_quote(str(v).encode()).replace("%", "%%") for k, v in vars.items()}
+            vars = {
+                k: url_quote(str(v).encode()).replace("%", "%%")
+                for k, v in vars.items()
+            }
         return super().get(section, option, raw=raw, vars=vars, fallback=fallback)
 
-
-def all_url_filenames(prefix: str = "") -> Iterable[Path]:
-    url_dir = get_url_path()
-    glob = f"*.ini"
-    if len(prefix) > 0:
-        glob = f"{prefix}#*.ini"
-    return sorted(url_dir.glob(glob))
-
-def new_url_filename(name: str) -> Path:
-    all_filenames = list(all_url_filenames())
-
-    if name not in [p.stem for p in all_filenames]:
-        return get_url_path() / Path(f"{name}.ini")
-    else:
-        raise EumdacError(f"Configuration with name {name} already exists.")
-
-def remove_url(url_name: str):
-    p = get_url_path() / Path(f"{url_name}.ini")
-    if p.exists():
-        p.unlink()
-
-def resolve_url(url_name: str) -> URLs:
-    return URLs(get_url_path() / Path(f"{url_name}.ini"))
 
 class Credentials(NamedTuple):
     consumer_key: str
@@ -113,7 +93,10 @@ class AccessToken:
     cache: bool
 
     def __init__(
-        self, credentials: Iterable[str], cache: bool = True, urls: Optional[URLs] = None
+        self,
+        credentials: Iterable[str],
+        cache: bool = True,
+        urls: Optional[URLs] = None,
     ) -> None:
         self.credentials = Credentials(*credentials)
         self.urls = urls or URLs()
