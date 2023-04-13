@@ -19,7 +19,7 @@ def get_urls(filepath: Path) -> URLs:
 
 def all_url_filenames(prefix: str = "") -> Iterable[Path]:
     url_dir = get_url_path()
-    glob = f"*.ini"
+    glob = "*.ini"
     if len(prefix) > 0:
         glob = f"{prefix}#*.ini"
     return sorted(url_dir.glob(glob))
@@ -66,7 +66,7 @@ def remove_local_tailor(tailor_id: str) -> None:
 def is_online(filepath: Path) -> bool:
     try:
         dt = get_local_tailor(filepath)
-        i = dt.info
+        _ = dt.info
         return True
     except Exception:
         return False
