@@ -13,6 +13,20 @@ else:
     from collections.abc import Iterable
 
 
+def get_tailor_id(filepath: Path) -> str:
+    """get a tailor id from a configuration file path"""
+    return filepath.stem
+
+
+def get_tailor_path(tailor_id: str) -> Path:
+    """get a configuration file path from a tailor id"""
+    for fn in all_url_filenames():
+        if tailor_id == get_tailor_id(fn):
+            return fn
+
+    raise EumdacError(f"local-tailor id not found: {tailor_id}")
+
+
 def get_urls(filepath: Path) -> URLs:
     """retrieve a URLs instance from an INI file path"""
     return URLs(str(filepath))
@@ -27,14 +41,14 @@ def all_url_filenames(prefix: str = "") -> Iterable[Path]:
     return sorted(url_dir.glob(glob))
 
 
-def new_url_filename(name: str) -> Path:
+def new_url_filename(tailor_id: str) -> Path:
     """create a Path pointing to a URLs configuration INI file that can be created subsequently"""
     all_filenames = list(all_url_filenames())
 
-    if name not in [p.stem for p in all_filenames]:
-        return get_url_path() / Path(f"{name}.ini")
+    if tailor_id not in [get_tailor_id(p) for p in all_filenames]:
+        return get_url_path() / Path(f"{tailor_id}.ini")
     else:
-        raise EumdacError(f"Configuration with name {name} already exists.")
+        raise EumdacError(f"Configuration with name {tailor_id} already exists.")
 
 
 def remove_url(url_name: str):
@@ -78,7 +92,7 @@ def remove_local_tailor(tailor_id: str) -> None:
 def is_online(filepath: Path) -> bool:
     """determine the state of a local-tailor instance by specifying Path to configuration file"""
     try:
-        dt = get_local_tailor(filepath.stem)
+        dt = get_local_tailor(get_tailor_id(filepath))
         _ = dt.info
         return True
     except Exception:
