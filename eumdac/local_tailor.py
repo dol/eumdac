@@ -78,7 +78,7 @@ def remove_local_tailor(tailor_id: str) -> None:
 def is_online(filepath: Path) -> bool:
     """determine the state of a local-tailor instance by specifying Path to configuration file"""
     try:
-        dt = get_local_tailor(filepath)
+        dt = get_local_tailor(filepath.stem)
         _ = dt.info
         return True
     except Exception:
