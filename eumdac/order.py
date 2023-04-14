@@ -41,6 +41,7 @@ class Order:
         self._products = products
         self._output_dir = output_dir
         self._file_patterns = file_pattern
+        self._onedir = False
 
         order_info: Dict[str, Any] = {
             "file_patterns": file_pattern,
@@ -246,6 +247,13 @@ class Order:
     def _all_done_download(self) -> bool:
         return all([pi.p_dict["server_state"] == "DONE" for pi in self.iter_product_info()])
 
+    @property
+    def onedir(self) -> bool:
+        return self._onedir
+    
+    @onedir.setter
+    def onedir(self, value: bool) -> None:
+        self._onedir = value
 
 def _compute_state(p_dict: Dict[str, Any]) -> str:
     server_state = p_dict["server_state"]

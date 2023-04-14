@@ -63,7 +63,7 @@ class DownloadApp:
 
         with product.open(entry=entry) as fsrc:
             output = output_dir / fsrc.name
-            if entry:
+            if entry and not (self.order.onedir):
                 # when entry is used we create a subdirectory
                 # to avoid overwriting common files
                 output_subdir = output_dir / f"{product}"
