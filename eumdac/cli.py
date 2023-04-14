@@ -387,7 +387,6 @@ def download(args: argparse.Namespace) -> None:
         app = DownloadApp(order, datastore)
     
     if (args.onedir):
-        app.order.onedir = args.onedir
         logger.warn("Subdirectories per product will not be created, as per the --onedir option")
     
     safe_run(app, collection=args.collection[0], num_products=products_count, force=args.yes)
@@ -1283,11 +1282,6 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="path to output directory, default CWD",
         metavar="DIR",
         default=pathlib.Path.cwd(),
-    )
-    tailor_download_parser.add_argument(
-        "--onedir",
-        action="store_true",
-        help="Avoid creating a subdirectory for each product"
     )
     tailor_download_parser.set_defaults(func=tailor_download)
 

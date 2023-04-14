@@ -36,17 +36,18 @@ class Order:
         output_dir: Path,
         file_pattern: Optional[Iterable[str]],
         query: Optional[Dict[str, str]],
+        onedir: bool = False,
     ) -> None:
         self._chain = chain
         self._products = products
         self._output_dir = output_dir
         self._file_patterns = file_pattern
-        self._onedir = False
 
         order_info: Dict[str, Any] = {
             "file_patterns": file_pattern,
             "output_dir": str(output_dir.resolve()),
             "query": query,
+            "onedir": onedir,
         }
 
         if chain:
@@ -249,11 +250,7 @@ class Order:
 
     @property
     def onedir(self) -> bool:
-        return self._onedir
-    
-    @onedir.setter
-    def onedir(self, value: bool) -> None:
-        self._onedir = value
+        return self.get_dict_entries("onedir")
 
 def _compute_state(p_dict: Dict[str, Any]) -> str:
     server_state = p_dict["server_state"]
