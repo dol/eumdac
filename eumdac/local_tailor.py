@@ -51,7 +51,7 @@ def new_url_filename(tailor_id: str) -> Path:
         raise EumdacError(f"Configuration with name {tailor_id} already exists.")
 
 
-def remove_url(url_name: str):
+def remove_url(url_name: str) -> None:
     """remove a URLs configuration INI from configuration directory"""
     p = get_url_path() / Path(f"{url_name}.ini")
     if p.exists():
@@ -62,7 +62,7 @@ def resolve_url(url_name: str) -> URLs:
     """retrieve a URLs instance from an identifier"""
     p = get_url_path() / Path(f"{url_name}.ini")
     if p.exists():
-        return URLs(p)
+        return URLs(str(p))
     else:
         raise EumdacError(f"{url_name} not found at {str(p)}.")
 

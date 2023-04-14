@@ -1,6 +1,7 @@
 """Module containing classes to handle the token authentication."""
 from __future__ import annotations
 
+import abc
 import sys
 import time
 from configparser import ConfigParser
@@ -67,7 +68,16 @@ class HTTPBearerAuth(AuthBase):
         return request
 
 
-class AccessToken:
+class BaseToken(metaclass=abc.ABCMeta):
+    urls: URLs
+
+    @property
+    def auth(self) -> Optional[AuthBase]:
+        # overload in subclasses
+        pass
+
+
+class AccessToken(BaseToken):
     """Eumetsat API access token.
 
     Used to handle requesting of API tokens and there refreshment after expiration.
@@ -134,7 +144,10 @@ class AccessToken:
         self._access_token = token_data["access_token"]
 
 
-class AnonymousAccessToken:
+class AnonymousAccessToken(BaseToken):
     def __init__(self, urls: Optional[URLs] = None):
-        self.auth = None
         self.urls = urls or URLs()
+
+    @property
+    def auth(self) -> Optional[AuthBase]:
+        return None

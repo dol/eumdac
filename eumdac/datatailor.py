@@ -22,7 +22,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from typing import Any, Optional
 
     from eumdac.product import Product
-    from eumdac.token import AccessToken, URLs
+    from eumdac.token import BaseToken, URLs
 
     if sys.version_info < (3, 9):
         from typing import Iterable, Mapping, Sequence
@@ -31,7 +31,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class DataTailor:
-    token: AccessToken
+    token: BaseToken
     urls: URLs
     chains: DataTailorCRUD
     filters: DataTailorCRUD
@@ -40,7 +40,7 @@ class DataTailor:
     _info: Optional[Mapping[str, Any]] = None
     _user_info: Optional[Mapping[str, Any]] = None
 
-    def __init__(self, token: AccessToken) -> None:
+    def __init__(self, token: BaseToken) -> None:
         self.token = token
         self.urls = token.urls
         self.chains = DataTailorCRUD(self, Chain)
@@ -132,7 +132,7 @@ class DataTailor:
             params["access_token"] = str(self.token)
         elif isinstance(self.token, AnonymousAccessToken) and any(products):
             # when now token for datatailor exists we assume this is a local tailor instance and use the token attached to the first product
-            params["access_token"] = str(products[0].datastore.token)
+            params["access_token"] = str(next(iter(products)).datastore.token)
         if isinstance(chain, str):
             params["chain_name"] = chain
         else:
