@@ -115,7 +115,17 @@ class DataTailor:
             )
             for product in products
         )
-        params = {"product_paths": product_paths, "access_token": str(self.token)}
+
+        params = {"product_paths": product_paths}
+        from eumdac.token import AccessToken, AnonymousAccessToken
+        # instead of guessing the correct token, datatailor should use the token attached to each product
+        if isinstance(self.token, AccessToken):
+            # provide own token to the endpoint since we assume it is valid for datastore
+            params["access_token"] = str(self.token)
+        elif isinstance(self.token, AnonymousAccessToken) and any(products):
+            # when now token for datatailor exists we assume this is a local tailor instance and use the token attached to the first product
+            params["access_token"] = str(products[0].datastore.token)
+
         if isinstance(chain, str):
             params["chain_name"] = chain
         else:
@@ -124,6 +134,7 @@ class DataTailor:
             self.urls.get("tailor", "customisations"),
             auth=self.token.auth,
             params=params,
+            data=params,
             headers=eumdac.common.headers,
         )
         eumdac_raise_for_status("Could not add customizations", response, DataTailorError)

@@ -41,17 +41,21 @@ def remove_url(url_name: str):
 
 
 def resolve_url(url_name: str) -> URLs:
-    return URLs(get_url_path() / Path(f"{url_name}.ini"))
+    p = get_url_path() / Path(f"{url_name}.ini")
+    if p.exists():
+        return URLs(p)
+    else:
+        raise EumdacError(f"{url_name} not found at {str(p)}.")
 
 
-def get_local_tailor(filepath: Path) -> DataTailor:
-    token = AnonymousAccessToken(urls=get_urls(filepath))
+def get_local_tailor(tailor_id: str) -> DataTailor:
+    url = resolve_url(tailor_id)
+    token = AnonymousAccessToken(urls=url)
     return DataTailor(token)
 
 
 def new_local_tailor(tailor_id: str, tailor_url: str) -> Path:
     filepath = new_url_filename(tailor_id)
-    filepath.parent.mkdir(exist_ok=True, parents=True)
     with filepath.open("w") as f:
         new_url = URLs()
         new_url.set("tailor", "epcs", f"{tailor_url}/api/v1")

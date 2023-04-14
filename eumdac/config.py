@@ -15,4 +15,6 @@ def get_credentials_path() -> Path:
 
 def get_url_path() -> Path:
     """get the Path to the tailor configurations of eumdac"""
-    return get_config_dir() / 'url'
+    r = get_config_dir() / 'url'
+    r.mkdir(parents=True, exist_ok=True)
+    return r

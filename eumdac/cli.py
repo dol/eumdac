@@ -548,6 +548,8 @@ def get_datatailor(args: argparse.Namespace) -> Any:
     """get an instance of DataTailor"""
     if args.test:
         return FakeDataTailor()
+    if args.local_tailor:
+        return get_local_tailor(args.local_tailor)
     try:
         creds = load_credentials()
     except CredentialsFileNotFoundError as exc:
@@ -1197,6 +1199,11 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--chain",
         help="Chain YAML string for tailoring prior to downloading",
         metavar="CHAINYMLSTR",
+    )
+    parser_download.add_argument(
+        "--local-tailor",
+        help="Chain YAML string for tailoring prior to downloading",
+        metavar="LOCALTAILORIDSTR",
     )
     parser_download.add_argument(
         dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
