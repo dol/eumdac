@@ -14,10 +14,12 @@ else:
 
 
 def get_urls(filepath: Path) -> URLs:
+    """retrieve a URLs instance from an INI file path"""
     return URLs(str(filepath))
 
 
 def all_url_filenames(prefix: str = "") -> Iterable[Path]:
+    """retrieve file Paths of configured URL files"""
     url_dir = get_url_path()
     glob = "*.ini"
     if len(prefix) > 0:
@@ -26,6 +28,7 @@ def all_url_filenames(prefix: str = "") -> Iterable[Path]:
 
 
 def new_url_filename(name: str) -> Path:
+    """create a Path pointing to a URLs configuration INI file that can be created subsequently"""
     all_filenames = list(all_url_filenames())
 
     if name not in [p.stem for p in all_filenames]:
@@ -35,12 +38,14 @@ def new_url_filename(name: str) -> Path:
 
 
 def remove_url(url_name: str):
+    """remove a URLs configuration INI from configuration directory"""
     p = get_url_path() / Path(f"{url_name}.ini")
     if p.exists():
         p.unlink()
 
 
 def resolve_url(url_name: str) -> URLs:
+    """retrieve a URLs instance from an identifier"""
     p = get_url_path() / Path(f"{url_name}.ini")
     if p.exists():
         return URLs(p)
@@ -49,12 +54,14 @@ def resolve_url(url_name: str) -> URLs:
 
 
 def get_local_tailor(tailor_id: str) -> DataTailor:
+    """create a DataTailor instance using a URLs configuration identified via configuration identifier"""
     url = resolve_url(tailor_id)
     token = AnonymousAccessToken(urls=url)
     return DataTailor(token)
 
 
 def new_local_tailor(tailor_id: str, tailor_url: str) -> Path:
+    """create a configuration for a local-tailor instance specifying an identifer and base url"""
     filepath = new_url_filename(tailor_id)
     with filepath.open("w") as f:
         new_url = URLs()
@@ -64,10 +71,12 @@ def new_local_tailor(tailor_id: str, tailor_url: str) -> Path:
 
 
 def remove_local_tailor(tailor_id: str) -> None:
+    """remove a local-tailor configuration by specifying its' identifier"""
     remove_url(tailor_id)
 
 
 def is_online(filepath: Path) -> bool:
+    """determine the state of a local-tailor instance by specifying Path to configuration file"""
     try:
         dt = get_local_tailor(filepath)
         _ = dt.info
@@ -77,5 +86,6 @@ def is_online(filepath: Path) -> bool:
 
 
 def get_api_url(filepath: Path) -> str:
+    """retrieve local-tailor base api url from a given local-tailor configuration file path"""
     urls = get_urls(filepath)
     return urls.get("tailor", "epcs")

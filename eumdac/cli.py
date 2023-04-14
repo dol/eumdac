@@ -497,6 +497,7 @@ def order(args: argparse.Namespace) -> None:
 
 
 def config(args: argparse.Namespace) -> None:
+    """eumdac config entrypoint"""
     if args.config_command == "set":
         if args.config_set_command == "local-tailor":
             new_local_tailor(args.localtailor_id[0], args.localtailor_url[0])
