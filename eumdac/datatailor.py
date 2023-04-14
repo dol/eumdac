@@ -8,7 +8,13 @@ import requests
 
 from eumdac.customisation import Customisation
 from eumdac.errors import EumdacError, eumdac_raise_for_status
-from eumdac.tailor_models import Chain, DataTailorCRUD, Filter, Quicklook, RegionOfInterest
+from eumdac.tailor_models import (
+    Chain,
+    DataTailorCRUD,
+    Filter,
+    Quicklook,
+    RegionOfInterest,
+)
 import eumdac.common
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -50,9 +56,14 @@ class DataTailor:
             auth=self.token.auth,
             headers=eumdac.common.headers,
         )
-        eumdac_raise_for_status("Could not get customisations", response, DataTailorError)
+        eumdac_raise_for_status(
+            "Could not get customisations", response, DataTailorError
+        )
         customisations = response.json()["data"]
-        return [Customisation.from_properties(properties, self) for properties in customisations]
+        return [
+            Customisation.from_properties(properties, self)
+            for properties in customisations
+        ]
 
     @property
     def info(self) -> Mapping[str, Any]:
@@ -78,7 +89,9 @@ class DataTailor:
                 auth=auth,
                 headers=eumdac.common.headers,
             )
-            eumdac_raise_for_status("Could not get user_info", response, DataTailorError)
+            eumdac_raise_for_status(
+                "Could not get user_info", response, DataTailorError
+            )
             self._user_info = response.json()
         return self._user_info
 
@@ -117,7 +130,9 @@ class DataTailor:
         )
 
         params = {"product_paths": product_paths}
+        data = {"product_paths": product_paths}
         from eumdac.token import AccessToken, AnonymousAccessToken
+
         # instead of guessing the correct token, datatailor should use the token attached to each product
         if isinstance(self.token, AccessToken):
             # provide own token to the endpoint since we assume it is valid for datastore
@@ -125,22 +140,28 @@ class DataTailor:
         elif isinstance(self.token, AnonymousAccessToken) and any(products):
             # when now token for datatailor exists we assume this is a local tailor instance and use the token attached to the first product
             params["access_token"] = str(products[0].datastore.token)
-
         if isinstance(chain, str):
             params["chain_name"] = chain
         else:
             params["chain_config"] = json.dumps(chain.asdict())
+
         response = requests.post(
             self.urls.get("tailor", "customisations"),
             auth=self.token.auth,
             params=params,
-            data=params,
+            data=data,
             headers=eumdac.common.headers,
         )
-        eumdac_raise_for_status("Could not add customizations", response, DataTailorError)
+
+        eumdac_raise_for_status(
+            "Could not add customizations", response, DataTailorError
+        )
 
         customisation_ids = response.json()["data"]
-        return [self.get_customisation(customisation_id) for customisation_id in customisation_ids]
+        return [
+            self.get_customisation(customisation_id)
+            for customisation_id in customisation_ids
+        ]
 
 
 class DataTailorError(EumdacError):
