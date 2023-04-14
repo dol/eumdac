@@ -385,10 +385,10 @@ def download(args: argparse.Namespace) -> None:
     else:
         order.initialize(None, products, Path(args.output_dir), args.entry, query)
         app = DownloadApp(order, datastore)
-    
-    if (args.onedir):
+
+    if args.onedir:
         logger.warn("Subdirectories per product will not be created, as per the --onedir option")
-    
+
     safe_run(app, collection=args.collection[0], num_products=products_count, force=args.yes)
 
 
@@ -1119,9 +1119,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         metavar="CHAINYMLSTR",
     )
     parser_download.add_argument(
-        "--onedir",
-         action="store_true",
-        help="Avoid creating a subdirectory for each product"
+        "--onedir", action="store_true", help="Avoid creating a subdirectory for each product"
     )
     parser_download.add_argument(
         dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS

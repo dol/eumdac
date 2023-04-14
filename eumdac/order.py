@@ -252,6 +252,7 @@ class Order:
     def onedir(self) -> bool:
         return self.get_dict_entries("onedir")
 
+
 def _compute_state(p_dict: Dict[str, Any]) -> str:
     server_state = p_dict["server_state"]
     if server_state != "DONE":

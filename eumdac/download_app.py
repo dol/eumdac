@@ -59,7 +59,9 @@ class DownloadApp:
                 self.download_product(product, None, output_dir, onedir)
             self.order.update(None, product._id, "DONE")
 
-    def download_product(self, product: Product, entry: Optional[str], output_dir: Path, onedir: bool) -> None:
+    def download_product(
+        self, product: Product, entry: Optional[str], output_dir: Path, onedir: bool
+    ) -> None:
         job_id = self.job_identificator.job_id_str(product)
 
         with product.open(entry=entry) as fsrc:
