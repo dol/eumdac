@@ -336,12 +336,18 @@ class TestCommandLineInterface(unittest.TestCase):
         mock_subscription.area_of_interest = None
         mock_subscription.status = "ACTIVE"
         mock_DataStore.return_value.new_subscription.return_value = mock_subscription
-        command_line = ["subscribe", "create", "-c", "MockCollection", "-u", "https://example.com"]
+        command_line = [
+            "subscribe",
+            "create",
+            "-c",
+            "MockCollection",
+            "-u",
+            "https://example.com",
+        ]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
             self.assertRegex(mock_stdout.getvalue(), r"Subscription ID .*")
         mock_DataStore.return_value.new_subscription.assert_called_once()
-
 
     @patch("eumdac.cli.load_credentials")
     def test_local_tailor_set(self, mock_load_credentials):
@@ -386,7 +392,6 @@ class TestCommandLineInterface(unittest.TestCase):
         command_line = ["local-tailor", "remove", tailor_id]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
-
 
     @patch("eumdac.cli.load_credentials")
     def test_local_tailor_show(self, mock_load_credentials):

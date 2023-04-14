@@ -2,11 +2,12 @@ import pytest
 
 from eumdac.errors import EumdacError
 
+
 def test_urls(monkeypatch, tmp_path):
     from eumdac.local_tailor import new_url_filename, all_url_filenames, resolve_url, remove_url
     from eumdac.token import URLs
 
-    test_url_id = 'test'
+    test_url_id = "test"
     test_url = URLs()
 
     def mock_get_url_path():
@@ -16,8 +17,8 @@ def test_urls(monkeypatch, tmp_path):
 
     test_path = new_url_filename(test_url_id)
     assert not test_path.exists()
-    with test_path.open('w') as tf:
-         test_url.write(tf)
+    with test_path.open("w") as tf:
+        test_url.write(tf)
     assert test_path.exists()
 
     with pytest.raises(EumdacError):
@@ -39,11 +40,17 @@ def test_urls(monkeypatch, tmp_path):
 
 
 def test_local_tailor(monkeypatch, tmp_path):
-    from eumdac.local_tailor import new_local_tailor, get_local_tailor, remove_local_tailor, is_online, get_api_url
+    from eumdac.local_tailor import (
+        new_local_tailor,
+        get_local_tailor,
+        remove_local_tailor,
+        is_online,
+        get_api_url,
+    )
     from eumdac.token import URLs
 
-    tailor_id = 'test'
-    tailor_url = 'http://NON.EXISTANT:40000'
+    tailor_id = "test"
+    tailor_url = "http://NON.EXISTANT:40000"
 
     def mock_get_url_path():
         return tmp_path
@@ -66,8 +73,3 @@ def test_local_tailor(monkeypatch, tmp_path):
     # retrieving removed tailor_id fails
     with pytest.raises(EumdacError):
         get_local_tailor(tailor_id)
-
-
-
-
-

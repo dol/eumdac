@@ -56,14 +56,9 @@ class DataTailor:
             auth=self.token.auth,
             headers=eumdac.common.headers,
         )
-        eumdac_raise_for_status(
-            "Could not get customisations", response, DataTailorError
-        )
+        eumdac_raise_for_status("Could not get customisations", response, DataTailorError)
         customisations = response.json()["data"]
-        return [
-            Customisation.from_properties(properties, self)
-            for properties in customisations
-        ]
+        return [Customisation.from_properties(properties, self) for properties in customisations]
 
     @property
     def info(self) -> Mapping[str, Any]:
@@ -89,9 +84,7 @@ class DataTailor:
                 auth=auth,
                 headers=eumdac.common.headers,
             )
-            eumdac_raise_for_status(
-                "Could not get user_info", response, DataTailorError
-            )
+            eumdac_raise_for_status("Could not get user_info", response, DataTailorError)
             self._user_info = response.json()
         return self._user_info
 
@@ -153,15 +146,10 @@ class DataTailor:
             headers=eumdac.common.headers,
         )
 
-        eumdac_raise_for_status(
-            "Could not add customizations", response, DataTailorError
-        )
+        eumdac_raise_for_status("Could not add customizations", response, DataTailorError)
 
         customisation_ids = response.json()["data"]
-        return [
-            self.get_customisation(customisation_id)
-            for customisation_id in customisation_ids
-        ]
+        return [self.get_customisation(customisation_id) for customisation_id in customisation_ids]
 
 
 class DataTailorError(EumdacError):

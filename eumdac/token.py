@@ -40,10 +40,7 @@ class URLs(ConfigParser):
         fallback: str = "",
     ) -> str:
         if vars is not None:
-            vars = {
-                k: url_quote(str(v).encode()).replace("%", "%%")
-                for k, v in vars.items()
-            }
+            vars = {k: url_quote(str(v).encode()).replace("%", "%%") for k, v in vars.items()}
         return super().get(section, option, raw=raw, vars=vars, fallback=fallback)
 
 
