@@ -1203,8 +1203,8 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     parser_download.add_argument(
         "--local-tailor",
-        help="Chain YAML string for tailoring prior to downloading",
-        metavar="LOCALTAILORIDSTR",
+        help="Local Tailor Id",
+        metavar="LocalTailorId",
     )
     parser_download.add_argument(
         dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
@@ -1277,6 +1277,11 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     parser_tailor.add_argument(
         dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
+    )
+    parser_tailor.add_argument(
+        "--local-tailor",
+        help="Local Tailor Id",
+        metavar="LocalTailorId",
     )
     tailor_subparsers = parser_tailor.add_subparsers(dest="tailor-command")
 
