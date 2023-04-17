@@ -248,10 +248,6 @@ class Order:
     def _all_done_download(self) -> bool:
         return all([pi.p_dict["server_state"] == "DONE" for pi in self.iter_product_info()])
 
-    @property
-    def onedir(self) -> bool:
-        return self.get_dict_entries("onedir")
-
 
 def _compute_state(p_dict: Dict[str, Any]) -> str:
     server_state = p_dict["server_state"]
