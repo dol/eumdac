@@ -79,12 +79,14 @@ build-win-exec:
 
 build-linux-exec:
   stage: distribution
+  tags:
+    - linux
   image: python:3.9
   script:
     - echo "Manual Job to create a Linux executable of EUMDAC"
     # Installation of the missing dependencies and verirfication of the version of all relevant dependencies
+    - conda activate eumdac.build
     - python --version
-    - git --version
     - pip --version
     - pip install pyinstaller
     - pyinstaller --version
@@ -92,8 +94,8 @@ build-linux-exec:
     - pip install .
     # Create the EUMDAC executable
     - pyinstaller bin/eumdac --add-data "eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli
-    - mv eumdac eumdac-renamed
     # Rename the executable from 'eumdac.cli' to 'eumdac'
+    - mv eumdac eumdac.folder
     - mv dist/eumdac.cli eumdac
   artifacts:
     name: "eumdac-linux"
@@ -108,7 +110,6 @@ build-mac-binary:
     - echo "Manual Job to create a MacOS executable of EUMDAC"
     # Installation of the missing dependencies and verification of the version of all relevant dependencies
     - python3 --version
-    - git --version
     - pip3 --version
     - pip3 install pyinstaller
     - pyinstaller --version
