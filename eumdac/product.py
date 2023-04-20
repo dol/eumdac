@@ -204,29 +204,28 @@ class Product:
         return self._properties["productInformation"]["size"]  # type: ignore[index]
 
     @property
-    def timeliness(self) -> int or bool:
+    def timeliness(self) -> int or bool:  # type: ignore[valid-type]
         """Timeliness of the product"""
         self._ensure_properties()
-        if "timeliness" in self._properties["productInformation"]:
+        if "timeliness" in self._properties["productInformation"]:  # type: ignore[index]
             return self._properties["productInformation"]["timeliness"]  # type: ignore[index]
         return False
 
     @property
-    def md5(self) -> str or bool:
+    def md5(self) -> str or bool:  # type: ignore[valid-type]
         """MD5 checksum of the product SIP"""
         self._ensure_properties()
-        md5 = self._properties["md5"]
-        if md5 is None:
+        if self._properties["md5"] is None:  # type: ignore[index]
             return False
         else:
-            return md5
+            return self._properties["md5"]  # type: ignore[index]
 
     @property
-    def ingested(self) -> datetime or bool:
+    def ingested(self) -> datetime or bool:  # type: ignore[valid-type]
         """Date of publication"""
         self._ensure_properties()
-        ingestion_time = self._extract_ingestion_time.search(
-            self._properties["updated"]
+        ingestion_time = self._extract_ingestion_time.search(  # type: ignore[union-attr]
+            self._properties["updated"]  # type: ignore[index]
         ).groupdict()
         ingestion_time = ingestion_time["updated"]
         if ingestion_time is None:
@@ -238,62 +237,62 @@ class Product:
     def orbit_is_LEO(self) -> bool:
         """Is Orbit Type LEO?"""
         self._ensure_properties()
-        if self._properties["acquisitionInformation"][0]["platform"]["orbitType"] == "LEO":
+        if self._properties["acquisitionInformation"][0]["platform"]["orbitType"] == "LEO":  # type: ignore[index]
             return True
         return False
 
     @property
-    def orbit_number(self) -> int or bool:
+    def orbit_number(self) -> int or bool:  # type: ignore[valid-type]
         """Orbit Number of LEO product"""
         self._ensure_properties()
-        if self._properties["acquisitionInformation"][0]["platform"]["orbitType"] == "LEO":
+        if self._properties["acquisitionInformation"][0]["platform"]["orbitType"] == "LEO":  # type: ignore[index]
             if (
                 "orbitNumber"
-                in self._properties["acquisitionInformation"][0]["acquisitionParameters"]
+                in self._properties["acquisitionInformation"][0]["acquisitionParameters"]  # type: ignore[index]
             ):
-                return self._properties["acquisitionInformation"][0]["acquisitionParameters"][
+                return self._properties["acquisitionInformation"][0]["acquisitionParameters"][  # type: ignore[index]
                     "orbitNumber"
                 ]
         return False
 
     @property
-    def orbit_direction(self) -> str or bool:
+    def orbit_direction(self) -> str or bool:  # type: ignore[valid-type]
         """Orbit Direction of LEO product"""
         self._ensure_properties()
-        if self._properties["acquisitionInformation"][0]["platform"]["orbitType"] == "LEO":
+        if self._properties["acquisitionInformation"][0]["platform"]["orbitType"] == "LEO":  # type: ignore[index]
             if (
                 "orbitDirection"
-                in self._properties["acquisitionInformation"][0]["acquisitionParameters"]
+                in self._properties["acquisitionInformation"][0]["acquisitionParameters"]  # type: ignore[index]
             ):
-                return self._properties["acquisitionInformation"][0]["acquisitionParameters"][
+                return self._properties["acquisitionInformation"][0]["acquisitionParameters"][  # type: ignore[index]
                     "orbitDirection"
                 ]
         return False
 
     @property
-    def relative_orbit(self) -> int or bool:
+    def relative_orbit(self) -> int or bool:  # type: ignore[valid-type]
         """Relative Orbit Number of LEO product"""
         self._ensure_properties()
-        if self._properties["acquisitionInformation"][0]["platform"]["orbitType"] == "LEO":
+        if self._properties["acquisitionInformation"][0]["platform"]["orbitType"] == "LEO":  # type: ignore[index]
             if (
                 "relOrbitStart"
-                in self._properties["acquisitionInformation"][0]["acquisitionParameters"]
+                in self._properties["acquisitionInformation"][0]["acquisitionParameters"]  # type: ignore[index]
             ):
-                return self._properties["acquisitionInformation"][0]["acquisitionParameters"][
+                return self._properties["acquisitionInformation"][0]["acquisitionParameters"][  # type: ignore[index]
                     "relOrbitStart"
                 ]
         return False
 
     @property
-    def cycle_number(self) -> int or bool:
+    def cycle_number(self) -> int or bool:  # type: ignore[valid-type]
         """Cycle Number of LEO product"""
         self._ensure_properties()
-        if self._properties["acquisitionInformation"][0]["platform"]["orbitType"] == "LEO":
+        if self._properties["acquisitionInformation"][0]["platform"]["orbitType"] == "LEO":  # type: ignore[index]
             if (
                 "cycleNumber"
-                in self._properties["acquisitionInformation"][0]["acquisitionParameters"]
+                in self._properties["acquisitionInformation"][0]["acquisitionParameters"]  # type: ignore[index]
             ):
-                return self._properties["acquisitionInformation"][0]["acquisitionParameters"][
+                return self._properties["acquisitionInformation"][0]["acquisitionParameters"][  # type: ignore[index]
                     "cycleNumber"
                 ]
         return False
