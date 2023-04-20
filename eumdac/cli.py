@@ -812,13 +812,13 @@ def tailor_download(args: argparse.Namespace) -> None:
     creds = load_credentials()
     token = AccessToken(creds)
     customisation = eumdac.datatailor.Customisation(args.job_id, datatailor=DataTailor(token))
-    results = customisation.outputs
+    results: Iterable[str] = customisation.outputs
     logger.info(f"Output directory: {os.path.abspath(args.output_dir)}")
     if not os.path.exists(args.output_dir):
         logger.info(f"Output directory {args.output_dir} does not exist. It will be created.")
         os.makedirs(args.output_dir)
     # Download all the output files into the output path
-    logger.info(f"Downloading {len(results)} output products")
+    logger.info(f"Downloading {len(results)} output products")  # type: ignore
     for result in results:
         product_name = os.path.basename(result)
         logger.info("Downloading " + product_name)
