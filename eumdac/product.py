@@ -52,7 +52,8 @@ class Product:
         r"(?P<end>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3,6})?)?"
     )
     _extract_ingestion_time: Pattern[str] = re.compile(
-        r"(?P<updated>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3,6})?)?")
+        r"(?P<updated>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3,6})?)?"
+    )
 
     def __init__(self, collection_id: str, product_id: str, datastore: DataStore) -> None:
         self._id = product_id
@@ -104,7 +105,7 @@ class Product:
         url = self.datastore.urls.get(
             "datastore",
             "browse product",
-            vars={"collection_id": self.collection._id, "product_id": self._id}
+            vars={"collection_id": self.collection._id, "product_id": self._id},
         )
         auth = self.datastore.token.auth
         response = requests.get(
@@ -225,7 +226,8 @@ class Product:
         """Date of publication"""
         self._ensure_properties()
         ingestion_time = self._extract_ingestion_time.search(
-            self._properties["updated"]).groupdict()
+            self._properties["updated"]
+        ).groupdict()
         ingestion_time = ingestion_time["updated"]
         if ingestion_time is None:
             return False
@@ -245,8 +247,13 @@ class Product:
         """Orbit Number of LEO product"""
         self._ensure_properties()
         if self._properties["acquisitionInformation"][0]["platform"]["orbitType"] == "LEO":
-            if "orbitNumber" in self._properties["acquisitionInformation"][0]["acquisitionParameters"]:
-                return self._properties["acquisitionInformation"][0]["acquisitionParameters"]["orbitNumber"]
+            if (
+                "orbitNumber"
+                in self._properties["acquisitionInformation"][0]["acquisitionParameters"]
+            ):
+                return self._properties["acquisitionInformation"][0]["acquisitionParameters"][
+                    "orbitNumber"
+                ]
         return False
 
     @property
@@ -254,17 +261,27 @@ class Product:
         """Orbit Direction of LEO product"""
         self._ensure_properties()
         if self._properties["acquisitionInformation"][0]["platform"]["orbitType"] == "LEO":
-            if "orbitDirection" in self._properties["acquisitionInformation"][0]["acquisitionParameters"]:
-                return self._properties["acquisitionInformation"][0]["acquisitionParameters"]["orbitDirection"]
+            if (
+                "orbitDirection"
+                in self._properties["acquisitionInformation"][0]["acquisitionParameters"]
+            ):
+                return self._properties["acquisitionInformation"][0]["acquisitionParameters"][
+                    "orbitDirection"
+                ]
         return False
-    
+
     @property
     def relative_orbit(self) -> int or bool:
         """Relative Orbit Number of LEO product"""
         self._ensure_properties()
         if self._properties["acquisitionInformation"][0]["platform"]["orbitType"] == "LEO":
-            if "relOrbitStart" in self._properties["acquisitionInformation"][0]["acquisitionParameters"]:
-                return self._properties["acquisitionInformation"][0]["acquisitionParameters"]["relOrbitStart"]
+            if (
+                "relOrbitStart"
+                in self._properties["acquisitionInformation"][0]["acquisitionParameters"]
+            ):
+                return self._properties["acquisitionInformation"][0]["acquisitionParameters"][
+                    "relOrbitStart"
+                ]
         return False
 
     @property
@@ -272,8 +289,13 @@ class Product:
         """Cycle Number of LEO product"""
         self._ensure_properties()
         if self._properties["acquisitionInformation"][0]["platform"]["orbitType"] == "LEO":
-            if "cycleNumber" in self._properties["acquisitionInformation"][0]["acquisitionParameters"]:
-                return self._properties["acquisitionInformation"][0]["acquisitionParameters"]["cycleNumber"]
+            if (
+                "cycleNumber"
+                in self._properties["acquisitionInformation"][0]["acquisitionParameters"]
+            ):
+                return self._properties["acquisitionInformation"][0]["acquisitionParameters"][
+                    "cycleNumber"
+                ]
         return False
 
     @property

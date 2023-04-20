@@ -117,9 +117,7 @@ def describe(args: argparse.Namespace) -> None:
             "Published": "none"
             if (product.ingested is False)
             else f"{product.ingested.isoformat(timespec='milliseconds')}Z",
-            "MD5": "none"
-            if (product.md5 is False)
-            else product.md5,
+            "MD5": "none" if (product.md5 is False) else product.md5,
         }
         lines = [f"{product.collection} - {product}"] + [
             f"{key}: {value}" for key, value in attributes.items()
@@ -137,6 +135,7 @@ def describe(args: argparse.Namespace) -> None:
             }
             lines = [f"{key}: {value}" for key, value in LEO_attributes.items() if value]
             logger.info("\n".join(lines))
+
 
 class ProductIterables:
     """Helper class to manage the length of one or more SearchResults which are iterators"""
