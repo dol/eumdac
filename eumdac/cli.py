@@ -82,6 +82,7 @@ class SetCredentials(argparse.Action):
 
         parser.exit()
 
+
 def describe(args: argparse.Namespace) -> None:
     """eumdac describe entrypoint"""
     datastore = get_datastore(args, anonymous_allowed=True)
@@ -951,12 +952,12 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     subparsers = parser.add_subparsers(dest="command")
 
-    #token parser
+    # token parser
     parser_token = subparsers.add_parser(
         "token",
         help="generate an API access token",
         epilog="example: %(prog)s",
-        parents=[common_parser]
+        parents=[common_parser],
     )
     parser_token.set_defaults(func=token)
 
@@ -1343,8 +1344,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 class CredentialsFileNotFoundError(EumdacError):
     """Error that will be raised when no credentials file is found"""
 
+
 def token(args: argparse.Namespace) -> None:
-    """"eumdac token entrypoint"""
+    """eumdac token entrypoint"""
 
     try:
         creds = load_credentials()
