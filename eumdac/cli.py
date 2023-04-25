@@ -350,6 +350,11 @@ def download(args: argparse.Namespace) -> None:
         if user_in.lower() == "n":
             return
 
+    if args.no_logs:
+        no_logs = True
+    else:
+        no_logs = False
+
     try:
         query = products.search_query  # type: ignore
     except AttributeError:
@@ -381,7 +386,7 @@ def download(args: argparse.Namespace) -> None:
                 sys.exit()
         chain = Chain(**chain)
         order.initialize(chain, products, Path(args.output_dir), args.entry, query)
-        app: Any = TailorApp(order, datastore, get_datatailor(args))
+        app: Any = TailorApp(order, datastore, get_datatailor(args), no_logs=no_logs)
     else:
         order.initialize(None, products, Path(args.output_dir), args.entry, query)
         app = DownloadApp(order, datastore)
@@ -1116,6 +1121,11 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     parser_download.add_argument(
         dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
+    )
+    parser_download.add_argument(
+        "--no-logs",
+        help="Don't show logs when jobs fail",
+
     )
     parser_download.set_defaults(func=download)
 

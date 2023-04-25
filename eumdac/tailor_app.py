@@ -73,12 +73,14 @@ class TailorApp:
         order: Order,
         datastore: Any,
         datatailor: Any,
+        no_logs: bool = False
     ) -> None:
         self.server_state_monitor_executor = TailorThreadPoolExecutor(max_workers=3)
         self.download_executor = TailorThreadPoolExecutor(max_workers=2)
         self.datastore = datastore
         self.datatailor = datatailor
         self.order = order
+        self.no_logs = no_logs
 
         with self.order.dict_from_file() as order_d:
             self.output_dir = Path(order_d["output_dir"])
@@ -118,7 +120,7 @@ class TailorApp:
             customisation_futures.append(
                 self.server_state_monitor_executor.pool_submit(
                     WaitForDoneCustomisationFutureFunc(
-                        customization_add_func, self.order, job_identificator
+                        customization_add_func, self.order, job_identificator, no_logs = self.no_logs
                     ),
                     product,
                 )
@@ -400,6 +402,7 @@ class WaitForDoneCustomisationFutureFunc(TailorFutureFunc):
         max_retries: int = 10,
         max_timeouts: int = 3,
         wait_timedelta: timedelta = timedelta(seconds=5.0),
+        no_logs: bool = False
     ) -> None:
         super().__init__()
         self.customization_add_func = customization_add_func
@@ -410,6 +413,7 @@ class WaitForDoneCustomisationFutureFunc(TailorFutureFunc):
         self.max_retries = max_retries
         self.max_timeouts = max_timeouts
         self.wait_timedelta = wait_timedelta
+        self.no_logs = no_logs
 
         self.terminated = False
         self.failed = False
@@ -564,6 +568,11 @@ class WaitForDoneCustomisationFutureFunc(TailorFutureFunc):
             logger.info(
                 f"{self.job_id} Customisation {customisation._id} for {product_id} {suffix[new_state]}"
             )
+            if new_state == 'FAILED' and not self.no_logs:
+                logs = self.get_latest_log(customisation).split("\n")
+                failure_logs = [log for log in logs if log != '']
+                logger.info(failure_logs[-1])
+
         if new_state not in self.state_transitions[self.state.name]:
             self.state_timer.cancel()
             raise InvalidStateTransitionError(
