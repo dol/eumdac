@@ -6,6 +6,7 @@ import time
 from contextlib import contextmanager
 from datetime import datetime
 from typing import TYPE_CHECKING
+from eumdac.logging import logger
 
 import requests
 
@@ -179,6 +180,7 @@ class Customisation:
             payload = {"uuids": [self._id]}
             auth = self.datatailor.token.auth
             response = requests.patch(url, auth=auth, json=payload, headers=eumdac.common.headers)
+            # logger.warning(self.logfile())
             eumdac_raise_for_status("Failed to patch tailor delete", response, CustomisationError)
             self._deleted = True
 

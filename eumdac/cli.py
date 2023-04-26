@@ -1125,6 +1125,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     parser_download.add_argument(
         "--no-logs",
         help="Don't show logs when jobs fail",
+        action='store_true'
 
     )
     parser_download.set_defaults(func=download)
