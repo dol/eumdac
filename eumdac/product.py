@@ -96,7 +96,12 @@ class Product:
         eumdac_raise_for_status(
             f"Product {self._id} not found in {self.collection._id}", response, ProductError
         )
-        geometry = response.json()["geometry"]
+
+        if "geometry" in response.json():
+            geometry = response.json()["geometry"]
+        else:
+            geometry = None
+
         properties = response.json()["properties"]
         properties.pop("parentIdentifier")
         properties.pop("links", None)
