@@ -136,6 +136,10 @@ def describe(args: argparse.Namespace) -> None:
             lines = [f"{key}: {value}" for key, value in LEO_attributes.items() if value]
             logger.info("\n".join(lines))
 
+        if product.entries is not False:
+            lines = ["SIP Entries:"] + [f"\t{filenames}" for filenames in product.entries]
+            logger.info("\n".join(lines))
+
 
 class ProductIterables:
     """Helper class to manage the length of one or more SearchResults which are iterators"""

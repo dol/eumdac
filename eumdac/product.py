@@ -133,27 +133,11 @@ class Product:
             properties.update({"md5": None})
         properties["updated"] = browse_properties["updated"]
 
+        ## Add SIP entries from the Browse endpoint
+        links = browse_properties["links"]
+
         self._geometry = geometry
         self._properties = properties
-
-    def _load_sip_entries(self) -> None:
-        url = self.datastore.urls.get(
-            "datastore",
-            "browse product",
-            vars={"collection_id": self.collection._id, "product_id": self._id},
-        )
-        auth = self.datastore.token.auth
-        response = requests.get(
-            url,
-            params={"format": "json"},
-            auth=auth,
-            headers=eumdac.common.headers,
-        )
-        eumdac_raise_for_status(
-            f"Product {self._id} not found in {self.collection._id}", response, ProductError
-        )
-        properties = response.json()["properties"]
-        links = properties.pop("links")
         self._entries = [link["title"] for link in links["sip-entries"]]
 
     @property
@@ -312,11 +296,12 @@ class Product:
         }
 
     @property
-    def entries(self) -> Sequence[str]:
+    def entries(self) -> Sequence[str] or bool:  # type: ignore[valid-type]
         """Files inside the product"""
         if self._entries is None:
-            self._load_sip_entries()
-        return tuple(self._entries)  # type: ignore[arg-type]
+            return False
+        else:
+            return tuple(self._entries)  # type: ignore[arg-type]
 
     @property
     def url(self) -> str:
