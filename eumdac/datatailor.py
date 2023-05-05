@@ -103,7 +103,6 @@ class DataTailor:
         quota_info = self.quota["data"][user_name]
         return quota_info["space_usage_percentage"]
     
-    @property
     def show_customisations(self):
         spacing = "{:<10} {:<15} {:<10}"
         print(f"***Displaying {len(self.customisations)} customisations***")
@@ -112,7 +111,7 @@ class DataTailor:
         for custom in self.customisations:
             print(spacing.format(custom._id, custom.product_type, custom.status))
 
-    def options_menu(self, options, header="Options"):
+    def get_option(self, options, header="Options"):
         print(header)
         for op in options:
             print(op, options[op])
@@ -123,24 +122,38 @@ class DataTailor:
         logger.warning(f"Close to reach maximum quota ({self.usage_percentage}%)")
         options = {
             "1.": "Abort downloads",
-            "2.": "See and/or delete costumisations",
+            "2.": "See and/or delete customisations",
             "3.": "Continue"
         }
-        option_no = self.options_menu(options)
-
-        if option_no == '1':
-            sys.exit(1)
-        elif option_no == '2':
-            self.show_customisations
-            delete_ops = {
-                "1.": "Delete by ID",
-                "2.": "Delete by product type",
-                "3.": "Delete by status",
-                "4.": "Delete all",
-                "5.": "No"
-            }
-            option_no = self.options_menu(delete_ops, header="Do you want to delete customisations?")
-
+        while True:
+            op = self.get_option(options)
+            if op.startswith('1'):
+                sys.exit(1)
+            elif op.startswith('2'):
+                self.show_customisations()
+                delete_ops = {
+                    "1.": "Delete by ID",
+                    "2.": "Delete by product type",
+                    "3.": "Delete by status",
+                    "4.": "Delete all",
+                    "5.": "No"
+                }
+                op = self.get_option(delete_ops, header="Do you want to delete customisations?")
+                if op.startswith('1'):
+                    id = input("ID: ")
+                    [custom.delete() for custom in self.customisations if custom._id == id]
+                elif op.startswith('2'):
+                    type = input("Product type: ")
+                    [custom.delete() for custom in self.customisations if custom.product_type == type]
+                elif op.startswith('3'):
+                    status = input("Status: ")
+                    [custom.delete() for custom in self.customisations if custom.status == status]
+                elif op.startswith('4'):
+                    [custom.delete() for custom in self.customisations if custom.status != 'FINISHED']
+                else:
+                    break
+            else:
+                break
         self.lock.release()
         
     def get_customisation(self, cutomisation_id: str) -> Customisation:
