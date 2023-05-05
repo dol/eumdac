@@ -9,6 +9,7 @@ import requests
 from eumdac.customisation import Customisation
 from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.tailor_models import Chain, DataTailorCRUD, Filter, Quicklook, RegionOfInterest
+from eumdac.logging import logger
 import eumdac.common
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -94,16 +95,15 @@ class DataTailor:
         eumdac_raise_for_status("Could not get quota", response, DataTailorError)
         return response.json()
 
-    def pass_max_quota(self, product):
-        
+    @property
+    def usage_percentage(self):
         user_name = self.user_info["username"]
         quota_info = self.quota["data"][user_name]
-        max_usage = quota_info["user_quota"]
-        current_usage = quota_info["space_usage"]
-        product_size = product.size / 2048
-
-        return True if max_usage < current_usage + product_size else False
-
+        return quota_info["space_usage_percentage"]
+    
+    def quota_warning(self):
+        logger.warning(f"Close to reach maximum quota ({self.usage_percentage}%)")
+        
     def get_customisation(self, cutomisation_id: str) -> Customisation:
         return Customisation(cutomisation_id, self)
 
@@ -131,9 +131,10 @@ class DataTailor:
         else:
             params["chain_config"] = json.dumps(chain.asdict())
         
-        # CHECK QUOTA BEFORE ADDING ATTEMPT. JOB CAN BE ADDED BUT MIGHT FAIL BC OF FULL QUOTA
-        # self.pass_max_quota(products[0])
-
+        # CHECK QUOTA BEFORE ADDING ATTEMPT.
+        if self.usage_percentage > 90:
+            self.quota_warning() 
+        
         response = requests.post(
             self.urls.get("tailor", "customisations"),
             auth=self.token.auth,
