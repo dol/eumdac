@@ -48,7 +48,7 @@
             "program": "bin/eumdac",
             "externalConsole": true,
             "args": [
-                "download", "-c", "EO:EUM:DAT:METOP:IASIL1C-ALL", "-s", "2023-01-01T00:00:00", "-e", "2023-01-01T23:59:00", "--bbox", "-10", "29", "42", "55", "--limit", "16", "--tailor", "product: IASIL1, format: netcdf4_satellite", "-o", "IASI_MED/nc/2023/01"
+                "download", "-c", "EO:EUM:DAT:METOP:IASIL1C-ALL", "-s", "2023-01-01T00:00:00", "-e", "2023-01-01T23:59:00", "--bbox", "-10", "29", "42", "55", "--limit", "16", "--tailor", "product: IASIL1, format: netcdf4_satellite", "-o", "IASI_MED/nc/2023/01", "--no-logs", "--delete-customisations"
             ],
             "justMyCode": false
         }

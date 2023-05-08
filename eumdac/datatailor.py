@@ -100,6 +100,11 @@ class DataTailor:
         user_name = self.user_info["username"]
         quota_info = self.quota["data"][user_name]
         return quota_info["space_usage_percentage"]
+    
+    def delete_customs(self):
+        logger.warning("Deleting all customisations...")
+        deleted = [custom.delete() for custom in self.customisations]
+        return deleted
         
     def get_customisation(self, cutomisation_id: str) -> Customisation:
         return Customisation(cutomisation_id, self)

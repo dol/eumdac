@@ -27,6 +27,7 @@ from eumdac.logging import logger
 from eumdac.order import Order
 from eumdac.product import Product
 from eumdac.tailor_models import Chain
+from eumdac.config import PERCENTAGE_WARNING
 
 
 class FailedStateTransitionError(Exception):
@@ -201,11 +202,11 @@ class TailorApp:
         for op in options:
             print(op, options[op])
         return input("> ")
-        
+
     def quota_warning(self):
         logger.warning(f"Close to reach maximum quota ({self.datatailor.usage_percentage}%)")
         options = {
-            "1.": "Abort downloads",
+            "1.": "Abort customisations",
             "2.": "See and/or delete customisations",
             "3.": "Continue"
         }
@@ -222,24 +223,27 @@ class TailorApp:
                     "4.": "Delete all",
                     "5.": "No"
                 }
-                op = self.get_option(delete_ops, header="Do you want to delete customisations?")
-                if op.startswith('1'):
-                    id = input("ID: ")
-                    logger.warning(f"Deleting {id} customisation...")
-                    deleted = [custom.delete() for custom in self.datatailor.customisations if custom._id == id]
-                elif op.startswith('2'):
-                    type = input("Product type: ")
-                    logger.warning(f"Deleting all {type} customisations...")
-                    deleted = [custom.delete() for custom in self.datatailor.customisations if custom.product_type == type]
-                elif op.startswith('3'):
-                    status = input("Status: ")
-                    logger.warning(f"Deleting all {status} customisations...")
-                    deleted = [custom.delete() for custom in self.datatailor.customisations if custom.status == status.upper()]
-                elif op.startswith('4'):
-                    logger.warning("Deleting all customisations...")
-                    deleted = [custom.delete() for custom in self.datatailor.customisations]
-                else:
-                    break
+                while True:
+                    op = self.get_option(delete_ops, header="Do you want to delete customisations?")
+                    if op.startswith('1'):
+                        id = input("ID: ")
+                        logger.warning(f"Deleting {id} customisation...")
+                        deleted = [custom.delete() for custom in self.datatailor.customisations\
+                                if custom._id == id]
+                    elif op.startswith('2'):
+                        type = input("Product type: ")
+                        logger.warning(f"Deleting all {type} customisations...")
+                        deleted = [custom.delete() for custom in self.datatailor.customisations\
+                                if custom.product_type == type]
+                    elif op.startswith('3'):
+                        status = input("Status: ")
+                        logger.warning(f"Deleting all {status} customisations...")
+                        deleted = [custom.delete() for custom in self.datatailor.customisations\
+                                if custom.status == status.upper()]
+                    elif op.startswith('4'):
+                        deleted = self.datatailor.delete_customs()
+                    else:
+                        break
                 logger.warning(f"Deleted {len(deleted)} customisation(s)")
             else:
                 break
@@ -254,7 +258,7 @@ class TailorApp:
         success_customisation_product_futures = []
 
         #CHECK IF IT SHOULD BE DOWNLOADED
-        if self.datatailor.usage_percentage > 90:
+        if self.datatailor.usage_percentage > PERCENTAGE_WARNING:
             self.quota_warning() 
 
         for p_info in self.order.iter_product_info():
