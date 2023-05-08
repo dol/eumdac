@@ -15,6 +15,7 @@ from concurrent.futures import Future
 from datetime import timedelta
 from pathlib import Path
 from typing import *
+import sys
 
 from eumdac.customisation import Customisation, CustomisationError, UnableToGetCustomisationError
 from eumdac.datastore import DataStore
@@ -187,6 +188,62 @@ class TailorApp:
 
         _ = concurrent.futures.wait(download_futures, return_when=concurrent.futures.ALL_COMPLETED)
 
+    def show_customisations(self):
+        spacing = "{:<10} {:<15} {:<10}"
+        print(f"***Displaying {len(self.datatailor.customisations)} customisations***")
+        print(spacing.format("ID", "Product_type", "Status"))
+        print(spacing.format("-----", "-----", "-----"))
+        for custom in self.datatailor.customisations:
+            print(spacing.format(custom._id, custom.product_type, custom.status))
+
+    def get_option(self, options, header="Options:"):
+        print(header)
+        for op in options:
+            print(op, options[op])
+        return input("> ")
+        
+    def quota_warning(self):
+        logger.warning(f"Close to reach maximum quota ({self.datatailor.usage_percentage}%)")
+        options = {
+            "1.": "Abort downloads",
+            "2.": "See and/or delete customisations",
+            "3.": "Continue"
+        }
+        while True:
+            op = self.get_option(options)
+            if op.startswith('1'):
+                sys.exit(1)
+            elif op.startswith('2'):
+                self.show_customisations()
+                delete_ops = {
+                    "1.": "Delete by ID",
+                    "2.": "Delete by product type",
+                    "3.": "Delete by status",
+                    "4.": "Delete all",
+                    "5.": "No"
+                }
+                op = self.get_option(delete_ops, header="Do you want to delete customisations?")
+                if op.startswith('1'):
+                    id = input("ID: ")
+                    logger.warning(f"Deleting {id} customisation...")
+                    deleted = [custom.delete() for custom in self.datatailor.customisations if custom._id == id]
+                elif op.startswith('2'):
+                    type = input("Product type: ")
+                    logger.warning(f"Deleting all {type} customisations...")
+                    deleted = [custom.delete() for custom in self.datatailor.customisations if custom.product_type == type]
+                elif op.startswith('3'):
+                    status = input("Status: ")
+                    logger.warning(f"Deleting all {status} customisations...")
+                    deleted = [custom.delete() for custom in self.datatailor.customisations if custom.status == status.upper()]
+                elif op.startswith('4'):
+                    logger.warning("Deleting all customisations...")
+                    deleted = [custom.delete() for custom in self.datatailor.customisations]
+                else:
+                    break
+                logger.warning(f"Deleted {len(deleted)} customisation(s)")
+            else:
+                break
+
     def resume(self) -> None:
         # handle existing customisations
         customisations = []
@@ -195,6 +252,10 @@ class TailorApp:
 
         # query all customisation states
         success_customisation_product_futures = []
+
+        #CHECK IF IT SHOULD BE DOWNLOADED
+        if self.datatailor.usage_percentage > 90:
+            self.quota_warning() 
 
         for p_info in self.order.iter_product_info():
             success_customisation_product_futures.append(
@@ -569,9 +630,8 @@ class WaitForDoneCustomisationFutureFunc(TailorFutureFunc):
                 f"{self.job_id} Customisation {customisation._id} for {product_id} {suffix[new_state]}"
             )
             if new_state == 'FAILED' and not self.no_logs:
-                logs = self.get_latest_log(customisation).split("\n")
-                failure_logs = [log for log in logs if log != '']
-                logger.info(failure_logs[-1])
+                logs = self.get_latest_log(customisation).split("\n\n")
+                logger.warning(logs[-1])
 
         if new_state not in self.state_transitions[self.state.name]:
             self.state_timer.cancel()

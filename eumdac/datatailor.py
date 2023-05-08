@@ -5,7 +5,6 @@ import json
 from typing import TYPE_CHECKING
 
 import requests
-import threading
 
 from eumdac.customisation import Customisation
 from eumdac.errors import EumdacError, eumdac_raise_for_status
@@ -43,7 +42,6 @@ class DataTailor:
         self.filters = DataTailorCRUD(self, Filter)
         self.rois = DataTailorCRUD(self, RegionOfInterest)
         self.quicklooks = DataTailorCRUD(self, Quicklook)
-        self.lock = threading.Lock()
 
     @property
     def customisations(self) -> Sequence[Customisation]:
@@ -102,59 +100,6 @@ class DataTailor:
         user_name = self.user_info["username"]
         quota_info = self.quota["data"][user_name]
         return quota_info["space_usage_percentage"]
-    
-    def show_customisations(self):
-        spacing = "{:<10} {:<15} {:<10}"
-        print(f"***Displaying {len(self.customisations)} customisations***")
-        print(spacing.format("ID", "Product_type", "Status"))
-        print(spacing.format("-----", "-----", "-----"))
-        for custom in self.customisations:
-            print(spacing.format(custom._id, custom.product_type, custom.status))
-
-    def get_option(self, options, header="Options"):
-        print(header)
-        for op in options:
-            print(op, options[op])
-        return input("> ")
-        
-    def quota_warning(self):
-        self.lock.acquire()
-        logger.warning(f"Close to reach maximum quota ({self.usage_percentage}%)")
-        options = {
-            "1.": "Abort downloads",
-            "2.": "See and/or delete customisations",
-            "3.": "Continue"
-        }
-        while True:
-            op = self.get_option(options)
-            if op.startswith('1'):
-                sys.exit(1)
-            elif op.startswith('2'):
-                self.show_customisations()
-                delete_ops = {
-                    "1.": "Delete by ID",
-                    "2.": "Delete by product type",
-                    "3.": "Delete by status",
-                    "4.": "Delete all",
-                    "5.": "No"
-                }
-                op = self.get_option(delete_ops, header="Do you want to delete customisations?")
-                if op.startswith('1'):
-                    id = input("ID: ")
-                    [custom.delete() for custom in self.customisations if custom._id == id]
-                elif op.startswith('2'):
-                    type = input("Product type: ")
-                    [custom.delete() for custom in self.customisations if custom.product_type == type]
-                elif op.startswith('3'):
-                    status = input("Status: ")
-                    [custom.delete() for custom in self.customisations if custom.status == status]
-                elif op.startswith('4'):
-                    [custom.delete() for custom in self.customisations if custom.status != 'FINISHED']
-                else:
-                    break
-            else:
-                break
-        self.lock.release()
         
     def get_customisation(self, cutomisation_id: str) -> Customisation:
         return Customisation(cutomisation_id, self)
@@ -182,10 +127,6 @@ class DataTailor:
             params["chain_name"] = chain
         else:
             params["chain_config"] = json.dumps(chain.asdict())
-        
-        # CHECK QUOTA BEFORE ADDING ATTEMPT.
-        if self.usage_percentage > 90:
-            self.quota_warning() 
         
         response = requests.post(
             self.urls.get("tailor", "customisations"),
