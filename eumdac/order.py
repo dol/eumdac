@@ -36,6 +36,7 @@ class Order:
         output_dir: Path,
         file_pattern: Optional[Iterable[str]],
         query: Optional[Dict[str, str]],
+        onedir: bool = False,
     ) -> None:
         self._chain = chain
         self._products = products
@@ -46,6 +47,7 @@ class Order:
             "file_patterns": file_pattern,
             "output_dir": str(output_dir.resolve()),
             "query": query,
+            "onedir": onedir,
         }
 
         if chain:

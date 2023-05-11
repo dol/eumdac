@@ -381,11 +381,15 @@ def download(args: argparse.Namespace) -> None:
                 logger.error("YAML string is corrupted. Please, check the YAML syntax.")
                 sys.exit()
         chain = Chain(**chain)
-        order.initialize(chain, products, Path(args.output_dir), args.entry, query)
+        order.initialize(chain, products, Path(args.output_dir), args.entry, query, args.onedir)
         app: Any = TailorApp(order, datastore, get_datatailor(args))
     else:
-        order.initialize(None, products, Path(args.output_dir), args.entry, query)
+        order.initialize(None, products, Path(args.output_dir), args.entry, query, args.onedir)
         app = DownloadApp(order, datastore)
+
+    if args.onedir:
+        logger.warn("Subdirectories per product will not be created, as per the --onedir option")
+
     safe_run(app, collection=args.collection[0], num_products=products_count, force=args.yes)
 
 
@@ -1086,6 +1090,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--chain",
         help="Chain YAML string for tailoring prior to downloading",
         metavar="CHAINYMLSTR",
+    )
+    parser_download.add_argument(
+        "--onedir", action="store_true", help="Avoid creating a subdirectory for each product"
     )
     parser_download.add_argument(
         dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
