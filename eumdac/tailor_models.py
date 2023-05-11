@@ -27,7 +27,7 @@ def _none_filter(*args: Any, **kwargs: Any) -> MutableMapping[str, Any]:
 
 class AsDictMixin:
     def asdict(self) -> MutableMapping[str, Any]:
-        return asdict(self, dict_factory=_none_filter) # type: ignore
+        return asdict(self, dict_factory=_none_filter)  # type: ignore
 
 
 @dataclass
