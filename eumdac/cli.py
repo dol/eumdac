@@ -7,6 +7,7 @@ import os
 import pathlib
 import re
 import shlex
+import shutil
 import signal
 import stat
 import sys
@@ -814,52 +815,24 @@ def tailor_download(args: argparse.Namespace) -> None:
     """eumdac tailor download entrypoint"""
     creds = load_credentials()
     token = AccessToken(creds)
-    # for customisation_id in customisation_ids:  # type: ignore[union-attr]
-    customisation_id = args.job_id
-    url = token.urls.get("tailor", "customisations") + f"/{customisation_id}"
-    response = requests.get(
-        url,
-        headers=dict(eumdac.common.headers, **{"Authorization": "Bearer {}".format(token)}),
-    )
-    if response.status_code == 200:
-        results = response.json()[customisation_id]["output_products"]
-
-        # Create output path if it does not exist
-        logger.info(f"Output directory: {os.path.abspath(args.output_dir)}")
-        if not os.path.exists(args.output_dir):
-            logger.info(f"Output directory {args.output_dir} does not exist. It will be created.")
-            os.makedirs(args.output_dir)
-
-        # Download all the output files into the output path
-        logger.info(f"Downloading {len(results)} output products")
-        for result in results:
-            logger.info("Downloading " + os.path.basename(result))
-            url = token.urls.get("tailor", "download") + f"?path={urllib.parse.quote(result)}"
-            response = requests.get(
-                url,
-                headers=dict(
-                    eumdac.common.headers,
-                    **{
-                        "Authorization": "Bearer {}".format(token),
-                    },
-                ),
-            )
-            output = args.output_dir
-            if response.status_code == 200:
-                product_path = os.path.join(output, os.path.basename(result))
-                open(product_path, "wb").write(response.content)
-                logger.info(f"{os.path.basename(result)} has been downloaded.")
-            else:
-                messages = {
-                    400: f"{os.path.basename(result)} couldn't be downloaded:",
-                    500: f"{os.path.basename(result)} couldn't be downloaded:",
-                    0: f"{os.path.basename(result)} couldn't be downloaded:",
-                    -1: f"{os.path.basename(result)} couldn't be downloaded:",
-                }
-                report_request_error(response, None, messages=messages)
-
-    else:
-        report_request_error(response, customisation_id)
+    customisation = eumdac.datatailor.Customisation(args.job_id, datatailor=DataTailor(token))
+    results: Iterable[str] = customisation.outputs
+    logger.info(f"Output directory: {os.path.abspath(args.output_dir)}")
+    if not os.path.exists(args.output_dir):
+        logger.info(f"Output directory {args.output_dir} does not exist. It will be created.")
+        os.makedirs(args.output_dir)
+    # Download all the output files into the output path
+    logger.info(f"Downloading {len(results)} output products")  # type: ignore
+    for result in results:
+        product_name = os.path.basename(result)
+        logger.info("Downloading " + product_name)
+        tmp_prod_p = Path(args.output_dir) / str(product_name + ".tmp")
+        with tmp_prod_p.open("wb") as tmp_prod:
+            with customisation.stream_output_iter_content(result) as chunks:
+                for chunk in chunks:
+                    tmp_prod.write(chunk)
+        shutil.move(str(tmp_prod_p), str(args.output_dir) + "/" + product_name)
+        logger.info(f"{product_name} has been downloaded.")
 
 
 def report_request_error(
