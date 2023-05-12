@@ -249,7 +249,7 @@ class TailorApp:
                         deleted = self.datatailor.delete_customisations()
                     else:
                         break
-                logger.warning(f"Deleted {len(deleted)} customisation(s)")
+                    logger.warning(f"Deleted {len(deleted)} customisation(s)")
             else:
                 break
 
