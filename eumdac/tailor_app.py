@@ -71,7 +71,11 @@ class TailorThreadPoolExecutor(concurrent.futures.ThreadPoolExecutor):
 
 class TailorApp:
     def __init__(
-        self, order: Order, datastore: Any, datatailor: Any, no_logs: bool = False,
+        self,
+        order: Order,
+        datastore: Any,
+        datatailor: Any,
+        no_logs: bool = False,
     ) -> None:
         self.server_state_monitor_executor = TailorThreadPoolExecutor(max_workers=3)
         self.download_executor = TailorThreadPoolExecutor(max_workers=2)
@@ -226,7 +230,7 @@ class TailorApp:
                         logger.warning(f"Deleting {id} customisation...")
                         deleted = [
                             custom.delete()
-                            for custom in self.datatailor.customisations\
+                            for custom in self.datatailor.customisations
                             if custom._id == id
                         ]
                     elif op.startswith("2"):
@@ -234,7 +238,7 @@ class TailorApp:
                         logger.warning(f"Deleting all {type} customisations...")
                         deleted = [
                             custom.delete()
-                            for custom in self.datatailor.customisations\
+                            for custom in self.datatailor.customisations
                             if custom.product_type == type
                         ]
                     elif op.startswith("3"):
@@ -242,7 +246,7 @@ class TailorApp:
                         logger.warning(f"Deleting all {status} customisations...")
                         deleted = [
                             custom.delete()
-                            for custom in self.datatailor.customisations\
+                            for custom in self.datatailor.customisations
                             if custom.status == status.upper()
                         ]
                     elif op.startswith("4"):
