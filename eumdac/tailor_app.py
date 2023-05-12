@@ -71,11 +71,7 @@ class TailorThreadPoolExecutor(concurrent.futures.ThreadPoolExecutor):
 
 class TailorApp:
     def __init__(
-        self,
-        order: Order,
-        datastore: Any,
-        datatailor: Any,
-        no_logs: bool = False
+        self, order: Order, datastore: Any, datatailor: Any, no_logs: bool = False,
     ) -> None:
         self.server_state_monitor_executor = TailorThreadPoolExecutor(max_workers=3)
         self.download_executor = TailorThreadPoolExecutor(max_workers=2)
@@ -122,7 +118,7 @@ class TailorApp:
             customisation_futures.append(
                 self.server_state_monitor_executor.pool_submit(
                     WaitForDoneCustomisationFutureFunc(
-                        customization_add_func, self.order, job_identificator, no_logs = self.no_logs
+                        customization_add_func, self.order, job_identificator, no_logs=self.no_logs
                     ),
                     product,
                 )
@@ -208,40 +204,49 @@ class TailorApp:
         options = {
             "1.": "Abort customisations",
             "2.": "See and/or delete customisations",
-            "3.": "Continue"
+            "3.": "Continue",
         }
         while True:
             op = self.get_option(options)
-            if op.startswith('1'):
+            if op.startswith("1"):
                 sys.exit(1)
-            elif op.startswith('2'):
+            elif op.startswith("2"):
                 self.show_customisations()
                 delete_ops = {
                     "1.": "Delete by ID",
                     "2.": "Delete by product type",
                     "3.": "Delete by status",
                     "4.": "Delete all",
-                    "5.": "No"
+                    "5.": "No",
                 }
                 while True:
                     op = self.get_option(delete_ops, header="Do you want to delete customisations?")
-                    if op.startswith('1'):
+                    if op.startswith("1"):
                         id = input("ID: ")
                         logger.warning(f"Deleting {id} customisation...")
-                        deleted = [custom.delete() for custom in self.datatailor.customisations\
-                                if custom._id == id]
-                    elif op.startswith('2'):
+                        deleted = [
+                            custom.delete()
+                            for custom in self.datatailor.customisations\
+                            if custom._id == id
+                        ]
+                    elif op.startswith("2"):
                         type = input("Product type: ")
                         logger.warning(f"Deleting all {type} customisations...")
-                        deleted = [custom.delete() for custom in self.datatailor.customisations\
-                                if custom.product_type == type]
-                    elif op.startswith('3'):
+                        deleted = [
+                            custom.delete()
+                            for custom in self.datatailor.customisations\
+                            if custom.product_type == type
+                        ]
+                    elif op.startswith("3"):
                         status = input("Status: ")
                         logger.warning(f"Deleting all {status} customisations...")
-                        deleted = [custom.delete() for custom in self.datatailor.customisations\
-                                if custom.status == status.upper()]
-                    elif op.startswith('4'):
-                        deleted = self.datatailor.delete_customs()
+                        deleted = [
+                            custom.delete()
+                            for custom in self.datatailor.customisations\
+                            if custom.status == status.upper()
+                        ]
+                    elif op.startswith("4"):
+                        deleted = self.datatailor.delete_customisations()
                     else:
                         break
                 logger.warning(f"Deleted {len(deleted)} customisation(s)")
@@ -257,7 +262,6 @@ class TailorApp:
         # query all customisation states
         success_customisation_product_futures = []
 
-        #CHECK IF IT SHOULD BE DOWNLOADED
         if self.datatailor.usage_percentage > PERCENTAGE_WARNING:
             self.quota_warning() 
 
@@ -467,7 +471,7 @@ class WaitForDoneCustomisationFutureFunc(TailorFutureFunc):
         max_retries: int = 10,
         max_timeouts: int = 3,
         wait_timedelta: timedelta = timedelta(seconds=5.0),
-        no_logs: bool = False
+        no_logs: bool = False,
     ) -> None:
         super().__init__()
         self.customization_add_func = customization_add_func

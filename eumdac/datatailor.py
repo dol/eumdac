@@ -101,7 +101,7 @@ class DataTailor:
         quota_info = self.quota["data"][user_name]
         return quota_info["space_usage_percentage"]
     
-    def delete_customs(self):
+    def delete_customisations(self):
         logger.warning("Deleting all customisations...")
         deleted = [custom.delete() for custom in self.customisations]
         return deleted
@@ -132,7 +132,6 @@ class DataTailor:
             params["chain_name"] = chain
         else:
             params["chain_config"] = json.dumps(chain.asdict())
-        
         response = requests.post(
             self.urls.get("tailor", "customisations"),
             auth=self.token.auth,

@@ -388,7 +388,7 @@ def download(args: argparse.Namespace) -> None:
         order.initialize(chain, products, Path(args.output_dir), args.entry, query)
         datatailor = get_datatailor(args)
         if args.delete_customisations:
-            datatailor.delete_customs()
+            datatailor.delete_customisations()
         app: Any = TailorApp(order, datastore, datatailor, no_logs=no_logs)
     else:
         order.initialize(None, products, Path(args.output_dir), args.entry, query)
@@ -1126,14 +1126,10 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
     )
     parser_download.add_argument(
-        "--no-logs",
-        help="Don't show logs when jobs fail",
-        action="store_true"
+        "--no-logs", help="Don't show logs when jobs fail", action="store_true"
     )
     parser_download.add_argument(
-        "--delete-customisations",
-        help="Delete all current customisations",
-        action="store_true"
+        "--delete-customisations", help="Delete all current customisations", action="store_true"
     )
     parser_download.set_defaults(func=download)
 
