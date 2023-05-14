@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING
 
 import requests
 
+from eumdac.throttling import throttle
+
 if TYPE_CHECKING:  # pragma: no cover
     import sys
     from typing import IO, Any, Optional
@@ -84,7 +86,8 @@ class Product:
             vars={"collection_id": self.collection._id, "product_id": self._id},
         )
         auth = self.datastore.token.auth
-        response = requests.get(
+        response = throttle(
+            "get",
             url,
             params={"format": "json"},
             auth=auth,
@@ -108,7 +111,8 @@ class Product:
             vars={"collection_id": self.collection._id, "product_id": self._id},
         )
         auth = self.datastore.token.auth
-        response = requests.get(
+        response = throttle(
+            "get",
             url,
             params={"format": "json"},
             auth=auth,
@@ -227,7 +231,8 @@ class Product:
         if entry is not None:
             url += "/entry"
             params = {"name": entry}
-        with requests.get(
+        with throttle(
+            "get",
             url,
             auth=auth,
             params=params,

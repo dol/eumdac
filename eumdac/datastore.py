@@ -8,6 +8,7 @@ from eumdac.collection import Collection
 from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.product import Product
 from eumdac.subscription import Subscription
+from eumdac.throttling import throttle
 from eumdac.token import AccessToken, URLs
 import eumdac.common
 
@@ -35,8 +36,12 @@ class DataStore:
         if self._collections:
             return
         url = self.urls.get("datastore", "browse collections")
-        response = requests.get(
-            url, params={"format": "json"}, auth=self.token.auth, headers=eumdac.common.headers
+        response = throttle(
+            "get",
+            url,
+            params={"format": "json"},
+            auth=self.token.auth,
+            headers=eumdac.common.headers,
         )
         eumdac_raise_for_status("Load collections failed", response, DataStoreError)
         collection_ids = [item["title"] for item in response.json()["links"]]
@@ -52,7 +57,8 @@ class DataStore:
     @property
     def subscriptions(self) -> Iterable[Subscription]:
         url = self.urls.get("datastore", "subscriptions")
-        response = requests.get(
+        response = throttle(
+            "get",
             url,
             auth=self.token.auth,
             headers=eumdac.common.headers,
@@ -67,7 +73,7 @@ class DataStore:
     def check_collection_id(self, collection_id: str) -> None:
         """Used to validate the existence of a collection"""
         url = self.urls.get("datastore", "browse collection", vars={"collection_id": collection_id})
-        response = requests.get(url, auth=self.token.auth, headers=eumdac.common.headers)
+        response = throttle("get", url, auth=self.token.auth, headers=eumdac.common.headers)
         if (
             response.status_code == 401
             or response.status_code == 403
@@ -96,8 +102,12 @@ class DataStore:
         if area_of_interest is not None:
             parameters["aoi"] = area_of_interest
         subscriptions_url = self.urls.get("datastore", "subscriptions")
-        response = requests.post(
-            subscriptions_url, json=parameters, auth=self.token.auth, headers=eumdac.common.headers
+        response = throttle(
+            "post",
+            subscriptions_url,
+            json=parameters,
+            auth=self.token.auth,
+            headers=eumdac.common.headers,
         )
         eumdac_raise_for_status("Creation of new subscription failed", response, DataStoreError)
         subscription_id = response.json()

@@ -11,6 +11,8 @@ from urllib.parse import quote as url_quote
 import requests
 from pkg_resources import resource_filename
 from requests.auth import AuthBase, HTTPBasicAuth
+
+from eumdac.throttling import throttle
 import eumdac.common
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -115,7 +117,8 @@ class AccessToken:
     def _update_token_data(self) -> None:
         auth = HTTPBasicAuth(*self.credentials)
         now = time.time()
-        response = requests.post(
+        response = throttle(
+            "post",
             self.urls.get("token", "token"),
             auth=auth,
             data={"grant_type": "client_credentials"},
