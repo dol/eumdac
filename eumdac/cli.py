@@ -323,9 +323,39 @@ def download(args: argparse.Namespace) -> None:
         args.dtstart = args.time_range[0]
         args.dtend = args.time_range[1]
 
+    if args.product:
+        if args.dtstart or args.dtend or args.time_range:
+            logger.warning(
+                "Parameter(s) for filtering using sensing time ignored as specific product ID was given."
+            )
+        if args.publication_after or args.publication_before:
+            logger.warning(
+                "Parameter(s) for filtering using sensing time ignored as specific product ID was given."
+            )
+        if args.bbox or args.geo:
+            logger.warning(
+                "Parameter(s) for filtering using spatial geometry ignored as specific product ID was given."
+            )
+        if args.sat:
+            logger.warning(
+                "Parameter for filtering using satellite/platform ignored as specific product ID was given."
+            )
+        if args.cycle or args.orbit or args.relorbit:
+            logger.warning(
+                "Parameter(s) for filtering using acquisition parameters ignored as specific product ID was given."
+            )
+        if args.filename:
+            logger.warning(
+                "Parameter for filtering using filename/title ignored as specific product ID was given."
+            )
+        if args.timeliness:
+            logger.warning(
+                "Parameter for filtering using timeliness ignored as specific product ID was given."
+            )
+
     _collection = args.collection[0]
-    if args.product and (args.dtstart or args.dtend):
-        raise ValueError("Please provide either products or a time-range!")
+    # if args.product and (args.dtstart or args.dtend):
+    #     raise ValueError("Please provide either products or a time-range!")
 
     products: Collection[Product]
     if args.product:
