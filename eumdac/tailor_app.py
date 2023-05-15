@@ -189,74 +189,6 @@ class TailorApp:
 
         _ = concurrent.futures.wait(download_futures, return_when=concurrent.futures.ALL_COMPLETED)
 
-    def show_customisations(self):
-        spacing = "{:<10} {:<15} {:<10}"
-        print(f"***Displaying {len(self.datatailor.customisations)} customisations***")
-        print(spacing.format("ID", "Product_type", "Status"))
-        print(spacing.format("-----", "-----", "-----"))
-        for custom in self.datatailor.customisations:
-            print(spacing.format(custom._id, custom.product_type, custom.status))
-
-    def get_option(self, options, header="Options:"):
-        print(header)
-        for op in options:
-            print(op, options[op])
-        return input("> ")
-
-    def quota_warning(self):
-        logger.warning(f"Close to reach maximum quota ({self.datatailor.usage_percentage}%)")
-        options = {
-            "1.": "Abort customisations",
-            "2.": "See and/or delete customisations",
-            "3.": "Continue",
-        }
-        while True:
-            op = self.get_option(options)
-            if op.startswith("1"):
-                sys.exit(1)
-            elif op.startswith("2"):
-                self.show_customisations()
-                delete_ops = {
-                    "1.": "Delete by ID",
-                    "2.": "Delete by product type",
-                    "3.": "Delete by status",
-                    "4.": "Delete all",
-                    "5.": "No",
-                }
-                while True:
-                    op = self.get_option(delete_ops, header="Do you want to delete customisations?")
-                    if op.startswith("1"):
-                        id = input("ID: ")
-                        logger.warning(f"Deleting {id} customisation...")
-                        deleted = [
-                            custom.delete()
-                            for custom in self.datatailor.customisations
-                            if custom._id == id
-                        ]
-                    elif op.startswith("2"):
-                        type = input("Product type: ")
-                        logger.warning(f"Deleting all {type} customisations...")
-                        deleted = [
-                            custom.delete()
-                            for custom in self.datatailor.customisations
-                            if custom.product_type == type
-                        ]
-                    elif op.startswith("3"):
-                        status = input("Status: ")
-                        logger.warning(f"Deleting all {status} customisations...")
-                        deleted = [
-                            custom.delete()
-                            for custom in self.datatailor.customisations
-                            if custom.status == status.upper()
-                        ]
-                    elif op.startswith("4"):
-                        deleted = self.datatailor.delete_customisations()
-                    else:
-                        break
-                    logger.warning(f"Deleted {len(deleted)} customisation(s)")
-            else:
-                break
-
     def resume(self) -> None:
         # handle existing customisations
         customisations = []
@@ -267,7 +199,7 @@ class TailorApp:
         success_customisation_product_futures = []
 
         if self.datatailor.usage_percentage > PERCENTAGE_WARNING:
-            self.quota_warning() 
+            logger.warning(f"Close to reach maximum quota ({self.datatailor.usage_percentage}%)")
 
         for p_info in self.order.iter_product_info():
             success_customisation_product_futures.append(
