@@ -7,10 +7,11 @@ import os
 import pathlib
 import re
 import shlex
+import shutil
 import signal
 import stat
 import sys
-import urllib
+import urllib.parse
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -385,14 +386,18 @@ def download(args: argparse.Namespace) -> None:
                 logger.error("YAML string is corrupted. Please, check the YAML syntax.")
                 sys.exit()
         chain = Chain(**chain)
-        order.initialize(chain, products, Path(args.output_dir), args.entry, query)
+        order.initialize(chain, products, Path(args.output_dir), args.entry, query, args.onedir)
         datatailor = get_datatailor(args)
         if args.delete_customisations:
             datatailor.delete_customisations()
         app: Any = TailorApp(order, datastore, datatailor, no_logs=no_logs)
     else:
-        order.initialize(None, products, Path(args.output_dir), args.entry, query)
+        order.initialize(None, products, Path(args.output_dir), args.entry, query, args.onedir)
         app = DownloadApp(order, datastore)
+
+    if args.onedir:
+        logger.warn("Subdirectories per product will not be created, as per the --onedir option")
+
     safe_run(app, collection=args.collection[0], num_products=products_count, force=args.yes)
 
 
@@ -722,17 +727,21 @@ def tailor_quota(args: argparse.Namespace) -> None:
     datatailor = get_datatailor(args)
     user_name = datatailor.user_info["username"]
     quota_info = datatailor.quota["data"][user_name]
-    if args.verbose:
-        logger.info(f"Usage: {round(quota_info['space_usage'] / 1024, 1)} Gb")
+    is_quota_active = quota_info["disk_quota_active"]
+
+    logger.info(f"Usage: {round(quota_info['space_usage'] / 1024, 1)} Gb")
+    if is_quota_active:
         logger.info(f"Percentage: {round(quota_info['space_usage_percentage'], 1)}%")
-        logger.info(f"Available: {round(quota_info['user_quota'] / 1024, 1)} Gb")
+        if args.verbose:
+            logger.info(f"Available: {round(quota_info['user_quota'] / 1024, 1)} Gb")
+    else:
+        logger.info("No quota limit set in the system")
+
+    if args.verbose:
         logger.info(f"Workspace usage: {round(quota_info['workspace_dir_size'] / 1024, 1)} Gb")
         logger.info(f"Logs space usage: {round(quota_info['log_dir_size'], 3)} Mb")
         logger.info(f"Output usage: {round(quota_info['output_dir_size'], 1)} Mb")
         logger.info(f"Jobs: {quota_info['nr_customisations']}")
-    else:
-        logger.info(f"Usage: {round(quota_info['space_usage'] / 1024, 1)} Gb")
-        logger.info(f"Percentage: {round(quota_info['space_usage_percentage'], 1)}%")
 
 
 def tailor_delete_jobs(args: argparse.Namespace) -> None:
@@ -818,52 +827,24 @@ def tailor_download(args: argparse.Namespace) -> None:
     """eumdac tailor download entrypoint"""
     creds = load_credentials()
     token = AccessToken(creds)
-    # for customisation_id in customisation_ids:  # type: ignore[union-attr]
-    customisation_id = args.job_id
-    url = token.urls.get("tailor", "customisations") + f"/{customisation_id}"
-    response = requests.get(
-        url,
-        headers=dict(eumdac.common.headers, **{"Authorization": "Bearer {}".format(token)}),
-    )
-    if response.status_code == 200:
-        results = response.json()[customisation_id]["output_products"]
-
-        # Create output path if it does not exist
-        logger.info(f"Output directory: {os.path.abspath(args.output_dir)}")
-        if not os.path.exists(args.output_dir):
-            logger.info(f"Output directory {args.output_dir} does not exist. It will be created.")
-            os.makedirs(args.output_dir)
-
-        # Download all the output files into the output path
-        logger.info(f"Downloading {len(results)} output products")
-        for result in results:
-            logger.info("Downloading " + os.path.basename(result))
-            url = token.urls.get("tailor", "download") + f"?path={result}"
-            response = requests.get(
-                url,
-                headers=dict(
-                    eumdac.common.headers,
-                    **{
-                        "Authorization": "Bearer {}".format(token),
-                    },
-                ),
-            )
-            output = args.output_dir
-            if response.status_code == 200:
-                product_path = os.path.join(output, os.path.basename(result))
-                open(product_path, "wb").write(response.content)
-                logger.info(f"{os.path.basename(result)} has been downloaded.")
-            else:
-                messages = {
-                    400: f"{os.path.basename(result)} couldn't be downloaded:",
-                    500: f"{os.path.basename(result)} couldn't be downloaded:",
-                    0: f"{os.path.basename(result)} couldn't be downloaded:",
-                    -1: f"{os.path.basename(result)} couldn't be downloaded:",
-                }
-                report_request_error(response, None, messages=messages)
-
-    else:
-        report_request_error(response, customisation_id)
+    customisation = eumdac.datatailor.Customisation(args.job_id, datatailor=DataTailor(token))
+    results: Iterable[str] = customisation.outputs
+    logger.info(f"Output directory: {os.path.abspath(args.output_dir)}")
+    if not os.path.exists(args.output_dir):
+        logger.info(f"Output directory {args.output_dir} does not exist. It will be created.")
+        os.makedirs(args.output_dir)
+    # Download all the output files into the output path
+    logger.info(f"Downloading {len(results)} output products")  # type: ignore
+    for result in results:
+        product_name = os.path.basename(result)
+        logger.info("Downloading " + product_name)
+        tmp_prod_p = Path(args.output_dir) / str(product_name + ".tmp")
+        with tmp_prod_p.open("wb") as tmp_prod:
+            with customisation.stream_output_iter_content(result) as chunks:
+                for chunk in chunks:
+                    tmp_prod.write(chunk)
+        shutil.move(str(tmp_prod_p), str(args.output_dir) + "/" + product_name)
+        logger.info(f"{product_name} has been downloaded.")
 
 
 def report_request_error(
@@ -1121,6 +1102,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--chain",
         help="Chain YAML string for tailoring prior to downloading",
         metavar="CHAINYMLSTR",
+    )
+    parser_download.add_argument(
+        "--onedir", action="store_true", help="Avoid creating a subdirectory for each product"
     )
     parser_download.add_argument(
         dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS

@@ -106,7 +106,6 @@ def test_order_set_max_workers():
 
 
 def test_order_remote_delete_failed():
-
     collection_id = "test_col_id"
     product_id = "test_prod_id"
     max_workers = 12
