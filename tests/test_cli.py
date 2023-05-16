@@ -164,7 +164,12 @@ class TestCommandLineInterface(unittest.TestCase):
         product.size = 123456
         product.ingested = datetime.datetime(2020, 1, 2)
         product.md5 = "123456789"
-        product.entries = ["product_file_1.nc", "product_file_2.nc", "product_file_3.nc", "metadata.xml"]
+        product.entries = [
+            "product_file_1.nc",
+            "product_file_2.nc",
+            "product_file_3.nc",
+            "metadata.xml",
+        ]
         mock_DataStore.return_value.get_product.return_value = product
         expected_lines = [
             "MockCollection - MockProduct",
@@ -180,7 +185,7 @@ class TestCommandLineInterface(unittest.TestCase):
             "\tproduct_file_2.nc",
             "\tproduct_file_3.nc",
             "\tmetadata.xml",
-            ""
+            "",
         ]
         expected_output = "\n".join(expected_lines)
         command_line = ["describe", "-c", "MockCollection", "-p", "MockProduct"]
