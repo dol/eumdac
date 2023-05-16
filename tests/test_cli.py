@@ -162,6 +162,14 @@ class TestCommandLineInterface(unittest.TestCase):
         product.sensing_start = datetime.datetime(2020, 1, 1)
         product.sensing_end = datetime.datetime(2020, 1, 2)
         product.size = 123456
+        product.ingested = datetime.datetime(2020, 1, 2)
+        product.md5 = "123456789"
+        product.entries = [
+            "product_file_1.nc",
+            "product_file_2.nc",
+            "product_file_3.nc",
+            "metadata.xml",
+        ]
         mock_DataStore.return_value.get_product.return_value = product
         expected_lines = [
             "MockCollection - MockProduct",
@@ -170,6 +178,13 @@ class TestCommandLineInterface(unittest.TestCase):
             "Sensing Start: 2020-01-01T00:00:00.000Z",
             "Sensing End: 2020-01-02T00:00:00.000Z",
             "Size: 123456 KB",
+            "Published: 2020-01-02T00:00:00.000Z",
+            "MD5: 123456789",
+            "SIP Entries:",
+            "\tproduct_file_1.nc",
+            "\tproduct_file_2.nc",
+            "\tproduct_file_3.nc",
+            "\tmetadata.xml",
             "",
         ]
         expected_output = "\n".join(expected_lines)

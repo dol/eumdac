@@ -127,11 +127,31 @@ def describe(args: argparse.Namespace) -> None:
             if (product.sensing_end is False)
             else f"{product.sensing_end.isoformat(timespec='milliseconds')}Z",
             "Size": f"{product.size} KB",
+            "Published": "none"
+            if (product.ingested is False)
+            else f"{product.ingested.isoformat(timespec='milliseconds')}Z",
+            "MD5": "none" if (product.md5 is False) else product.md5,
         }
         lines = [f"{product.collection} - {product}"] + [
             f"{key}: {value}" for key, value in attributes.items()
         ]
         logger.info("\n".join(lines))
+
+        ## Add additional attributes for LEO products
+        if product.orbit_is_LEO is True:
+            LEO_attributes = {
+                "Timeliness": product.timeliness,
+                "Orbit Number": product.orbit_number,
+                "Orbit Direction": product.orbit_direction,
+                "Relative Orbit": product.relative_orbit,
+                "Cycle Number": product.cycle_number,
+            }
+            lines = [f"{key}: {value}" for key, value in LEO_attributes.items() if value]
+            logger.info("\n".join(lines))
+
+        if product.entries is not False:
+            lines = ["SIP Entries:"] + [f"\t{filenames}" for filenames in product.entries]
+            logger.info("\n".join(lines))
 
 
 class ProductIterables:
