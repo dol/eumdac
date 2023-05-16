@@ -162,6 +162,10 @@ class TestCommandLineInterface(unittest.TestCase):
         product.sensing_start = datetime.datetime(2020, 1, 1)
         product.sensing_end = datetime.datetime(2020, 1, 2)
         product.size = 123456
+        product.published = datetime.datetime(2020, 1, 2)
+        product.md5 = "123456789"
+        sip_entries = ["   product_file_1.nc", "   product_file_2.nc", "   product_file_3.nc", "   metadata.xml"]
+        product.sip_entries = "\n".join([str(entry) for entry in sip_entries])
         mock_DataStore.return_value.get_product.return_value = product
         expected_lines = [
             "MockCollection - MockProduct",
@@ -170,11 +174,19 @@ class TestCommandLineInterface(unittest.TestCase):
             "Sensing Start: 2020-01-01T00:00:00.000Z",
             "Sensing End: 2020-01-02T00:00:00.000Z",
             "Size: 123456 KB",
-            "",
+            "Published: 2020-01-02T00:00:00.000Z",
+            "MD5: 123456789",
+            "SIP Entries:",
+            "   product_file_1.nc",
+            "   product_file_2.nc",
+            "   product_file_3.nc",
+            "   metadata.xml",
+            ""
         ]
         expected_output = "\n".join(expected_lines)
         command_line = ["describe", "-c", "MockCollection", "-p", "MockProduct"]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            print(mock_stdout)
             self.cli(command_line)
             self.assertEqual(mock_stdout.getvalue(), expected_output)
 
