@@ -351,11 +351,6 @@ def download(args: argparse.Namespace) -> None:
         if user_in.lower() == "n":
             return
 
-    if args.no_logs:
-        no_logs = True
-    else:
-        no_logs = False
-
     try:
         query = products.search_query  # type: ignore
     except AttributeError:
@@ -390,7 +385,7 @@ def download(args: argparse.Namespace) -> None:
         datatailor = get_datatailor(args)
         if args.delete_customisations:
             datatailor.delete_customisations()
-        app: Any = TailorApp(order, datastore, datatailor, no_logs=no_logs)
+        app: Any = TailorApp(order, datastore, datatailor, no_logs=args.no_logs)
     else:
         order.initialize(None, products, Path(args.output_dir), args.entry, query, args.onedir)
         app = DownloadApp(order, datastore)

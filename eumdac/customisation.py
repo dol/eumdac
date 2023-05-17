@@ -6,7 +6,6 @@ import time
 from contextlib import contextmanager
 from datetime import datetime
 from typing import TYPE_CHECKING
-from eumdac.logging import logger
 
 import requests
 

@@ -543,12 +543,13 @@ class WaitForDoneCustomisationFutureFunc(TailorFutureFunc):
         if self.terminated:
             return
         if self.failed:
+            logs = self.get_latest_log(customisation)
             if not self.no_logs:
-                logs = self.get_latest_log(customisation).split("\n\n")
-                logger.warning(f"{self.job_id} {logs[-1]}")
+                log_message = logs.split("\n\n")
+                logger.warning(f"{self.job_id} {log_message[-1]}")
             raise FailedStateTransitionError(
                 f"{self.job_id} Server state is: {self.state.name}",
-                faillog=self.get_latest_log(customisation),
+                faillog=logs,
             )
 
         if self.state.name not in self.state_transitions.keys():
