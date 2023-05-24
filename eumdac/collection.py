@@ -22,7 +22,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from eumdac.product import Product
 
 from eumdac.errors import EumdacError, eumdac_raise_for_status
-from eumdac.throttling import throttle
+from eumdac.request import get
 import eumdac.common
 
 
@@ -110,8 +110,7 @@ class SearchResults:
         auth = self.collection.datastore.token.auth
         url = self.collection.datastore.urls.get("datastore", "search")
         if session is None:
-            response = throttle(
-                "get",
+            response = get(
                 url,
                 params=params,
                 auth=auth,
@@ -187,8 +186,7 @@ class Collection:
             "datastore", "browse collection", vars={"collection_id": self._id}
         )
         auth = self.datastore.token.auth
-        response = throttle(
-            "get",
+        response = get(
             url,
             params={"format": "json"},
             auth=auth,
@@ -234,8 +232,7 @@ class Collection:
         self._ensure_properties()
         auth = self.datastore.token._access_token
         url = self.datastore.urls.get("tailor", "products")
-        response = throttle(
-            "get",
+        response = get(
             url,
             headers=dict(eumdac.common.headers, **{"Authorization": "Bearer {}".format(auth)}),
         )
@@ -275,8 +272,7 @@ class Collection:
             url_static = self.datastore.urls.get("datastore", "search options")
             url = url_static + "?pi=" + self._id
             auth = self.datastore.token.auth
-            response = throttle(
-                "get",
+            response = get(
                 url,
                 auth=auth,
                 headers=eumdac.common.headers,

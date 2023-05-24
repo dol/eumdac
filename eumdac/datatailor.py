@@ -9,7 +9,7 @@ import requests
 from eumdac.customisation import Customisation
 from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.tailor_models import Chain, DataTailorCRUD, Filter, Quicklook, RegionOfInterest
-from eumdac.throttling import throttle
+from eumdac.request import get, post
 import eumdac.common
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -46,8 +46,7 @@ class DataTailor:
     @property
     def customisations(self) -> Sequence[Customisation]:
         url = self.urls.get("tailor", "customisations")
-        response = throttle(
-            "get",
+        response = get(
             url,
             auth=self.token.auth,
             headers=eumdac.common.headers,
@@ -61,8 +60,7 @@ class DataTailor:
         if self._info is None:
             url = self.urls.get("tailor", "info")
             auth = self.token.auth
-            response = throttle(
-                "get",
+            response = get(
                 url,
                 auth=auth,
                 headers=eumdac.common.headers,
@@ -76,8 +74,7 @@ class DataTailor:
         if self._user_info is None:
             url = self.urls.get("tailor", "user info")
             auth = self.token.auth
-            response = throttle(
-                "get",
+            response = get(
                 url,
                 auth=auth,
                 headers=eumdac.common.headers,
@@ -90,8 +87,7 @@ class DataTailor:
     def quota(self) -> Mapping[str, Any]:
         url = self.urls.get("tailor", "report quota")
         auth = self.token.auth
-        response = throttle(
-            "get",
+        response = get(
             url,
             auth=auth,
             headers=eumdac.common.headers,
@@ -125,8 +121,7 @@ class DataTailor:
             params["chain_name"] = chain
         else:
             params["chain_config"] = json.dumps(chain.asdict())
-        response = throttle(
-            "post",
+        response = post(
             self.urls.get("tailor", "customisations"),
             auth=self.token.auth,
             params=params,

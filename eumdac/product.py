@@ -7,9 +7,7 @@ from datetime import datetime
 from functools import total_ordering
 from typing import TYPE_CHECKING
 
-import requests
-
-from eumdac.throttling import throttle
+from eumdac.request import get
 
 if TYPE_CHECKING:  # pragma: no cover
     import sys
@@ -86,8 +84,7 @@ class Product:
             vars={"collection_id": self.collection._id, "product_id": self._id},
         )
         auth = self.datastore.token.auth
-        response = throttle(
-            "get",
+        response = get(
             url,
             params={"format": "json"},
             auth=auth,
@@ -111,8 +108,7 @@ class Product:
             vars={"collection_id": self.collection._id, "product_id": self._id},
         )
         auth = self.datastore.token.auth
-        response = throttle(
-            "get",
+        response = get(
             url,
             params={"format": "json"},
             auth=auth,
@@ -231,8 +227,7 @@ class Product:
         if entry is not None:
             url += "/entry"
             params = {"name": entry}
-        with throttle(
-            "get",
+        with get(
             url,
             auth=auth,
             params=params,
