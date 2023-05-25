@@ -5,7 +5,7 @@ import time
 
 from datetime import datetime
 from requests.adapters import HTTPAdapter
-from requests.packages.urllib3.util.retry import Retry # type: ignore
+from requests.packages.urllib3.util.retry import Retry  # type: ignore
 from typing import Any, Callable
 
 from eumdac.errors import EumdacError
