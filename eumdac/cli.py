@@ -963,13 +963,36 @@ def parse_isoformat(input_string: str) -> datetime:
         )
 
 
+def get_piped_args() -> str:
+    """
+    Attempt to read from standard input (stdin) and return the contents as a string.
+
+    This function is designed to handle being executed in a variety of environments,
+    including being called with 'nohup', in which case stdin may not be accessible.
+    In such a scenario, it will log a warning and return an empty string.
+
+    :return: A string containing the data read from stdin, or an empty string if stdin
+             is not accessible (for example, when the script is executed with 'nohup').
+    """
+    try:
+        return sys.stdin.read()
+    except OSError:
+        logger.warning(
+            "Received OSError when trying to read stdin."
+            "This is expected when executed with nohup."
+        )
+        return ""
+
+
 def cli(command_line: Optional[Sequence[str]] = None) -> None:
     """eumdac entrypoint"""
+    init_logger("INFO")
+
     # append piped args
     if not sys.stdin.isatty():
-        sys.argv.extend(shlex.split(sys.stdin.read()))
-
-    init_logger("INFO")
+        pipe_args = get_piped_args()
+        if pipe_args:
+            sys.argv.extend(shlex.split(pipe_args))
 
     # main parser
     parser = argparse.ArgumentParser(description=__doc__, fromfile_prefix_chars="@")
