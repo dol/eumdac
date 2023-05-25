@@ -23,7 +23,7 @@ def _get_adapter(max_retries: int, backoff_factor: float) -> HTTPAdapter:
         total=max_retries,
         backoff_factor=backoff_factor,
         status_forcelist=[500, 502, 503, 504],
-        method_whitelist=["HEAD", "GET", "OPTIONS", "POST", "PUT"],
+        allowed_methods=["HEAD", "GET", "OPTIONS", "POST", "PUT"],
     )
 
     return HTTPAdapter(max_retries=retry)
