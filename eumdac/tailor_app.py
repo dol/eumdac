@@ -120,7 +120,9 @@ class TailorApp:
             customisation_futures.append(
                 self.server_state_monitor_executor.pool_submit(
                     WaitForDoneCustomisationFutureFunc(
-                        customization_add_func, self.order, job_identificator,
+                        customization_add_func,
+                        self.order,
+                        job_identificator,
                     ),
                     product,
                 )
@@ -185,7 +187,7 @@ class TailorApp:
                         ),
                         completed_customistation,
                         product,
-                    ) 
+                    )
                 )
 
         _ = concurrent.futures.wait(download_futures, return_when=concurrent.futures.ALL_COMPLETED)
@@ -202,7 +204,9 @@ class TailorApp:
         user_name = self.datatailor.user_info["username"]
         quota_info = self.datatailor.quota["data"][user_name]
         if quota_info["space_usage_percentage"] > PERCENTAGE_WARNING:
-            logger.warning(f"Close to reach maximum quota ({quota_info['space_usage_percentage']}%)")
+            logger.warning(
+                f"Close to reach maximum quota ({quota_info['space_usage_percentage']}%)"
+            )
 
         for p_info in self.order.iter_product_info():
             success_customisation_product_futures.append(

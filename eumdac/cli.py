@@ -381,11 +381,27 @@ def download(args: argparse.Namespace) -> None:
                 logger.error("YAML string is corrupted. Please, check the YAML syntax.")
                 sys.exit()
         chain = Chain(**chain)
-        order.initialize(chain, products, Path(args.output_dir), args.entry, query, args.onedir, args.no_warning_logs)
+        order.initialize(
+            chain,
+            products,
+            Path(args.output_dir),
+            args.entry,
+            query,
+            args.onedir,
+            args.no_warning_logs,
+        )
         datatailor = get_datatailor(args)
         app: Any = TailorApp(order, datastore, datatailor)
     else:
-        order.initialize(None, products, Path(args.output_dir), args.entry, query, args.onedir, args.no_warning_logs)
+        order.initialize(
+            None,
+            products,
+            Path(args.output_dir),
+            args.entry,
+            query,
+            args.onedir,
+            args.no_warning_logs,
+        )
         app = DownloadApp(order, datastore)
 
     if args.onedir:

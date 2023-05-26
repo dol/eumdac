@@ -16,9 +16,10 @@ from tests.base import FakeProduct, FakeCollection, FakeCustomisation, FakeTailo
 
 class MockOrder:
     def __init__(self):
+        self._no_warning_logs = True
         pass
 
-    def initialize(self, chain, products, output_dir):
+    def initialize(self, chain, products, output_dir, no_warning_logs):
         pass
 
     def __str__(self):
