@@ -37,11 +37,13 @@ class Order:
         file_pattern: Optional[Iterable[str]],
         query: Optional[Dict[str, str]],
         onedir: bool = False,
+        no_warning_logs: bool = True,
     ) -> None:
         self._chain = chain
         self._products = products
         self._output_dir = output_dir
         self._file_patterns = file_pattern
+        self._no_warning_logs = no_warning_logs
 
         order_info: Dict[str, Any] = {
             "file_patterns": file_pattern,

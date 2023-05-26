@@ -75,14 +75,12 @@ class TailorApp:
         order: Order,
         datastore: Any,
         datatailor: Any,
-        no_logs: bool = False,
     ) -> None:
         self.server_state_monitor_executor = TailorThreadPoolExecutor(max_workers=3)
         self.download_executor = TailorThreadPoolExecutor(max_workers=2)
         self.datastore = datastore
         self.datatailor = datatailor
         self.order = order
-        self.no_logs = no_logs
 
         with self.order.dict_from_file() as order_d:
             self.output_dir = Path(order_d["output_dir"])
@@ -122,7 +120,7 @@ class TailorApp:
             customisation_futures.append(
                 self.server_state_monitor_executor.pool_submit(
                     WaitForDoneCustomisationFutureFunc(
-                        customization_add_func, self.order, job_identificator, no_logs=self.no_logs
+                        customization_add_func, self.order, job_identificator,
                     ),
                     product,
                 )
@@ -187,7 +185,7 @@ class TailorApp:
                         ),
                         completed_customistation,
                         product,
-                    )
+                    ) 
                 )
 
         _ = concurrent.futures.wait(download_futures, return_when=concurrent.futures.ALL_COMPLETED)
@@ -201,8 +199,10 @@ class TailorApp:
         # query all customisation states
         success_customisation_product_futures = []
 
-        if self.datatailor.usage_percentage > PERCENTAGE_WARNING:
-            logger.warning(f"Close to reach maximum quota ({self.datatailor.usage_percentage}%)")
+        user_name = self.datatailor.user_info["username"]
+        quota_info = self.datatailor.quota["data"][user_name]
+        if quota_info["space_usage_percentage"] > PERCENTAGE_WARNING:
+            logger.warning(f"Close to reach maximum quota ({quota_info['space_usage_percentage']}%)")
 
         for p_info in self.order.iter_product_info():
             success_customisation_product_futures.append(
@@ -410,7 +410,6 @@ class WaitForDoneCustomisationFutureFunc(TailorFutureFunc):
         max_retries: int = 10,
         max_timeouts: int = 3,
         wait_timedelta: timedelta = timedelta(seconds=5.0),
-        no_logs: bool = False,
     ) -> None:
         super().__init__()
         self.customization_add_func = customization_add_func
@@ -421,7 +420,6 @@ class WaitForDoneCustomisationFutureFunc(TailorFutureFunc):
         self.max_retries = max_retries
         self.max_timeouts = max_timeouts
         self.wait_timedelta = wait_timedelta
-        self.no_logs = no_logs
 
         self.terminated = False
         self.failed = False
@@ -544,7 +542,7 @@ class WaitForDoneCustomisationFutureFunc(TailorFutureFunc):
             return
         if self.failed:
             logs = self.get_latest_log(customisation)
-            if not self.no_logs:
+            if not self.order._no_warning_logs:
                 log_message = logs.split("\n\n")
                 logger.warning(f"{self.job_id} {log_message[-1]}")
             raise FailedStateTransitionError(

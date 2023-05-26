@@ -95,20 +95,6 @@ class DataTailor:
         eumdac_raise_for_status("Could not get quota", response, DataTailorError)
         return response.json()
 
-    @property
-    def usage_percentage(self) -> int:
-        user_name = self.user_info["username"]
-        quota_info = self.quota["data"][user_name]
-        return quota_info["space_usage_percentage"]
-
-    def delete_customisations(self) -> None:
-        logger.warning("Deleting all customisations...")
-        deleted = 0
-        for custom in self.customisations:
-            custom.delete()
-            deleted += 1
-        logger.info(f"Deleted {deleted} customisations.")
-
     def get_customisation(self, cutomisation_id: str) -> Customisation:
         return Customisation(cutomisation_id, self)
 
