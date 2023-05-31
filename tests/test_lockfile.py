@@ -7,9 +7,8 @@ from eumdac.lockfile import open_locked
 
 
 @pytest.fixture(scope="function")
-def lockfile_path(tmpdir):
-    temp_dir = tempfile.mkdtemp(dir=str(tmpdir))
-    lockfile = os.path.join(temp_dir, "lockfile")
+def lockfile_path(tmp_path):
+    lockfile = tmp_path / "lockfile"
     yield lockfile
     if os.path.exists(lockfile):
         os.remove(lockfile)

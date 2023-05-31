@@ -18,6 +18,8 @@ def open_locked(
 ) -> Generator[Optional[IO[str]], None, None]:
     start = datetime.now()
 
+    lockfile_path.parent.mkdir(exist_ok=True, parents=True)
+
     while True:
         if timeout and datetime.now() - start >= timeout:
             lockfile = None
