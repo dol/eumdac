@@ -13,6 +13,7 @@ import yaml
 from eumdac.config import get_config_dir
 from eumdac.datatailor import DataTailor
 from eumdac.errors import EumdacError
+from eumdac.lockfile import open_locked
 from eumdac.logging import gen_table_printer
 from eumdac.product import Product
 from eumdac.tailor_models import Chain
@@ -299,16 +300,19 @@ def latest_order_file() -> Path:
 
 
 def new_order_filename() -> Path:
-    order_prefix = f"{datetime.now().strftime('%Y-%m-%d')}"
+    with open_locked(get_order_dir() / "lock") as lf:
+        order_prefix = f"{datetime.now().strftime('%Y-%m-%d')}"
 
-    all_filenames = list(all_order_filenames(order_prefix))
+        all_filenames = list(all_order_filenames(order_prefix))
 
-    if len(all_filenames) < 1:
-        return get_order_dir() / Path(f"{order_prefix}#{1:04d}.yml")
+        if len(all_filenames) < 1:
+            return get_order_dir() / Path(f"{order_prefix}#{1:04d}.yml")
 
-    highest_existing_number = highest_number_in_order_filenames(all_filenames)
+        highest_existing_number = highest_number_in_order_filenames(all_filenames)
 
-    return get_order_dir() / Path(f"{order_prefix}#{int(highest_existing_number)+1:04d}.yml")
+        order_fn = get_order_dir() / Path(f"{order_prefix}#{int(highest_existing_number)+1:04d}.yml")
+        order_fn.touch(exist_ok=False)
+        return order_fn
 
 
 def resolve_order(order_name: str) -> Order:
