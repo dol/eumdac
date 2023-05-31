@@ -310,7 +310,9 @@ def new_order_filename() -> Path:
 
         highest_existing_number = highest_number_in_order_filenames(all_filenames)
 
-        order_fn = get_order_dir() / Path(f"{order_prefix}#{int(highest_existing_number)+1:04d}.yml")
+        order_fn = get_order_dir() / Path(
+            f"{order_prefix}#{int(highest_existing_number)+1:04d}.yml"
+        )
         order_fn.touch(exist_ok=False)
         return order_fn
 
