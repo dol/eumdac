@@ -498,7 +498,7 @@ class WaitForDoneCustomisationFutureFunc(TailorFutureFunc):
                             )
                 break
             except FailedStateTransitionError as fste:
-                logger.error(f"{fste}: {fste.faillog}")
+                logger.debug(f"{fste}: {fste.faillog}")
                 check_invalid_state_transition_changelog(fste)
 
                 if customisation:
