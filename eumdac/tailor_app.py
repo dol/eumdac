@@ -359,7 +359,10 @@ class StateQueryFutureFunc(TailorFutureFunc):
             _ = customisation.status
             success = True
         except (CustomisationError, CustomisationTimeoutError) as ce:
-            download_states = p_info["download_states"]
+            download_states = {}
+            if "download_states" in p_info:
+                download_states = p_info["download_states"]
+
             if "DOWNLOADED" in download_states.values():
                 logger.warning(
                     f"Customisation {customisation_id} has already been finished and downloaded."
