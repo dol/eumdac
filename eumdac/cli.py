@@ -797,6 +797,33 @@ def tailor_quota(args: argparse.Namespace) -> None:
         logger.info(f"Output usage: {round(quota_info['output_dir_size'], 1)} Mb")
         logger.info(f"Jobs: {quota_info['nr_customisations']}")
 
+def tailor_chains(args: argparse.Namespace) -> None:
+    """eumdac tailor chains entrypoint"""
+    datatailor = get_datatailor(args)
+    chains = datatailor.chains.search()
+    for chain in chains:
+        logger.info(chain)
+
+def tailor_rois(args: argparse.Namespace) -> None:
+    """eumdac tailor rois entrypoint"""
+    datatailor = get_datatailor(args)
+    rois = datatailor.rois.search()
+    for roi in rois:
+        logger.info(roi)
+
+def tailor_filters(args: argparse.Namespace) -> None:
+    """eumdac tailor filters entrypoint"""
+    datatailor = get_datatailor(args)
+    filters = datatailor.filters.search()
+    for filter in filters:
+        logger.info(filter)
+
+def tailor_quicklooks(args: argparse.Namespace) -> None:
+    """eumdac tailor quicklook entrypoint"""
+    datatailor = get_datatailor(args)
+    quicklooks = datatailor.quicklooks.search()
+    for quicklook in quicklooks:
+        logger.info(quicklook)
 
 def tailor_delete_jobs(args: argparse.Namespace) -> None:
     """eumdac tailor delete entrypoint"""
@@ -1307,6 +1334,26 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "quota", help="Get the quota of user", parents=[common_parser]
     )
     tailor_quota_parser.set_defaults(func=tailor_quota)
+
+    tailor_chains_parser = tailor_subparsers.add_parser(
+        "chains", help="Get the chains of user", parents=[common_parser]
+    )
+    tailor_chains_parser.set_defaults(func=tailor_chains)
+
+    tailor_rois_parser = tailor_subparsers.add_parser(
+        "rois", help="Get the rois of user", parents=[common_parser]
+    )
+    tailor_rois_parser.set_defaults(func=tailor_rois)
+
+    tailor_filters_parser = tailor_subparsers.add_parser(
+        "filters", help="Get the filters of user", parents=[common_parser]
+    )
+    tailor_filters_parser.set_defaults(func=tailor_filters)
+
+    tailor_quicklooks_parser = tailor_subparsers.add_parser(
+        "quicklooks", help="Get the quicklooks of user", parents=[common_parser]
+    )
+    tailor_quicklooks_parser.set_defaults(func=tailor_quicklooks)
 
     tailor_delete_parser = tailor_subparsers.add_parser(
         "delete",
