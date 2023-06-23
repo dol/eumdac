@@ -21,4 +21,3 @@ def get_url_path() -> Path:
 
 
 PERCENTAGE_WARNING = 90
-
