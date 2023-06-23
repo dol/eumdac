@@ -339,7 +339,7 @@ class DownloadRunFutureFunc(TailorFutureFunc):
 
 def check_invalid_state_transition_changelog(error: FailedStateTransitionError) -> None:
     fatal_error_logs = {
-        "ERROR": ["invalid", "INTERNAL ERROR", "incompatible"],
+        "ERROR": ["INTERNAL ERROR", "incompatible"],
     }
     # find messages containing errors
     for severity, filters in fatal_error_logs.items():
@@ -370,7 +370,10 @@ class StateQueryFutureFunc(TailorFutureFunc):
             _ = customisation.status
             success = True
         except (CustomisationError, CustomisationTimeoutError) as ce:
-            download_states = p_info["download_states"]
+            download_states = {}
+            if "download_states" in p_info:
+                download_states = p_info["download_states"]
+
             if "DOWNLOADED" in download_states.values():
                 logger.warning(
                     f"Customisation {customisation_id} has already been finished and downloaded."
@@ -506,6 +509,7 @@ class WaitForDoneCustomisationFutureFunc(TailorFutureFunc):
                             )
                 break
             except FailedStateTransitionError as fste:
+                logger.debug(f"{fste}: {fste.faillog}")
                 check_invalid_state_transition_changelog(fste)
 
                 if customisation:
