@@ -18,6 +18,7 @@ if TYPE_CHECKING:  # pragma: no cover
         from collections.abc import Mapping
 
 from eumdac.errors import EumdacError, eumdac_raise_for_status
+from eumdac.request import delete, get
 import eumdac.common
 
 
@@ -51,7 +52,7 @@ class Subscription:
             url = self.datastore.urls.get(
                 "datastore", "subscription", vars={"subscription_id": self._id}
             )
-            response = requests.get(
+            response = get(
                 url,
                 auth=self.datastore.token.auth,
                 headers=eumdac.common.headers,
@@ -87,9 +88,7 @@ class Subscription:
         url = self.datastore.urls.get(
             "datastore", "subscription", vars={"subscription_id": self._id}
         )
-        response = requests.delete(
-            url, auth=self.datastore.token.auth, headers=eumdac.common.headers
-        )
+        response = delete(url, auth=self.datastore.token.auth, headers=eumdac.common.headers)
         eumdac_raise_for_status(
             "Delete subscription {self._id} failed", response, SubscriptionError
         )

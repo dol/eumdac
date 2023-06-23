@@ -13,6 +13,8 @@ import requests
 from pathlib import Path
 from pkg_resources import resource_filename
 from requests.auth import AuthBase, HTTPBasicAuth
+
+from eumdac.request import post
 import eumdac.common
 
 from eumdac.config import get_url_path
@@ -132,7 +134,7 @@ class AccessToken(BaseToken):
     def _update_token_data(self) -> None:
         auth = HTTPBasicAuth(*self.credentials)
         now = time.time()
-        response = requests.post(
+        response = post(
             self.urls.get("token", "token"),
             auth=auth,
             data={"grant_type": "client_credentials"},
