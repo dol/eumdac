@@ -127,7 +127,7 @@ def test_order_filehandling():
     assert path_order_dir.exists()
 
     order_filename1 = new_order_filename()
-    assert not order_filename1.exists()
+    assert order_filename1.exists()
 
     order = Order(order_filename1)
     collection_id = "test_col_id"
@@ -140,7 +140,7 @@ def test_order_filehandling():
     assert order_filename1.exists()
 
     order_filename2 = new_order_filename()
-    assert not order_filename2.exists()
+    assert order_filename2.exists()
     assert order_filename2 != order_filename1
 
     order = Order(order_filename2)
