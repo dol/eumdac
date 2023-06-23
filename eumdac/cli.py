@@ -1260,6 +1260,11 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         metavar="CHAINYMLSTR",
     )
     parser_download.add_argument(
+        "--local-tailor",
+        help="Local Tailor Id",
+        metavar="LocalTailorId",
+    )
+    parser_download.add_argument(
         "--onedir", action="store_true", help="Avoid creating a subdirectory for each product"
     )
     parser_download.add_argument(
