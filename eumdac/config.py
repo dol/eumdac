@@ -18,3 +18,7 @@ def get_url_path() -> Path:
     r = get_config_dir() / "url"
     r.mkdir(parents=True, exist_ok=True)
     return r
+
+
+PERCENTAGE_WARNING = 90
+

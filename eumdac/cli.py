@@ -456,10 +456,27 @@ def download(args: argparse.Namespace) -> None:
                 logger.error("YAML string is corrupted. Please, check the YAML syntax.")
                 sys.exit()
         chain = Chain(**chain)
-        order.initialize(chain, products, Path(args.output_dir), args.entry, query, args.onedir)
-        app: Any = TailorApp(order, datastore, get_datatailor(args))
+        order.initialize(
+            chain,
+            products,
+            Path(args.output_dir),
+            args.entry,
+            query,
+            args.onedir,
+            args.no_warning_logs,
+        )
+        datatailor = get_datatailor(args)
+        app: Any = TailorApp(order, datastore, datatailor)
     else:
-        order.initialize(None, products, Path(args.output_dir), args.entry, query, args.onedir)
+        order.initialize(
+            None,
+            products,
+            Path(args.output_dir),
+            args.entry,
+            query,
+            args.onedir,
+            args.no_warning_logs,
+        )
         app = DownloadApp(order, datastore)
 
     if args.onedir:
@@ -1242,6 +1259,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     parser_download.add_argument(
         dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
+    )
+    parser_download.add_argument(
+        "--no-warning-logs", help="Don't show logs when jobs fail", action="store_true"
     )
     parser_download.set_defaults(func=download)
 
