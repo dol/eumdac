@@ -201,12 +201,16 @@ class TailorApp:
         # query all customisation states
         success_customisation_product_futures = []
 
-        user_name = self.datatailor.user_info["username"]
-        quota_info = self.datatailor.quota["data"][user_name]
-        if quota_info["space_usage_percentage"] > PERCENTAGE_WARNING:
-            logger.warning(
-                f"Close to reach maximum quota ({quota_info['space_usage_percentage']}%)"
-            )
+        try:
+            user_name = self.datatailor.user_info["username"]
+            quota_info = self.datatailor.quota["data"][user_name]
+            if quota_info["space_usage_percentage"] > PERCENTAGE_WARNING:
+                logger.warning(
+                    f"Close to reach maximum quota ({quota_info['space_usage_percentage']}%)"
+                )
+        except EumdacError as e:
+            # The quota call is unsupported by local-tailor
+            logger.warning(f"Could not determine current quota: {e}")
 
         for p_info in self.order.iter_product_info():
             success_customisation_product_futures.append(
