@@ -2,6 +2,7 @@
 eumdac download **without** the --tailor argument."""
 import fnmatch
 import shutil
+import time
 from pathlib import Path
 from typing import *
 
@@ -78,10 +79,30 @@ class DownloadApp:
             else:
                 logger.info(f"{job_id} Downloading {output}")
                 tmp = Path(str(output) + ".tmp")
+                start = time.perf_counter()
                 with tmp.open(mode="wb") as fdst:
-                    # note: currently, there is no content-length header
-                    # in the data store http response, so it is not simple to
-                    # build a progress bar. In case it is added in future,
-                    # just check fsrc.getheader("Content-Length")
+                    if hasattr(fsrc, "getheader"):
+                        content_size_header = fsrc.getheader("Content-Length")  # type:ignore
+                        if content_size_header:
+                            total = int(content_size_header)
+                            transferred = 0
+                            while True:
+                                chunk = fsrc.read(1024)
+                                if not chunk:
+                                    break
+                                transferred += len(chunk)
+                                fdst.write(chunk)
+                                logger.progress(  # type:ignore
+                                    f"{(transferred / (time.perf_counter() - start))/1000000:.2f} MB/s",
+                                    transferred,
+                                    total,
+                                )
+                            logger.progress(  # type:ignore
+                                f"{(transferred / (time.perf_counter() - start))/1000000:.2f} MB/s\n",
+                                transferred,
+                                total,
+                            )
+                            shutil.move(str(tmp), output)
+                            return
                     shutil.copyfileobj(fsrc, fdst)
                 shutil.move(str(tmp), output)

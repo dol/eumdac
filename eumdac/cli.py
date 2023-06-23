@@ -1056,6 +1056,11 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         if pipe_args:
             sys.argv.extend(shlex.split(pipe_args))
 
+    if command_line is not None:
+        # when we are called directly (e.g. by tests) then mimic a call from
+        # commandline by setting sys.argv accordingly
+        sys.argv = ["eumdac"] + list(command_line)
+
     # main parser
     parser = argparse.ArgumentParser(description=__doc__, fromfile_prefix_chars="@")
     parser.add_argument("-v", "--verbose", action="store_true")
