@@ -1461,6 +1461,11 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
             description=f"Order {action}",
             parents=[common_parser],
         )
+        subparser.add_argument(
+            "--local-tailor",
+            help="Local Tailor Id",
+            metavar="LocalTailorId",
+        )
         subparser.add_argument("order_id", metavar="ORDERID", nargs="?", default="latest")
         subparser.set_defaults(func=order)
         order_parsers[action] = subparser
