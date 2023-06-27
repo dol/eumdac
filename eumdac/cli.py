@@ -626,14 +626,17 @@ def get_datastore(args: argparse.Namespace, anonymous_allowed: bool = False) -> 
 def get_datatailor(args: argparse.Namespace) -> Any:
     """get an instance of DataTailor"""
     if args.test:
+        logger.info("Using Fake DataTailor instance")
         return FakeDataTailor()
     if args.local_tailor:
+        logger.info(f"Using Data Tailor Standalone instance: {args.local_tailor}")
         return get_local_tailor(args.local_tailor)
     try:
         creds = load_credentials()
     except CredentialsFileNotFoundError as exc:
         raise EumdacError("No credentials found! Please set credentials!") from exc
     token = AccessToken(creds)
+    logger.info("Using Data Tailor Web Service")
     return DataTailor(token)
 
 
