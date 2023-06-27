@@ -277,7 +277,8 @@ def highest_number_in_order_filenames(file_paths: Iterable[Path]) -> int:
 
 
 def highest_prefix_in_order_filenames(file_paths: Iterable[Path]) -> str:
-    return max([fpath.stem.split("#")[0] for fpath in file_paths])
+    fpaths = [f for f in file_paths if "#" in f.stem]
+    return max([fpath.stem.split("#")[0] for fpath in fpaths])
 
 
 def all_order_filenames(prefix: str = "") -> Iterable[Path]:
@@ -289,8 +290,11 @@ def all_order_filenames(prefix: str = "") -> Iterable[Path]:
 
 
 def _dt_from_order_filename(fn: Path) -> datetime:
-    date, number = fn.stem.split("#")
-    return datetime.fromisoformat(date) + timedelta(milliseconds=int(number))
+    try:
+        date, number = fn.stem.split("#")
+        return datetime.fromisoformat(date) + timedelta(milliseconds=int(number))
+    except:
+        return datetime.fromtimestamp(fn.stat().st_ctime)
 
 
 def latest_order_file() -> Path:
