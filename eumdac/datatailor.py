@@ -135,6 +135,7 @@ class DataTailor:
         response = post(
             self.urls.get("tailor", "customisations"),
             auth=self.token.auth,
+            data=params,
             params=params,
             headers=eumdac.common.headers,
         )
