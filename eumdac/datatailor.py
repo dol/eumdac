@@ -118,7 +118,6 @@ class DataTailor:
         )
 
         params = {"product_paths": product_paths}
-        data = {"product_paths": product_paths}
         from eumdac.token import AccessToken, AnonymousAccessToken
 
         # instead of guessing the correct token, datatailor should use the token attached to each product
@@ -132,11 +131,11 @@ class DataTailor:
             params["chain_name"] = chain
         else:
             params["chain_config"] = json.dumps(chain.asdict())
+
         response = post(
             self.urls.get("tailor", "customisations"),
             auth=self.token.auth,
             params=params,
-            data=data,
             headers=eumdac.common.headers,
         )
 
