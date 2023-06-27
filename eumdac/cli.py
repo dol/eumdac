@@ -516,7 +516,7 @@ def order(args: argparse.Namespace) -> None:
                             ", ".join(order.collections()),  # collection
                         ]
                     )
-            except (EumdacError, KeyError):
+            except (EumdacError, KeyError, yaml.scanner.ScannerError):
                 logger.error(f"{filename.stem}  is corrupted.")
         return
 
