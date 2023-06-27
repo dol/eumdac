@@ -32,6 +32,9 @@ class EumdacError(Exception):
 
     def __init__(self, msg: str, extra_info: Optional[Dict[str, Any]] = None):
         self.extra_info = extra_info
-        if extra_info and "description" in extra_info:
-            msg = f"{msg}. {extra_info['description']}"
+        if extra_info:
+            if "title" in extra_info:
+                msg = f"{msg} - {extra_info['title']}"
+            if "description" in extra_info:
+                msg = f"{msg}. {extra_info['description']}"
         super().__init__(msg)
