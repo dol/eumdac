@@ -187,14 +187,6 @@ def _search(args: argparse.Namespace) -> Tuple[Collection[Product], int]:
     """given search query arguments will return the list of matching products"""
     datastore = get_datastore(args, anonymous_allowed=True)
     query_results = []
-    start = args.dtstart
-    end = args.dtend
-    if args.dtend:
-        if not (end.hour or end.minute or end.second):
-            end = end + timedelta(hours=23, minutes=59, seconds=59)
-            logger.warning("As no time was given in -e/--end, it was set to 23:59:59.")
-    if args.time_range:
-        start, end = args.time_range
 
     # See https://docs.opengeospatial.org/is/13-026r9/13-026r9.html#20 for the mathematical notation expected by the publication filter
     if args.publication_after and args.publication_before:
@@ -222,8 +214,8 @@ def _search(args: argparse.Namespace) -> Tuple[Collection[Product], int]:
         sort_query = f"{sort_prefix}{direction}"
 
     _query = {
-        "dtstart": start,
-        "dtend": end,
+        "dtstart": args.dtstart,
+        "dtend": args.dtend,
         "publication": publication,
         "bbox": args.bbox,
         "geo": args.geo,
@@ -256,12 +248,43 @@ def _search(args: argparse.Namespace) -> Tuple[Collection[Product], int]:
     return products, num_products
 
 
-def search(args: argparse.Namespace) -> None:
-    """eumdac search entrypoint"""
+def _parse_timerange(args: argparse.Namespace) -> Tuple[datetime, datetime]:
+    """
+    Parses the time range provided as arguments.
 
+    This function receives the parsed command-line arguments as an argparse.Namespace object.
+    The function checks if the `--time-range` argument is used, and if so, it parses the start
+    and end times from the provided time range. The start time defaults to the beginning of the day
+    and the end time defaults to the end of the day if specific times are not provided.
+
+    If the `--time-range` argument is not used, the function uses the `--start` (`dtstart`) and
+    `--end` (`dtend`) arguments instead. If `--time-range` is used in combination with
+    `--start` or `--end`, a ValueError is raised.
+
+    Parameters:
+        args (argparse.Namespace): The parsed command-line arguments.
+
+    Returns:
+        tuple: A tuple of two datetime objects representing the start and end of the time range.
+
+    Raises:
+        ValueError: If both --time-range and --start/--end are used.
+    """
     if args.time_range and (args.dtstart or args.dtend):
         raise ValueError("You can't combine --time-range and --start/--end.")
 
+    if args.time_range:
+        start, end = args.time_range
+        start = parse_isoformat_beginning_of_day_default(start)
+        end = parse_isoformat_end_of_day_default(end)
+    else:
+        start = args.dtstart
+        end = args.dtend
+    return start, end
+
+
+def search(args: argparse.Namespace) -> None:
+    """eumdac search entrypoint"""
     products_query, products_count = _search(args)
 
     limit = args.limit or 10000
@@ -348,15 +371,8 @@ def download(args: argparse.Namespace) -> None:
     if not args.collection or len(args.collection) > 1:
         raise ValueError("Please provide a (single) collection.")
 
-    if args.time_range and (args.dtstart or args.dtend):
-        raise ValueError("You can't combine --time-range and --start/--end.")
-
-    if args.time_range:
-        args.dtstart = args.time_range[0]
-        args.dtend = args.time_range[1]
-
     if args.product:
-        if args.dtstart or args.dtend or args.time_range:
+        if args.dtstart or args.dtend:
             logger.warning(
                 "Parameter(s) for filtering using sensing time ignored as specific product ID was given."
             )
@@ -951,16 +967,40 @@ class HelpAction(argparse.Action):
             parser.exit()
 
 
-def parse_isoformat(input_string: str) -> datetime:
+def parse_isoformat(input_string: str, time_default: str = "start") -> datetime:
     """helper function to provide a user readable message when argparse encounters
     a wrongly formatted date"""
+    time_defaults = {
+        "start": "00:00:00",
+        "end": "23:59:59",
+    }
+    try:
+        _default_time = time_defaults[time_default]
+    except KeyError as exc:
+        raise ValueError(f"Unexpected time_default: '{time_default}'") from exc
+
+    if "T" not in input_string:
+        input_string += f"T{_default_time}"
+        if time_default == "end":
+            logger.warning(f"As no time was given for end date, it was set to {input_string}.")
+
     try:
         return datetime.fromisoformat(input_string)
-    except ValueError:
+    except ValueError as exc:
         raise argparse.ArgumentTypeError(
             "The format of the provided date was not recognized. "
             "Expecting YYYY-MM-DD[THH[:MM[:SS]]]"
-        )
+        ) from exc
+
+
+def parse_isoformat_beginning_of_day_default(input_string: str) -> datetime:
+    """helper function to provide to parse start dates"""
+    return parse_isoformat(input_string, time_default="start")
+
+
+def parse_isoformat_end_of_day_default(input_string: str) -> datetime:
+    """helper function to provide to parse end dates"""
+    return parse_isoformat(input_string, time_default="end")
 
 
 def get_piped_args() -> str:
@@ -1055,7 +1095,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     search_argument_parser.add_argument(
         "-s",
         "--start",
-        type=parse_isoformat,
+        type=parse_isoformat_beginning_of_day_default,
         help="UTC sensing start date e.g. 2002-12-21T12:30:15",
         metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
         dest="dtstart",
@@ -1063,7 +1103,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     search_argument_parser.add_argument(
         "-e",
         "--end",
-        type=parse_isoformat,
+        type=parse_isoformat_end_of_day_default,
         help="UTC sensing end date e.g. 2002-12-21T12:30:15",
         metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
         dest="dtend",
@@ -1071,19 +1111,19 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     search_argument_parser.add_argument(
         "--time-range",
         nargs=2,
-        type=parse_isoformat,
+        type=str,
         help="convenience search on UTC time range",
         metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
     )
     search_argument_parser.add_argument(
         "--publication-after",
-        type=parse_isoformat,
+        type=parse_isoformat_beginning_of_day_default,
         help="filter by publication date, products ingested after this UTC date e.g. 2002-12-21T12:30:15",
         metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
     )
     search_argument_parser.add_argument(
         "--publication-before",
-        type=parse_isoformat,
+        type=parse_isoformat_beginning_of_day_default,
         help="filter by publication date, products ingested before this UTC date e.g. 2002-12-21T12:30:15",
         metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
     )
@@ -1390,6 +1430,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     order_parsers["list"].set_defaults(func=order)
 
     args = parser.parse_args(command_line)
+    if hasattr(args, "time_range"):
+        args.dtstart, args.dtend = _parse_timerange(args)
+        del args.time_range
     if args.debug:
         init_logger("DEBUG")
 
