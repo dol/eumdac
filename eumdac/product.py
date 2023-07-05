@@ -298,6 +298,7 @@ class Product:
     @property
     def entries(self) -> Sequence[str] or bool:  # type: ignore[valid-type]
         """Files inside the product"""
+        self._ensure_properties()
         if self._entries is None:
             return False
         else:
