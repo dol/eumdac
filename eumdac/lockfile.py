@@ -15,17 +15,20 @@ else:
 
 @contextmanager
 def open_locked(
-    lockfile_path: Path, timeout: Optional[timedelta] = None
+    lockfile_path: Path,
+    timeout: Optional[timedelta] = None,
+    delete: Optional[bool] = False,
 ) -> Generator[Optional[IO[str]], None, None]:
-    try:
-        open_locked.locks  # type: ignore
-    except AttributeError:
-        open_locked.locks = {}  # type: ignore
+    with open_locked.lock:  # type: ignore
+        try:
+            open_locked.locks  # type: ignore
+        except AttributeError:
+            open_locked.locks = {}  # type: ignore
 
-    # create one lock object per file
-    if lockfile_path not in open_locked.locks:  # type: ignore
-        open_locked.locks[lockfile_path] = Lock()  # type: ignore
-    lock = open_locked.locks[lockfile_path]  # type: ignore
+        # create one lock object per file
+        if lockfile_path not in open_locked.locks:  # type: ignore
+            open_locked.locks[lockfile_path] = Lock()  # type: ignore
+        lock = open_locked.locks[lockfile_path]  # type: ignore
 
     start = datetime.now()
 
@@ -35,7 +38,7 @@ def open_locked(
     else:
         r = lock.acquire()
     if not r:
-        return None
+        yield None
     else:
         while True:
             if timeout and datetime.now() - start >= timeout:
@@ -58,7 +61,7 @@ def open_locked(
                 except IOError:
                     sleep(0.1)
                     continue
-        lock.release()
+
         yield lockfile
 
         if lockfile:
@@ -67,3 +70,10 @@ def open_locked(
             else:
                 fcntl.flock(lockfile, fcntl.LOCK_UN)
             lockfile.close()
+
+            if delete:
+                lockfile_path.unlink(missing_ok=False)
+        lock.release()
+
+
+setattr(open_locked, "lock", Lock())
