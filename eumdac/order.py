@@ -29,6 +29,7 @@ class Order:
     def __init__(self, order_file: Optional[Path] = None):
         self._order_file = order_file or new_order_filename()
         self._lock = threading.Lock()
+        self._update_lock = threading.Lock()
 
     def initialize(
         self,
@@ -41,7 +42,6 @@ class Order:
         no_warning_logs: bool = True,
     ) -> None:
         self._chain = chain
-        self._products = products
         self._output_dir = output_dir
         self._file_patterns = file_pattern
         self._no_warning_logs = no_warning_logs
@@ -193,16 +193,17 @@ class Order:
         download_states: Optional[Dict[str, str]] = None,
         max_workers: Optional[int] = 3,
     ) -> None:
-        with self.dict_from_file() as order:
-            if max_workers:
-                order["max_workers"] = max_workers
-            if status:
-                order["products_to_process"][product_id]["server_state"] = status
-            if download_states:
-                order["products_to_process"][product_id]["download_states"] = download_states
-            if customisation_id:
-                order["products_to_process"][product_id]["customisation"] = customisation_id
-        self._locked_serialize(order)
+        with self._update_lock:
+            with self.dict_from_file() as order:
+                if max_workers:
+                    order["max_workers"] = max_workers
+                if status:
+                    order["products_to_process"][product_id]["server_state"] = status
+                if download_states:
+                    order["products_to_process"][product_id]["download_states"] = download_states
+                if customisation_id:
+                    order["products_to_process"][product_id]["customisation"] = customisation_id
+            self._locked_serialize(order)
 
     def set_num_workers(self, number: int) -> None:
         with self.dict_from_file() as order_d:
