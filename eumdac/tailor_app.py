@@ -172,6 +172,9 @@ class TailorApp:
                     logger.error(f"{completed_customistation} timed out: {te}")
                     failed_customisations.append(completed_customistation)
                     continue
+                except CustomisationError as ce:
+                    logger.error(f"Failed: {ce}")
+                    continue
                 except Exception as exc:
                     logger.error(f"{done_future} failed: {exc}")
                     failed_customisations.append(done_future)
@@ -206,7 +209,11 @@ class TailorApp:
             quota_info = self.datatailor.quota["data"][user_name]
             if quota_info["space_usage_percentage"] > PERCENTAGE_WARNING:
                 logger.warning(
-                    f"Close to reaching maximum quota ({quota_info['space_usage_percentage']}%)"
+                    f"Reaching maximum quota: {quota_info['space_usage_percentage']}%"
+                )
+            if quota_info["space_usage_percentage"] > 100:
+                logger.warning(
+                    f"Over maximum quota: {quota_info['space_usage_percentage']}%"
                 )
         except EumdacError as e:
             # The quota call is unsupported by local-tailor
