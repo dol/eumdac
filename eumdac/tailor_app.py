@@ -208,13 +208,9 @@ class TailorApp:
             user_name = self.datatailor.user_info["username"]
             quota_info = self.datatailor.quota["data"][user_name]
             if quota_info["space_usage_percentage"] > PERCENTAGE_WARNING:
-                logger.warning(
-                    f"Reaching maximum quota: {quota_info['space_usage_percentage']}%"
-                )
+                logger.warning(f"Reaching maximum quota: {quota_info['space_usage_percentage']}%")
             if quota_info["space_usage_percentage"] > 100:
-                logger.warning(
-                    f"Over maximum quota: {quota_info['space_usage_percentage']}%"
-                )
+                logger.warning(f"Over maximum quota: {quota_info['space_usage_percentage']}%")
         except EumdacError as e:
             # The quota call is unsupported by local-tailor
             logger.warning(f"Could not determine current quota: {e}")
