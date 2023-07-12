@@ -29,7 +29,7 @@ def _get_adapter(max_retries: int, backoff_factor: float) -> HTTPAdapter:
     return HTTPAdapter(max_retries=retry)
 
 
-def _should_retry(response: requests.Response) -> bool:
+def _should_retry(response: requests.Response, backoff: int = random.randint(1, 6) * 10) -> bool:
     if response.status_code == 429:
         rd = json.loads(response.text)
         # handle throttling
@@ -46,7 +46,6 @@ def _should_retry(response: requests.Response) -> bool:
         elif "message" in rd and "reason" in rd["message"]:
             if rd["message"]["reason"] == "Maximum number of connections exceeded":
                 # Maximum number of connections exceeded
-                backoff = random.randint(1, 6) * 10
                 logger.warning(f"{message}: throttling for {backoff}s")
                 time.sleep(backoff)
                 return True
@@ -71,7 +70,7 @@ def _request(
 
     session.mount("http://", adapter)
     session.mount("https://", adapter)
-
+    response = requests.Response()
     try:
         while True:
             if hasattr(session, method):
