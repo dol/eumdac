@@ -47,9 +47,7 @@ def tailor_order(tmp_path, products):
 @pytest.fixture
 def download_order(tmp_path, products):
     order = Order(order_file=tmp_path / "test_download_order.yml")
-    order.initialize(
-        None, products=products, output_dir=output_dir, file_pattern=None, query=None
-    )
+    order.initialize(None, products=products, output_dir=output_dir, file_pattern=None, query=None)
     yield order
 
     order.delete()
