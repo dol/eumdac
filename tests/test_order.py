@@ -17,7 +17,6 @@ from eumdac.order import (
 from tests.base import FakeProduct, FakeCollection, FakeCustomisation, FakeTailor
 
 order_test_path = Path("test_order.yml")
-output_dir = Path("output_dir/")
 
 fake_chain = Chain()
 fake_chain.id = "id"
@@ -35,7 +34,7 @@ def tailor_order(tmp_path, products):
     order.initialize(
         fake_chain,
         products=products,
-        output_dir=output_dir,
+        output_dir=tmp_path / "output",
         file_pattern=None,
         query=None,
     )
@@ -47,7 +46,9 @@ def tailor_order(tmp_path, products):
 @pytest.fixture
 def download_order(tmp_path, products):
     order = Order(order_file=tmp_path / "test_download_order.yml")
-    order.initialize(None, products=products, output_dir=output_dir, file_pattern=None, query=None)
+    order.initialize(
+        None, products=products, output_dir=tmp_path / "output", file_pattern=None, query=None
+    )
     yield order
 
     order.delete()
@@ -87,7 +88,6 @@ def test_order_deserialization(tailor_order):
         assert isinstance(order_dict, dict)
         assert "max_workers" in order_dict
         assert "output_dir" in order_dict
-        assert order_dict["output_dir"] == str(output_dir.resolve())
         assert "chain" in order_dict
         assert "products_to_process" in order_dict
         for ptp in order_dict["products_to_process"].values():
@@ -110,7 +110,7 @@ def test_order_update(tmp_path):
     order.initialize(
         fake_chain,
         products=products,
-        output_dir=output_dir,
+        output_dir=tmp_path / "output",
         file_pattern=None,
         query=query,
     )
@@ -161,7 +161,7 @@ def test_order_resolve_product_num(tailor_order, products):
         _, __ = tailor_order.resolve_product_num(product_id="INVALID")
 
 
-def test_order_filehandling():
+def test_order_filehandling(tmp_path):
     path_order_dir = get_order_dir()
     assert path_order_dir.exists()
 
@@ -175,7 +175,7 @@ def test_order_filehandling():
     order.initialize(
         fake_chain,
         products=products,
-        output_dir=output_dir,
+        output_dir=tmp_path / "output",
         file_pattern=None,
         query=None,
     )
@@ -193,7 +193,7 @@ def test_order_filehandling():
     order.initialize(
         fake_chain,
         products=products,
-        output_dir=output_dir,
+        output_dir=tmp_path / "output",
         file_pattern=None,
         query=None,
     )

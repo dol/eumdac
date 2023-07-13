@@ -7,11 +7,14 @@ from eumdac.tailor_app import (
     DownloadRunFutureFunc,
     StateQueryFutureFunc,
     FatalEumdacError,
+    ExceedingNumberOfCustomisationsEumdacError,
+    TailorApp,
 )
 from eumdac.errors import EumdacError
 from eumdac.job_id import JobIdentifactor
 
 from tests.base import FakeProduct, FakeCollection, FakeCustomisation, FakeTailor, FakeStore
+from tests.test_order import tailor_order, products
 
 
 class MockOrder:
@@ -254,3 +257,51 @@ def test_state_query():
     assert customisation._id == customisation_id
     assert product._id == product_id
     assert product.collection._id == collection_id
+
+
+def test_resume(tailor_order):
+    ta = TailorApp(tailor_order, FakeStore(), FakeTailor())
+
+    for pi in tailor_order.iter_product_info():
+        assert pi.p_dict["server_state"] == "UNSUBMITTED"
+
+    ta.resume()
+
+    for pi in tailor_order.iter_product_info():
+        assert pi.p_dict["server_state"] == "DONE"
+        for fn, ds in pi.p_dict["download_states"].items():
+            assert ds == "DOWNLOADED"
+
+
+@pytest.mark.parametrize("status_code,message,description", [(200, "test", "test")])
+def test_check_nonfatal_error_response(tailor_order, status_code, message, description):
+    from eumdac.tailor_app import check_error_response
+
+    extra_info = {"description": description, "status": status_code}
+
+    err = EumdacError(message, extra_info)
+    check_error_response(err)
+
+
+@pytest.mark.parametrize("status_code,message,description", [(400, "test", "test")])
+def test_check_fatal_error_response(tailor_order, status_code, message, description):
+    from eumdac.tailor_app import check_error_response
+
+    extra_info = {"description": description, "status": status_code}
+
+    err = EumdacError(message, extra_info)
+    with pytest.raises(FatalEumdacError):
+        check_error_response(err)
+
+
+@pytest.mark.parametrize(
+    "status_code,message,description", [(500, "test", "You are exceeding your maximum number 123")]
+)
+def test_check_fatal_error_response(tailor_order, status_code, message, description):
+    from eumdac.tailor_app import check_error_response
+
+    extra_info = {"description": description, "status": status_code}
+
+    err = EumdacError(message, extra_info)
+    with pytest.raises(ExceedingNumberOfCustomisationsEumdacError):
+        check_error_response(err)
