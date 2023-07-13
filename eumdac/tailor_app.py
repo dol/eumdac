@@ -419,7 +419,7 @@ class WaitForDoneCustomisationFutureFunc(TailorFutureFunc):
         customization_add_func: Callable[[Product], Customisation],
         order: Order,
         job_identificator: JobIdentifactor,
-        timeout: float = 600,
+        timeout: float = 1800,
         polling_interval: float = 1.0,
         max_retries: int = 10,
         max_timeouts: int = 3,
