@@ -15,6 +15,7 @@ from concurrent.futures import Future
 from datetime import timedelta
 from pathlib import Path
 from typing import *
+import sys
 
 from eumdac.customisation import Customisation, CustomisationError, UnableToGetCustomisationError
 from eumdac.datastore import DataStore
@@ -26,6 +27,7 @@ from eumdac.logging import logger
 from eumdac.order import Order
 from eumdac.product import Product
 from eumdac.tailor_models import Chain
+from eumdac.config import PERCENTAGE_WARNING
 
 
 class FailedStateTransitionError(Exception):
@@ -118,7 +120,9 @@ class TailorApp:
             customisation_futures.append(
                 self.server_state_monitor_executor.pool_submit(
                     WaitForDoneCustomisationFutureFunc(
-                        customization_add_func, self.order, job_identificator
+                        customization_add_func,
+                        self.order,
+                        job_identificator,
                     ),
                     product,
                 )
@@ -168,6 +172,9 @@ class TailorApp:
                     logger.error(f"{completed_customistation} timed out: {te}")
                     failed_customisations.append(completed_customistation)
                     continue
+                except CustomisationError as ce:
+                    logger.error(f"Failed: {ce}")
+                    continue
                 except Exception as exc:
                     logger.error(f"{done_future} failed: {exc}")
                     failed_customisations.append(done_future)
@@ -196,6 +203,17 @@ class TailorApp:
 
         # query all customisation states
         success_customisation_product_futures = []
+
+        try:
+            user_name = self.datatailor.user_info["username"]
+            quota_info = self.datatailor.quota["data"][user_name]
+            if quota_info["space_usage_percentage"] > PERCENTAGE_WARNING:
+                logger.warning(f"Reaching maximum quota: {quota_info['space_usage_percentage']}%")
+            elif quota_info["space_usage_percentage"] > 100:
+                logger.warning(f"Over maximum quota: {quota_info['space_usage_percentage']}%")
+        except EumdacError as e:
+            # The quota call is unsupported by local-tailor
+            logger.warning(f"Could not determine current quota: {e}")
 
         for p_info in self.order.iter_product_info():
             success_customisation_product_futures.append(
@@ -328,7 +346,7 @@ class DownloadRunFutureFunc(TailorFutureFunc):
 
 def check_invalid_state_transition_changelog(error: FailedStateTransitionError) -> None:
     fatal_error_logs = {
-        "ERROR": ["invalid", "INTERNAL ERROR", "incompatible"],
+        "ERROR": ["INTERNAL ERROR", "incompatible"],
     }
     # find messages containing errors
     for severity, filters in fatal_error_logs.items():
@@ -359,7 +377,10 @@ class StateQueryFutureFunc(TailorFutureFunc):
             _ = customisation.status
             success = True
         except (CustomisationError, CustomisationTimeoutError) as ce:
-            download_states = p_info["download_states"]
+            download_states = {}
+            if "download_states" in p_info:
+                download_states = p_info["download_states"]
+
             if "DOWNLOADED" in download_states.values():
                 logger.warning(
                     f"Customisation {customisation_id} has already been finished and downloaded."
@@ -495,6 +516,7 @@ class WaitForDoneCustomisationFutureFunc(TailorFutureFunc):
                             )
                 break
             except FailedStateTransitionError as fste:
+                logger.debug(f"{fste}: {fste.faillog}")
                 check_invalid_state_transition_changelog(fste)
 
                 if customisation:
@@ -534,9 +556,13 @@ class WaitForDoneCustomisationFutureFunc(TailorFutureFunc):
         if self.terminated:
             return
         if self.failed:
+            logs = self.get_latest_log(customisation)
+            if not self.order._no_warning_logs:
+                log_message = logs.split("\n\n")
+                logger.warning(f"{self.job_id} {log_message[-1]}")
             raise FailedStateTransitionError(
                 f"{self.job_id} Server state is: {self.state.name}",
-                faillog=self.get_latest_log(customisation),
+                faillog=logs,
             )
 
         if self.state.name not in self.state_transitions.keys():
@@ -567,6 +593,7 @@ class WaitForDoneCustomisationFutureFunc(TailorFutureFunc):
             logger.info(
                 f"{self.job_id} Customisation {customisation._id} for {product_id} {suffix[new_state]}"
             )
+
         if new_state not in self.state_transitions[self.state.name]:
             self.state_timer.cancel()
             raise InvalidStateTransitionError(
@@ -660,14 +687,22 @@ def check_error_response(error: Exception) -> None:
     }
 
     if isinstance(error, EumdacError):
-        if error.extra_info and error.extra_info["status"] in fatal_error_responses:
+        if (
+            error.extra_info
+            and error.extra_info["status"] in fatal_error_responses
+            and "description" in error.extra_info
+        ):
             if any(
                 fatal_response in error.extra_info["description"]
                 for fatal_response in fatal_error_responses[error.extra_info["status"]]
             ):
                 raise FatalEumdacError(error)
 
-        if error.extra_info and error.extra_info["status"] in number_of_customisation_responses:
+        if (
+            error.extra_info
+            and error.extra_info["status"] in number_of_customisation_responses
+            and "description" in error.extra_info
+        ):
             if any(
                 number_response in error.extra_info["description"]
                 for number_response in number_of_customisation_responses[error.extra_info["status"]]

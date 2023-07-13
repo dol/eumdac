@@ -3,7 +3,7 @@ import logging
 import platform
 import sys
 from pathlib import Path
-from typing import Callable, Iterable, Tuple
+from typing import Callable, Iterable, Tuple, Any, Optional
 
 
 def gen_table_printer(
@@ -73,16 +73,60 @@ class TraceFilter(logging.Filter):
         return True
 
 
-logger = logging.getLogger(__package__)
+class ProgressBarHandler(logging.StreamHandler):  # type:ignore
+    def __init__(self) -> None:
+        super().__init__(sys.stdout)
+        self.total = 0
+        self.current = 0
+        self.progress_char = "="
+        self.bar_length = 40
+
+    def set_total(self, total: int) -> None:
+        self.total = total
+
+    def set_current(self, current: int) -> None:
+        self.current = current
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if self.total <= 0:
+            return
+
+        filled_length = int(self.bar_length * self.current / self.total)
+        bar = self.progress_char * filled_length + "-" * (self.bar_length - filled_length)
+        percentage = self.current * 100 / self.total
+
+        message = f"\r[{bar}] {percentage:03.1f}% {record.msg}"
+        self.stream.write(message)
+        self.stream.flush()
+
+
+class EumdacLogger(logging.Logger):
+    LOGLEVEL_PROGRESS = logging.DEBUG + 1
+
+    def __init__(self, name: str, level: int = logging.NOTSET):
+        super().__init__(name, level)
+        self._progress_handler: Optional[ProgressBarHandler] = None
+
+    def set_progress_handler(self, handler: ProgressBarHandler) -> None:
+        self._progress_handler = handler
+
+    def progress(
+        self, msg: str, current: int = 0, total: int = 0, *args: Any, **kwargs: Any
+    ) -> None:
+        if self._progress_handler:
+            self._progress_handler.set_current(current)
+            self._progress_handler.set_total(total)
+        self.log(EumdacLogger.LOGLEVEL_PROGRESS, msg, *args, **kwargs)
+
+
+logging.setLoggerClass(EumdacLogger)
+logger = logging.getLogger(__package__)  # type:ignore
 
 
 def init_logger(level: str = "INFO") -> None:
-    """
-    initialize global logger
-    note: this is not threadsafe
-    """
     loglevels = {
         "DEBUG": logging.DEBUG,
+        "PROGRESS": EumdacLogger.LOGLEVEL_PROGRESS,
         "INFO": logging.INFO,
         "WARNING": logging.WARNING,
         "ERROR": logging.ERROR,
@@ -90,12 +134,16 @@ def init_logger(level: str = "INFO") -> None:
     }
 
     global logger
-
-    logger = logging.getLogger(__package__)
+    logging.setLoggerClass(EumdacLogger)
+    logger = logging.getLogger(__package__)  # type:ignore
     logger.handlers.clear()
     stdout_handler = logging.StreamHandler(sys.stdout)
     stdout_handler.addFilter(LevelFilter(["INFO"]))
     stdout_handler.addFilter(TraceFilter())
+
+    progress_handler: ProgressBarHandler = ProgressBarHandler()
+    progress_handler.addFilter(LevelFilter(["PROGRESS"]))
+    logging.addLevelName(EumdacLogger.LOGLEVEL_PROGRESS, "PROGRESS")
 
     stderr_handler = logging.StreamHandler(sys.stderr)
     stderr_handler.addFilter(
@@ -121,7 +169,10 @@ def init_logger(level: str = "INFO") -> None:
         formatter = CustomFormatter("%(message)s", color=colorize)
 
     stdout_handler.setFormatter(formatter)
+    progress_handler.setFormatter(formatter)
     stderr_handler.setFormatter(formatter)
     logger.addHandler(stdout_handler)
     logger.addHandler(stderr_handler)
+    logger.addHandler(progress_handler)
+    logger.set_progress_handler(progress_handler)  # type:ignore
     logger.setLevel(loglevels[level])

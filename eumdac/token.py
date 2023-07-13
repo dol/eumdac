@@ -1,6 +1,7 @@
 """Module containing classes to handle the token authentication."""
 from __future__ import annotations
 
+import abc
 import sys
 import time
 from configparser import ConfigParser
@@ -9,9 +10,15 @@ from typing import TYPE_CHECKING, NamedTuple
 from urllib.parse import quote as url_quote
 
 import requests
+from pathlib import Path
 from pkg_resources import resource_filename
 from requests.auth import AuthBase, HTTPBasicAuth
+
+from eumdac.request import post
 import eumdac.common
+
+from eumdac.config import get_url_path
+from eumdac.errors import EumdacError
 
 if TYPE_CHECKING:  # pragma: no cover
     from typing import Optional
@@ -63,7 +70,16 @@ class HTTPBearerAuth(AuthBase):
         return request
 
 
-class AccessToken:
+class BaseToken(metaclass=abc.ABCMeta):
+    urls: URLs
+
+    @property
+    def auth(self) -> Optional[AuthBase]:
+        # overload in subclasses
+        pass
+
+
+class AccessToken(BaseToken):
     """Eumetsat API access token.
 
     Used to handle requesting of API tokens and there refreshment after expiration.
@@ -86,7 +102,10 @@ class AccessToken:
     cache: bool
 
     def __init__(
-        self, credentials: Iterable[str], cache: bool = True, urls: Optional[URLs] = None
+        self,
+        credentials: Iterable[str],
+        cache: bool = True,
+        urls: Optional[URLs] = None,
     ) -> None:
         self.credentials = Credentials(*credentials)
         self.urls = urls or URLs()
@@ -115,7 +134,7 @@ class AccessToken:
     def _update_token_data(self) -> None:
         auth = HTTPBasicAuth(*self.credentials)
         now = time.time()
-        response = requests.post(
+        response = post(
             self.urls.get("token", "token"),
             auth=auth,
             data={"grant_type": "client_credentials"},
@@ -127,7 +146,10 @@ class AccessToken:
         self._access_token = token_data["access_token"]
 
 
-class AnonymousAccessToken:
+class AnonymousAccessToken(BaseToken):
     def __init__(self, urls: Optional[URLs] = None):
-        self.auth = None
         self.urls = urls or URLs()
+
+    @property
+    def auth(self) -> Optional[AuthBase]:
+        return None

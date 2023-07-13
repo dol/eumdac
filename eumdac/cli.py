@@ -25,8 +25,18 @@ from eumdac import DataStore, DataTailor
 from eumdac.collection import SearchResults
 from eumdac.config import get_config_dir, get_credentials_path
 from eumdac.download_app import DownloadApp
-from eumdac.errors import EumdacError, eumdac_raise_for_status
+from eumdac.errors import EumdacError
 from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
+from eumdac.local_tailor import (
+    is_online,
+    get_api_url,
+    get_local_tailor,
+    get_tailor_id,
+    get_tailor_path,
+    new_local_tailor,
+    remove_local_tailor,
+    all_url_filenames,
+)
 from eumdac.logging import gen_table_printer, init_logger, logger
 from eumdac.order import Order, all_order_filenames, resolve_order
 from eumdac.product import Product, ProductError
@@ -326,7 +336,10 @@ class AngrySigIntHandler:
 
 
 def safe_run(
-    app: Any, collection: Optional[str] = None, num_products: int = -1, force: bool = False
+    app: Any,
+    collection: Optional[str] = None,
+    num_products: int = -1,
+    force: bool = False,
 ) -> None:
     """wrapper around app.run() for exception handling and logging"""
 
@@ -459,10 +472,27 @@ def download(args: argparse.Namespace) -> None:
                 logger.error("YAML string is corrupted. Please, check the YAML syntax.")
                 sys.exit()
         chain = Chain(**chain)
-        order.initialize(chain, products, Path(args.output_dir), args.entry, query, args.onedir)
-        app: Any = TailorApp(order, datastore, get_datatailor(args))
+        order.initialize(
+            chain,
+            products,
+            Path(args.output_dir),
+            args.entry,
+            query,
+            args.onedir,
+            args.no_warning_logs,
+        )
+        datatailor = get_datatailor(args)
+        app: Any = TailorApp(order, datastore, datatailor)
     else:
-        order.initialize(None, products, Path(args.output_dir), args.entry, query, args.onedir)
+        order.initialize(
+            None,
+            products,
+            Path(args.output_dir),
+            args.entry,
+            query,
+            args.onedir,
+            args.no_warning_logs,
+        )
         app = DownloadApp(order, datastore)
 
     if args.onedir:
@@ -502,7 +532,7 @@ def order(args: argparse.Namespace) -> None:
                             ", ".join(order.collections()),  # collection
                         ]
                     )
-            except (EumdacError, KeyError):
+            except (EumdacError, KeyError, yaml.scanner.ScannerError):
                 logger.error(f"{filename.stem}  is corrupted.")
         return
 
@@ -556,6 +586,40 @@ def order(args: argparse.Namespace) -> None:
     safe_run(app, force=True)
 
 
+def local_tailor(args: argparse.Namespace) -> None:
+    """eumdac config entrypoint"""
+    if args.local_tailor_command == "set":
+        new_local_tailor(args.localtailor_id[0], args.localtailor_url[0])
+
+    elif args.local_tailor_command == "remove":
+        remove_local_tailor(args.localtailor_id[0])
+
+    elif args.local_tailor_command == "show":
+        table_printer = gen_table_printer(logger.info, [("Name", 10), ("URL", 40), ("Status", 8)])
+        local_tailor_config_path = get_tailor_path(args.localtailor_id[0])
+        table_printer(
+            [
+                get_tailor_id(local_tailor_config_path),
+                get_api_url(local_tailor_config_path),
+                "ONLINE" if is_online(local_tailor_config_path) else "OFFLINE",
+            ]
+        )
+
+    elif args.local_tailor_command == "list":
+        table_printer = gen_table_printer(logger.info, [("Name", 10), ("URL", 40), ("Status", 8)])
+        for filepath in all_url_filenames():
+            if filepath.exists():
+                line = [
+                    get_tailor_id(filepath),
+                    get_api_url(filepath),
+                    "ONLINE" if is_online(filepath) else "OFFLINE",
+                ]
+                table_printer(line)
+
+    else:
+        raise EumdacError(f"Unsupported clear command: {args.local_tailor_command}")
+
+
 def get_datastore(args: argparse.Namespace, anonymous_allowed: bool = False) -> Any:
     """get an instance of DataStore"""
     if args.test:
@@ -578,12 +642,17 @@ def get_datastore(args: argparse.Namespace, anonymous_allowed: bool = False) -> 
 def get_datatailor(args: argparse.Namespace) -> Any:
     """get an instance of DataTailor"""
     if args.test:
+        logger.info("Using Fake DataTailor instance")
         return FakeDataTailor()
+    if args.local_tailor:
+        logger.info(f"Using Data Tailor Standalone instance: {args.local_tailor}")
+        return get_local_tailor(args.local_tailor)
     try:
         creds = load_credentials()
     except CredentialsFileNotFoundError as exc:
         raise EumdacError("No credentials found! Please set credentials!") from exc
     token = AccessToken(creds)
+    logger.info("Using Data Tailor Web Service")
     return DataTailor(token)
 
 
@@ -797,21 +866,17 @@ def tailor_quota(args: argparse.Namespace) -> None:
     datatailor = get_datatailor(args)
     user_name = datatailor.user_info["username"]
     quota_info = datatailor.quota["data"][user_name]
-    is_quota_active = quota_info["disk_quota_active"]
-
-    logger.info(f"Usage: {round(quota_info['space_usage'] / 1024, 1)} Gb")
-    if is_quota_active:
-        logger.info(f"Percentage: {round(quota_info['space_usage_percentage'], 1)}%")
-        if args.verbose:
-            logger.info(f"Available: {round(quota_info['user_quota'] / 1024, 1)} Gb")
-    else:
-        logger.info("No quota limit set in the system")
-
     if args.verbose:
+        logger.info(f"Usage: {round(quota_info['space_usage'] / 1024, 1)} Gb")
+        logger.info(f"Percentage: {round(quota_info['space_usage_percentage'], 1)}%")
+        logger.info(f"Available: {round(quota_info['user_quota'] / 1024, 1)} Gb")
         logger.info(f"Workspace usage: {round(quota_info['workspace_dir_size'] / 1024, 1)} Gb")
         logger.info(f"Logs space usage: {round(quota_info['log_dir_size'], 3)} Mb")
         logger.info(f"Output usage: {round(quota_info['output_dir_size'], 1)} Mb")
         logger.info(f"Jobs: {quota_info['nr_customisations']}")
+    else:
+        logger.info(f"Usage: {round(quota_info['space_usage'] / 1024, 1)} Gb")
+        logger.info(f"Percentage: {round(quota_info['space_usage_percentage'], 1)}%")
 
 
 def tailor_delete_jobs(args: argparse.Namespace) -> None:
@@ -1034,6 +1099,11 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         if pipe_args:
             sys.argv.extend(shlex.split(pipe_args))
 
+    if command_line is not None:
+        # when we are called directly (e.g. by tests) then mimic a call from
+        # commandline by setting sys.argv accordingly
+        sys.argv = ["eumdac"] + list(command_line)
+
     # main parser
     parser = argparse.ArgumentParser(description=__doc__, fromfile_prefix_chars="@")
     parser.add_argument("-v", "--verbose", action="store_true")
@@ -1200,7 +1270,10 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     parser_download = subparsers.add_parser(
         "download",
         help="download product(s) from a collection",
-        parents=[common_parser, search_argument_parser],  # this inherits collection lists
+        parents=[
+            common_parser,
+            search_argument_parser,
+        ],  # this inherits collection lists
     )
     parser_download.add_argument("-p", "--product", nargs="*", help="product ID(s)")
     parser_download.add_argument(
@@ -1230,10 +1303,18 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         metavar="CHAINYMLSTR",
     )
     parser_download.add_argument(
+        "--local-tailor",
+        help="Local Tailor Id",
+        metavar="LocalTailorId",
+    )
+    parser_download.add_argument(
         "--onedir", action="store_true", help="Avoid creating a subdirectory for each product"
     )
     parser_download.add_argument(
         dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
+    )
+    parser_download.add_argument(
+        "--no-warning-logs", help="Don't show logs when jobs fail", action="store_true"
     )
     parser_download.set_defaults(func=download)
 
@@ -1299,6 +1380,11 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     parser_tailor.add_argument(
         dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
+    )
+    parser_tailor.add_argument(
+        "--local-tailor",
+        help="Local Tailor Id",
+        metavar="LocalTailorId",
     )
     tailor_subparsers = parser_tailor.add_subparsers(dest="tailor-command")
 
@@ -1418,6 +1504,11 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
             description=f"Order {action}",
             parents=[common_parser],
         )
+        subparser.add_argument(
+            "--local-tailor",
+            help="Local Tailor Id",
+            metavar="LocalTailorId",
+        )
         subparser.add_argument("order_id", metavar="ORDERID", nargs="?", default="latest")
         subparser.set_defaults(func=order)
         order_parsers[action] = subparser
@@ -1428,6 +1519,65 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         parents=[common_parser],
     )
     order_parsers["list"].set_defaults(func=order)
+
+    parser_local_tailor = subparsers.add_parser(
+        "local-tailor",
+        description="Manage local-tailor connections",
+        help="manage local-tailor connections",
+        parents=[common_parser],
+    )
+    parser_local_tailor.add_argument(
+        dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
+    )
+    local_tailor_subparsers = parser_local_tailor.add_subparsers(dest="local_tailor_command")
+
+    local_tailor_set_parser = local_tailor_subparsers.add_parser(
+        "set",
+        description=f"add local-tailor configuration",
+        parents=[common_parser],
+    )
+    local_tailor_set_parser.add_argument(
+        "localtailor_id",
+        metavar="LOCALTAILORID",
+        nargs=1,
+    )
+    local_tailor_set_parser.add_argument(
+        "localtailor_url",
+        metavar="LOCALTAILORURL",
+        nargs=1,
+    )
+    local_tailor_set_parser.set_defaults(func=local_tailor)
+
+    local_tailor_remove_parser = local_tailor_subparsers.add_parser(
+        "remove",
+        description="remove local-tailor configuration",
+        parents=[common_parser],
+    )
+    local_tailor_remove_parser.add_argument(
+        "localtailor_id",
+        metavar="LOCALTAILORID",
+        nargs=1,
+    )
+    local_tailor_remove_parser.set_defaults(func=local_tailor)
+
+    local_tailor_show_parser = local_tailor_subparsers.add_parser(
+        "show",
+        description="show local-tailor configuration",
+        parents=[common_parser],
+    )
+    local_tailor_show_parser.add_argument(
+        "localtailor_id",
+        metavar="LOCALTAILORID",
+        nargs=1,
+    )
+    local_tailor_show_parser.set_defaults(func=local_tailor)
+
+    local_tailor_list_parser = local_tailor_subparsers.add_parser(
+        "list",
+        description="clear configuration",
+        parents=[common_parser],
+    )
+    local_tailor_list_parser.set_defaults(func=local_tailor)
 
     args = parser.parse_args(command_line)
     if hasattr(args, "time_range"):
