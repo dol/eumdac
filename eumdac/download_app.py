@@ -3,6 +3,8 @@ eumdac download **without** the --tailor argument."""
 import fnmatch
 import shutil
 import time
+
+from hashlib import md5
 from pathlib import Path
 from typing import *
 
@@ -80,6 +82,7 @@ class DownloadApp:
                 logger.info(f"{job_id} Downloading {output}")
                 tmp = Path(str(output) + ".tmp")
                 start = time.perf_counter()
+
                 with tmp.open(mode="wb") as fdst:
                     if hasattr(fsrc, "getheader"):
                         content_size_header = fsrc.getheader("Content-Length")  # type:ignore
@@ -90,6 +93,7 @@ class DownloadApp:
                                 chunk = fsrc.read(1024)
                                 if not chunk:
                                     break
+
                                 transferred += len(chunk)
                                 fdst.write(chunk)
                                 logger.progress(  # type:ignore
@@ -102,7 +106,18 @@ class DownloadApp:
                                 transferred,
                                 total,
                             )
-                            shutil.move(str(tmp), output)
-                            return
-                    shutil.copyfileobj(fsrc, fdst)
-                shutil.move(str(tmp), output)
+                    else:
+                        shutil.copyfileobj(fsrc, fdst)
+
+                # md5 check
+                md5sum = md5()
+                with tmp.open("rb") as f:
+                    for chunk in iter(lambda: f.read(4096), b""):
+                        md5sum.update(chunk)
+
+                if product.md5 is None or product.md5 == md5sum.hexdigest():
+                    logger.info(f"{job_id} Download of {output} passed md5 check")
+                    shutil.move(str(tmp), output)
+                else:
+                    logger.warning(f"{job_id} Download of {output} did not pass md5 check")
+                    tmp.unlink(missing_ok=True)
