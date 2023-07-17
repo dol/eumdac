@@ -102,7 +102,6 @@ class DownloadApp:
                                 transferred,
                                 total,
                             )
-                            shutil.move(str(tmp), output)
-                            return
-                    shutil.copyfileobj(fsrc, fdst)
+                        else:
+                            shutil.copyfileobj(fsrc, fdst)
                 shutil.move(str(tmp), output)
