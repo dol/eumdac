@@ -251,15 +251,6 @@ def _search(args: argparse.Namespace) -> Tuple[Collection[Product], int, str]:
         # Check the number of products to execute the search
         num_products = len(products)
     else:
-        start = args.dtstart
-        end = args.dtend
-        if args.dtend:
-            if not (end.hour or end.minute or end.second):
-                end = end + timedelta(hours=23, minutes=59, seconds=59)
-                logger.warning("As no time was given in -e/--end, it was set to 23:59:59.")
-        if args.time_range:
-            start, end = args.time_range
-
         # See https://docs.opengeospatial.org/is/13-026r9/13-026r9.html#20 for the mathematical notation expected by the publication filter
         if args.publication_after and args.publication_before:
             publication = f"[{args.publication_after.isoformat(timespec='milliseconds')}Z,{args.publication_before.isoformat(timespec='milliseconds')}Z]"
@@ -286,8 +277,8 @@ def _search(args: argparse.Namespace) -> Tuple[Collection[Product], int, str]:
             sort_query = f"{sort_prefix}{direction}"
 
         _query = {
-            "dtstart": start,
-            "dtend": end,
+            "dtstart": args.dtstart,
+            "dtend": args.dtend,
             "publication": publication,
             "bbox": args.bbox,
             "geo": args.geo,
