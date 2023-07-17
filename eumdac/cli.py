@@ -193,69 +193,132 @@ class ProductIterables:
         raise NotImplementedError()
 
 
-def _search(args: argparse.Namespace) -> Tuple[Collection[Product], int]:
+def _get_args_search_params(args: argparse.Namespace) -> list[str]:
+    search_params_in_args = []
+    vargs = vars(args)
+    for param in [
+        "dtstart",
+        "dtend",
+        "time_range",
+        "publication_after",
+        "publication_before",
+        "sort",
+        "bbox",
+        "geo",
+        "sat",
+        "sort",
+        "cycle",
+        "orbit",
+        "relorbit",
+        "title",
+        "timeliness",
+    ]:
+        if param in vargs and vargs[param]:
+            search_params_in_args.append(param)
+    return search_params_in_args
+
+
+def _get_query_paging_params(query: str) -> list[str]:
+    return [
+        member
+        for member in query.split("&")
+        if member.split("=")[0] in ["format", "si", "c", "id", "pw"]
+    ]
+
+
+def _search(args: argparse.Namespace) -> Tuple[Collection[Product], int, str]:
     """given search query arguments will return the list of matching products"""
     datastore = get_datastore(args, anonymous_allowed=True)
     query_results = []
+    products: Collection[Product]
+    num_products: int
 
-    # See https://docs.opengeospatial.org/is/13-026r9/13-026r9.html#20 for the mathematical notation expected by the publication filter
-    if args.publication_after and args.publication_before:
-        publication = f"[{args.publication_after.isoformat(timespec='milliseconds')}Z,{args.publication_before.isoformat(timespec='milliseconds')}Z]"
-    elif args.publication_after:
-        publication = f"[{args.publication_after.isoformat(timespec='milliseconds')}Z"
-    elif args.publication_before:
-        publication = f"{args.publication_before.isoformat(timespec='milliseconds')}Z]"
+    if args.query:
+        extra_search_params = _get_args_search_params(args)
+        if extra_search_params:
+            logger.warning(
+                f"The following search parameters have been ignored in favour of the opensearch query: {', '.join(extra_search_params)}"
+            )
+        paging_params = _get_query_paging_params(args.query[0])
+        if paging_params:
+            logger.warning(
+                f"The following opensearch terms have been ignored: {', '.join(paging_params)}"
+            )
+        search_results = datastore.opensearch(args.query[0])
+        collection_id = str(search_results.collection)
+        query_results.append(search_results)
+        products = ProductIterables(query_results, args.limit, search_results.query)
+        # Check the number of products to execute the search
+        num_products = len(products)
     else:
-        publication = None
+        start = args.dtstart
+        end = args.dtend
+        if args.dtend:
+            if not (end.hour or end.minute or end.second):
+                end = end + timedelta(hours=23, minutes=59, seconds=59)
+                logger.warning("As no time was given in -e/--end, it was set to 23:59:59.")
+        if args.time_range:
+            start, end = args.time_range
 
-    sort_query = None
-    if args.sort:
-        if args.sort == "ingestion":
-            sort_prefix = "publicationDate,,"
-        elif args.sort == "sensing":
-            sort_prefix = "start,time,"
+        # See https://docs.opengeospatial.org/is/13-026r9/13-026r9.html#20 for the mathematical notation expected by the publication filter
+        if args.publication_after and args.publication_before:
+            publication = f"[{args.publication_after.isoformat(timespec='milliseconds')}Z,{args.publication_before.isoformat(timespec='milliseconds')}Z]"
+        elif args.publication_after:
+            publication = f"[{args.publication_after.isoformat(timespec='milliseconds')}Z"
+        elif args.publication_before:
+            publication = f"{args.publication_before.isoformat(timespec='milliseconds')}Z]"
         else:
-            raise EumdacError("Unexpected sorting argument: {args.sort}")
-        direction = 1
-        if args.desc:
-            direction = 0
-        if args.asc:
+            publication = None
+
+        sort_query = None
+        if args.sort:
+            if args.sort == "ingestion":
+                sort_prefix = "publicationDate,,"
+            elif args.sort == "sensing":
+                sort_prefix = "start,time,"
+            else:
+                raise EumdacError("Unexpected sorting argument: {args.sort}")
             direction = 1
-        sort_query = f"{sort_prefix}{direction}"
+            if args.desc:
+                direction = 0
+            if args.asc:
+                direction = 1
+            sort_query = f"{sort_prefix}{direction}"
 
-    _query = {
-        "dtstart": args.dtstart,
-        "dtend": args.dtend,
-        "publication": publication,
-        "bbox": args.bbox,
-        "geo": args.geo,
-        "sat": args.sat,
-        "sort": sort_query,
-        "cycle": args.cycle,
-        "orbit": args.orbit,
-        "relorbit": args.relorbit,
-        "title": args.filename,
-        "timeliness": args.timeliness,
-    }
+        _query = {
+            "dtstart": start,
+            "dtend": end,
+            "publication": publication,
+            "bbox": args.bbox,
+            "geo": args.geo,
+            "sat": args.sat,
+            "sort": sort_query,
+            "cycle": args.cycle,
+            "orbit": args.orbit,
+            "relorbit": args.relorbit,
+            "title": args.filename,
+            "timeliness": args.timeliness,
+        }
 
-    query = {key: value for key, value in _query.items() if value is not None}
-    bbox = query.pop("bbox", None)
-    if bbox is not None:
-        query["bbox"] = ",".join(map(str, bbox))
+        query = {key: value for key, value in _query.items() if value is not None}
+        bbox = query.pop("bbox", None)
+        if bbox is not None:
+            query["bbox"] = ",".join(map(str, bbox))
 
-    products: Collection[Product] = []
-    num_products: int = 0
-    for collection_id in args.collection:
-        try:
-            collection = datastore.get_collection(collection_id)
-            query_results.append(collection.search(**query))
-            products = ProductIterables(query_results, args.limit, query)
-            # Check the number of products to execute the search
-            num_products = len(products)
-        except Exception as err:
-            datastore.check_collection_id(collection_id)
-            raise
-    return products, num_products
+        products = []
+        num_products = 0
+        for collection_id in args.collection:
+            try:
+                collection = datastore.get_collection(collection_id)
+                query_results.append(collection.search(**query))
+                products = ProductIterables(query_results, args.limit, query)
+                # Check the number of products to execute the search
+                num_products = len(products)
+            except Exception as err:
+                datastore.check_collection_id(collection_id)
+                raise
+
+    return products, num_products, collection_id
 
 
 def _parse_timerange(args: argparse.Namespace) -> Tuple[datetime, datetime]:
@@ -295,7 +358,7 @@ def _parse_timerange(args: argparse.Namespace) -> Tuple[datetime, datetime]:
 
 def search(args: argparse.Namespace) -> None:
     """eumdac search entrypoint"""
-    products_query, products_count = _search(args)
+    products_query, products_count, _ = _search(args)
 
     limit = args.limit or 10000
     products = itertools.islice(products_query, limit)
@@ -380,49 +443,61 @@ def download(args: argparse.Namespace) -> None:
     """eumdac download entrypoint"""
     order = Order()
     datastore = get_datastore(args)
-
-    if not args.collection or len(args.collection) > 1:
-        raise ValueError("Please provide a (single) collection.")
-
-    if args.product:
-        if args.dtstart or args.dtend:
-            logger.warning(
-                "Parameter(s) for filtering using sensing time ignored as specific product ID was given."
-            )
-        if args.publication_after or args.publication_before:
-            logger.warning(
-                "Parameter(s) for filtering using sensing time ignored as specific product ID was given."
-            )
-        if args.bbox or args.geo:
-            logger.warning(
-                "Parameter(s) for filtering using spatial geometry ignored as specific product ID was given."
-            )
-        if args.sat:
-            logger.warning(
-                "Parameter for filtering using satellite/platform ignored as specific product ID was given."
-            )
-        if args.cycle or args.orbit or args.relorbit:
-            logger.warning(
-                "Parameter(s) for filtering using acquisition parameters ignored as specific product ID was given."
-            )
-        if args.filename:
-            logger.warning(
-                "Parameter for filtering using filename/title ignored as specific product ID was given."
-            )
-        if args.timeliness:
-            logger.warning(
-                "Parameter for filtering using timeliness ignored as specific product ID was given."
-            )
-
-    _collection = args.collection[0]
-    # if args.product and (args.dtstart or args.dtend):
-    #     raise ValueError("Please provide either products or a time-range!")
-
     products: Collection[Product]
-    if args.product:
-        products = [datastore.get_product(_collection, pid) for pid in args.product]
+    collection: str
+
+    if args.query:
+        # Search using a query
+        products, products_count, collection = _search(args)
     else:
-        products = _search(args)[0]
+        # Search using CLI parameters or product
+        if not args.collection or len(args.collection) > 1:
+            raise ValueError("Please provide a (single) collection.")
+
+        if args.time_range and (args.dtstart or args.dtend):
+            raise ValueError("You can't combine --time-range and --start/--end.")
+
+        if args.time_range:
+            args.dtstart = args.time_range[0]
+            args.dtend = args.time_range[1]
+
+        if args.product:
+            if args.dtstart or args.dtend or args.time_range:
+                logger.warning(
+                    "Parameter(s) for filtering using sensing time ignored as specific product ID was given."
+                )
+            if args.publication_after or args.publication_before:
+                logger.warning(
+                    "Parameter(s) for filtering using sensing time ignored as specific product ID was given."
+                )
+            if args.bbox or args.geo:
+                logger.warning(
+                    "Parameter(s) for filtering using spatial geometry ignored as specific product ID was given."
+                )
+            if args.sat:
+                logger.warning(
+                    "Parameter for filtering using satellite/platform ignored as specific product ID was given."
+                )
+            if args.cycle or args.orbit or args.relorbit:
+                logger.warning(
+                    "Parameter(s) for filtering using acquisition parameters ignored as specific product ID was given."
+                )
+            if args.filename:
+                logger.warning(
+                    "Parameter for filtering using filename/title ignored as specific product ID was given."
+                )
+            if args.timeliness:
+                logger.warning(
+                    "Parameter for filtering using timeliness ignored as specific product ID was given."
+                )
+
+        collection = args.collection[0]
+
+        if args.product:
+            products = [datastore.get_product(collection, pid) for pid in args.product]
+            products_count = len(products)
+        else:
+            products, products_count, _ = _search(args)
 
     products_count = len(products)
 
@@ -498,7 +573,7 @@ def download(args: argparse.Namespace) -> None:
     if args.onedir:
         logger.warn("Subdirectories per product will not be created, as per the --onedir option")
 
-    safe_run(app, collection=args.collection[0], num_products=products_count, force=args.yes)
+    safe_run(app, collection=collection, num_products=products_count, force=args.yes)
 
 
 def order(args: argparse.Namespace) -> None:
@@ -1159,9 +1234,15 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     # search parser
     search_argument_parser = argparse.ArgumentParser(add_help=False)
-    search_argument_parser.add_argument(
-        "-c", "--collection", nargs="+", help="collection ID(s)", required=True
+    query_group = search_argument_parser.add_mutually_exclusive_group(required=True)
+    query_group.add_argument(
+        "-q",
+        "--query",
+        nargs=1,
+        help="Opensearch query",
     )
+    query_group.add_argument("-c", "--collection", nargs="+", help="collection ID(s)")
+
     search_argument_parser.add_argument(
         "-s",
         "--start",
