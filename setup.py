@@ -31,7 +31,7 @@ setup(
         "Operating System :: OS Independent",
     ],
     packages=["eumdac"],
-    package_data={"eumdac": ["endpoints.ini"]},
+    package_data={"eumdac": ["endpoints.ini", "py.typed"]},
     python_requires=">=3.7",
     install_requires=["requests>=2.5.0", "pyyaml"],
     extras_require={
