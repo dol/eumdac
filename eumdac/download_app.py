@@ -116,8 +116,7 @@ class DownloadApp:
                         md5sum.update(chunk)
 
                 if product.md5 is None or product.md5 == md5sum.hexdigest():
-                    logger.info(f"{job_id} Download of {output} passed md5 check")
+                    logger.info(f"{job_id} Download of {output} passed md5 check: {output}")
                     shutil.move(str(tmp), output)
                 else:
-                    logger.warning(f"{job_id} Download of {output} did not pass md5 check")
-                    tmp.unlink(missing_ok=True)
+                    logger.warning(f"{job_id} Download of {output} did not pass md5 check: {tmp}")
