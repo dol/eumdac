@@ -445,15 +445,8 @@ def download(args: argparse.Namespace) -> None:
         if not args.collection or len(args.collection) > 1:
             raise ValueError("Please provide a (single) collection.")
 
-        if args.time_range and (args.dtstart or args.dtend):
-            raise ValueError("You can't combine --time-range and --start/--end.")
-
-        if args.time_range:
-            args.dtstart = args.time_range[0]
-            args.dtend = args.time_range[1]
-
         if args.product:
-            if args.dtstart or args.dtend or args.time_range:
+            if args.dtstart or args.dtend:
                 logger.warning(
                     "Parameter(s) for filtering using sensing time ignored as specific product ID was given."
                 )
