@@ -101,7 +101,7 @@ class ProgressBarHandler(logging.StreamHandler):  # type:ignore
 
 
 class EumdacLogger(logging.Logger):
-    LOGLEVEL_PROGRESS = logging.DEBUG + 1
+    LOGLEVEL_PROGRESS = logging.INFO + 1
 
     def __init__(self, name: str, level: int = logging.NOTSET):
         super().__init__(name, level)
@@ -126,8 +126,8 @@ logger = logging.getLogger(__package__)  # type:ignore
 def init_logger(level: str = "INFO") -> None:
     loglevels = {
         "DEBUG": logging.DEBUG,
-        "PROGRESS": EumdacLogger.LOGLEVEL_PROGRESS,
         "INFO": logging.INFO,
+        "PROGRESS": EumdacLogger.LOGLEVEL_PROGRESS,
         "WARNING": logging.WARNING,
         "ERROR": logging.ERROR,
         "CRITICAL": logging.CRITICAL,
