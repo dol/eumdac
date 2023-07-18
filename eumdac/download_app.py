@@ -2,6 +2,7 @@
 eumdac download **without** the --tailor argument."""
 import fnmatch
 import shutil
+import tempfile
 import time
 from pathlib import Path
 from typing import *
@@ -78,30 +79,32 @@ class DownloadApp:
                 logger.info(f"{job_id} Skip {output} it already exists")
             else:
                 logger.info(f"{job_id} Downloading {output}")
-                tmp = Path(str(output) + ".tmp")
                 start = time.perf_counter()
-                with tmp.open(mode="wb") as fdst:
-                    if hasattr(fsrc, "getheader"):
-                        content_size_header = fsrc.getheader("Content-Length")  # type:ignore
-                        if content_size_header:
-                            total = int(content_size_header)
-                            transferred = 0
-                            while True:
-                                chunk = fsrc.read(1024)
-                                if not chunk:
-                                    break
-                                transferred += len(chunk)
-                                fdst.write(chunk)
+
+                with tempfile.TemporaryDirectory(dir=output_dir, suffix=".tmp") as tempdir:
+                    tmp = Path(tempdir) / output
+                    with tmp.open("wb") as fdst:
+                        if hasattr(fsrc, "getheader"):
+                            content_size_header = fsrc.getheader("Content-Length")  # type:ignore
+                            if content_size_header:
+                                total = int(content_size_header)
+                                transferred = 0
+                                while True:
+                                    chunk = fsrc.read(1024)
+                                    if not chunk:
+                                        break
+                                    transferred += len(chunk)
+                                    fdst.write(chunk)
+                                    logger.progress(  # type:ignore
+                                        f"{(transferred / (time.perf_counter() - start))/1000000:.2f} MB/s",
+                                        transferred,
+                                        total,
+                                    )
                                 logger.progress(  # type:ignore
-                                    f"{(transferred / (time.perf_counter() - start))/1000000:.2f} MB/s",
+                                    f"{(transferred / (time.perf_counter() - start))/1000000:.2f} MB/s\n",
                                     transferred,
                                     total,
                                 )
-                            logger.progress(  # type:ignore
-                                f"{(transferred / (time.perf_counter() - start))/1000000:.2f} MB/s\n",
-                                transferred,
-                                total,
-                            )
-                        else:
-                            shutil.copyfileobj(fsrc, fdst)
-                shutil.move(str(tmp), output)
+                            else:
+                                shutil.copyfileobj(fsrc, fdst)
+                    shutil.move(str(tmp), output)
