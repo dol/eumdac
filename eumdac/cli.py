@@ -11,6 +11,7 @@ import shutil
 import signal
 import stat
 import sys
+import tempfile
 import urllib.parse
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -973,13 +974,15 @@ def tailor_download(args: argparse.Namespace) -> None:
     for result in results:
         product_name = os.path.basename(result)
         logger.info("Downloading " + product_name)
-        tmp_prod_p = Path(args.output_dir) / str(product_name + ".tmp")
-        with tmp_prod_p.open("wb") as tmp_prod:
-            with customisation.stream_output_iter_content(result) as chunks:
-                for chunk in chunks:
-                    tmp_prod.write(chunk)
-        shutil.move(str(tmp_prod_p), str(args.output_dir) + "/" + product_name)
-        logger.info(f"{product_name} has been downloaded.")
+
+        with tempfile.TemporaryDirectory(dir=args.output_dir, suffix=".tmp") as tempdir:
+            tmp_prod_p = Path(tempdir) / str(product_name)
+            with tmp_prod_p.open("wb") as tmp_prod:
+                with customisation.stream_output_iter_content(result) as chunks:
+                    for chunk in chunks:
+                        tmp_prod.write(chunk)
+            shutil.move(str(tmp_prod_p), str(args.output_dir) + "/" + product_name)
+            logger.info(f"{product_name} has been downloaded.")
 
 
 def report_request_error(
