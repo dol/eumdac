@@ -680,7 +680,7 @@ def local_tailor(args: argparse.Namespace) -> None:
             ]
         )
 
-    elif args.local_tailor_command == "list":
+    elif args.local_tailor_command == "instances":
         table_printer = gen_table_printer(logger.info, [("Name", 10), ("URL", 40), ("Status", 8)])
         for filepath in all_url_filenames():
             if filepath.exists():
@@ -1658,8 +1658,8 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     local_tailor_show_parser.set_defaults(func=local_tailor)
 
     local_tailor_list_parser = local_tailor_subparsers.add_parser(
-        "list",
-        description="clear configuration",
+        "instances",
+        description="list local-tailor instance configurations",
         parents=[common_parser],
     )
     local_tailor_list_parser.set_defaults(func=local_tailor)
