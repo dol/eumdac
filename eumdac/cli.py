@@ -1457,6 +1457,14 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
 
     # tailor parser
+    # tailor parser common arguments
+    tailor_common_parser = argparse.ArgumentParser(add_help=False)
+    tailor_common_parser.add_argument(
+        "--local-tailor",
+        help="Local Tailor Id",
+        metavar="LocalTailorId",
+    )
+
     parser_tailor = subparsers.add_parser(
         "tailor",
         description="Manage Data Tailor customisations",
@@ -1466,18 +1474,13 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     parser_tailor.add_argument(
         dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
     )
-    parser_tailor.add_argument(
-        "--local-tailor",
-        help="Local Tailor Id",
-        metavar="LocalTailorId",
-    )
     tailor_subparsers = parser_tailor.add_subparsers(dest="tailor-command")
 
     tailor_post_parser = tailor_subparsers.add_parser(
         "post",
         description="Posts a new customisation job into Data Tailor",
         help="Posts a new customisation job into Data Tailor",
-        parents=[common_parser],
+        parents=[common_parser, tailor_common_parser],
     )
     tailor_post_parser.add_argument("-c", "--collection", help="collection ID")
     tailor_post_parser.add_argument("-p", "--product", nargs="+", help="product ID(s)")
@@ -1491,7 +1494,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     tailor_list_parser = tailor_subparsers.add_parser(
         "list",
         help="list customisations",
-        parents=[common_parser],
+        parents=[common_parser, tailor_common_parser],
     )
     tailor_list_parser.set_defaults(func=tailor_list_customisations)
 
@@ -1499,7 +1502,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "status",
         description="(DESC) Gets the status of one (or more) customisations",
         help="Get status of customisation",
-        parents=[common_parser],
+        parents=[common_parser, tailor_common_parser],
     )
     tailor_status_parser.add_argument("job_ids", metavar="Customisation ID", type=str, nargs="+")
     tailor_status_parser.set_defaults(func=tailor_show_status)
@@ -1507,7 +1510,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     tailor_log_parser = tailor_subparsers.add_parser(
         "log",
         help="Get the log of a customisation",
-        parents=[common_parser],
+        parents=[common_parser, tailor_common_parser],
     )
     tailor_log_parser.add_argument(
         "job_id", metavar="Customisation ID", type=str, help="Customisation ID"
@@ -1515,7 +1518,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     tailor_log_parser.set_defaults(func=tailor_get_log)
 
     tailor_quota_parser = tailor_subparsers.add_parser(
-        "quota", help="Get the quota of user", parents=[common_parser]
+        "quota", help="Get the quota of user", parents=[common_parser, tailor_common_parser],
     )
     tailor_quota_parser.set_defaults(func=tailor_quota)
 
@@ -1523,7 +1526,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "delete",
         description="Delete finished customisations",
         help="Delete finished customisations",
-        parents=[common_parser],
+        parents=[common_parser, tailor_common_parser],
     )
     tailor_delete_parser.add_argument("job_ids", metavar="Customisation ID", type=str, nargs="+")
     tailor_delete_parser.set_defaults(func=tailor_delete_jobs)
@@ -1532,7 +1535,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "cancel",
         description="Cancel QUEUED, RUNNING or INACTIVE customisations",
         help="Cancel QUEUED, RUNNING or INACTIVE customisations",
-        parents=[common_parser],
+        parents=[common_parser, tailor_common_parser],
     )
     tailor_cancel_parser.add_argument("job_ids", metavar="Customisation ID", type=str, nargs="+")
     tailor_cancel_parser.set_defaults(func=tailor_cancel_jobs)
@@ -1541,7 +1544,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "clean",
         description="Remove customisations in any state",
         help="Remove customisations in any state",
-        parents=[common_parser],
+        parents=[common_parser, tailor_common_parser],
     )
     tailor_clean_parser.add_argument("job_ids", metavar="Customisation ID", type=str, nargs="*")
     tailor_clean_parser.add_argument("--all", help="Clean all customisations", action="store_true")
@@ -1550,7 +1553,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     tailor_download_parser = tailor_subparsers.add_parser(
         "download",
         help="Download the output of a customisation",
-        parents=[common_parser],
+        parents=[common_parser, tailor_common_parser],
     )
     tailor_download_parser.add_argument(
         "job_id", metavar="Customisation ID", type=str, help="Customisation ID"
