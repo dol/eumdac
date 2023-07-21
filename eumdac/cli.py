@@ -648,7 +648,12 @@ def order(args: argparse.Namespace) -> None:
 def local_tailor(args: argparse.Namespace) -> None:
     """eumdac config entrypoint"""
     if args.local_tailor_command == "set":
-        new_local_tailor(args.localtailor_id[0], args.localtailor_url[0])
+        local_tailor_config_path = new_local_tailor(args.localtailor_id[0], args.localtailor_url[0])
+        if is_online(local_tailor_config_path):
+            logger.info(f"Local tailor instance {get_tailor_id(local_tailor_config_path)} is configured with the following address: {get_api_url(local_tailor_config_path)}")
+        else:
+            logger.error(f"The provided address {get_api_url(local_tailor_config_path)} appears to be invalid or the local instance is unavailable at the moment")
+            remove_local_tailor(args.localtailor_id[0])
 
     elif args.local_tailor_command == "remove":
         remove_local_tailor(args.localtailor_id[0])
