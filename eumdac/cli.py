@@ -1518,7 +1518,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     tailor_log_parser.set_defaults(func=tailor_get_log)
 
     tailor_quota_parser = tailor_subparsers.add_parser(
-        "quota", help="Get the quota of user", parents=[common_parser, tailor_common_parser],
+        "quota",
+        help="Get the quota of user",
+        parents=[common_parser, tailor_common_parser],
     )
     tailor_quota_parser.set_defaults(func=tailor_quota)
 
