@@ -650,13 +650,24 @@ def local_tailor(args: argparse.Namespace) -> None:
     if args.local_tailor_command == "set":
         local_tailor_config_path = new_local_tailor(args.localtailor_id[0], args.localtailor_url[0])
         if is_online(local_tailor_config_path):
-            logger.info(f"Local tailor instance {get_tailor_id(local_tailor_config_path)} is configured with the following address: {get_api_url(local_tailor_config_path)}")
+            logger.info(
+                f"Local tailor instance {get_tailor_id(local_tailor_config_path)} is configured with the following address: {get_api_url(local_tailor_config_path)}"
+            )
         else:
-            logger.error(f"The provided address {get_api_url(local_tailor_config_path)} appears to be invalid or the local instance is unavailable at the moment")
+            logger.error(
+                f"The provided address {get_api_url(local_tailor_config_path)} appears to be invalid or the local instance is unavailable at the moment"
+            )
             remove_local_tailor(args.localtailor_id[0])
 
     elif args.local_tailor_command == "remove":
-        remove_local_tailor(args.localtailor_id[0])
+        try:
+            local_tailor_config_path = get_tailor_path(args.localtailor_id[0])
+            logger.info(
+                f"Local tailor instance {get_tailor_id(local_tailor_config_path)} is removed"
+            )
+            remove_local_tailor(args.localtailor_id[0])
+        except EumdacError as e:
+            logger.error(f"Could not remove local tailor instance: {e}")
 
     elif args.local_tailor_command == "show":
         table_printer = gen_table_printer(logger.info, [("Name", 10), ("URL", 40), ("Status", 8)])
