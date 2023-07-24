@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 import requests
 
-from eumdac.collection import Collection
+from eumdac.collection import Collection, SearchResults
 from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.product import Product
 from eumdac.subscription import Subscription
@@ -108,6 +108,25 @@ class DataStore:
         eumdac_raise_for_status("Creation of new subscription failed", response, DataStoreError)
         subscription_id = response.json()
         return Subscription(subscription_id, self)
+
+    def opensearch(self, query: str) -> SearchResults:
+        q = self._parse_opensearchquery(query)
+        if not "pi" in q:
+            raise DataStoreError(
+                "Please provide a Collection ID via the pi query parameter (i.e. pi=EO:EUM:DAT:MSG:HRSEVIRI)"
+            )
+        c = Collection(q.pop("pi"), self)
+        return c.search(**q)
+
+    def _parse_opensearchquery(self, query: str) -> dict[str, str]:
+        query_dict = {}
+        for member in query.split("&"):
+            items = member.split("=")
+            if len(items) != 2:
+                raise DataStoreError(f"Invalid query member: {member}")
+            if items[0] not in ["format", "si", "c", "id", "pw"] and items[0] is not None:
+                query_dict[items[0]] = items[1]
+        return query_dict
 
 
 class DataStoreError(EumdacError):

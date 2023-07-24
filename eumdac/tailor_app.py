@@ -333,7 +333,7 @@ class DownloadRunFutureFunc(TailorFutureFunc):
         if product_path.is_file():
             raise DownloadExistsError(product_path)
 
-        with tempfile.TemporaryDirectory() as tempdir:
+        with tempfile.TemporaryDirectory(dir=self.output_dir, suffix=".tmp") as tempdir:
             tmp_prod_p = Path(tempdir) / product_path.parts[-1]
             with tmp_prod_p.open("wb") as tmp_prod:
                 with customisation.stream_output_iter_content(result) as chunks:

@@ -82,7 +82,7 @@ class SearchResults:
         new_keys = set(query)
         diff = new_keys.difference(valid_keys)
         if diff:
-            raise CollectionError(f"invalid search options {diff}")
+            raise CollectionError(f"invalid search options {diff}, valid options are {valid_keys}")
         self._query = {
             key: None if query.get(key) is None else str(query.get(key)) for key in valid_keys
         }
@@ -277,7 +277,9 @@ class Collection:
                 auth=auth,
                 headers=eumdac.common.headers,
             )
-            eumdac_raise_for_status("Could not get search options", response, CollectionError)
+            eumdac_raise_for_status(
+                f"Could not get search options for {self._id}", response, CollectionError
+            )
             root = ElementTree.fromstring(response.text)
             (element,) = [
                 ele
