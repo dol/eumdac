@@ -12,10 +12,9 @@ import signal
 import stat
 import sys
 import tempfile
-import urllib.parse
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 import requests
 import yaml
@@ -1191,6 +1190,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     common_parser.add_argument("--test", action="store_true", help=argparse.SUPPRESS)
     common_parser.add_argument("-v", "--verbose", action="store_true")
     common_parser.add_argument("--debug", help="show backtrace for errors", action="store_true")
+    common_parser.add_argument(
+        "--no-progress-bars", help="Don't show download progress bars", action="store_true"
+    )
 
     subparsers = parser.add_subparsers(dest="command")
 
@@ -1655,8 +1657,16 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     if hasattr(args, "time_range"):
         args.dtstart, args.dtend = _parse_timerange(args)
         del args.time_range
+
+    # initialize logging
+    try:
+        progress_bars = not args.no_progress_bars
+    except AttributeError:
+        progress_bars = True
     if args.debug:
-        init_logger("DEBUG")
+        init_logger("DEBUG", progress_bars)
+    else:
+        init_logger("INFO", progress_bars)
 
     if args.command:
         if args.test:
