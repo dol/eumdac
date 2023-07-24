@@ -277,7 +277,9 @@ class Collection:
                 auth=auth,
                 headers=eumdac.common.headers,
             )
-            eumdac_raise_for_status("Could not get search options", response, CollectionError)
+            eumdac_raise_for_status(
+                f"Could not get search options for {self._id}", response, CollectionError
+            )
             root = ElementTree.fromstring(response.text)
             (element,) = [
                 ele
