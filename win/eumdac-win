@@ -1,0 +1,15 @@
+#!/bin/python
+"""EUMETSAT Data Access Client"""
+
+import ctypes
+from eumdac.cli import cli
+
+cli()
+
+kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+processes = (ctypes.c_uint * 1)()
+num_procs = kernel32.GetConsoleProcessList(processes, 1)
+if num_procs == 2:
+    print("")
+    print("Please run eumdac standalone from your CMD or terminal.")
+    input("Press ENTER to close this window")
