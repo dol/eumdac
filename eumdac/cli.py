@@ -654,10 +654,9 @@ def local_tailor(args: argparse.Namespace) -> None:
                 f"Local tailor instance {get_tailor_id(local_tailor_config_path)} is configured with the following address: {get_api_url(local_tailor_config_path)}"
             )
         else:
-            logger.error(
+            logger.warning(
                 f"The provided address {get_api_url(local_tailor_config_path)} appears to be invalid or the local instance is unavailable at the moment"
             )
-            remove_local_tailor(args.localtailor_id[0])
 
     elif args.local_tailor_command == "remove":
         try:
