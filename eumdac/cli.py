@@ -15,7 +15,7 @@ import tempfile
 import urllib.parse
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import requests
 import yaml
@@ -1668,11 +1668,38 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
             # Ignoring KeyboardInterrupts to allow for clean CTRL+C-ing
             pass
         except Exception as error:
+            log_error(error)
             if args.debug:
                 raise
-            logger.error(str(error))
+
     else:
         parser.print_help()
+
+
+def log_error(error: Exception) -> None:
+    logger.error(str(error))
+    if isinstance(error, EumdacError) and error.extra_info:  # type:ignore
+        extra_info: Dict[str, Any] = error.extra_info  # type: ignore
+
+        extra_msg: str = ""
+        if "text" in extra_info:
+            extra_msg += f"{extra_info['text']}, "
+        if "title" in extra_info:
+            extra_msg += f"{extra_info['title']} "
+        if "description" in extra_info:
+            extra_msg += f"{extra_info['description']} "
+        if extra_msg:
+            # Add the status code only if there's more info
+            if "status" in extra_info:
+                extra_msg = f"{extra_info['status']} - {extra_msg}"
+            logger.error(extra_msg)
+
+        if "exceptions" in extra_info:
+            for problem in extra_info["exceptions"]:
+                detail_msg: str = f"{extra_info['status']} - {problem['exceptionText']}"
+                if not ("NoApplicableCode" in problem["exceptionCode"]):
+                    detail_msg += f" - Type: {problem['exceptionCode']}"
+                logger.error(detail_msg)
 
 
 class CredentialsFileNotFoundError(EumdacError):
