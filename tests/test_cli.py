@@ -381,3 +381,55 @@ class TestCommandLineInterface(unittest.TestCase):
         command_line = ["local-tailor", "remove", tailor_id]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
+
+    @patch("eumdac.cli.load_credentials")
+    def test_local_tailor_instances(self, mock_load_credentials):
+        mock_load_credentials.return_value = self.credentials
+        tailor_url = "http://NON_EXISTANT:40000"
+        tailor_id = "local"
+
+        def mock_get_url_path():
+            return self.tmp_path
+
+        self.monkeypatch.setattr("eumdac.local_tailor.get_url_path", mock_get_url_path)
+
+        command_line = ["local-tailor", "set", tailor_id, tailor_url]
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            self.cli(command_line)
+
+        command_line = ["local-tailor", "instances"]
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            self.cli(command_line)
+            self.assertRegex(mock_stdout.getvalue(), f".*{tailor_url}.*")
+            self.assertRegex(mock_stdout.getvalue(), f".*{tailor_id}.*")
+            self.assertRegex(mock_stdout.getvalue(), f".*OFFLINE.*")
+
+        command_line = ["local-tailor", "remove", tailor_id]
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            self.cli(command_line)
+
+    @patch("eumdac.cli.load_credentials")
+    def test_local_tailor_show(self, mock_load_credentials):
+        mock_load_credentials.return_value = self.credentials
+        tailor_url = "http://NON_EXISTANT:40000"
+        tailor_id = "local"
+
+        def mock_get_url_path():
+            return self.tmp_path
+
+        self.monkeypatch.setattr("eumdac.local_tailor.get_url_path", mock_get_url_path)
+
+        command_line = ["local-tailor", "set", tailor_id, tailor_url]
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            self.cli(command_line)
+
+        command_line = ["local-tailor", "show", tailor_id]
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            self.cli(command_line)
+            self.assertRegex(mock_stdout.getvalue(), f".*{tailor_url}.*")
+            self.assertRegex(mock_stdout.getvalue(), f".*{tailor_id}.*")
+            self.assertRegex(mock_stdout.getvalue(), f".*OFFLINE.*")
+
+        command_line = ["local-tailor", "remove", tailor_id]
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            self.cli(command_line)
