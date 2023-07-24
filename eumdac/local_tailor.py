@@ -1,4 +1,5 @@
 from pathlib import Path
+from urllib.parse import urlparse
 
 from eumdac.config import get_url_path
 from eumdac.datatailor import DataTailor
@@ -76,6 +77,15 @@ def get_local_tailor(tailor_id: str) -> DataTailor:
 
 def new_local_tailor(tailor_id: str, tailor_url: str) -> Path:
     """create a configuration for a local-tailor instance specifying an identifer and base url"""
+    parsed_url = urlparse(tailor_url)
+
+    if not parsed_url.scheme:
+        raise EumdacError("No scheme provided")
+    if not parsed_url.hostname:
+        raise EumdacError("No hostname provided")
+    if not parsed_url.port:
+        raise EumdacError("No port provided")
+
     filepath = new_url_filename(tailor_id)
     with filepath.open("w") as f:
         new_url = URLs()
