@@ -38,6 +38,7 @@ class Order:
         output_dir: Path,
         file_pattern: Optional[Iterable[str]],
         query: Optional[Dict[str, str]],
+        dirs: bool = False,
         onedir: bool = False,
         no_warning_logs: bool = True,
     ) -> None:
@@ -50,6 +51,7 @@ class Order:
             "file_patterns": file_pattern,
             "output_dir": str(output_dir.resolve()),
             "query": query,
+            "dirs": dirs,
             "onedir": onedir,
         }
 

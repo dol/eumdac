@@ -537,6 +537,7 @@ def download(args: argparse.Namespace) -> None:
             Path(args.output_dir),
             args.entry,
             query,
+            args.dirs,
             args.onedir,
             args.no_warning_logs,
         )
@@ -549,11 +550,14 @@ def download(args: argparse.Namespace) -> None:
             Path(args.output_dir),
             args.entry,
             query,
+            args.dirs,
             args.onedir,
             args.no_warning_logs,
         )
         app = DownloadApp(order, datastore)
 
+    if args.dirs:
+        logger.warn("A subdirectory per product will be created, as per the --dirs option")
     if args.onedir:
         logger.warn("Subdirectories per product will not be created, as per the --onedir option")
 
@@ -1381,14 +1385,18 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="Local Tailor Id",
         metavar="LocalTailorId",
     )
-    parser_download.add_argument(
+    dir_group = parser_download.add_mutually_exclusive_group()
+    dir_group.add_argument(
         "--onedir", action="store_true", help="Avoid creating a subdirectory for each product"
     )
-    parser_download.add_argument(
-        dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
+    dir_group.add_argument(
+        "--dirs", help="Forces downloading of products into separate folders", action="store_true"
     )
     parser_download.add_argument(
         "--no-warning-logs", help="Don't show logs when jobs fail", action="store_true"
+    )
+    parser_download.add_argument(
+        dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
     )
     parser_download.set_defaults(func=download)
 

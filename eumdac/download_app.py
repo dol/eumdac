@@ -37,6 +37,7 @@ class DownloadApp:
             output_dir = order_d["output_dir"]
             output_dir = Path(output_dir)
             output_dir.mkdir(exist_ok=True, parents=True)
+            dirs = order_d["dirs"]
             onedir = order_d["onedir"]
 
         (file_patterns,) = self.order.get_dict_entries("file_patterns")
@@ -56,21 +57,23 @@ class DownloadApp:
                     filtered_entries.extend(matches)
                 entries = filtered_entries
                 for entry in entries:
-                    self.download_product(product, entry, output_dir, onedir)
+                    self.download_product(product, entry, output_dir, dirs, onedir)
             else:
-                self.download_product(product, None, output_dir, onedir)
+                self.download_product(product, None, output_dir, dirs, onedir)
             self.order.update(None, product._id, "DONE")
 
     def download_product(
-        self, product: Product, entry: Optional[str], output_dir: Path, onedir: bool
+        self, product: Product, entry: Optional[str], output_dir: Path, dirs: bool, onedir: bool
     ) -> None:
         job_id = self.job_identificator.job_id_str(product)
 
         with product.open(entry=entry) as fsrc:
             output = output_dir / fsrc.name
-            if entry and not onedir:
-                # when entry is used we create a subdirectory
+            if dirs or (entry and not onedir):
+                # when the dirs or entry flags are used
+                # a subdirectory is created
                 # to avoid overwriting common files
+                # unless the onedir flag has been provided
                 output_subdir = output_dir / f"{product}"
                 output_subdir.mkdir(exist_ok=True)
                 output = output_subdir / fsrc.name
