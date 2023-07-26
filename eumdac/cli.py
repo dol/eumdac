@@ -769,90 +769,6 @@ def load_credentials() -> Iterable[str]:
     return match.groups()
 
 
-def subscribe_list_subscriptions(args: argparse.Namespace) -> None:
-    """eumdac subscribe list entrypoint"""
-    datastore = get_datastore(args)
-    subscriptions = datastore.subscriptions
-    if not subscriptions:
-        logger.error("No subscriptions registered")
-    else:
-        table_printer = gen_table_printer(
-            logger.info,
-            [
-                ("Subscription ID", 40),
-                ("Status", 8),
-                ("Collection", 25),
-                ("Area of interest", 20),
-                ("Listener URL", 20),
-            ],
-        )
-        for subscription in datastore.subscriptions:
-            line = [
-                str(subscription),
-                str(subscription.status),
-                str(subscription.collection),
-                str(subscription.area_of_interest),
-                str(subscription.url),
-            ]
-            table_printer(line)
-
-
-def subscribe_create_subscriptions(args: argparse.Namespace) -> None:
-    """eumdac subscribe create entrypoint"""
-    datastore = get_datastore(args)
-    collection = datastore.get_collection(args.collection)
-    try:
-        table_printer = gen_table_printer(
-            logger.info,
-            [
-                ("Subscription ID", 40),
-                ("Status", 8),
-                ("Collection", 25),
-                ("Area of interest", 20),
-                ("Listener URL", 20),
-            ],
-        )
-
-        subscription = datastore.new_subscription(
-            collection, args.url, area_of_interest=args.area_of_interest
-        )
-        table_printer(
-            [
-                str(subscription),
-                str(subscription.status),
-                str(subscription.collection),
-                str(subscription.area_of_interest),
-                str(subscription.url),
-            ]
-        )
-    except requests.exceptions.HTTPError as exception:
-        messages = {
-            400: "Please provide a correct collection and URL. See below:",
-            500: "There was an issue on server side. See below:",
-            0: "An error occurred. See below:",
-            -1: "An unexpected error has occurred.",
-        }
-        report_request_error(exception.response, None, messages=messages)
-
-
-def subscribe_delete_subscriptions(args: argparse.Namespace) -> None:
-    """eumdac subscribe delete entrypoint"""
-    datastore = get_datastore(args)
-    for subscription_id in args.sub_ids:
-        try:
-            subscription = datastore.get_subscription(subscription_id)
-            subscription.delete()
-            logger.info(f"Deleted subscription {subscription_id}")
-        except requests.exceptions.HTTPError as exception:
-            messages = {
-                400: "Subscription ID does not seem to be a valid. See below:",
-                500: "There was an issue on server side. See below:",
-                0: "An error occurred. See below:",
-                -1: "An unexpected error has occurred.",
-            }
-            report_request_error(exception.response, None, messages=messages)
-
-
 def tailor_post_job(args: argparse.Namespace) -> None:
     """eumdac tailor post entrypoint"""
     from eumdac.tailor_models import Chain
@@ -1128,7 +1044,7 @@ def report_request_error(
 
 
 class HelpAction(argparse.Action):
-    """eumdac tailor/search/download/subscribe/order -h entrypoint"""
+    """eumdac tailor/search/download/order -h entrypoint"""
 
     def __call__(self, parser: argparse.ArgumentParser, *args: Any, **kwargs: Any) -> None:
         # Print the help if the command has 2 args,
@@ -1446,59 +1362,6 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
     )
     parser_download.set_defaults(func=download)
-
-    # subscribe parser
-    parser_subscribe = subparsers.add_parser(
-        "subscribe",
-        help="subscribe a server for a collection",
-        parents=[common_parser],
-    )
-    parser_subscribe.add_argument(
-        dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
-    )
-
-    subscribe_subparsers = parser_subscribe.add_subparsers(dest="subscribe-command")
-
-    subscribe_list_parser = subscribe_subparsers.add_parser(
-        "list",
-        description="List subscriptions from Data Store",
-        help="List subscriptions from Data Store",
-        parents=[common_parser],
-    )
-    subscribe_list_parser.set_defaults(func=subscribe_list_subscriptions)
-
-    subscribe_create_parser = subscribe_subparsers.add_parser(
-        "create",
-        description="Create a new subscription for Data Store",
-        help="Create a new subscription for Data Store",
-        parents=[common_parser],
-    )
-    subscribe_create_parser.add_argument("-c", "--collection", help="collection ID", required=True)
-    subscribe_create_parser.add_argument(
-        "-u", "--url", help="public URL of the listener server", required=True
-    )
-    subscribe_create_parser.add_argument(
-        "--area-of-interest",
-        help="area of interest, a custom geomtery in a EPSG:4326 decimal degrees.",
-    )
-    subscribe_create_parser.set_defaults(func=subscribe_create_subscriptions)
-
-    subscribe_delete_parser = subscribe_subparsers.add_parser(
-        "delete",
-        description="Delete subscriptions from Data Store",
-        help="Delete subscriptions from Data Store",
-        parents=[common_parser],
-    )
-    subscribe_delete_parser.add_argument("sub_ids", help="Subscription ID", type=str, nargs="+")
-    subscribe_delete_parser.set_defaults(func=subscribe_delete_subscriptions)
-
-    parser_subscribe.add_argument(
-        "--credentials",
-        nargs=2,
-        default=argparse.SUPPRESS,
-        help=argparse.SUPPRESS,
-        metavar=("ConsumerKey", "ConsumerSecret"),
-    )
 
     # tailor parser
     parser_tailor = subparsers.add_parser(
