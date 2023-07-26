@@ -123,6 +123,16 @@ def describe(args: argparse.Namespace) -> None:
         logger.info(f"Date: {start_date} - {end_date}")
         logger.info(collection.abstract)
         logger.info(f'Licence: {"; ".join(collection.metadata["properties"].get("rights", "-"))}')
+        logger.info("Search options:")
+        for option in collection.search_options.items():
+            extra_pad = "\t" if len(option[0]) < 8 else ""
+            option_str = f"{option[0]}\t{extra_pad} - {option[1]['title']}"
+            if option[1]["options"] and option[1]["options"][0]:
+                option_str += f", accepts: {option[1]['options']}"
+            cli_param = get_cli_parameter(option[0])
+            if cli_param:
+                option_str += f", in CLI {cli_param}"
+            logger.info(option_str)
     elif args.collection is None and args.product is not None:
         raise ValueError("Product ID requires a Collection ID!")
     else:
@@ -162,6 +172,27 @@ def describe(args: argparse.Namespace) -> None:
         if product.entries is not False:
             lines = ["SIP Entries:"] + [f"\t{filenames}" for filenames in product.entries]
             logger.info("\n".join(lines))
+
+
+def get_cli_parameter(option: str) -> str:
+    params = {
+        "bbox": "--bbox",
+        "geo": "--geometry",
+        "title": "--filename",
+        "sat": "--satellite",
+        "dtstart": "-s, --start",
+        "dtend": "-e, --end",
+        "publication": "--publication-after, --publication-before",
+        "sort": "--sort, --asc, --desc",
+        "timeliness": "--timeliness",
+        "orbit": "--orbit",
+        "relorbit": "--relorbit",
+        "cycle": "--cycle",
+    }
+    if option in params:
+        return params[option]
+    else:
+        return ""
 
 
 class ProductIterables:
