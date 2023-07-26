@@ -288,6 +288,9 @@ class DownloadRunFutureFunc(TailorFutureFunc):
             download_states=download_states,
         )
 
+        with self.order.dict_from_file() as order_d:
+            dirs = order_d["dirs"]
+
         num_total, num = self.order.resolve_product_num(product._id)
         for result in results:
             if self.aborted:
@@ -297,7 +300,7 @@ class DownloadRunFutureFunc(TailorFutureFunc):
                 logger.info(
                     f"{self.job_id} Downloading output of job {customisation._id} for {product._id}"
                 )
-                self.download_customisation_result(customisation, result)
+                self.download_customisation_result(customisation, result, dirs)
                 logger.info(f"{self.job_id} {Path(result).parts[-1]} has been downloaded.")
                 download_states[result] = "DOWNLOADED"
             except DownloadExistsError as err:
@@ -328,8 +331,19 @@ class DownloadRunFutureFunc(TailorFutureFunc):
         "ERROR": ["invalid", "INTERNAL ERROR"],
     }
 
-    def download_customisation_result(self, customisation: Customisation, result: str) -> None:
+    def download_customisation_result(
+        self, customisation: Customisation, result: str, dirs: bool
+    ) -> None:
         product_path = self.output_dir / Path(result).parts[-1]
+
+        if dirs:
+            # when the dirs flag is used
+            # a subdirectory is created
+            # to avoid overwriting common files
+            output_subdir = self.output_dir / f"{Path(result).parts[0]}"
+            output_subdir.mkdir(exist_ok=True)
+            product_path = output_subdir / Path(result).parts[-1]
+
         if product_path.is_file():
             raise DownloadExistsError(product_path)
 
