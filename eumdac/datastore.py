@@ -7,7 +7,6 @@ import requests
 from eumdac.collection import Collection, SearchResults
 from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.product import Product
-from eumdac.subscription import Subscription
 from eumdac.request import get, post
 from eumdac.token import AccessToken, URLs
 import eumdac.common
@@ -53,17 +52,6 @@ class DataStore:
         self._load_collections()
         return list(self._collections.values())
 
-    @property
-    def subscriptions(self) -> Iterable[Subscription]:
-        url = self.urls.get("datastore", "subscriptions")
-        response = get(
-            url,
-            auth=self.token.auth,
-            headers=eumdac.common.headers,
-        )
-        eumdac_raise_for_status("Get subscriptions failed", response, DataStoreError)
-        return [Subscription(properties["uuid"], self) for properties in response.json()]
-
     def get_collection(self, collection_id: str) -> Collection:
         """collection factory"""
         return Collection(collection_id, self)
@@ -86,28 +74,6 @@ class DataStore:
     def get_product(self, collection_id: str, product_id: str) -> Product:
         """product factory"""
         return Product(collection_id, product_id, self)
-
-    def get_subscription(self, subscription_id: str) -> Subscription:
-        """subscription factory"""
-        return Subscription(subscription_id, self)
-
-    def new_subscription(
-        self, collection: Collection, url: str, area_of_interest: Optional[str] = None
-    ) -> Subscription:
-        """create new subscription"""
-        parameters = {"collectionId": collection._id, "url": url}
-        if area_of_interest is not None:
-            parameters["aoi"] = area_of_interest
-        subscriptions_url = self.urls.get("datastore", "subscriptions")
-        response = post(
-            subscriptions_url,
-            json=parameters,
-            auth=self.token.auth,
-            headers=eumdac.common.headers,
-        )
-        eumdac_raise_for_status("Creation of new subscription failed", response, DataStoreError)
-        subscription_id = response.json()
-        return Subscription(subscription_id, self)
 
     def opensearch(self, query: str) -> SearchResults:
         q = self._parse_opensearchquery(query)
