@@ -54,8 +54,36 @@ if TYPE_CHECKING:  # pragma: no cover
         from collections.abc import Iterable, Sequence
 
 
-class SetCredentials(argparse.Action):
-    """eumdac --set-credntials entry point"""
+def set_credentials(values: Union[str, Sequence[Any], None]) -> None:
+    token = eumdac.AccessToken(values)  # type: ignore[arg-type]
+    config_dir = get_config_dir()
+    config_dir.mkdir(exist_ok=True)
+    credentials_path = get_credentials_path()
+    credentials_path.touch(mode=(stat.S_IRUSR | stat.S_IWUSR))
+
+    try:
+        logger.info(f"Credentials are correct. Token was generated: {token}")
+        try:
+            with credentials_path.open(mode="w") as file:
+                file.write(",".join(values))  # type: ignore[arg-type]
+            logger.info(f"Credentials are written to file {credentials_path}")
+        except OSError:
+            logger.error(
+                "Credentials could not be written to {credentials_path}. Please review your configuration."
+            )
+    except HTTPError as e:
+        if e.response.status_code == 401:
+            token_url = token.urls.get("token", "token")
+            logger.error(
+                "The provided credentials are not valid. "
+                f"Get your personal credentials at {token_url}",
+            )
+        else:
+            report_request_error(e.response)
+
+
+class SetCredentialsAction(argparse.Action):
+    """eumdac set-credentials entry point"""
 
     def __call__(
         self,
@@ -64,34 +92,12 @@ class SetCredentials(argparse.Action):
         values: Union[str, Sequence[Any], None],
         option_string: Optional[str] = None,
     ) -> None:
-        token = eumdac.AccessToken(values)  # type: ignore[arg-type]
-        config_dir = get_config_dir()
-        config_dir.mkdir(exist_ok=True)
-        credentials_path = get_credentials_path()
-        credentials_path.touch(mode=(stat.S_IRUSR | stat.S_IWUSR))
-
-        try:
-            logger.info(f"Credentials are correct. Token was generated: {token}")
-            try:
-                with credentials_path.open(mode="w") as file:
-                    file.write(",".join(values))  # type: ignore[arg-type]
-                namespace.credentials = values
-                logger.info(f"Credentials are written to file {credentials_path}")
-            except OSError:
-                logger.error(
-                    "Credentials could not be written to {credentials_path}. Please review your configuration."
-                )
-        except HTTPError as e:
-            if e.response.status_code == 401:
-                token_url = token.urls.get("token", "token")
-                logger.error(
-                    "The provided credentials are not valid. "
-                    f"Get your personal credentials at {token_url}",
-                )
-            else:
-                report_request_error(e.response)
-
+        set_credentials(values)
         parser.exit()
+
+
+def credentials(args: argparse.Namespace) -> None:
+    set_credentials((args.ConsumerKey, args.ConsumerSecret))
 
 
 def token(args: argparse.Namespace) -> None:
@@ -1211,11 +1217,8 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     parser.add_argument(
         "--set-credentials",
         nargs=2,
-        action=SetCredentials,
-        help=(
-            "permanently set consumer key and secret and exit, "
-            "see https://api.eumetsat.int/api-key"
-        ),
+        action=SetCredentialsAction,
+        help=argparse.SUPPRESS,
         metavar=("ConsumerKey", "ConsumerSecret"),
         dest="credentials",
     )
@@ -1230,6 +1233,19 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
 
     subparsers = parser.add_subparsers(dest="command")
+
+    # credentials parser
+    parser_credentials = subparsers.add_parser(
+        "set-credentials",
+        help=(
+            "permanently set consumer key and secret and exit, "
+            "see https://api.eumetsat.int/api-key"
+        ),
+        parents=[common_parser],
+    )
+    parser_credentials.add_argument("ConsumerKey")
+    parser_credentials.add_argument("ConsumerSecret")
+    parser_credentials.set_defaults(func=credentials)
 
     # token parser
     parser_token = subparsers.add_parser(
@@ -1255,7 +1271,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--credentials",
         nargs=2,
         default=argparse.SUPPRESS,
-        help="consumer key and secret, see https://api.eumetsat.int/api-key",
+        help=argparse.SUPPRESS,
         metavar=("ConsumerKey", "ConsumerSecret"),
     )
     parser_describe.set_defaults(func=describe)
@@ -1362,7 +1378,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--credentials",
         nargs=2,
         default=argparse.SUPPRESS,
-        help="consumer key and secret, see https://api.eumetsat.int/api-key",
+        help=argparse.SUPPRESS,
         metavar=("ConsumerKey", "ConsumerSecret"),
     )
     parser_search = subparsers.add_parser(
@@ -1480,7 +1496,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--credentials",
         nargs=2,
         default=argparse.SUPPRESS,
-        help="consumer key and secret, see https://api.eumetsat.int/api-key",
+        help=argparse.SUPPRESS,
         metavar=("ConsumerKey", "ConsumerSecret"),
     )
 
@@ -1597,7 +1613,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--credentials",
         nargs=2,
         default=argparse.SUPPRESS,
-        help="consumer key and secret, see https://api.eumetsat.int/api-key",
+        help=argparse.SUPPRESS,
         metavar=("ConsumerKey", "ConsumerSecret"),
     )
 
