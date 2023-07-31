@@ -49,7 +49,7 @@ def open_locked(
 
             if sys.platform == "win32":
                 try:
-                    msvcrt.locking(lockfile, msvcrt.LK_NBLCK, 1)
+                    msvcrt.locking(lockfile.fileno(), msvcrt.LK_NBLCK, 1)
                     break
                 except OSError:
                     sleep(0.1)
@@ -66,7 +66,7 @@ def open_locked(
 
         if lockfile:
             if sys.platform == "win32":
-                msvcrt.locking(lockfile, msvcrt.LK_UNLCK, 1)
+                msvcrt.locking(lockfile.fileno(), msvcrt.LK_UNLCK, 1)
             else:
                 fcntl.flock(lockfile, fcntl.LOCK_UN)
             lockfile.close()

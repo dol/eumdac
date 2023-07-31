@@ -123,7 +123,7 @@ logging.setLoggerClass(EumdacLogger)
 logger = logging.getLogger(__package__)  # type:ignore
 
 
-def init_logger(level: str = "INFO") -> None:
+def init_logger(level: str = "INFO", progress_bars: bool = True) -> None:
     loglevels = {
         "DEBUG": logging.DEBUG,
         "INFO": logging.INFO,
@@ -173,6 +173,7 @@ def init_logger(level: str = "INFO") -> None:
     stderr_handler.setFormatter(formatter)
     logger.addHandler(stdout_handler)
     logger.addHandler(stderr_handler)
-    logger.addHandler(progress_handler)
+    if progress_bars:
+        logger.addHandler(progress_handler)
     logger.set_progress_handler(progress_handler)  # type:ignore
     logger.setLevel(loglevels[level])

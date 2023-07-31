@@ -11,8 +11,8 @@ import shutil
 import signal
 import stat
 import sys
-import urllib.parse
-from datetime import datetime, timedelta
+import tempfile
+from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -1059,13 +1059,15 @@ def tailor_download(args: argparse.Namespace) -> None:
     for result in results:
         product_name = os.path.basename(result)
         logger.info("Downloading " + product_name)
-        tmp_prod_p = Path(args.output_dir) / str(product_name + ".tmp")
-        with tmp_prod_p.open("wb") as tmp_prod:
-            with customisation.stream_output_iter_content(result) as chunks:
-                for chunk in chunks:
-                    tmp_prod.write(chunk)
-        shutil.move(str(tmp_prod_p), str(args.output_dir) + "/" + product_name)
-        logger.info(f"{product_name} has been downloaded.")
+
+        with tempfile.TemporaryDirectory(dir=args.output_dir, suffix=".tmp") as tempdir:
+            tmp_prod_p = Path(tempdir) / str(product_name)
+            with tmp_prod_p.open("wb") as tmp_prod:
+                with customisation.stream_output_iter_content(result) as chunks:
+                    for chunk in chunks:
+                        tmp_prod.write(chunk)
+            shutil.move(str(tmp_prod_p), str(args.output_dir) + "/" + product_name)
+            logger.info(f"{product_name} has been downloaded.")
 
 
 def report_request_error(
@@ -1211,6 +1213,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     common_parser.add_argument("--test", action="store_true", help=argparse.SUPPRESS)
     common_parser.add_argument("-v", "--verbose", action="store_true")
     common_parser.add_argument("--debug", help="show backtrace for errors", action="store_true")
+    common_parser.add_argument(
+        "--no-progress-bars", help="Don't show download progress bars", action="store_true"
+    )
 
     subparsers = parser.add_subparsers(dest="command")
 
@@ -1680,8 +1685,16 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     if hasattr(args, "time_range"):
         args.dtstart, args.dtend = _parse_timerange(args)
         del args.time_range
+
+    # initialize logging
+    try:
+        progress_bars = not args.no_progress_bars
+    except AttributeError:
+        progress_bars = True
     if args.debug:
-        init_logger("DEBUG")
+        init_logger("DEBUG", progress_bars)
+    else:
+        init_logger("INFO", progress_bars)
 
     if args.command:
         if args.test:
@@ -1693,11 +1706,38 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
             # Ignoring KeyboardInterrupts to allow for clean CTRL+C-ing
             pass
         except Exception as error:
+            log_error(error)
             if args.debug:
                 raise
-            logger.error(str(error))
+
     else:
         parser.print_help()
+
+
+def log_error(error: Exception) -> None:
+    logger.error(str(error))
+    if isinstance(error, EumdacError) and error.extra_info:  # type:ignore
+        extra_info: Dict[str, Any] = error.extra_info  # type: ignore
+
+        extra_msg: str = ""
+        if "text" in extra_info:
+            extra_msg += f"{extra_info['text']}, "
+        if "title" in extra_info:
+            extra_msg += f"{extra_info['title']} "
+        if "description" in extra_info:
+            extra_msg += f"{extra_info['description']} "
+        if extra_msg:
+            # Add the status code only if there's more info
+            if "status" in extra_info:
+                extra_msg = f"{extra_info['status']} - {extra_msg}"
+            logger.error(extra_msg)
+
+        if "exceptions" in extra_info:
+            for problem in extra_info["exceptions"]:
+                detail_msg: str = f"{extra_info['status']} - {problem['exceptionText']}"
+                if not ("NoApplicableCode" in problem["exceptionCode"]):
+                    detail_msg += f" - Type: {problem['exceptionCode']}"
+                logger.error(detail_msg)
 
 
 class CredentialsFileNotFoundError(EumdacError):
