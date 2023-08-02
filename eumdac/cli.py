@@ -648,23 +648,34 @@ def order(args: argparse.Namespace) -> None:
 def local_tailor(args: argparse.Namespace) -> None:
     """eumdac config entrypoint"""
     if args.local_tailor_command == "set":
+        old_url = ""
         try:
+            try:
+                old_url  = get_api_url(get_tailor_path(args.localtailor_id[0]))
+            except:
+                pass
+
             local_tailor_config_path = new_local_tailor(
                 args.localtailor_id[0], args.localtailor_url[0]
             )
-            if is_online(local_tailor_config_path):
-                logger.info(
-                    f"Local tailor instance {get_tailor_id(local_tailor_config_path)} is configured with the following address: {get_api_url(local_tailor_config_path)}"
-                )
-            else:
+
+            logger.info(
+                f"Local tailor instance {get_tailor_id(local_tailor_config_path)} is configured with the following address: {get_api_url(local_tailor_config_path)}"
+            )
+            if old_url:
+                logger.warning(f"This replaces the previous address for {get_tailor_id(local_tailor_config_path)}: {old_url}")
+            if not is_online(local_tailor_config_path):
                 logger.warning(
-                    f"The provided local-tailor instance address {get_api_url(local_tailor_config_path)} is unavailable at the moment"
+                    "Note that the provided local-tailor instance address is unavailable at the moment"
                 )
+            
         except EumdacError as e:
             logger.error(
                 f"The provided address {args.localtailor_url[0]} appears to be invalid: {e}"
             )
-            remove_local_tailor(args.localtailor_id[0])
+            # Don't remove existing instances
+            if not old_url:
+                remove_local_tailor(args.localtailor_id[0])
 
     elif args.local_tailor_command == "remove":
         try:

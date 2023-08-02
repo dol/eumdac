@@ -12,7 +12,7 @@ if sys.version_info < (3, 9):
     from typing import Iterable
 else:
     from collections.abc import Iterable
-
+    
 
 def get_tailor_id(filepath: Path) -> str:
     """get a tailor id from a configuration file path"""
@@ -44,12 +44,7 @@ def all_url_filenames(prefix: str = "") -> Iterable[Path]:
 
 def new_url_filename(tailor_id: str) -> Path:
     """create a Path pointing to a URLs configuration INI file that can be created subsequently"""
-    all_filenames = list(all_url_filenames())
-
-    if tailor_id not in [get_tailor_id(p) for p in all_filenames]:
-        return get_url_path() / Path(f"{tailor_id}.ini")
-    else:
-        raise EumdacError(f"Configuration with name {tailor_id} already exists.")
+    return get_url_path() / Path(f"{tailor_id}.ini")
 
 
 def remove_url(url_name: str) -> None:
