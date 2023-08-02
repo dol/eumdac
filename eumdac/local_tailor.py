@@ -12,7 +12,7 @@ if sys.version_info < (3, 9):
     from typing import Iterable
 else:
     from collections.abc import Iterable
-    
+
 
 def get_tailor_id(filepath: Path) -> str:
     """get a tailor id from a configuration file path"""

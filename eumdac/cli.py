@@ -651,7 +651,7 @@ def local_tailor(args: argparse.Namespace) -> None:
         old_url = ""
         try:
             try:
-                old_url  = get_api_url(get_tailor_path(args.localtailor_id[0]))
+                old_url = get_api_url(get_tailor_path(args.localtailor_id[0]))
             except:
                 pass
 
@@ -663,12 +663,14 @@ def local_tailor(args: argparse.Namespace) -> None:
                 f"Local tailor instance {get_tailor_id(local_tailor_config_path)} is configured with the following address: {get_api_url(local_tailor_config_path)}"
             )
             if old_url:
-                logger.warning(f"This replaces the previous address for {get_tailor_id(local_tailor_config_path)}: {old_url}")
+                logger.warning(
+                    f"This replaces the previous address for {get_tailor_id(local_tailor_config_path)}: {old_url}"
+                )
             if not is_online(local_tailor_config_path):
                 logger.warning(
                     "Note that the provided local-tailor instance address is unavailable at the moment"
                 )
-            
+
         except EumdacError as e:
             logger.error(
                 f"The provided address {args.localtailor_url[0]} appears to be invalid: {e}"
