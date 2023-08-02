@@ -11,6 +11,7 @@ from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.tailor_models import Chain, DataTailorCRUD, Filter, Quicklook, RegionOfInterest
 from eumdac.request import get, post
 import eumdac.common
+from eumdac.token import AnonymousAccessToken
 
 if TYPE_CHECKING:  # pragma: no cover
     import sys
@@ -95,6 +96,11 @@ class DataTailor:
         eumdac_raise_for_status("Could not get quota", response, DataTailorError)
         return response.json()
 
+    @property
+    def is_local(self) -> bool:
+        # when no token for datatailor exists we assume this is a local tailor instance
+        return isinstance(self.token, AnonymousAccessToken)
+
     def get_customisation(self, cutomisation_id: str) -> Customisation:
         return Customisation(cutomisation_id, self)
 
@@ -124,8 +130,8 @@ class DataTailor:
         if isinstance(self.token, AccessToken):
             # provide own token to the endpoint since we assume it is valid for datastore
             params["access_token"] = str(self.token)
-        elif isinstance(self.token, AnonymousAccessToken) and any(products):
-            # when now token for datatailor exists we assume this is a local tailor instance and use the token attached to the first product
+        elif self.is_local and any(products):
+            # for local tailor instances we use the token attached to the first product
             params["access_token"] = str(next(iter(products)).datastore.token)
         if isinstance(chain, str):
             params["chain_name"] = chain

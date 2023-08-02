@@ -212,8 +212,9 @@ class TailorApp:
             elif quota_info["space_usage_percentage"] > 100:
                 logger.warning(f"Over maximum quota: {quota_info['space_usage_percentage']}%")
         except EumdacError as e:
-            # The quota call is unsupported by local-tailor
-            logger.warning(f"Could not determine current quota: {e}")
+            # The quota call is unsupported by local-tailor, so we don't report
+            if not self.datatailor.is_local:
+                logger.warning(f"Could not determine current quota: {e}")
 
         for p_info in self.order.iter_product_info():
             success_customisation_product_futures.append(
