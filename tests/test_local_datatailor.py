@@ -21,9 +21,8 @@ def test_urls(monkeypatch, tmp_path):
         test_url.write(tf)
     assert test_path.exists()
 
-    with pytest.raises(EumdacError):
-        # requesting an existing id fails
-        new_url_filename(test_url_id)
+    # requesting an existing id works
+    new_url_filename(test_url_id)
 
     # resolving an existing url succeeds
     resolve_url(test_url_id)
@@ -60,9 +59,8 @@ def test_local_tailor(monkeypatch, tmp_path):
     tailor_path = new_local_tailor(tailor_id, tailor_url)
     assert tailor_path.exists()
 
-    with pytest.raises(EumdacError):
-        # creating the same tailor_id fails
-        new_local_tailor(tailor_id, tailor_url)
+    # creating the same tailor_id works
+    new_local_tailor(tailor_id, tailor_url)
 
     _ = get_local_tailor(tailor_id)
 
