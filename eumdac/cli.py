@@ -1144,9 +1144,6 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     common_parser.add_argument("--test", action="store_true", help=argparse.SUPPRESS)
     common_parser.add_argument("-v", "--verbose", action="store_true")
     common_parser.add_argument("--debug", help="show backtrace for errors", action="store_true")
-    common_parser.add_argument(
-        "--no-progress-bars", help="Don't show download progress bars", action="store_true"
-    )
 
     subparsers = parser.add_subparsers(dest="command")
 
@@ -1357,6 +1354,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     parser_download.add_argument(
         "--no-warning-logs", help="Don't show logs when jobs fail", action="store_true"
+    )
+    parser_download.add_argument(
+    "--no-progress-bars", help="Don't show download progress bars", action="store_true"
     )
     parser_download.add_argument(
         dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
