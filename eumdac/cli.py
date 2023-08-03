@@ -1356,7 +1356,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--no-warning-logs", help="Don't show logs when jobs fail", action="store_true"
     )
     parser_download.add_argument(
-    "--no-progress-bars", help="Don't show download progress bars", action="store_true"
+        "--no-progress-bars", help="Don't show download progress bars", action="store_true"
     )
     parser_download.add_argument(
         dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
