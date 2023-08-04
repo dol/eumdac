@@ -13,7 +13,6 @@ from eumdac.cli import cli
 from eumdac.collection import Collection
 from eumdac.errors import EumdacError
 from eumdac.product import Product
-from eumdac.subscription import Subscription
 
 
 def get_mock_collection(product_ids):
@@ -57,6 +56,11 @@ class TestCommandLineInterface(unittest.TestCase):
         )
         self.mock_stdin = self.get_mock("eumdac.cli.sys.stdin", new_callable=mock_open())
         self.mock_stdin.isatty.return_value = False
+
+    @pytest.fixture(autouse=True)
+    def propagate_pytest_fixtures(self, monkeypatch, tmp_path):
+        self.monkeypatch = monkeypatch
+        self.tmp_path = tmp_path
 
     def patch_argv(self):
         patcher = patch.object(sys, "argv", ["eumdac"])
@@ -162,6 +166,14 @@ class TestCommandLineInterface(unittest.TestCase):
         product.sensing_start = datetime.datetime(2020, 1, 1)
         product.sensing_end = datetime.datetime(2020, 1, 2)
         product.size = 123456
+        product.ingested = datetime.datetime(2020, 1, 2)
+        product.md5 = "123456789"
+        product.entries = [
+            "product_file_1.nc",
+            "product_file_2.nc",
+            "product_file_3.nc",
+            "metadata.xml",
+        ]
         mock_DataStore.return_value.get_product.return_value = product
         expected_lines = [
             "MockCollection - MockProduct",
@@ -170,6 +182,13 @@ class TestCommandLineInterface(unittest.TestCase):
             "Sensing Start: 2020-01-01T00:00:00.000Z",
             "Sensing End: 2020-01-02T00:00:00.000Z",
             "Size: 123456 KB",
+            "Published: 2020-01-02T00:00:00.000Z",
+            "MD5: 123456789",
+            "SIP Entries:",
+            "\tproduct_file_1.nc",
+            "\tproduct_file_2.nc",
+            "\tproduct_file_3.nc",
+            "\tmetadata.xml",
             "",
         ]
         expected_output = "\n".join(expected_lines)
@@ -283,56 +302,71 @@ class TestCommandLineInterface(unittest.TestCase):
         mock_collection.search.assert_called_with(bbox="2.0,10.0,10.0,52.0")
 
     @patch("eumdac.cli.load_credentials")
-    @patch("eumdac.cli.DataStore")
-    def test_subscribe_list(self, mock_DataStore, mock_load_credentials):
+    def test_local_tailor_set(self, mock_load_credentials):
         mock_load_credentials.return_value = self.credentials
-        mock_subscription = MagicMock(spec=Subscription)
-        mock_subscription.__str__.return_value = "MockSubscription"
-        mock_subscription.url = "https://example.com"
-        mock_subscription.collection = "MockCollection"
-        mock_subscription.area_of_interest = None
-        mock_subscription.status = "ACTIVE"
-        mock_DataStore.return_value.subscriptions = [mock_subscription]
-        command_line = ["subscribe", "list"]
+        tailor_url = "http://NON_EXISTANT:40000"
+        tailor_id = "local"
+
+        def mock_get_url_path():
+            return self.tmp_path
+
+        self.monkeypatch.setattr("eumdac.local_tailor.get_url_path", mock_get_url_path)
+        command_line = ["local-tailor", "set", tailor_id, tailor_url]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
-            self.assertRegex(mock_stdout.getvalue(), r"Subscription ID .*")
 
-    @patch("eumdac.cli.load_credentials")
-    @patch("eumdac.cli.DataStore")
-    def test_subscribe_list_empty(self, mock_DataStore, mock_load_credentials):
-        mock_load_credentials.return_value = self.credentials
-        mock_DataStore.return_value.subscriptions = []
-        command_line = ["subscribe", "list"]
-        with patch("sys.stderr", new_callable=io.StringIO) as mock_stderr:
-            self.cli(command_line)
-            self.assertRegex(mock_stderr.getvalue(), r"No subscriptions registered")
-
-    @patch("eumdac.cli.load_credentials")
-    @patch("eumdac.cli.DataStore")
-    def test_subscribe_delete(self, mock_DataStore, mock_load_credentials):
-        mock_load_credentials.return_value = self.credentials
-        mock_subscription = MagicMock(spec=Subscription)
-        mock_DataStore.return_value.get_subscription.return_value = mock_subscription
-        command_line = ["subscribe", "delete", "0123456789"]
+        command_line = ["local-tailor", "remove", tailor_id]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
-            self.assertRegex(mock_stdout.getvalue(), r"Deleted subscription 0123456789")
-        mock_subscription.delete.assert_called_once()
 
     @patch("eumdac.cli.load_credentials")
-    @patch("eumdac.cli.DataStore")
-    def test_subscribe(self, mock_DataStore, mock_load_credentials):
+    def test_local_tailor_instances(self, mock_load_credentials):
         mock_load_credentials.return_value = self.credentials
-        mock_subscription = MagicMock(spec=Subscription)
-        mock_subscription.__str__.return_value = "MockSubscription"
-        mock_subscription.url = "https://example.com"
-        mock_subscription.collection = "MockCollection"
-        mock_subscription.area_of_interest = None
-        mock_subscription.status = "ACTIVE"
-        mock_DataStore.return_value.new_subscription.return_value = mock_subscription
-        command_line = ["subscribe", "create", "-c", "MockCollection", "-u", "https://example.com"]
+        tailor_url = "http://NON_EXISTANT:40000"
+        tailor_id = "local"
+
+        def mock_get_url_path():
+            return self.tmp_path
+
+        self.monkeypatch.setattr("eumdac.local_tailor.get_url_path", mock_get_url_path)
+
+        command_line = ["local-tailor", "set", tailor_id, tailor_url]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
-            self.assertRegex(mock_stdout.getvalue(), r"Subscription ID .*")
-        mock_DataStore.return_value.new_subscription.assert_called_once()
+
+        command_line = ["local-tailor", "instances"]
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            self.cli(command_line)
+            self.assertRegex(mock_stdout.getvalue(), f".*{tailor_url}.*")
+            self.assertRegex(mock_stdout.getvalue(), f".*{tailor_id}.*")
+            self.assertRegex(mock_stdout.getvalue(), f".*OFFLINE.*")
+
+        command_line = ["local-tailor", "remove", tailor_id]
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            self.cli(command_line)
+
+    @patch("eumdac.cli.load_credentials")
+    def test_local_tailor_show(self, mock_load_credentials):
+        mock_load_credentials.return_value = self.credentials
+        tailor_url = "http://NON_EXISTANT:40000"
+        tailor_id = "local"
+
+        def mock_get_url_path():
+            return self.tmp_path
+
+        self.monkeypatch.setattr("eumdac.local_tailor.get_url_path", mock_get_url_path)
+
+        command_line = ["local-tailor", "set", tailor_id, tailor_url]
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            self.cli(command_line)
+
+        command_line = ["local-tailor", "show", tailor_id]
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            self.cli(command_line)
+            self.assertRegex(mock_stdout.getvalue(), f".*{tailor_url}.*")
+            self.assertRegex(mock_stdout.getvalue(), f".*{tailor_id}.*")
+            self.assertRegex(mock_stdout.getvalue(), f".*OFFLINE.*")
+
+        command_line = ["local-tailor", "remove", tailor_id]
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            self.cli(command_line)

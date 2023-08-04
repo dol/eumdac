@@ -4,19 +4,19 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING
 
-import requests
-
 from eumdac.customisation import Customisation
 from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.tailor_models import Chain, DataTailorCRUD, Filter, Quicklook, RegionOfInterest
+from eumdac.request import get, post
 import eumdac.common
+from eumdac.token import AccessToken, AnonymousAccessToken
 
 if TYPE_CHECKING:  # pragma: no cover
     import sys
     from typing import Any, Optional
 
     from eumdac.product import Product
-    from eumdac.token import AccessToken, URLs
+    from eumdac.token import BaseToken, URLs
 
     if sys.version_info < (3, 9):
         from typing import Iterable, Mapping, Sequence
@@ -25,7 +25,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class DataTailor:
-    token: AccessToken
+    token: BaseToken
     urls: URLs
     chains: DataTailorCRUD
     filters: DataTailorCRUD
@@ -34,7 +34,7 @@ class DataTailor:
     _info: Optional[Mapping[str, Any]] = None
     _user_info: Optional[Mapping[str, Any]] = None
 
-    def __init__(self, token: AccessToken) -> None:
+    def __init__(self, token: BaseToken) -> None:
         self.token = token
         self.urls = token.urls
         self.chains = DataTailorCRUD(self, Chain)
@@ -45,7 +45,7 @@ class DataTailor:
     @property
     def customisations(self) -> Sequence[Customisation]:
         url = self.urls.get("tailor", "customisations")
-        response = requests.get(
+        response = get(
             url,
             auth=self.token.auth,
             headers=eumdac.common.headers,
@@ -59,7 +59,7 @@ class DataTailor:
         if self._info is None:
             url = self.urls.get("tailor", "info")
             auth = self.token.auth
-            response = requests.get(
+            response = get(
                 url,
                 auth=auth,
                 headers=eumdac.common.headers,
@@ -73,7 +73,7 @@ class DataTailor:
         if self._user_info is None:
             url = self.urls.get("tailor", "user info")
             auth = self.token.auth
-            response = requests.get(
+            response = get(
                 url,
                 auth=auth,
                 headers=eumdac.common.headers,
@@ -86,13 +86,18 @@ class DataTailor:
     def quota(self) -> Mapping[str, Any]:
         url = self.urls.get("tailor", "report quota")
         auth = self.token.auth
-        response = requests.get(
+        response = get(
             url,
             auth=auth,
             headers=eumdac.common.headers,
         )
         eumdac_raise_for_status("Could not get quota", response, DataTailorError)
         return response.json()
+
+    @property
+    def is_local(self) -> bool:
+        # when no token for datatailor exists we assume this is a local tailor instance
+        return isinstance(self.token, AnonymousAccessToken)
 
     def get_customisation(self, cutomisation_id: str) -> Customisation:
         return Customisation(cutomisation_id, self)
@@ -115,17 +120,30 @@ class DataTailor:
             )
             for product in products
         )
-        params = {"product_paths": product_paths, "access_token": str(self.token)}
+
+        data = {"product_paths": product_paths}
+        params = {}
+
+        # instead of guessing the correct token, datatailor should use the token attached to each product
+        if isinstance(self.token, AccessToken):
+            # provide own token to the endpoint since we assume it is valid for datastore
+            params["access_token"] = str(self.token)
+        elif self.is_local and any(products):
+            # for local tailor instances we use the token attached to the first product
+            params["access_token"] = str(next(iter(products)).datastore.token)
         if isinstance(chain, str):
-            params["chain_name"] = chain
+            data["chain_name"] = chain
         else:
-            params["chain_config"] = json.dumps(chain.asdict())
-        response = requests.post(
+            data["chain_config"] = json.dumps(chain.asdict())
+
+        response = post(
             self.urls.get("tailor", "customisations"),
             auth=self.token.auth,
             params=params,
+            files=data,
             headers=eumdac.common.headers,
         )
+
         eumdac_raise_for_status("Could not add customizations", response, DataTailorError)
 
         customisation_ids = response.json()["data"]
