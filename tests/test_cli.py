@@ -320,7 +320,7 @@ class TestCommandLineInterface(unittest.TestCase):
             self.cli(command_line)
 
     @patch("eumdac.cli.load_credentials")
-    def test_local_tailor_list(self, mock_load_credentials):
+    def test_local_tailor_instances(self, mock_load_credentials):
         mock_load_credentials.return_value = self.credentials
         tailor_url = "http://NON_EXISTANT:40000"
         tailor_id = "local"
@@ -334,7 +334,7 @@ class TestCommandLineInterface(unittest.TestCase):
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
 
-        command_line = ["local-tailor", "list"]
+        command_line = ["local-tailor", "instances"]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
             self.assertRegex(mock_stdout.getvalue(), f".*{tailor_url}.*")

@@ -4,13 +4,12 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING
 
-import requests
-
 from eumdac.customisation import Customisation
 from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.tailor_models import Chain, DataTailorCRUD, Filter, Quicklook, RegionOfInterest
 from eumdac.request import get, post
 import eumdac.common
+from eumdac.token import AccessToken, AnonymousAccessToken
 
 if TYPE_CHECKING:  # pragma: no cover
     import sys
@@ -95,6 +94,11 @@ class DataTailor:
         eumdac_raise_for_status("Could not get quota", response, DataTailorError)
         return response.json()
 
+    @property
+    def is_local(self) -> bool:
+        # when no token for datatailor exists we assume this is a local tailor instance
+        return isinstance(self.token, AnonymousAccessToken)
+
     def get_customisation(self, cutomisation_id: str) -> Customisation:
         return Customisation(cutomisation_id, self)
 
@@ -117,26 +121,26 @@ class DataTailor:
             for product in products
         )
 
-        params = {"product_paths": product_paths}
-        from eumdac.token import AccessToken, AnonymousAccessToken
+        data = {"product_paths": product_paths}
+        params = {}
 
         # instead of guessing the correct token, datatailor should use the token attached to each product
         if isinstance(self.token, AccessToken):
             # provide own token to the endpoint since we assume it is valid for datastore
             params["access_token"] = str(self.token)
-        elif isinstance(self.token, AnonymousAccessToken) and any(products):
-            # when now token for datatailor exists we assume this is a local tailor instance and use the token attached to the first product
+        elif self.is_local and any(products):
+            # for local tailor instances we use the token attached to the first product
             params["access_token"] = str(next(iter(products)).datastore.token)
         if isinstance(chain, str):
-            params["chain_name"] = chain
+            data["chain_name"] = chain
         else:
-            params["chain_config"] = json.dumps(chain.asdict())
+            data["chain_config"] = json.dumps(chain.asdict())
 
         response = post(
             self.urls.get("tailor", "customisations"),
             auth=self.token.auth,
-            data=params,
             params=params,
+            files=data,
             headers=eumdac.common.headers,
         )
 
