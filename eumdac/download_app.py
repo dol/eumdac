@@ -2,6 +2,8 @@
 eumdac download **without** the --tailor argument."""
 import fnmatch
 import shutil
+import tempfile
+import time
 from pathlib import Path
 from typing import *
 
@@ -35,6 +37,8 @@ class DownloadApp:
             output_dir = order_d["output_dir"]
             output_dir = Path(output_dir)
             output_dir.mkdir(exist_ok=True, parents=True)
+            dirs = order_d["dirs"]
+            onedir = order_d["onedir"]
 
         (file_patterns,) = self.order.get_dict_entries("file_patterns")
         logger.info(f"Output directory: {Path(output_dir).resolve()}")
@@ -53,19 +57,23 @@ class DownloadApp:
                     filtered_entries.extend(matches)
                 entries = filtered_entries
                 for entry in entries:
-                    self.download_product(product, entry, output_dir)
+                    self.download_product(product, entry, output_dir, dirs, onedir)
             else:
-                self.download_product(product, None, output_dir)
+                self.download_product(product, None, output_dir, dirs, onedir)
             self.order.update(None, product._id, "DONE")
 
-    def download_product(self, product: Product, entry: Optional[str], output_dir: Path) -> None:
+    def download_product(
+        self, product: Product, entry: Optional[str], output_dir: Path, dirs: bool, onedir: bool
+    ) -> None:
         job_id = self.job_identificator.job_id_str(product)
 
         with product.open(entry=entry) as fsrc:
             output = output_dir / fsrc.name
-            if entry:
-                # when entry is used we create a subdirectory
+            if dirs or (entry and not onedir):
+                # when the dirs or entry flags are used
+                # a subdirectory is created
                 # to avoid overwriting common files
+                # unless the onedir flag has been provided
                 output_subdir = output_dir / f"{product}"
                 output_subdir.mkdir(exist_ok=True)
                 output = output_subdir / fsrc.name
@@ -74,11 +82,32 @@ class DownloadApp:
                 logger.info(f"{job_id} Skip {output} it already exists")
             else:
                 logger.info(f"{job_id} Downloading {output}")
-                tmp = Path(str(output) + ".tmp")
-                with tmp.open(mode="wb") as fdst:
-                    # note: currently, there is no content-length header
-                    # in the data store http response, so it is not simple to
-                    # build a progress bar. In case it is added in future,
-                    # just check fsrc.getheader("Content-Length")
-                    shutil.copyfileobj(fsrc, fdst)
-                shutil.move(str(tmp), output)
+                start = time.perf_counter()
+
+                with tempfile.TemporaryDirectory(dir=output_dir, suffix=".tmp") as tempdir:
+                    tmp = Path(tempdir) / output
+                    with tmp.open("wb") as fdst:
+                        if hasattr(fsrc, "getheader"):
+                            content_size_header = fsrc.getheader("Content-Length")  # type:ignore
+                            if content_size_header:
+                                total = int(content_size_header)
+                                transferred = 0
+                                while True:
+                                    chunk = fsrc.read(1024)
+                                    if not chunk:
+                                        break
+                                    transferred += len(chunk)
+                                    fdst.write(chunk)
+                                    logger.progress(  # type:ignore
+                                        f"{(transferred / (time.perf_counter() - start))/1000000:.2f} MB/s",
+                                        transferred,
+                                        total,
+                                    )
+                                logger.progress(  # type:ignore
+                                    f"{(transferred / (time.perf_counter() - start))/1000000:.2f} MB/s\n",
+                                    transferred,
+                                    total,
+                                )
+                            else:
+                                shutil.copyfileobj(fsrc, fdst)
+                    shutil.move(str(tmp), output)

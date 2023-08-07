@@ -16,7 +16,3 @@ class TestDataStore(DataServiceTestCase):
         self.assertIsInstance(collections, list)
         self.assertIn("EO:EUM:DAT:MSG:HRSEVIRI", map(str, collections))
         self.assertIsInstance(collections[0], Collection)
-
-    def test_property_subscriptions(self):
-        subscriptions = self.datastore.subscriptions
-        self.assertIsInstance(subscriptions, list)

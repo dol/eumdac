@@ -11,6 +11,7 @@ from distutils.util import strtobool
 
 import responses
 from responses import matchers
+from contextlib import contextmanager
 
 
 CONSUMER_KEY = os.getenv("CONSUMER_KEY")
@@ -143,7 +144,7 @@ class FakeCustomisation:
     def __init__(self, states_to_return, cid=None):
         self.states_to_return = iter(states_to_return)
         self.logfile = f"Fake Log: {states_to_return}"
-        self._id = cid or "foo"
+        self._id = cid or "test"
         self.deleted = False
 
     @property
@@ -165,10 +166,29 @@ class FakeCustomisation:
 
             raise CustomisationError("double deletion")
 
+    @contextmanager
+    def stream_output_iter_content(self, output, chunks=0):
+        yield [bytes("test", "utf-8")]
+
 
 class FakeTailor:
+    def __init__(self):
+        self.user_info = {
+            "username": "test",
+        }
+        self.quota = {
+            "data": {
+                "test": {
+                    "space_usage_percentage": 95,
+                }
+            }
+        }
+
     def get_customisation(self, id):
         return FakeCustomisation(["QUEUED", "RUNNING", "DONE"], cid=id)
+
+    def new_customisation(self, product, chain):
+        return FakeCustomisation(["QUEUED", "RUNNING", "DONE"], cid=None)
 
 
 class FakeStore:
