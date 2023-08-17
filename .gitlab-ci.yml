@@ -11,7 +11,7 @@ test-long:
     - source /opt/conda/bin/activate
     - python -V
     - pip install tox tox-conda
-    - tox --recreate
+    - tox -v --recreate
   artifacts:
     reports:
       coverage_report:
@@ -34,7 +34,7 @@ test-short:
     - source /opt/conda/bin/activate
     - python -V
     - pip install tox tox-conda
-    - tox -e linters,py39
+    - tox -v -e linters,py39
   rules:
     - if: '$CI_MERGE_REQUEST_TITLE =~ /^Draft:/'
     - if: '$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH'
@@ -49,7 +49,7 @@ test-integration:
     - source /opt/conda/bin/activate
     - python -V
     - pip install tox tox-conda
-    - tox -e integration
+    - tox -v -e integration
   rules:
     - if: '$INTEGRATION'
 
