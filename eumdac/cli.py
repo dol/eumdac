@@ -651,21 +651,21 @@ def order(args: argparse.Namespace) -> None:
 
     if args.order_command == "delete":
         if order._order_file.is_file():
-            order_id = str(order)
-            user_in = input(f"Are you sure to delete order {order_name} (Y/n)?")
-            if user_in.lower() == "y":
+            delete = True
+            if not args.yes:
+                user_in = input(f"Are you sure to delete order {order_name} (Y/n)?")
+                delete = not (user_in.lower() == "n")
+            if delete:
                 try:
                     order.delete()
                     logger.info(f"Order {order_name} successfully deleted.")
                 except:
                     logger.warning(f"Order {order_name} can't be deleted.")
-                sys.exit()
             else:
                 logger.info(f"Order {order_name} wasn't deleted.")
-                sys.exit()
         else:
             logger.info(f"Order {order_name} doesn't exist.")
-            sys.exit()
+        sys.exit()
 
     if not order._order_file.is_file():
         logger.info(f"Order {order_name} doesn't exist.")
@@ -1174,11 +1174,17 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         metavar=("ConsumerKey", "ConsumerSecret"),
         dest="credentials",
     )
+    parser.add_argument(
+        "-y", "--yes", help="Skip interactive user input", action="store_true"
+    )
     parser.add_argument("--debug", help="show backtrace for errors", action="store_true")
 
     common_parser = argparse.ArgumentParser(add_help=False)
     common_parser.add_argument("--test", action="store_true", help=argparse.SUPPRESS)
     common_parser.add_argument("-v", "--verbose", action="store_true")
+    common_parser.add_argument(
+        "-y", "--yes", help="Skip interactive user input", action="store_true"
+    )
     common_parser.add_argument("--debug", help="show backtrace for errors", action="store_true")
 
     subparsers = parser.add_subparsers(dest="command")
@@ -1367,9 +1373,6 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--tailor",
         help="Chain file for tailoring prior to downloading",
         metavar="CHAINYML",
-    )
-    parser_download.add_argument(
-        "-y", "--yes", help="Skip interactive user input", action="store_true"
     )
     parser_download.add_argument(
         "--chain",
