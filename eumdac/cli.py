@@ -1174,9 +1174,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         metavar=("ConsumerKey", "ConsumerSecret"),
         dest="credentials",
     )
-    parser.add_argument(
-        "-y", "--yes", help="Skip interactive user input", action="store_true"
-    )
+    parser.add_argument("-y", "--yes", help="Skip interactive user input", action="store_true")
     parser.add_argument("--debug", help="show backtrace for errors", action="store_true")
 
     common_parser = argparse.ArgumentParser(add_help=False)
