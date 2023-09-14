@@ -1,7 +1,7 @@
 """
-Eumidas Library
+EUMDAC Library
 ~~~~~~~~~~~~~~~
-Eumidas is a Python library to simplify the access to Eumetsat Data Services.
+EUMDAC is a Python library to simplify the access to Eumetsat Data Services.
 Basic DataStore usage:
    >>> from eumdac.token import AccessToken
    >>> from eumdac.datastore import DataStore
