@@ -84,9 +84,10 @@ class DownloadApp:
                 logger.info(f"{job_id} Downloading {output}")
                 start = time.perf_counter()
 
-                with tempfile.TemporaryDirectory(dir=output_dir, suffix=".tmp") as tempdir:
-                    tmp = Path(tempdir) / output
+                with tempfile.TemporaryDirectory(dir=output.parent, suffix=".tmp") as tempdir:
+                    tmp = Path(tempdir) / fsrc.name
                     with tmp.open("wb") as fdst:
+                        logger.debug(f"Downloading into temporary file: {tmp}")
                         if hasattr(fsrc, "getheader"):
                             content_size_header = fsrc.getheader("Content-Length")  # type:ignore
                             if content_size_header:
@@ -110,4 +111,5 @@ class DownloadApp:
                                 )
                             else:
                                 shutil.copyfileobj(fsrc, fdst)
+                    logger.debug(f"Download finished, moving to final location {output}")
                     shutil.move(str(tmp), output)
