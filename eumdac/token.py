@@ -117,6 +117,9 @@ class AccessToken(BaseToken):
     @property
     def expiration(self) -> datetime:
         """Expiration of the current token string"""
+        # Generate a token only when uninitialized
+        if self._expiration == 0:
+            self._update_token_data()
         return datetime.fromtimestamp(self._expiration)
 
     @property
