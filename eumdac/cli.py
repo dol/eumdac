@@ -144,7 +144,7 @@ def describe(args: argparse.Namespace) -> None:
     else:
         product = datastore.get_product(args.collection, args.product)
         attributes = {
-            "Mission": product.satellite,
+            "Platform": product.satellite,
             "Instrument": product.instrument,
             "Sensing Start": "none"
             if (product.sensing_start is False)
