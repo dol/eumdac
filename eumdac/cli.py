@@ -146,6 +146,9 @@ def describe(args: argparse.Namespace) -> None:
         attributes = {
             "Platform": product.satellite,
             "Instrument": product.instrument,
+            "Orbit": "GEO"
+            if (product.orbit_is_LEO is False)
+            else "LEO",
             "Sensing Start": "none"
             if (product.sensing_start is False)
             else f"{product.sensing_start.isoformat(timespec='milliseconds')}Z",
@@ -156,7 +159,6 @@ def describe(args: argparse.Namespace) -> None:
             "Published": "none"
             if (product.ingested is False)
             else f"{product.ingested.isoformat(timespec='milliseconds')}Z",
-            "MD5": "none" if (product.md5 is False) else product.md5,
         }
         lines = [f"{product.collection} - {product}"] + [
             f"{key}: {value}" for key, value in attributes.items()
@@ -173,6 +175,28 @@ def describe(args: argparse.Namespace) -> None:
                 "Cycle Number": product.cycle_number,
             }
             lines = [f"{key}: {value}" for key, value in LEO_attributes.items() if value]
+            logger.info("\n".join(lines))
+            
+        if args.verbose:
+            verbose_attributes = {
+                "Acronym": "none"
+                if (product.acronym is False)
+                else f"{product.acronym}",
+                "Processing Time": "none"
+                if (product.processingTime is False)
+                else f"{product.processingTime}",
+                "Processor Version": "none"
+                if (product.processorVersion is False)
+                else f"{product.processorVersion}",
+                "Format": "none"
+                if (product.format is False)
+                else f"{product.format}",
+                "Quality Status": "none"
+                if (product.qualityStatus is False)
+                else f"{product.qualityStatus}",
+                "MD5": "none" if (product.md5 is False) else product.md5,
+            }
+            lines = [f"{key}: {value}" for key, value in verbose_attributes.items() if value]
             logger.info("\n".join(lines))
 
         if product.entries is not False:
