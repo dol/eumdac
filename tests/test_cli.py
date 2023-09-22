@@ -177,13 +177,13 @@ class TestCommandLineInterface(unittest.TestCase):
         mock_DataStore.return_value.get_product.return_value = product
         expected_lines = [
             "MockCollection - MockProduct",
-            "Mission: MockSatellite",
+            "Platform: MockSatellite",
             "Instrument: MockInstrument",
+            "Orbit: LEO",
             "Sensing Start: 2020-01-01T00:00:00.000Z",
             "Sensing End: 2020-01-02T00:00:00.000Z",
             "Size: 123456 KB",
             "Published: 2020-01-02T00:00:00.000Z",
-            "MD5: 123456789",
             "SIP Entries:",
             "\tproduct_file_1.nc",
             "\tproduct_file_2.nc",
