@@ -132,10 +132,7 @@ class TailorApp:
             done_concurrent_futures: List[Future[Any]] = []
             not_done_concurrent_futures: List[Future[Any]] = customisation_futures
             try:
-                (
-                    done_concurrent_futures,
-                    not_done_concurrent_futures,
-                ) = [
+                (done_concurrent_futures, not_done_concurrent_futures,) = [
                     list(x)
                     for x in concurrent.futures.wait(
                         customisation_futures,

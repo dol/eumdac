@@ -191,7 +191,7 @@ class Product:
         """Size of the product"""
         self._ensure_properties()
         return self._properties["productInformation"]["size"]  # type: ignore[index]
-    
+
     @property
     def acronym(self) -> int:
         """Acronym of the product"""
@@ -214,7 +214,7 @@ class Product:
             return False
         else:
             return self._properties["md5"]  # type: ignore[index]
-        
+
     @property
     def processingTime(self) -> str or bool:  # type: ignore[valid-type]
         """Processing time"""
@@ -222,7 +222,7 @@ class Product:
         if "processingDate" in self._properties["productInformation"]["processingInformation"]:  # type: ignore[index]
             return self._properties["productInformation"]["processingInformation"]["processingDate"]  # type: ignore[index]
         return False
-    
+
     @property
     def processorVersion(self) -> str or bool:  # type: ignore[valid-type]
         """Processor version"""
@@ -230,7 +230,7 @@ class Product:
         if "processorVersion" in self._properties["productInformation"]["processingInformation"]:  # type: ignore[index]
             return self._properties["productInformation"]["processingInformation"]["processorVersion"]  # type: ignore[index]
         return False
-    
+
     @property
     def format(self) -> str or bool:  # type: ignore[valid-type]
         """Format"""
@@ -238,7 +238,7 @@ class Product:
         if "format" in self._properties["productInformation"]["processingInformation"]:  # type: ignore[index]
             return self._properties["productInformation"]["processingInformation"]["format"]  # type: ignore[index]
         return False
-    
+
     @property
     def qualityStatus(self) -> str or bool:  # type: ignore[valid-type]
         """Quality status"""

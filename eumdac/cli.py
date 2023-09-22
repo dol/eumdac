@@ -146,9 +146,7 @@ def describe(args: argparse.Namespace) -> None:
         attributes = {
             "Platform": product.satellite,
             "Instrument": product.instrument,
-            "Orbit": "GEO"
-            if (product.orbit_is_LEO is False)
-            else "LEO",
+            "Orbit": "GEO" if (product.orbit_is_LEO is False) else "LEO",
             "Sensing Start": "none"
             if (product.sensing_start is False)
             else f"{product.sensing_start.isoformat(timespec='milliseconds')}Z",
@@ -176,21 +174,17 @@ def describe(args: argparse.Namespace) -> None:
             }
             lines = [f"{key}: {value}" for key, value in LEO_attributes.items() if value]
             logger.info("\n".join(lines))
-            
+
         if args.verbose:
             verbose_attributes = {
-                "Acronym": "none"
-                if (product.acronym is False)
-                else f"{product.acronym}",
+                "Acronym": "none" if (product.acronym is False) else f"{product.acronym}",
                 "Processing Time": "none"
                 if (product.processingTime is False)
                 else f"{product.processingTime}",
                 "Processor Version": "none"
                 if (product.processorVersion is False)
                 else f"{product.processorVersion}",
-                "Format": "none"
-                if (product.format is False)
-                else f"{product.format}",
+                "Format": "none" if (product.format is False) else f"{product.format}",
                 "Quality Status": "none"
                 if (product.qualityStatus is False)
                 else f"{product.qualityStatus}",
