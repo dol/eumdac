@@ -184,6 +184,7 @@ class TestCommandLineInterface(unittest.TestCase):
             "Sensing End: 2020-01-02T00:00:00.000Z",
             "Size: 123456 KB",
             "Published: 2020-01-02T00:00:00.000Z",
+            "MD5: 123456789",
             "SIP Entries:",
             "\tproduct_file_1.nc",
             "\tproduct_file_2.nc",
