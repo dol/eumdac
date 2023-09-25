@@ -157,6 +157,7 @@ def describe(args: argparse.Namespace) -> None:
             "Published": "none"
             if (product.ingested is False)
             else f"{product.ingested.isoformat(timespec='milliseconds')}Z",
+            "MD5": "none" if (product.md5 is False) else product.md5,
         }
         lines = [f"{product.collection} - {product}"] + [
             f"{key}: {value}" for key, value in attributes.items()
@@ -187,8 +188,7 @@ def describe(args: argparse.Namespace) -> None:
                 "Format": "none" if (product.format is False) else f"{product.format}",
                 "Quality Status": "none"
                 if (product.qualityStatus is False)
-                else f"{product.qualityStatus}",
-                "MD5": "none" if (product.md5 is False) else product.md5,
+                else f"{product.qualityStatus}"
             }
             lines = [f"{key}: {value}" for key, value in verbose_attributes.items() if value]
             logger.info("\n".join(lines))
