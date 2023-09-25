@@ -188,7 +188,7 @@ def describe(args: argparse.Namespace) -> None:
                 "Format": "none" if (product.format is False) else f"{product.format}",
                 "Quality Status": "none"
                 if (product.qualityStatus is False)
-                else f"{product.qualityStatus}"
+                else f"{product.qualityStatus}",
             }
             lines = [f"{key}: {value}" for key, value in verbose_attributes.items() if value]
             logger.info("\n".join(lines))
