@@ -146,6 +146,7 @@ def describe(args: argparse.Namespace) -> None:
         attributes = {
             "Platform": product.satellite,
             "Instrument": product.instrument,
+            "Acronym": "none" if (product.acronym is False) else f"{product.acronym}",
             "Orbit": "GEO" if (product.orbit_is_LEO is False) else "LEO",
             "Sensing Start": "none"
             if (product.sensing_start is False)
@@ -178,7 +179,6 @@ def describe(args: argparse.Namespace) -> None:
 
         if args.verbose:
             verbose_attributes = {
-                "Acronym": "none" if (product.acronym is False) else f"{product.acronym}",
                 "Processing Time": "none"
                 if (product.processingTime is False)
                 else f"{product.processingTime}",

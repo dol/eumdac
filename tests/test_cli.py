@@ -163,6 +163,7 @@ class TestCommandLineInterface(unittest.TestCase):
         product.collection = "MockCollection"
         product.satellite = "MockSatellite"
         product.instrument = "MockInstrument"
+        product.acronym = "MockAcronym"
         product.sensing_start = datetime.datetime(2020, 1, 1)
         product.sensing_end = datetime.datetime(2020, 1, 2)
         product.size = 123456
@@ -179,6 +180,7 @@ class TestCommandLineInterface(unittest.TestCase):
             "MockCollection - MockProduct",
             "Platform: MockSatellite",
             "Instrument: MockInstrument",
+            "Acronym: MockAcronym",
             "Orbit: LEO",
             "Sensing Start: 2020-01-01T00:00:00.000Z",
             "Sensing End: 2020-01-02T00:00:00.000Z",

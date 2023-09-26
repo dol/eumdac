@@ -83,7 +83,7 @@ class Product:
             return
         url = self.datastore.urls.get(
             "datastore",
-            "download product metadata",
+            "browse product",
             vars={"collection_id": self.collection._id, "product_id": self._id},
         )
         auth = self.datastore.token.auth
@@ -104,12 +104,11 @@ class Product:
 
         properties = response.json()["properties"]
         properties.pop("parentIdentifier")
-        properties.pop("links", None)
 
         ## Fix product size by fetching it from the Browse endpoint
         url = self.datastore.urls.get(
             "datastore",
-            "browse product",
+            "download product metadata",
             vars={"collection_id": self.collection._id, "product_id": self._id},
         )
         auth = self.datastore.token.auth
@@ -122,23 +121,23 @@ class Product:
         eumdac_raise_for_status(
             f"Product {self._id} not found in {self.collection._id}", response, ProductError
         )
-        browse_properties = response.json()["properties"]
-        browse_size = browse_properties["productInformation"]["size"]
-        properties["productInformation"]["size"] = browse_size
+        download_properties = response.json()["properties"]
+        download_processingInformation = download_properties["productInformation"][
+            "processingInformation"
+        ]
+        properties["productInformation"]["processingInformation"] = download_processingInformation
+        download_qualityInformation = download_properties["productInformation"][
+            "qualityInformation"
+        ]
+        properties["productInformation"]["qualityInformation"] = download_qualityInformation
 
         ## Add MD5 and time of publication from the Browse endpoint
-        if "md5" in browse_properties["extraInformation"]:
-            properties.update({"md5": browse_properties["extraInformation"]["md5"]})
-        else:
+        if "md5" not in properties["extraInformation"]:
             properties.update({"md5": None})
-        properties["updated"] = browse_properties["updated"]
-
-        ## Add SIP entries from the Browse endpoint
-        links = browse_properties["links"]
 
         self._geometry = geometry
         self._properties = properties
-        self._entries = [link["title"] for link in links["sip-entries"]]
+        self._entries = [link["title"] for link in properties["links"]["sip-entries"]]
 
     @property
     def sensing_start(self) -> datetime or bool:  # type: ignore[valid-type]
@@ -210,10 +209,10 @@ class Product:
     def md5(self) -> str or bool:  # type: ignore[valid-type]
         """MD5 checksum of the product SIP"""
         self._ensure_properties()
-        if self._properties["md5"] is None:  # type: ignore[index]
+        if self._properties["extraInformation"]["md5"] is None:  # type: ignore[index]
             return False
         else:
-            return self._properties["md5"]  # type: ignore[index]
+            return self._properties["extraInformation"]["md5"]  # type: ignore[index]
 
     @property
     def processingTime(self) -> str or bool:  # type: ignore[valid-type]
@@ -264,7 +263,7 @@ class Product:
     def orbit_is_LEO(self) -> bool:
         """Is Orbit Type LEO?"""
         self._ensure_properties()
-        if self._properties["acquisitionInformation"][0]["platform"]["orbitType"] == "LEO":  # type: ignore[index]
+        if "orbitNumber" in self._properties["acquisitionInformation"][0]["acquisitionParameters"]:  # type: ignore[index]
             return True
         return False
 
@@ -272,7 +271,7 @@ class Product:
     def orbit_number(self) -> int or bool:  # type: ignore[valid-type]
         """Orbit Number of LEO product"""
         self._ensure_properties()
-        if self._properties["acquisitionInformation"][0]["platform"]["orbitType"] == "LEO":  # type: ignore[index]
+        if "orbitNumber" in self._properties["acquisitionInformation"][0]["acquisitionParameters"]:  # type: ignore[index]
             if (
                 "orbitNumber"
                 in self._properties["acquisitionInformation"][0]["acquisitionParameters"]  # type: ignore[index]
@@ -286,7 +285,7 @@ class Product:
     def orbit_direction(self) -> str or bool:  # type: ignore[valid-type]
         """Orbit Direction of LEO product"""
         self._ensure_properties()
-        if self._properties["acquisitionInformation"][0]["platform"]["orbitType"] == "LEO":  # type: ignore[index]
+        if "orbitNumber" in self._properties["acquisitionInformation"][0]["acquisitionParameters"]:  # type: ignore[index]
             if (
                 "orbitDirection"
                 in self._properties["acquisitionInformation"][0]["acquisitionParameters"]  # type: ignore[index]
@@ -300,7 +299,7 @@ class Product:
     def relative_orbit(self) -> int or bool:  # type: ignore[valid-type]
         """Relative Orbit Number of LEO product"""
         self._ensure_properties()
-        if self._properties["acquisitionInformation"][0]["platform"]["orbitType"] == "LEO":  # type: ignore[index]
+        if "orbitNumber" in self._properties["acquisitionInformation"][0]["acquisitionParameters"]:  # type: ignore[index]
             if (
                 "relOrbitStart"
                 in self._properties["acquisitionInformation"][0]["acquisitionParameters"]  # type: ignore[index]
@@ -314,7 +313,7 @@ class Product:
     def cycle_number(self) -> int or bool:  # type: ignore[valid-type]
         """Cycle Number of LEO product"""
         self._ensure_properties()
-        if self._properties["acquisitionInformation"][0]["platform"]["orbitType"] == "LEO":  # type: ignore[index]
+        if "orbitNumber" in self._properties["acquisitionInformation"][0]["acquisitionParameters"]:  # type: ignore[index]
             if (
                 "cycleNumber"
                 in self._properties["acquisitionInformation"][0]["acquisitionParameters"]  # type: ignore[index]
