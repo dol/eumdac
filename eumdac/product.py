@@ -105,7 +105,18 @@ class Product:
         properties = response.json()["properties"]
         properties.pop("parentIdentifier")
 
-        ## Fix product size by fetching it from the Browse endpoint
+        ## Add MD5 and time of publication from the Browse endpoint
+        if "md5" not in properties["extraInformation"]:
+            properties.update({"md5": None})
+
+        self._geometry = geometry
+        self._properties = properties
+        self._entries = [link["title"] for link in properties["links"]["sip-entries"]]
+        self._download_properties = None
+
+    def _ensure_download_properties(self) -> None:
+        if self._download_properties is not None:
+            return
         url = self.datastore.urls.get(
             "datastore",
             "download product metadata",
@@ -121,23 +132,11 @@ class Product:
         eumdac_raise_for_status(
             f"Product {self._id} not found in {self.collection._id}", response, ProductError
         )
-        download_properties = response.json()["properties"]
-        download_processingInformation = download_properties["productInformation"][
-            "processingInformation"
-        ]
-        properties["productInformation"]["processingInformation"] = download_processingInformation
-        download_qualityInformation = download_properties["productInformation"][
-            "qualityInformation"
-        ]
-        properties["productInformation"]["qualityInformation"] = download_qualityInformation
-
-        ## Add MD5 and time of publication from the Browse endpoint
-        if "md5" not in properties["extraInformation"]:
-            properties.update({"md5": None})
-
-        self._geometry = geometry
-        self._properties = properties
-        self._entries = [link["title"] for link in properties["links"]["sip-entries"]]
+        response_data = response.json()
+        download_properties = response_data["properties"]
+        product_info = download_properties["productInformation"]
+        self._properties["productInformation"]["processingInformation"] = product_info["processingInformation"]
+        self._properties["productInformation"]["qualityInformation"] = product_info["qualityInformation"]
 
     @property
     def sensing_start(self) -> datetime or bool:  # type: ignore[valid-type]
@@ -217,7 +216,7 @@ class Product:
     @property
     def processingTime(self) -> str or bool:  # type: ignore[valid-type]
         """Processing time"""
-        self._ensure_properties()
+        self._ensure_download_properties()
         if "processingDate" in self._properties["productInformation"]["processingInformation"]:  # type: ignore[index]
             return self._properties["productInformation"]["processingInformation"]["processingDate"]  # type: ignore[index]
         return False
@@ -225,7 +224,7 @@ class Product:
     @property
     def processorVersion(self) -> str or bool:  # type: ignore[valid-type]
         """Processor version"""
-        self._ensure_properties()
+        self._ensure_download_properties()
         if "processorVersion" in self._properties["productInformation"]["processingInformation"]:  # type: ignore[index]
             return self._properties["productInformation"]["processingInformation"]["processorVersion"]  # type: ignore[index]
         return False
@@ -233,7 +232,7 @@ class Product:
     @property
     def format(self) -> str or bool:  # type: ignore[valid-type]
         """Format"""
-        self._ensure_properties()
+        self._ensure_download_properties()
         if "format" in self._properties["productInformation"]["processingInformation"]:  # type: ignore[index]
             return self._properties["productInformation"]["processingInformation"]["format"]  # type: ignore[index]
         return False
@@ -241,7 +240,7 @@ class Product:
     @property
     def qualityStatus(self) -> str or bool:  # type: ignore[valid-type]
         """Quality status"""
-        self._ensure_properties()
+        self._ensure_download_properties()
         if "qualityStatus" in self._properties["productInformation"]["qualityInformation"]:  # type: ignore[index]
             return self._properties["productInformation"]["qualityInformation"]["qualityStatus"]  # type: ignore[index]
         return False
