@@ -134,6 +134,7 @@ class Product:
         )
         response_data = response.json()
         download_properties = response_data["properties"]
+        self._download_properties = download_properties
         product_info = download_properties["productInformation"]
         self._properties["productInformation"][  # type: ignore[index]
             "processingInformation"
