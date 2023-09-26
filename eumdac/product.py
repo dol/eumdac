@@ -135,8 +135,12 @@ class Product:
         response_data = response.json()
         download_properties = response_data["properties"]
         product_info = download_properties["productInformation"]
-        self._properties["productInformation"]["processingInformation"] = product_info["processingInformation"]
-        self._properties["productInformation"]["qualityInformation"] = product_info["qualityInformation"]
+        self._properties["productInformation"]["processingInformation"] = product_info[
+            "processingInformation"
+        ]
+        self._properties["productInformation"]["qualityInformation"] = product_info[
+            "qualityInformation"
+        ]
 
     @property
     def sensing_start(self) -> datetime or bool:  # type: ignore[valid-type]
