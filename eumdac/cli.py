@@ -1174,8 +1174,12 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         metavar=("ConsumerKey", "ConsumerSecret"),
         dest="credentials",
     )
-    parser.add_argument("-y", "--yes", help="set any confirmation value to 'yes' automatically", action="store_true")
-    parser.add_argument("--debug", help="show additional debugging info and traces for errors", action="store_true")
+    parser.add_argument(
+        "-y", "--yes", help="set any confirmation value to 'yes' automatically", action="store_true"
+    )
+    parser.add_argument(
+        "--debug", help="show additional debugging info and traces for errors", action="store_true"
+    )
 
     common_parser = argparse.ArgumentParser(add_help=False)
     common_parser.add_argument("--test", action="store_true", help=argparse.SUPPRESS)
@@ -1183,7 +1187,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     common_parser.add_argument(
         "-y", "--yes", help="set any confirmation value to 'yes' automatically", action="store_true"
     )
-    common_parser.add_argument("--debug", help="show additional debugging info and traces for errors", action="store_true")
+    common_parser.add_argument(
+        "--debug", help="show additional debugging info and traces for errors", action="store_true"
+    )
 
     subparsers = parser.add_subparsers(dest="command")
 
@@ -1191,10 +1197,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     parser_credentials = subparsers.add_parser(
         "set-credentials",
         description="Set authentication parameters for the EUMETSAT APIs, see https://api.eumetsat.int/api-key",
-        help=(
-            "permanently set consumer key and secret, "
-            "see https://api.eumetsat.int/api-key"
-        ),
+        help=("permanently set consumer key and secret, " "see https://api.eumetsat.int/api-key"),
         parents=[common_parser],
     )
     parser_credentials.add_argument("ConsumerKey", help="consumer key")
@@ -1220,9 +1223,17 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         parents=[common_parser],
     )
     parser_describe.add_argument(
-        "-c", "--collection", help="id of the collection to describe, e.g. EO:EUM:DAT:MSG:CLM", metavar="COLLECTION"
+        "-c",
+        "--collection",
+        help="id of the collection to describe, e.g. EO:EUM:DAT:MSG:CLM",
+        metavar="COLLECTION",
     )
-    parser_describe.add_argument("-p", "--product", help="id of the product to describe, e.g. MSG1-SEVI-MSGCLMK-0100-0100-20040129130000.000000000Z-NA", metavar="PRODUCT")
+    parser_describe.add_argument(
+        "-p",
+        "--product",
+        help="id of the product to describe, e.g. MSG1-SEVI-MSGCLMK-0100-0100-20040129130000.000000000Z-NA",
+        metavar="PRODUCT",
+    )
     parser_describe.set_defaults(func=describe)
 
     # search parser
@@ -1313,9 +1324,13 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         dest="timeliness",
         choices=["NT", "NR", "ST"],
     )
-    search_argument_parser.add_argument("--satellite", help="filter by satellite, e.g. MSG4", dest="sat")
     search_argument_parser.add_argument(
-        "--sort", choices=("ingestion", "sensing"), help="sort results by ingestion time or sensing time, default: sensing"
+        "--satellite", help="filter by satellite, e.g. MSG4", dest="sat"
+    )
+    search_argument_parser.add_argument(
+        "--sort",
+        choices=("ingestion", "sensing"),
+        help="sort results by ingestion time or sensing time, default: sensing",
     )
     sorting_direction = search_argument_parser.add_mutually_exclusive_group(required=False)
     sorting_direction.add_argument("--asc", action="store_true", help="sort ascending")
@@ -1343,7 +1358,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
             search_argument_parser,
         ],  # this inherits collection lists
     )
-    parser_download.add_argument("-p", "--product", nargs="*", help="id of the product(s) to download")
+    parser_download.add_argument(
+        "-p", "--product", nargs="*", help="id of the product(s) to download"
+    )
     parser_download.add_argument(
         "-o",
         "--output-dir",
@@ -1377,7 +1394,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--onedir", action="store_true", help="avoid creating a subdirectory for each product"
     )
     dir_group.add_argument(
-        "--dirs", help="download each product into its own individual directory", action="store_true"
+        "--dirs",
+        help="download each product into its own individual directory",
+        action="store_true",
     )
     parser_download.add_argument(
         "--no-warning-logs", help="don't show logs when jobs fail", action="store_true"
@@ -1417,7 +1436,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         parents=[common_parser, tailor_common_parser],
     )
     tailor_post_parser.add_argument("-c", "--collection", help="collection id")
-    tailor_post_parser.add_argument("-p", "--product", nargs="+", help="id of the product(s) to customise")
+    tailor_post_parser.add_argument(
+        "-p", "--product", nargs="+", help="id of the product(s) to customise"
+    )
     tailor_post_parser.add_argument(
         "--chain",
         help="chain file or YAML string for customising the data",
@@ -1605,7 +1626,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
             help="id of the instance to use for customisating the data",
             metavar="ID",
         )
-        subparser.add_argument("order_id", help="order id", metavar="ID", nargs="?", default="latest")
+        subparser.add_argument(
+            "order_id", help="order id", metavar="ID", nargs="?", default="latest"
+        )
         subparser.set_defaults(func=order)
         order_parsers[action] = subparser
 
