@@ -140,7 +140,7 @@ def describe(args: argparse.Namespace) -> None:
                 option_str += f", in CLI {cli_param}"
             logger.info(option_str)
     elif args.collection is None and args.product is not None:
-        raise ValueError("Product ID requires a Collection ID!")
+        raise ValueError("Please provide a collection id and a product id")
     else:
         product = datastore.get_product(args.collection, args.product)
         attributes = {
@@ -1174,36 +1174,38 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         metavar=("ConsumerKey", "ConsumerSecret"),
         dest="credentials",
     )
-    parser.add_argument("-y", "--yes", help="Skip interactive user input", action="store_true")
-    parser.add_argument("--debug", help="show backtrace for errors", action="store_true")
+    parser.add_argument("-y", "--yes", help="set any confirmation value to 'yes' automatically", action="store_true")
+    parser.add_argument("--debug", help="show additional debugging info and traces for errors", action="store_true")
 
     common_parser = argparse.ArgumentParser(add_help=False)
     common_parser.add_argument("--test", action="store_true", help=argparse.SUPPRESS)
     common_parser.add_argument("-v", "--verbose", action="store_true")
     common_parser.add_argument(
-        "-y", "--yes", help="Skip interactive user input", action="store_true"
+        "-y", "--yes", help="set any confirmation value to 'yes' automatically", action="store_true"
     )
-    common_parser.add_argument("--debug", help="show backtrace for errors", action="store_true")
+    common_parser.add_argument("--debug", help="show additional debugging info and traces for errors", action="store_true")
 
     subparsers = parser.add_subparsers(dest="command")
 
     # credentials parser
     parser_credentials = subparsers.add_parser(
         "set-credentials",
+        description="Set authentication parameters for the EUMETSAT APIs, see https://api.eumetsat.int/api-key",
         help=(
-            "permanently set consumer key and secret and exit, "
+            "permanently set consumer key and secret, "
             "see https://api.eumetsat.int/api-key"
         ),
         parents=[common_parser],
     )
-    parser_credentials.add_argument("ConsumerKey")
-    parser_credentials.add_argument("ConsumerSecret")
+    parser_credentials.add_argument("ConsumerKey", help="consumer key")
+    parser_credentials.add_argument("ConsumerSecret", help="consumer secret")
     parser_credentials.set_defaults(func=credentials)
 
     # token parser
     parser_token = subparsers.add_parser(
         "token",
-        help="generate an API access token",
+        description="Generate an access token and exit",
+        help="generate an access token",
         epilog="example: %(prog)s",
         parents=[common_parser],
     )
@@ -1212,21 +1214,15 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     # describe parser
     parser_describe = subparsers.add_parser(
         "describe",
+        description="Describe a collection or product, provide no arguments to list all collections",
         help="describe a collection or product",
         epilog="example: %(prog)s -c EO:EUM:DAT:MSG:HRSEVIRI",
         parents=[common_parser],
     )
     parser_describe.add_argument(
-        "-c", "--collection", help="collection to describe", metavar="CollectionId"
+        "-c", "--collection", help="id of the collection to describe, e.g. EO:EUM:DAT:MSG:CLM", metavar="COLLECTION"
     )
-    parser_describe.add_argument("-p", "--product", help="product to describe", metavar="ProductId")
-    parser_describe.add_argument(
-        "--credentials",
-        nargs=2,
-        default=argparse.SUPPRESS,
-        help=argparse.SUPPRESS,
-        metavar=("ConsumerKey", "ConsumerSecret"),
-    )
+    parser_describe.add_argument("-p", "--product", help="id of the product to describe, e.g. MSG1-SEVI-MSGCLMK-0100-0100-20040129130000.000000000Z-NA", metavar="PRODUCT")
     parser_describe.set_defaults(func=describe)
 
     # search parser
@@ -1236,15 +1232,15 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "-q",
         "--query",
         nargs=1,
-        help="Opensearch query",
+        help="opensearch query string, e.g. pi=EO:EUM:DAT:MSG:HRSEVIRI&dtstart=2023-06-21T12:27:42Z&dtend=2023-06-22T12:27:42Z",
     )
-    query_group.add_argument("-c", "--collection", nargs="+", help="collection ID(s)")
+    query_group.add_argument("-c", "--collection", nargs="+", help="collection id")
 
     search_argument_parser.add_argument(
         "-s",
         "--start",
         type=parse_isoformat_beginning_of_day_default,
-        help="UTC sensing start date e.g. 2002-12-21T12:30:15",
+        help="sensing start date/time in UTC, e.g. 2002-12-21T12:30:15",
         metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
         dest="dtstart",
     )
@@ -1252,7 +1248,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "-e",
         "--end",
         type=parse_isoformat_end_of_day_default,
-        help="UTC sensing end date e.g. 2002-12-21T12:30:15",
+        help="sensing end date/time in UTC, e.g. 2002-12-21T12:30:15",
         metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
         dest="dtend",
     )
@@ -1260,7 +1256,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--time-range",
         nargs=2,
         type=str,
-        help="convenience search on UTC time range",
+        help="range of dates in UTC to search by sensing date/time",
         metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
     )
     search_argument_parser.add_argument(
@@ -1280,34 +1276,34 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         nargs=4,
         type=float,
         metavar=("W", "S", "E", "N"),
-        help="filter by bounding box, the box is defined in EPSG:4326 decimal degrees",
+        help="filter by bounding box, defined in EPSG:4326 decimal degrees, e.g. 51.28 51.69 0.51 0.33",
     )
     search_argument_parser.add_argument(
         "--geometry",
-        help="filter by geometry, a custom geomtery in a EPSG:4326 decimal degrees.",
+        help="filter by geometry, custom geometry in a EPSG:4326 decimal degrees, e.g. POLYGON ((10.09 56.09, 10.34 56.09, 10.34 56.19, 10.09 56.09))",
         dest="geo",
     )
     search_argument_parser.add_argument(
         "--cycle",
-        help="filter by cycle number, must be a positive integer.",
+        help="filter by cycle number, must be a positive integer",
         dest="cycle",
         type=int,
     )
     search_argument_parser.add_argument(
         "--orbit",
-        help="filter by orbit number, must be a positive integer.",
+        help="filter by orbit number, must be a positive integer",
         dest="orbit",
         type=int,
     )
     search_argument_parser.add_argument(
         "--relorbit",
-        help="filter by relative orbit number, must be a positive integer.",
+        help="filter by relative orbit number, must be a positive integer",
         dest="relorbit",
         type=int,
     )
     search_argument_parser.add_argument(
         "--filename",
-        help="Can be used to define a wildcard search on the product title (product identifier), use set notation as OR and space as AND operator between multiple search terms.",
+        help="wildcard filter by product identifier, e.g. *MSG*",
         dest="filename",
         type=str,
     )
@@ -1317,27 +1313,21 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         dest="timeliness",
         choices=["NT", "NR", "ST"],
     )
-    search_argument_parser.add_argument("--satellite", help="filter by satellite", dest="sat")
+    search_argument_parser.add_argument("--satellite", help="filter by satellite, e.g. MSG4", dest="sat")
     search_argument_parser.add_argument(
-        "--sort", choices=("ingestion", "sensing"), help="sort results accordingly"
+        "--sort", choices=("ingestion", "sensing"), help="sort results by ingestion time or sensing time, default: sensing"
     )
     sorting_direction = search_argument_parser.add_mutually_exclusive_group(required=False)
     sorting_direction.add_argument("--asc", action="store_true", help="sort ascending")
     sorting_direction.add_argument("--desc", action="store_true", help="sort descending")
     search_argument_parser.add_argument(
-        "--limit", type=int, help="Max Items to return, default = %(default)s"
-    )
-    search_argument_parser.add_argument(
-        "--credentials",
-        nargs=2,
-        default=argparse.SUPPRESS,
-        help=argparse.SUPPRESS,
-        metavar=("ConsumerKey", "ConsumerSecret"),
+        "--limit", type=int, help="max number of products to return"
     )
     parser_search = subparsers.add_parser(
         "search",
-        help="search for products at the collection level",
-        epilog="example: %(prog)s -s 2020-03-01 -e 2020-03-15T12:15 -c EO:EUM:DAT:MSG:CLM",
+        description="Search for products",
+        help="search for products",
+        epilog="example: %(prog)s -c EO:EUM:DAT:MSG:CLM -s 2010-03-01 -e 2010-03-15T12:15",
         parents=[common_parser, search_argument_parser],
     )
     parser_search.add_argument(
@@ -1347,18 +1337,18 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     parser_download = subparsers.add_parser(
         "download",
-        help="download product(s) from a collection",
+        help="download products, with optional customisation",
         parents=[
             common_parser,
             search_argument_parser,
         ],  # this inherits collection lists
     )
-    parser_download.add_argument("-p", "--product", nargs="*", help="product ID(s)")
+    parser_download.add_argument("-p", "--product", nargs="*", help="id of the product(s) to download")
     parser_download.add_argument(
         "-o",
         "--output-dir",
         type=pathlib.Path,
-        help="path to output directory, default CWD",
+        help="path to output directory, default: current directory",
         metavar="DIR",
         default=pathlib.Path.cwd(),
     )
@@ -1369,31 +1359,31 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     parser_download.add_argument(
         "--tailor",
-        help="Chain file for tailoring prior to downloading",
-        metavar="CHAINYML",
+        help="chain file or YAML string for customising the data",
+        metavar="CHAIN",
     )
     parser_download.add_argument(
         "--chain",
-        help="Chain YAML string for tailoring prior to downloading",
-        metavar="CHAINYMLSTR",
+        help="chain file or YAML string for customising the data",
+        metavar="CHAIN",
     )
     parser_download.add_argument(
         "--local-tailor",
-        help="Local Tailor Id",
-        metavar="LocalTailorId",
+        help="id of the instance to use for customisating the data",
+        metavar="ID",
     )
     dir_group = parser_download.add_mutually_exclusive_group()
     dir_group.add_argument(
-        "--onedir", action="store_true", help="Avoid creating a subdirectory for each product"
+        "--onedir", action="store_true", help="avoid creating a subdirectory for each product"
     )
     dir_group.add_argument(
-        "--dirs", help="Forces downloading of products into separate folders", action="store_true"
+        "--dirs", help="download each product into its own individual directory", action="store_true"
     )
     parser_download.add_argument(
-        "--no-warning-logs", help="Don't show logs when jobs fail", action="store_true"
+        "--no-warning-logs", help="don't show logs when jobs fail", action="store_true"
     )
     parser_download.add_argument(
-        "--no-progress-bars", help="Don't show download progress bars", action="store_true"
+        "--no-progress-bars", help="don't show download progress bars", action="store_true"
     )
     parser_download.add_argument(
         dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
@@ -1405,14 +1395,14 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     tailor_common_parser = argparse.ArgumentParser(add_help=False)
     tailor_common_parser.add_argument(
         "--local-tailor",
-        help="Local Tailor Id",
-        metavar="LocalTailorId",
+        help="id of the instance to use for customisating the data",
+        metavar="ID",
     )
 
     parser_tailor = subparsers.add_parser(
         "tailor",
         description="Manage Data Tailor customisations",
-        help="tailoring product(s) from collection",
+        help="manage Data Tailor resources",
         parents=[common_parser],
     )
     parser_tailor.add_argument(
@@ -1422,30 +1412,31 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     tailor_post_parser = tailor_subparsers.add_parser(
         "post",
-        description="Posts a new customisation job into Data Tailor",
-        help="Posts a new customisation job into Data Tailor",
+        description="Post individual customisation jobs",
+        help="post a new customisation job",
         parents=[common_parser, tailor_common_parser],
     )
-    tailor_post_parser.add_argument("-c", "--collection", help="collection ID")
-    tailor_post_parser.add_argument("-p", "--product", nargs="+", help="product ID(s)")
+    tailor_post_parser.add_argument("-c", "--collection", help="collection id")
+    tailor_post_parser.add_argument("-p", "--product", nargs="+", help="id of the product(s) to customise")
     tailor_post_parser.add_argument(
         "--chain",
-        help="define a chain for customisation",
-        metavar="chain",
+        help="chain file or YAML string for customising the data",
+        metavar="CHAIN",
     )
     tailor_post_parser.set_defaults(func=tailor_post_job)
 
     tailor_list_parser = tailor_subparsers.add_parser(
         "list",
-        help="list customisations",
+        description="List customisation jobs",
+        help="list customisation jobs",
         parents=[common_parser, tailor_common_parser],
     )
     tailor_list_parser.set_defaults(func=tailor_list_customisations)
 
     tailor_status_parser = tailor_subparsers.add_parser(
         "status",
-        description="(DESC) Gets the status of one (or more) customisations",
-        help="Get status of customisation",
+        description="Check the status of one (or more) customisations",
+        help="check the status of customisations",
         parents=[common_parser, tailor_common_parser],
     )
     tailor_status_parser.add_argument("job_ids", metavar="Customisation ID", type=str, nargs="+")
@@ -1453,7 +1444,8 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     tailor_log_parser = tailor_subparsers.add_parser(
         "log",
-        help="Get the log of a customisation",
+        description="Get the log of a customisation",
+        help="get the log of a customisation",
         parents=[common_parser, tailor_common_parser],
     )
     tailor_log_parser.add_argument(
@@ -1463,7 +1455,8 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     tailor_quota_parser = tailor_subparsers.add_parser(
         "quota",
-        help="Get the quota of user",
+        description="Show user workspace usage quota. Verbose mode (-v) shows more details",
+        help="show user workspace usage quota",
         parents=[common_parser, tailor_common_parser],
     )
     tailor_quota_parser.set_defaults(func=tailor_quota)
@@ -1471,7 +1464,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     tailor_delete_parser = tailor_subparsers.add_parser(
         "delete",
         description="Delete finished customisations",
-        help="Delete finished customisations",
+        help="delete customisations",
         parents=[common_parser, tailor_common_parser],
     )
     tailor_delete_parser.add_argument("job_ids", metavar="Customisation ID", type=str, nargs="+")
@@ -1480,7 +1473,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     tailor_cancel_parser = tailor_subparsers.add_parser(
         "cancel",
         description="Cancel QUEUED, RUNNING or INACTIVE customisations",
-        help="Cancel QUEUED, RUNNING or INACTIVE customisations",
+        help="cancel running customisations",
         parents=[common_parser, tailor_common_parser],
     )
     tailor_cancel_parser.add_argument("job_ids", metavar="Customisation ID", type=str, nargs="+")
@@ -1488,8 +1481,8 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     tailor_clean_parser = tailor_subparsers.add_parser(
         "clean",
-        description="Remove customisations in any state",
-        help="Remove customisations in any state",
+        description="Clean up customisations in any state (cancelling them if needed)",
+        help="clean up customisations in any state",
         parents=[common_parser, tailor_common_parser],
     )
     tailor_clean_parser.add_argument("job_ids", metavar="Customisation ID", type=str, nargs="*")
@@ -1498,7 +1491,8 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     tailor_download_parser = tailor_subparsers.add_parser(
         "download",
-        help="Download the output of a customisation",
+        description="Download the output of finished customisations",
+        help="download the output of finished customisations",
         parents=[common_parser, tailor_common_parser],
     )
     tailor_download_parser.add_argument(
@@ -1508,56 +1502,17 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "-o",
         "--output-dir",
         type=pathlib.Path,
-        help="path to output directory, default CWD",
+        help="path to output directory, default: current directory",
         metavar="DIR",
         default=pathlib.Path.cwd(),
     )
     tailor_download_parser.set_defaults(func=tailor_download)
 
-    parser_tailor.add_argument(
-        "--credentials",
-        nargs=2,
-        default=argparse.SUPPRESS,
-        help=argparse.SUPPRESS,
-        metavar=("ConsumerKey", "ConsumerSecret"),
-    )
-
-    #  Order parser
-    parser_order = subparsers.add_parser(
-        "order",
-        description="Manage Data Store and Data Tailor orders",
-        help="manage orders",
-        parents=[common_parser],
-    )
-    parser_order.add_argument(dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS)
-    order_subparsers = parser_order.add_subparsers(dest="order_command")
-    order_parsers = {}
-    for action in ["restart", "status", "resume", "delete"]:
-        subparser = order_subparsers.add_parser(
-            action,
-            description=f"Order {action}",
-            parents=[common_parser],
-        )
-        subparser.add_argument(
-            "--local-tailor",
-            help="Local Tailor Id",
-            metavar="LocalTailorId",
-        )
-        subparser.add_argument("order_id", metavar="ORDERID", nargs="?", default="latest")
-        subparser.set_defaults(func=order)
-        order_parsers[action] = subparser
-
-    order_parsers["list"] = order_subparsers.add_parser(
-        "list",
-        description="Order list",
-        parents=[common_parser],
-    )
-    order_parsers["list"].set_defaults(func=order)
-
+    # Local Data Tailor instances parser
     parser_local_tailor = subparsers.add_parser(
         "local-tailor",
-        description="Manage local-tailor connections",
-        help="manage local-tailor connections",
+        description="Manage local Data Tailor instances",
+        help="manage local Data Tailor instances",
         parents=[common_parser],
     )
     parser_local_tailor.add_argument(
@@ -1565,53 +1520,94 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     local_tailor_subparsers = parser_local_tailor.add_subparsers(dest="local_tailor_command")
 
+    local_tailor_list_parser = local_tailor_subparsers.add_parser(
+        "instances",
+        help="list configured instances",
+        description="List configured local Data Tailor instances",
+        parents=[common_parser],
+    )
+    local_tailor_list_parser.set_defaults(func=local_tailor)
+
+    local_tailor_show_parser = local_tailor_subparsers.add_parser(
+        "show",
+        help="show details of an instance",
+        description="Show details of local Data Tailor instances",
+        parents=[common_parser],
+    )
+    local_tailor_show_parser.add_argument(
+        "localtailor_id",
+        help="id of the local instance, e.g. my-local-tailor",
+        metavar="ID",
+        nargs=1,
+    )
+    local_tailor_show_parser.set_defaults(func=local_tailor)
+
     local_tailor_set_parser = local_tailor_subparsers.add_parser(
         "set",
-        description=f"add local-tailor configuration",
+        help="configure a local instance",
+        description=f"Configure a local Data Tailor instance",
         parents=[common_parser],
     )
     local_tailor_set_parser.add_argument(
         "localtailor_id",
-        metavar="LOCALTAILORID",
+        help="id for the local instance, e.g. my-local-tailor",
+        metavar="ID",
         nargs=1,
     )
     local_tailor_set_parser.add_argument(
         "localtailor_url",
-        metavar="LOCALTAILORURL",
+        help="base URL of the local instance, e.g. http://localhost:40000/",
+        metavar="URL",
         nargs=1,
     )
     local_tailor_set_parser.set_defaults(func=local_tailor)
 
     local_tailor_remove_parser = local_tailor_subparsers.add_parser(
         "remove",
-        description="remove local-tailor configuration",
+        help="remove a configured instance",
+        description="Remove a configured local instance",
         parents=[common_parser],
     )
     local_tailor_remove_parser.add_argument(
         "localtailor_id",
-        metavar="LOCALTAILORID",
+        help="id of the local instance, e.g. my-local-tailor",
+        metavar="ID",
         nargs=1,
     )
     local_tailor_remove_parser.set_defaults(func=local_tailor)
 
-    local_tailor_show_parser = local_tailor_subparsers.add_parser(
-        "show",
-        description="show local-tailor configuration",
+    #  Order parser
+    parser_order = subparsers.add_parser(
+        "order",
+        description="Manage eumdac orders",
+        help="manage orders",
         parents=[common_parser],
     )
-    local_tailor_show_parser.add_argument(
-        "localtailor_id",
-        metavar="LOCALTAILORID",
-        nargs=1,
-    )
-    local_tailor_show_parser.set_defaults(func=local_tailor)
-
-    local_tailor_list_parser = local_tailor_subparsers.add_parser(
-        "instances",
-        description="list local-tailor instance configurations",
+    parser_order.add_argument(dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS)
+    order_subparsers = parser_order.add_subparsers(dest="order_command")
+    order_parsers = {}
+    order_parsers["list"] = order_subparsers.add_parser(
+        "list",
+        description="List eumdac orders",
+        help="list orders",
         parents=[common_parser],
     )
-    local_tailor_list_parser.set_defaults(func=local_tailor)
+    order_parsers["list"].set_defaults(func=order)
+    for action in ["restart", "status", "resume", "delete"]:
+        subparser = order_subparsers.add_parser(
+            action,
+            description=f"{action.capitalize()} eumdac orders",
+            help=f"{action} orders",
+            parents=[common_parser],
+        )
+        subparser.add_argument(
+            "--local-tailor",
+            help="id of the instance to use for customisating the data",
+            metavar="ID",
+        )
+        subparser.add_argument("order_id", help="order id", metavar="ID", nargs="?", default="latest")
+        subparser.set_defaults(func=order)
+        order_parsers[action] = subparser
 
     args = parser.parse_args(command_line)
     if hasattr(args, "time_range"):
