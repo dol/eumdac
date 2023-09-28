@@ -602,7 +602,13 @@ def download(args: argparse.Namespace) -> None:
     if args.onedir:
         logger.warn("Subdirectories per product will not be created, as per the --onedir option")
 
-    safe_run(app, collection=collection, num_products=products_count, force=args.yes, keep_order=args.keep_order)
+    safe_run(
+        app,
+        collection=collection,
+        num_products=products_count,
+        force=args.yes,
+        keep_order=args.keep_order,
+    )
 
 
 def order(args: argparse.Namespace) -> None:
@@ -1403,7 +1409,12 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     dir_group.add_argument(
         "--dirs", help="Forces downloading of products into separate folders", action="store_true"
     )
-    parser_download.add_argument("-k", "--keep-order", action="store_true", help="keep order file after finishing successfully")
+    parser_download.add_argument(
+        "-k",
+        "--keep-order",
+        action="store_true",
+        help="keep order file after finishing successfully",
+    )
     parser_download.add_argument(
         "--no-warning-logs", help="Don't show logs when jobs fail", action="store_true"
     )
