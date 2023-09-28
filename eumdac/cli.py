@@ -431,6 +431,7 @@ def safe_run(
     collection: Optional[str] = None,
     num_products: int = -1,
     force: bool = False,
+    keep_order: bool = False,
 ) -> None:
     """wrapper around app.run() for exception handling and logging"""
 
@@ -448,8 +449,7 @@ def safe_run(
     logger.info(f"Using order: {app.order}")
     try:
         app.run()
-        # TODO add keep-order flag logic
-        if app.order.status() == "DONE":
+        if not keep_order and app.order.status() == "DONE":
             logger.info(f"Removing successfully finished order {app.order}")
             app.order.delete()
     except KeyboardInterrupt:
@@ -602,7 +602,7 @@ def download(args: argparse.Namespace) -> None:
     if args.onedir:
         logger.warn("Subdirectories per product will not be created, as per the --onedir option")
 
-    safe_run(app, collection=collection, num_products=products_count, force=args.yes)
+    safe_run(app, collection=collection, num_products=products_count, force=args.yes, keep_order=args.keep_order)
 
 
 def order(args: argparse.Namespace) -> None:
@@ -654,7 +654,17 @@ def order(args: argparse.Namespace) -> None:
         order.reset_states()
 
     if args.order_command == "delete":
-        if order._order_file.is_file():
+        if args.all:
+            filenames = list(all_order_filenames())
+            logger.info(f"Deleting {len(filenames)} order(s):")
+            for filename in filenames:
+                try:
+                    order = Order(filename)
+                    order.delete()
+                    logger.info(f"Order {order} successfully deleted.")
+                except Exception as err:
+                    logger.error(f"Unable to delete order {order} due to: {err}")
+        elif order._order_file.is_file():
             delete = True
             if not args.yes:
                 user_in = input(f"Are you sure to delete order {order_name} (Y/n)?")
@@ -687,7 +697,7 @@ def order(args: argparse.Namespace) -> None:
 
     else:
         raise Exception(f"Unknown Order Type: {typ}")
-    safe_run(app, force=True)
+    safe_run(app, force=True, keep_order=args.keep_order)
 
 
 def local_tailor(args: argparse.Namespace) -> None:
@@ -1393,6 +1403,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     dir_group.add_argument(
         "--dirs", help="Forces downloading of products into separate folders", action="store_true"
     )
+    parser_download.add_argument("-k", "--keep-order", action="store_true", help="keep order file after finishing successfully")
     parser_download.add_argument(
         "--no-warning-logs", help="Don't show logs when jobs fail", action="store_true"
     )
