@@ -447,7 +447,11 @@ def safe_run(
 
     logger.info(f"Using order: {app.order}")
     try:
-        return app.run()
+        app.run()
+        # TODO add keep-order flag logic
+        if app.order.status() == "DONE":
+            logger.info(f"Removing successfully finished order {app.order}")
+            app.order.delete()
     except KeyboardInterrupt:
         signal.signal(signal.SIGINT, AngrySigIntHandler())
         logger.info("Received request to shut down.")
@@ -1544,6 +1548,8 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
             metavar="LocalTailorId",
         )
         subparser.add_argument("order_id", metavar="ORDERID", nargs="?", default="latest")
+        if action == "delete":
+            subparser.add_argument("--all", help="delete all orders", action="store_true")
         subparser.set_defaults(func=order)
         order_parsers[action] = subparser
 
