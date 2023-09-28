@@ -473,7 +473,6 @@ def safe_run(
 
 def download(args: argparse.Namespace) -> None:
     """eumdac download entrypoint"""
-    order = Order()
     datastore = get_datastore(args)
     products: Collection[Product]
     collection: str
@@ -541,6 +540,8 @@ def download(args: argparse.Namespace) -> None:
         user_in = input("Do you want to continue (Y/n)? ")
         if user_in.lower() == "n":
             return
+
+    order = Order()
 
     try:
         query = products.search_query  # type: ignore
@@ -1640,7 +1641,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         parents=[common_parser],
     )
     order_parsers["list"].set_defaults(func=order)
-    for action in ["restart", "status", "resume", "delete"]:
+    for action in ["status", "resume", "restart", "delete"]:
         subparser = order_subparsers.add_parser(
             action,
             description=f"{action.capitalize()} eumdac orders",
@@ -1655,6 +1656,13 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         subparser.add_argument(
             "order_id", help="order id", metavar="ID", nargs="?", default="latest"
         )
+        if action in ["resume", "restart"]:
+            subparser.add_argument(
+                "-k",
+                "--keep-order",
+                action="store_true",
+                help="keep order file after finishing successfully",
+            )
         if action == "delete":
             subparser.add_argument("--all", help="delete all orders", action="store_true")
         subparser.set_defaults(func=order)
