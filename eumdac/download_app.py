@@ -4,6 +4,8 @@ import fnmatch
 import shutil
 import tempfile
 import time
+
+from hashlib import md5
 from pathlib import Path
 from typing import *
 
@@ -78,9 +80,30 @@ class DownloadApp:
                 output_subdir.mkdir(exist_ok=True)
                 output = output_subdir / fsrc.name
 
+            skip = False
+
             if output.is_file():
-                logger.info(f"{job_id} Skip {output} it already exists")
-            else:
+                if product.md5 != None:
+                    # md5 check
+                    md5sum = md5()
+                    with output.open("rb") as f:
+                        for chunk in iter(lambda: f.read(4096), b""):
+                            md5sum.update(chunk)
+                    if product.md5 == md5sum.hexdigest():
+                        logger.info(
+                            f"{job_id} Skip {output}: file already exists and passes integrity check with MD5 (computed/expected): {md5sum.hexdigest()}/{product.md5}"
+                        )
+                        skip = True
+                    else:
+                        logger.info(
+                            f"{job_id} Found existing {output}, but failed integrity check with MD5 (computed/expected): {md5sum.hexdigest()}/{product.md5}"
+                        )
+                        skip = False
+                else:
+                    logger.info(f"{job_id} Skip {output} it already exists")
+                    skip = True
+
+            if not skip:
                 logger.info(f"{job_id} Downloading {output}")
                 start = time.perf_counter()
 
@@ -111,5 +134,22 @@ class DownloadApp:
                                 )
                             else:
                                 shutil.copyfileobj(fsrc, fdst)
+
+                    if product.md5 != None:
+                        # md5 check
+                        md5sum = md5()
+                        with tmp.open("rb") as f:
+                            for chunk in iter(lambda: f.read(4096), b""):
+                                md5sum.update(chunk)
+
+                        if product.md5 == md5sum.hexdigest():
+                            logger.info(
+                                f"{job_id} Integrity check successful for {output.name} with MD5 (computed/expected): {md5sum.hexdigest()}/{product.md5}"
+                            )
+                        else:
+                            logger.warning(
+                                f"{job_id} Integrity check failied for {output.name} with MD5 (computed/expected): {md5sum.hexdigest()}/{product.md5}"
+                            )
+
                     logger.debug(f"Download finished, moving to final location {output}")
                     shutil.move(str(tmp), output)

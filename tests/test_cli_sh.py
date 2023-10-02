@@ -118,5 +118,5 @@ def test_download_product_entry(temp_credentials, temp_output_dir):
 @unittest.skipIf(INTEGRATION_TESTING, "Covered by integration testing")
 def test_download_output_dir(temp_credentials, temp_output_dir):
     args = f"download -c MockCollection --time-range 2020-03-01 2020-03-01T12:15 -o {temp_output_dir} --test".split()
-    regex = r"Output directory: .*\r?\n(.*Downloading.*\r?\n){2}"
+    regex = r"Output directory: .*\r?\n(.*Downloading.*\r?\n).*\r?\n(.*Download.*\r?\n).*\r?"
     assert_eumdac_output(args, regex)
