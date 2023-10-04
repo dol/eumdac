@@ -16,10 +16,13 @@ def eumdac_raise_for_status(
         response.raise_for_status()
     except requests.HTTPError as exc:
         url = urlparse(response.url)
+        response_text = response.text
+        if not response_text and response.raw:
+            response_text = response.raw.data
         try:
-            extra_info = json.loads(response.text)
+            extra_info = json.loads(response_text)
         except json.decoder.JSONDecodeError:
-            extra_info = {"text": response.text}
+            extra_info = {"text": response_text}
         extra_info.update({"url": url, "status": response.status_code})
         if response.status_code > 500:
             msg += " (due to a server-side error)"
