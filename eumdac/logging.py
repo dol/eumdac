@@ -125,6 +125,7 @@ logger = logging.getLogger(__package__)  # type:ignore
 
 def init_logger(level: str = "INFO", progress_bars: bool = True) -> None:
     loglevels = {
+        "VERBOSE": logging.DEBUG,  # VERBOSE is DEBUG but less technical
         "DEBUG": logging.DEBUG,
         "INFO": logging.INFO,
         "PROGRESS": EumdacLogger.LOGLEVEL_PROGRESS,
@@ -160,6 +161,7 @@ def init_logger(level: str = "INFO", progress_bars: bool = True) -> None:
 
     colorize = sys.stderr.isatty() and not platform.system() == "Windows"
 
+    # Avoid having the custom format in VERBOSE
     if level in ["DEBUG"]:
         formatter = CustomFormatter(
             "%(asctime)s | %(threadName)s | " "%(func_trace)-40s - %(levelname)-8s - %(message)s",

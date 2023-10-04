@@ -9,6 +9,7 @@ from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.product import Product
 from eumdac.request import get, post
 from eumdac.token import AccessToken, URLs
+from eumdac.logging import logger
 import eumdac.common
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -59,8 +60,13 @@ class DataStore:
     def check_collection_id(self, collection_id: str) -> None:
         """Used to validate the existence of a collection"""
         url = self.urls.get("datastore", "browse collection", vars={"collection_id": collection_id})
-        response = get(url, auth=self.token.auth, headers=eumdac.common.headers)
-        if (
+        response = None
+        try:
+            response = get(url, auth=self.token.auth, headers=eumdac.common.headers)
+        except Exception as err:
+            logger.error(f"Could not verify collection id due to {err}")
+
+        if response and (
             response.status_code == 401
             or response.status_code == 403
             or response.status_code == 404
