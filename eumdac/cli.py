@@ -6,6 +6,7 @@ import itertools
 import os
 import pathlib
 import re
+import fnmatch
 import shlex
 import shutil
 import signal
@@ -124,9 +125,20 @@ def token(args: argparse.Namespace) -> None:
 def describe(args: argparse.Namespace) -> None:
     """eumdac describe entrypoint"""
     datastore = get_datastore(args, anonymous_allowed=True)
+    if args.filter and (args.collection or args.product):
+        raise ValueError("The -f/--filter flag and can't be used together with -c or -p")
     if args.collection is None and args.product is None:
+        filter = str(args.filter).lower() if args.filter else ""
         for collection in datastore.collections:
-            logger.info(f"{collection} - {collection.title}")
+            collection_str = f"{collection} - {collection.title}"
+            if args.filter:
+                collection_str_lowercase = collection_str.lower()
+                if (filter in collection_str_lowercase) or (
+                    fnmatch.fnmatch(collection_str_lowercase, filter)
+                ):
+                    logger.info(collection_str)
+            else:
+                logger.info(collection_str)
     elif args.collection is not None and args.product is None:
         collection = datastore.get_collection(args.collection)
         date = collection.metadata["properties"].get("date", "/")
@@ -1243,6 +1255,13 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="describe a collection or product",
         epilog="example: %(prog)s -c EO:EUM:DAT:MSG:HRSEVIRI",
         parents=[common_parser],
+    )
+    parser_describe.add_argument(
+        "-f",
+        "--filter",
+        help="wildcard filter for collection identifier and name, e.g. *MSG*",
+        dest="filter",
+        type=str,
     )
     parser_describe.add_argument(
         "-c",
