@@ -108,8 +108,17 @@ def token(args: argparse.Namespace) -> None:
     except CredentialsFileNotFoundError as exc:
         raise EumdacError("No credentials found! Please set credentials!") from exc
 
-    token = AccessToken(creds)
-    print(token)
+    try:
+        token = AccessToken(creds)
+        print(token)
+    except HTTPError as e:
+        if e.response.status_code == 401:
+            token_url = token.urls.get("token", "token")
+            logger.error(
+                "A token could not be generated with your current credentials. "
+                f"Get your credentials from {token_url}",
+            )
+        report_request_error(e.response)
 
 
 def describe(args: argparse.Namespace) -> None:
@@ -343,6 +352,7 @@ def _search(args: argparse.Namespace) -> Tuple[Collection[Product], int, str]:
                 # Check the number of products to execute the search
                 num_products = len(products)
             except Exception as err:
+                logger.debug(f"Search failed, checking if collection id {collection_id} is valid")
                 datastore.check_collection_id(collection_id)
                 raise
 
@@ -1164,7 +1174,13 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     # main parser
     parser = argparse.ArgumentParser(description=__doc__, fromfile_prefix_chars="@")
-    parser.add_argument("-v", "--verbose", action="store_true")
+    parser.add_argument(
+        "-v",
+        "--verbose",
+        action="count",
+        default=0,
+        help="increase output verbosity (can be provided multiple times)",
+    )
     parser.add_argument("--version", action="version", version=f"%(prog)s {eumdac.__version__}")
     parser.add_argument(
         "--set-credentials",
@@ -1183,7 +1199,13 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     common_parser = argparse.ArgumentParser(add_help=False)
     common_parser.add_argument("--test", action="store_true", help=argparse.SUPPRESS)
-    common_parser.add_argument("-v", "--verbose", action="store_true")
+    common_parser.add_argument(
+        "-v",
+        "--verbose",
+        action="count",
+        default=0,
+        help="increase output verbosity (can be provided multiple times)",
+    )
     common_parser.add_argument(
         "-y", "--yes", help="set any confirmation value to 'yes' automatically", action="store_true"
     )
@@ -1644,6 +1666,8 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         progress_bars = True
     if args.debug:
         init_logger("DEBUG", progress_bars)
+    elif args.verbose > 1:
+        init_logger("VERBOSE", progress_bars)
     else:
         init_logger("INFO", progress_bars)
 
