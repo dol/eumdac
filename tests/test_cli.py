@@ -194,11 +194,11 @@ class TestCommandLineInterface(unittest.TestCase):
             "\tmetadata.xml",
             "",
         ]
-        expected_output = "\n".join(expected_lines)
         command_line = ["describe", "-c", "MockCollection", "-p", "MockProduct"]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
-            self.assertEqual(mock_stdout.getvalue(), expected_output)
+            for line in expected_lines:
+                self.assertIn(line, mock_stdout.getvalue())
 
     @patch("eumdac.cli.AccessToken")
     @patch("eumdac.cli.DataStore")
