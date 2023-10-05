@@ -210,13 +210,10 @@ class Product:
         return False
 
     @property
-    def md5(self) -> str or bool:  # type: ignore[valid-type]
+    def md5(self) -> Optional[str]:
         """MD5 checksum of the product SIP"""
         self._ensure_properties()
-        if self._properties["extraInformation"]["md5"] is None:  # type: ignore[index]
-            return False
-        else:
-            return self._properties["extraInformation"]["md5"]  # type: ignore[index]
+        return self._properties["md5"]  # type: ignore[index]
 
     @property
     def processingTime(self) -> str or bool:  # type: ignore[valid-type]
@@ -249,6 +246,7 @@ class Product:
         if "qualityStatus" in self._properties["productInformation"]["qualityInformation"]:  # type: ignore[index]
             return self._properties["productInformation"]["qualityInformation"]["qualityStatus"]  # type: ignore[index]
         return False
+        
 
     @property
     def ingested(self) -> datetime or bool:  # type: ignore[valid-type]
