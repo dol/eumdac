@@ -6,6 +6,7 @@ import itertools
 import os
 import pathlib
 import re
+import fnmatch
 import shlex
 import shutil
 import signal
@@ -124,9 +125,20 @@ def token(args: argparse.Namespace) -> None:
 def describe(args: argparse.Namespace) -> None:
     """eumdac describe entrypoint"""
     datastore = get_datastore(args, anonymous_allowed=True)
+    if args.filter and (args.collection or args.product):
+        raise ValueError("The -f/--filter flag and can't be used together with -c or -p")
     if args.collection is None and args.product is None:
+        filter = str(args.filter).lower() if args.filter else ""
         for collection in datastore.collections:
-            logger.info(f"{collection} - {collection.title}")
+            collection_str = f"{collection} - {collection.title}"
+            if args.filter:
+                collection_str_lowercase = collection_str.lower()
+                if (filter in collection_str_lowercase) or (
+                    fnmatch.fnmatch(collection_str_lowercase, filter)
+                ):
+                    logger.info(collection_str)
+            else:
+                logger.info(collection_str)
     elif args.collection is not None and args.product is None:
         collection = datastore.get_collection(args.collection)
         date = collection.metadata["properties"].get("date", "/")
@@ -440,7 +452,6 @@ def safe_run(
     app: Any,
     collection: Optional[str] = None,
     num_products: int = -1,
-    force: bool = False,
     keep_order: bool = False,
 ) -> None:
     """wrapper around app.run() for exception handling and logging"""
@@ -606,20 +617,14 @@ def download(args: argparse.Namespace) -> None:
             args.onedir,
             args.no_warning_logs,
         )
-        app = DownloadApp(order, datastore)
+        app = DownloadApp(order, datastore, integrity=args.integrity)
 
     if args.dirs:
         logger.warn("A subdirectory per product will be created, as per the --dirs option")
     if args.onedir:
         logger.warn("Subdirectories per product will not be created, as per the --onedir option")
 
-    safe_run(
-        app,
-        collection=collection,
-        num_products=products_count,
-        force=args.yes,
-        keep_order=args.keep_order,
-    )
+    safe_run(app, collection=collection, num_products=products_count, keep_order=args.keep_order)
 
 
 def order(args: argparse.Namespace) -> None:
@@ -704,7 +709,7 @@ def order(args: argparse.Namespace) -> None:
 
     (typ,) = order.get_dict_entries("type")
     if typ == "download":
-        app: Any = DownloadApp(order, get_datastore(args))
+        app: Any = DownloadApp(order, get_datastore(args), integrity=args.integrity)
 
     elif typ == "tailor":
         if order.all_done():
@@ -714,7 +719,7 @@ def order(args: argparse.Namespace) -> None:
 
     else:
         raise Exception(f"Unknown Order Type: {typ}")
-    safe_run(app, force=True, keep_order=args.keep_order)
+    safe_run(app, keep_order=args.keep_order)
 
 
 def local_tailor(args: argparse.Namespace) -> None:
@@ -1266,6 +1271,13 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         parents=[common_parser],
     )
     parser_describe.add_argument(
+        "-f",
+        "--filter",
+        help="wildcard filter for collection identifier and name, e.g. *MSG*",
+        dest="filter",
+        type=str,
+    )
+    parser_describe.add_argument(
         "-c",
         "--collection",
         help="id of the collection to describe, e.g. EO:EUM:DAT:MSG:CLM",
@@ -1411,6 +1423,12 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="path to output directory, default: current directory",
         metavar="DIR",
         default=pathlib.Path.cwd(),
+    )
+    parser_download.add_argument(
+        "-i",
+        "--integrity",
+        action="store_true",
+        help="verify integrity of downloaded files through their md5, if available",
     )
     parser_download.add_argument(
         "--entry",
@@ -1670,10 +1688,13 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
             help=f"{action} orders",
             parents=[common_parser],
         )
-        subparser.add_argument(
-            "order_id", help="order id", metavar="ID", nargs="?", default="latest"
-        )
         if action in ["resume", "restart"]:
+            subparser.add_argument(
+                "-i",
+                "--integrity",
+                action="store_true",
+                help="verify integrity of downloaded files through their md5, if available",
+            )
             subparser.add_argument(
                 "--local-tailor",
                 help="id of the instance to use for customisating the data",
@@ -1685,6 +1706,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
                 action="store_true",
                 help="keep order file after finishing successfully",
             )
+        subparser.add_argument(
+            "order_id", help="order id", metavar="ID", nargs="?", default="latest"
+        )
         if action == "delete":
             subparser.add_argument("--all", help="delete all orders", action="store_true")
         subparser.set_defaults(func=order)

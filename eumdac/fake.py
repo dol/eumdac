@@ -26,6 +26,13 @@ class FakeProduct:
     def open(self, entry):
         return fake_stream(self._id)
 
+    @property
+    def md5(self):
+        import hashlib
+
+        with self.open(None) as f:
+            return hashlib.md5(f.read()).hexdigest()
+
 
 @contextmanager
 def fake_stream(name):
