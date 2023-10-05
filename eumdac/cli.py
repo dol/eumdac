@@ -163,23 +163,24 @@ def describe(args: argparse.Namespace) -> None:
     elif args.collection is None and args.product is not None:
         raise ValueError("Please provide a collection id and a product id")
     else:
+        noneLabel : str = "(Not available for product)"
         product = datastore.get_product(args.collection, args.product)
         attributes = {
             "Platform": product.satellite,
             "Instrument": product.instrument,
-            "Acronym": "none" if (product.acronym is False) else f"{product.acronym}",
-            "Orbit": "GEO" if (product.orbit_is_LEO is False) else "LEO",
-            "Sensing Start": "none"
-            if (product.sensing_start is False)
+            "Acronym": noneLabel if (not product.acronym) else f"{product.acronym}",
+            "Orbit": "GEO" if (not product.orbit_is_LEO) else "LEO",
+            "Sensing Start": noneLabel
+            if (not product.sensing_start)
             else f"{product.sensing_start.isoformat(timespec='milliseconds')}Z",
-            "Sensing End": "none"
-            if (product.sensing_end is False)
+            "Sensing End": noneLabel
+            if (not product.sensing_end)
             else f"{product.sensing_end.isoformat(timespec='milliseconds')}Z",
             "Size": f"{product.size} KB",
-            "Published": "none"
-            if (product.ingested is False)
+            "Published": noneLabel
+            if (not product.ingested)
             else f"{product.ingested.isoformat(timespec='milliseconds')}Z",
-            "MD5": "none" if (product.md5 is False) else product.md5,
+            "MD5": noneLabel if (not product.md5) else product.md5,
         }
         lines = [f"{product.collection} - {product}"] + [
             f"{key}: {value}" for key, value in attributes.items()
@@ -187,7 +188,7 @@ def describe(args: argparse.Namespace) -> None:
         logger.info("\n".join(lines))
 
         ## Add additional attributes for LEO products
-        if product.orbit_is_LEO is True:
+        if product.orbit_is_LEO:
             LEO_attributes = {
                 "Timeliness": product.timeliness,
                 "Orbit Number": product.orbit_number,
@@ -200,21 +201,21 @@ def describe(args: argparse.Namespace) -> None:
 
         if args.verbose:
             verbose_attributes = {
-                "Processing Time": "none"
-                if (product.processingTime is False)
+                "Processing Time": noneLabel
+                if (not product.processingTime)
                 else f"{product.processingTime}",
-                "Processor Version": "none"
-                if (product.processorVersion is False)
+                "Processor Version": noneLabel
+                if (not product.processorVersion)
                 else f"{product.processorVersion}",
-                "Format": "none" if (product.format is False) else f"{product.format}",
-                "Quality Status": "none"
-                if (product.qualityStatus is False)
+                "Format": noneLabel if (not product.format) else f"{product.format}",
+                "Quality Status": noneLabel
+                if (not product.qualityStatus)
                 else f"{product.qualityStatus}",
             }
             lines = [f"{key}: {value}" for key, value in verbose_attributes.items() if value]
             logger.info("\n".join(lines))
 
-        if product.entries is not False:
+        if product.entries:
             lines = ["SIP Entries:"] + [f"\t{filenames}" for filenames in product.entries]
             logger.info("\n".join(lines))
 
