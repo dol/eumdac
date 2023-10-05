@@ -1671,14 +1671,14 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
             parents=[common_parser],
         )
         subparser.add_argument(
-            "--local-tailor",
-            help="id of the instance to use for customisating the data",
-            metavar="ID",
-        )
-        subparser.add_argument(
             "order_id", help="order id", metavar="ID", nargs="?", default="latest"
         )
         if action in ["resume", "restart"]:
+            subparser.add_argument(
+                "--local-tailor",
+                help="id of the instance to use for customisating the data",
+                metavar="ID",
+            )
             subparser.add_argument(
                 "-k",
                 "--keep-order",
