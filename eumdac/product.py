@@ -42,7 +42,8 @@ class Product:
     _id: str
     datastore: DataStore
     collection: Collection
-    _properties: Optional[Mapping[str, Any]] = None
+    _browse_properties: Optional[Mapping[str, Any]] = None
+    _download_properties: Optional[Mapping[str, Any]] = None
     _geometry: Optional[Mapping[str, Any]] = None
     _entries: Optional[Sequence[str]] = None
     _extract_filename: Pattern[str] = re.compile(r'filename="(.*?)"')
@@ -79,7 +80,7 @@ class Product:
         return hash(repr(self))
 
     def _ensure_properties(self) -> None:
-        if self._properties is not None:
+        if self._browse_properties is not None:
             return
         url = self.datastore.urls.get(
             "datastore",
@@ -105,16 +106,15 @@ class Product:
         properties = response.json()["properties"]
         properties.pop("parentIdentifier")
 
-        ## Add MD5 and time of publication from the Browse endpoint
+        ## Fetch MD5
         if "md5" in properties["extraInformation"]:
             properties.update({"md5": properties["extraInformation"]["md5"]})
         else:
             properties.update({"md5": None})
 
         self._geometry = geometry
-        self._properties = properties
+        self._browse_properties = properties
         self._entries = [link["title"] for link in properties["links"]["sip-entries"]]
-        self._download_properties = None
 
     def _ensure_download_properties(self) -> None:
         if self._download_properties is not None:
@@ -137,25 +137,13 @@ class Product:
         response_data = response.json()
         download_properties = response_data["properties"]
         self._download_properties = download_properties
-        # Merge download properties into browse properties
-        self._properties["acquisitionInformation"][0] = (  # type: ignore[index]
-            self._properties["acquisitionInformation"][0]  # type: ignore[index]
-            | download_properties["acquisitionInformation"][0]
-        )
-        product_info = download_properties["productInformation"]
-        self._properties["productInformation"][  # type: ignore[index]
-            "processingInformation"
-        ] = product_info["processingInformation"]
-        self._properties["productInformation"][  # type: ignore[index]
-            "qualityInformation"
-        ] = product_info["qualityInformation"]
 
     @property
     def sensing_start(self) -> datetime or bool:  # type: ignore[valid-type]
         """Sensing start date"""
         self._ensure_properties()
         sensing_time = self._extract_sensing_time.search(  # type: ignore[union-attr]
-            self._properties["date"]  # type: ignore[index]
+            self._browse_properties["date"]  # type: ignore[index]
         ).groupdict()
         sensing_start = sensing_time["start"]
         if sensing_start is None:
@@ -168,7 +156,7 @@ class Product:
         """Sensing end date"""
         self._ensure_properties()
         sensing_time = self._extract_sensing_time.search(  # type: ignore[union-attr]
-            self._properties["date"]  # type: ignore[index]
+            self._browse_properties["date"]  # type: ignore[index]
         ).groupdict()
         sensing_end = sensing_time["end"]
         if sensing_end is None:
@@ -182,7 +170,7 @@ class Product:
         self._ensure_properties()
         satellites = [
             acquisition["platform"]["platformShortName"]
-            for acquisition in self._properties["acquisitionInformation"]  # type: ignore[index]
+            for acquisition in self._browse_properties["acquisitionInformation"]  # type: ignore[index]
         ]
         return ", ".join(satellites)
 
@@ -192,7 +180,7 @@ class Product:
         self._ensure_properties()
         instruments = [
             acquisition["instrument"]["instrumentShortName"]
-            for acquisition in self._properties["acquisitionInformation"]  # type: ignore[index]
+            for acquisition in self._browse_properties["acquisitionInformation"]  # type: ignore[index]
         ]
         return ", ".join(instruments)
 
@@ -200,58 +188,58 @@ class Product:
     def size(self) -> int:
         """Size of the product"""
         self._ensure_properties()
-        return self._properties["productInformation"]["size"]  # type: ignore[index]
+        return self._browse_properties["productInformation"]["size"]  # type: ignore[index]
 
     @property
-    def acronym(self) -> int:
+    def acronym(self) -> str:
         """Acronym of the product"""
         self._ensure_properties()
-        return self._properties["productInformation"]["productType"]  # type: ignore[index]
+        return self._browse_properties["productInformation"]["productType"]  # type: ignore[index]
 
     @property
     def timeliness(self) -> int or bool:  # type: ignore[valid-type]
         """Timeliness of the product"""
         self._ensure_properties()
-        if "timeliness" in self._properties["productInformation"]:  # type: ignore[index]
-            return self._properties["productInformation"]["timeliness"]  # type: ignore[index]
+        if "timeliness" in self._browse_properties["productInformation"]:  # type: ignore[index]
+            return self._browse_properties["productInformation"]["timeliness"]  # type: ignore[index]
         return False
 
     @property
     def md5(self) -> Optional[str]:
         """MD5 checksum of the product SIP"""
         self._ensure_properties()
-        return self._properties["md5"]  # type: ignore[index]
+        return self._browse_properties["md5"]  # type: ignore[index]
 
     @property
     def processingTime(self) -> str or bool:  # type: ignore[valid-type]
         """Processing time"""
         self._ensure_download_properties()
-        if "processingDate" in self._properties["productInformation"]["processingInformation"]:  # type: ignore[index]
-            return self._properties["productInformation"]["processingInformation"]["processingDate"]  # type: ignore[index]
+        if "processingDate" in self._download_properties["productInformation"]["processingInformation"]:  # type: ignore[index]
+            return self._download_properties["productInformation"]["processingInformation"]["processingDate"]  # type: ignore[index]
         return False
 
     @property
     def processorVersion(self) -> str or bool:  # type: ignore[valid-type]
         """Processor version"""
         self._ensure_download_properties()
-        if "processorVersion" in self._properties["productInformation"]["processingInformation"]:  # type: ignore[index]
-            return self._properties["productInformation"]["processingInformation"]["processorVersion"]  # type: ignore[index]
+        if "processorVersion" in self._download_properties["productInformation"]["processingInformation"]:  # type: ignore[index]
+            return self._download_properties["productInformation"]["processingInformation"]["processorVersion"]  # type: ignore[index]
         return False
 
     @property
     def format(self) -> str or bool:  # type: ignore[valid-type]
         """Format"""
         self._ensure_download_properties()
-        if "format" in self._properties["productInformation"]["processingInformation"]:  # type: ignore[index]
-            return self._properties["productInformation"]["processingInformation"]["format"]  # type: ignore[index]
+        if "format" in self._download_properties["productInformation"]["processingInformation"]:  # type: ignore[index]
+            return self._download_properties["productInformation"]["processingInformation"]["format"]  # type: ignore[index]
         return False
 
     @property
     def qualityStatus(self) -> str or bool:  # type: ignore[valid-type]
         """Quality status"""
         self._ensure_download_properties()
-        if "qualityStatus" in self._properties["productInformation"]["qualityInformation"]:  # type: ignore[index]
-            return self._properties["productInformation"]["qualityInformation"]["qualityStatus"]  # type: ignore[index]
+        if "qualityStatus" in self._download_properties["productInformation"]["qualityInformation"]:  # type: ignore[index]
+            return self._download_properties["productInformation"]["qualityInformation"]["qualityStatus"]  # type: ignore[index]
         return False
 
     @property
@@ -259,7 +247,7 @@ class Product:
         """Date of publication"""
         self._ensure_properties()
         ingestion_time = self._extract_ingestion_time.search(  # type: ignore[union-attr]
-            self._properties["updated"]  # type: ignore[index]
+            self._browse_properties["updated"]  # type: ignore[index]
         ).groupdict()
         ingestion_time = ingestion_time["updated"]
         if ingestion_time is None:
@@ -277,56 +265,44 @@ class Product:
     def orbit_number(self) -> int or bool:  # type: ignore[valid-type]
         """Orbit Number of LEO product"""
         self._ensure_properties()
-        if "orbitNumber" in self._properties["acquisitionInformation"][0]["acquisitionParameters"]:  # type: ignore[index]
-            if (
-                "orbitNumber"
-                in self._properties["acquisitionInformation"][0]["acquisitionParameters"]  # type: ignore[index]
-            ):
-                return self._properties["acquisitionInformation"][0]["acquisitionParameters"][  # type: ignore[index]
-                    "orbitNumber"
-                ]
+        if "orbitNumber" in self._browse_properties["acquisitionInformation"][0]["acquisitionParameters"]:  # type: ignore[index]
+            return self._browse_properties["acquisitionInformation"][0]["acquisitionParameters"]["orbitNumber"]  # type: ignore[index]
         return False
 
     @property
     def orbit_direction(self) -> str or bool:  # type: ignore[valid-type]
         """Orbit Direction of LEO product"""
         self._ensure_properties()
-        if "orbitNumber" in self._properties["acquisitionInformation"][0]["acquisitionParameters"]:  # type: ignore[index]
-            if (
+        if "orbitDirection" in self._browse_properties["acquisitionInformation"][0]["acquisitionParameters"]:  # type: ignore[index]
+            return self._browse_properties["acquisitionInformation"][0]["acquisitionParameters"][  # type: ignore[index]
                 "orbitDirection"
-                in self._properties["acquisitionInformation"][0]["acquisitionParameters"]  # type: ignore[index]
-            ):
-                return self._properties["acquisitionInformation"][0]["acquisitionParameters"][  # type: ignore[index]
-                    "orbitDirection"
-                ]
+            ]
         return False
 
     @property
     def relative_orbit(self) -> int or bool:  # type: ignore[valid-type]
         """Relative Orbit Number of LEO product"""
         self._ensure_properties()
-        if "orbitNumber" in self._properties["acquisitionInformation"][0]["acquisitionParameters"]:  # type: ignore[index]
-            if (
+        if (
+            "relOrbitStart"
+            in self._browse_properties["acquisitionInformation"][0]["acquisitionParameters"]  # type: ignore[index]
+        ):
+            return self._browse_properties["acquisitionInformation"][0]["acquisitionParameters"][  # type: ignore[index]
                 "relOrbitStart"
-                in self._properties["acquisitionInformation"][0]["acquisitionParameters"]  # type: ignore[index]
-            ):
-                return self._properties["acquisitionInformation"][0]["acquisitionParameters"][  # type: ignore[index]
-                    "relOrbitStart"
-                ]
+            ]
         return False
 
     @property
     def cycle_number(self) -> int or bool:  # type: ignore[valid-type]
         """Cycle Number of LEO product"""
         self._ensure_properties()
-        if "orbitNumber" in self._properties["acquisitionInformation"][0]["acquisitionParameters"]:  # type: ignore[index]
-            if (
+        if (
+            "cycleNumber"
+            in self._browse_properties["acquisitionInformation"][0]["acquisitionParameters"]  # type: ignore[index]
+        ):
+            return self._browse_properties["acquisitionInformation"][0]["acquisitionParameters"][  # type: ignore[index]
                 "cycleNumber"
-                in self._properties["acquisitionInformation"][0]["acquisitionParameters"]  # type: ignore[index]
-            ):
-                return self._properties["acquisitionInformation"][0]["acquisitionParameters"][  # type: ignore[index]
-                    "cycleNumber"
-                ]
+            ]
         return False
 
     @property
@@ -335,7 +311,7 @@ class Product:
         self._ensure_properties()
         return {
             "geometry": self._geometry.copy(),  # type: ignore[union-attr]
-            "properties": self._properties.copy(),  # type: ignore[union-attr]
+            "properties": self._browse_properties.copy(),  # type: ignore[union-attr]
         }
 
     @property
