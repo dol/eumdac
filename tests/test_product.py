@@ -68,8 +68,6 @@ class TestProduct(DataServiceTestCase):
         self.assertIsInstance(self.product.relative_orbit, bool)
         self.assertIsInstance(self.product.cycle_number, bool)
 
-                              
-
     def test_camparison(self):
         seviri_rss = Product(
             "EO:EUM:DAT:MSG:MSG15-RSS",
