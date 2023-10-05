@@ -1,12 +1,13 @@
 import json
 import random
+from types import TracebackType
 import requests
 import time
 
 from datetime import datetime
 from requests.adapters import HTTPAdapter
-from requests.packages.urllib3.util.retry import Retry  # type: ignore
-from typing import Any, Callable
+from urllib3.util.retry import Retry
+from typing import Any, Callable, Dict
 
 from eumdac.errors import EumdacError
 from eumdac.logging import logger
@@ -18,12 +19,39 @@ class RequestError(EumdacError):
     pass
 
 
+class RetryAndLog(Retry):
+    def increment(
+        self,
+        method: Any = None,
+        url: Any = None,
+        response: Any = None,
+        error: Any = None,
+        _pool: Any = None,
+        _stacktrace: Any = None,
+    ) -> Retry:
+        target_uri = ""
+        if _pool:
+            target_uri = f"{method} {_pool.scheme}://{_pool.host}:{_pool.port}{url}"
+        elif error:
+            target_uri = f"{error.conn.host}{url}"
+
+        cause = ""
+        if response and response.data:
+            cause = f'server response {response.status} - "{response.data}" '
+        if error:
+            cause = f'{cause}error: "{error}"'
+
+        logger.info(f"Trying again for {target_uri} due to {cause}")
+        return super().increment(method, url, response, error, _pool, _stacktrace)
+
+
 def _get_adapter(max_retries: int, backoff_factor: float) -> HTTPAdapter:
-    retry = Retry(
+    retry = RetryAndLog(
         total=max_retries,
         backoff_factor=backoff_factor,
         status_forcelist=[500, 502, 503, 504],
-        allowed_methods=["HEAD", "GET", "OPTIONS", "POST", "PUT"],
+        allowed_methods=["HEAD", "GET", "OPTIONS", "POST", "PUT", "PATCH"],
+        raise_on_status=False,
     )
 
     return HTTPAdapter(max_retries=retry)
@@ -74,6 +102,7 @@ def _request(
     try:
         while True:
             if hasattr(session, method):
+                logger.debug(pretty_print(method, url, kwargs))
                 response = getattr(session, method.lower())(url, **kwargs)
                 if _should_retry(response):
                     continue
@@ -83,7 +112,9 @@ def _request(
     except (ValueError, KeyError, TypeError) as e:
         logger.error(f"Received unexpected response: {e}")
     except requests.exceptions.RetryError as e:
-        raise RequestError(f"maximum retries ({max_retries}) reached for url: {url}")
+        raise RequestError(
+            f"Maximum retries ({max_retries}) reached for {method.capitalize()} {url}"
+        )
 
     return response
 
@@ -106,3 +137,18 @@ def put(url: str, **kwargs: Any) -> requests.Response:
 
 def delete(url: str, **kwargs: Any) -> requests.Response:
     return _request("delete", url, **kwargs)
+
+
+def pretty_print(method: str, url: str, kwargs: Dict[str, Any]) -> str:
+    pargs = dict(kwargs)
+    if "headers" in pargs:
+        pargs["headers"].pop("referer", None)
+        pargs["headers"].pop("User-Agent", None)
+        if len(pargs["headers"]) == 0:
+            pargs.pop("headers")
+    if "auth" in pargs:
+        if hasattr(pargs["auth"], "token"):
+            pargs["auth"] = f"Bearer {str(pargs['auth'].token)}"
+        else:
+            pargs["auth"] = f"{type(pargs['auth']).__name__}"
+    return f"Request: {method.upper()} {url}, payload: {pargs}"

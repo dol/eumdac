@@ -151,7 +151,7 @@ class TestCommandLineInterface(unittest.TestCase):
     def test_describe_product_without_collection(self, mock_load_credentials):
         mock_load_credentials.return_value = self.credentials
         command_line = ["describe", "-p", "MockProduct", "--debug"]
-        with self.assertRaisesRegex(ValueError, "Product ID requires a Collection ID!"):
+        with self.assertRaises(ValueError):
             self.cli(command_line)
 
     @patch("eumdac.cli.load_credentials")

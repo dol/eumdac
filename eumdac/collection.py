@@ -46,16 +46,13 @@ class SearchResults:
 
     def __iter__(self) -> Generator[Product, None, None]:
         params = self._get_request_params()
-        with requests.Session() as session:
-            page_json = self._load_page(params, session=session)
-            self._total_results = int(page_json["totalResults"])
+        page_json = self._load_page(params)
+        self._total_results = int(page_json["totalResults"])
+        yield from self._yield_products(page_json)
+        for start_index in range(self._items_per_page, self._total_results, self._items_per_page):
+            params["si"] = start_index
+            page_json = self._load_page(params)
             yield from self._yield_products(page_json)
-            for start_index in range(
-                self._items_per_page, self._total_results, self._items_per_page
-            ):
-                params["si"] = start_index
-                page_json = self._load_page(params, session=session)
-                yield from self._yield_products(page_json)
 
     def __len__(self) -> int:
         return self.total_results
@@ -109,6 +106,7 @@ class SearchResults:
     ) -> MutableMapping[str, Any]:
         auth = self.collection.datastore.token.auth
         url = self.collection.datastore.urls.get("datastore", "search")
+        session = None
         if session is None:
             response = get(
                 url,
