@@ -106,7 +106,9 @@ class Product:
         properties.pop("parentIdentifier")
 
         ## Add MD5 and time of publication from the Browse endpoint
-        if "md5" not in properties["extraInformation"]:
+        if "md5" in properties["extraInformation"]:
+            properties.update({"md5": properties["extraInformation"]["md5"]})
+        else:
             properties.update({"md5": None})
 
         self._geometry = geometry
