@@ -134,6 +134,10 @@ class FakeProduct:
         self._id = id or "product"
         self.collection = collection or FakeCollection()
 
+    @property
+    def md5(self):
+        return None
+
 
 class FakeCollection:
     def __init__(self, id=None):

@@ -100,7 +100,7 @@ def test_download_product(temp_credentials, temp_output_dir):
 @unittest.skipIf(INTEGRATION_TESTING, "Covered by integration testing")
 def test_skip_download_product(temp_credentials, temp_output_dir):
     args = f"download -c MockCollection -p MockProduct -o {temp_output_dir} --test".split()
-    regex = r"Skip .* it already exists"
+    regex = r"Skip .* already exists"
 
     # First run to ensure the file exists already
     eumdac(args)
@@ -118,5 +118,5 @@ def test_download_product_entry(temp_credentials, temp_output_dir):
 @unittest.skipIf(INTEGRATION_TESTING, "Covered by integration testing")
 def test_download_output_dir(temp_credentials, temp_output_dir):
     args = f"download -c MockCollection --time-range 2020-03-01 2020-03-01T12:15 -o {temp_output_dir} --test".split()
-    regex = r"Output directory: .*\r?\n(.*Downloading.*\r?\n){2}"
+    regex = rf"Output directory: .*?{temp_output_dir}.*\r?\n(.*Downloading.*\r?\n).*\r?\n"
     assert_eumdac_output(args, regex)

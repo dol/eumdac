@@ -452,7 +452,6 @@ def safe_run(
     app: Any,
     collection: Optional[str] = None,
     num_products: int = -1,
-    force: bool = False,
 ) -> None:
     """wrapper around app.run() for exception handling and logging"""
 
@@ -613,14 +612,14 @@ def download(args: argparse.Namespace) -> None:
             args.onedir,
             args.no_warning_logs,
         )
-        app = DownloadApp(order, datastore)
+        app = DownloadApp(order, datastore, integrity=args.integrity)
 
     if args.dirs:
         logger.warn("A subdirectory per product will be created, as per the --dirs option")
     if args.onedir:
         logger.warn("Subdirectories per product will not be created, as per the --onedir option")
 
-    safe_run(app, collection=collection, num_products=products_count, force=args.yes)
+    safe_run(app, collection=collection, num_products=products_count)
 
 
 def order(args: argparse.Namespace) -> None:
@@ -695,7 +694,7 @@ def order(args: argparse.Namespace) -> None:
 
     (typ,) = order.get_dict_entries("type")
     if typ == "download":
-        app: Any = DownloadApp(order, get_datastore(args))
+        app: Any = DownloadApp(order, get_datastore(args), integrity=args.integrity)
 
     elif typ == "tailor":
         if order.all_done():
@@ -705,7 +704,7 @@ def order(args: argparse.Namespace) -> None:
 
     else:
         raise Exception(f"Unknown Order Type: {typ}")
-    safe_run(app, force=True)
+    safe_run(app)
 
 
 def local_tailor(args: argparse.Namespace) -> None:
@@ -1411,6 +1410,12 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         default=pathlib.Path.cwd(),
     )
     parser_download.add_argument(
+        "-i",
+        "--integrity",
+        action="store_true",
+        help="verify integrity of downloaded files through their md5, if available",
+    )
+    parser_download.add_argument(
         "--entry",
         nargs="+",
         help="shell-style wildcard pattern(s) to filter product files",
@@ -1667,6 +1672,13 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
             help="id of the instance to use for customisating the data",
             metavar="ID",
         )
+        if action in ["resume", "restart"]:
+            subparser.add_argument(
+                "-i",
+                "--integrity",
+                action="store_true",
+                help="verify integrity of downloaded files through their md5, if available",
+            )
         subparser.add_argument(
             "order_id", help="order id", metavar="ID", nargs="?", default="latest"
         )
