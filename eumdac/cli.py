@@ -452,6 +452,7 @@ def safe_run(
     app: Any,
     collection: Optional[str] = None,
     num_products: int = -1,
+    keep_order: bool = False,
 ) -> None:
     """wrapper around app.run() for exception handling and logging"""
 
@@ -468,7 +469,10 @@ def safe_run(
 
     logger.info(f"Using order: {app.order}")
     try:
-        return app.run()
+        app.run()
+        if not keep_order and app.order.status() == "DONE":
+            logger.info(f"Removing successfully finished order {app.order}")
+            app.order.delete()
     except KeyboardInterrupt:
         signal.signal(signal.SIGINT, AngrySigIntHandler())
         logger.info("Received request to shut down.")
@@ -490,7 +494,6 @@ def safe_run(
 
 def download(args: argparse.Namespace) -> None:
     """eumdac download entrypoint"""
-    order = Order()
     datastore = get_datastore(args)
     products: Collection[Product]
     collection: str
@@ -559,6 +562,8 @@ def download(args: argparse.Namespace) -> None:
         if user_in.lower() == "n":
             return
 
+    order = Order()
+
     try:
         query = products.search_query  # type: ignore
     except AttributeError:
@@ -619,7 +624,7 @@ def download(args: argparse.Namespace) -> None:
     if args.onedir:
         logger.warn("Subdirectories per product will not be created, as per the --onedir option")
 
-    safe_run(app, collection=collection, num_products=products_count)
+    safe_run(app, collection=collection, num_products=products_count, keep_order=args.keep_order)
 
 
 def order(args: argparse.Namespace) -> None:
@@ -671,7 +676,17 @@ def order(args: argparse.Namespace) -> None:
         order.reset_states()
 
     if args.order_command == "delete":
-        if order._order_file.is_file():
+        if args.all:
+            filenames = list(all_order_filenames())
+            logger.info(f"Deleting {len(filenames)} order(s):")
+            for filename in filenames:
+                try:
+                    order = Order(filename)
+                    order.delete()
+                    logger.info(f"Order {order} successfully deleted.")
+                except Exception as err:
+                    logger.error(f"Unable to delete order {order} due to: {err}")
+        elif order._order_file.is_file():
             delete = True
             if not args.yes:
                 user_in = input(f"Are you sure to delete order {order_name} (Y/n)?")
@@ -704,7 +719,7 @@ def order(args: argparse.Namespace) -> None:
 
     else:
         raise Exception(f"Unknown Order Type: {typ}")
-    safe_run(app)
+    safe_run(app, keep_order=args.keep_order)
 
 
 def local_tailor(args: argparse.Namespace) -> None:
@@ -1445,6 +1460,12 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         action="store_true",
     )
     parser_download.add_argument(
+        "-k",
+        "--keep-order",
+        action="store_true",
+        help="keep order file after finishing successfully",
+    )
+    parser_download.add_argument(
         "--no-warning-logs", help="don't show logs when jobs fail", action="store_true"
     )
     parser_download.add_argument(
@@ -1660,17 +1681,12 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         parents=[common_parser],
     )
     order_parsers["list"].set_defaults(func=order)
-    for action in ["restart", "status", "resume", "delete"]:
+    for action in ["status", "resume", "restart", "delete"]:
         subparser = order_subparsers.add_parser(
             action,
             description=f"{action.capitalize()} eumdac orders",
             help=f"{action} orders",
             parents=[common_parser],
-        )
-        subparser.add_argument(
-            "--local-tailor",
-            help="id of the instance to use for customisating the data",
-            metavar="ID",
         )
         if action in ["resume", "restart"]:
             subparser.add_argument(
@@ -1679,9 +1695,22 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
                 action="store_true",
                 help="verify integrity of downloaded files through their md5, if available",
             )
+            subparser.add_argument(
+                "--local-tailor",
+                help="id of the instance to use for customisating the data",
+                metavar="ID",
+            )
+            subparser.add_argument(
+                "-k",
+                "--keep-order",
+                action="store_true",
+                help="keep order file after finishing successfully",
+            )
         subparser.add_argument(
             "order_id", help="order id", metavar="ID", nargs="?", default="latest"
         )
+        if action == "delete":
+            subparser.add_argument("--all", help="delete all orders", action="store_true")
         subparser.set_defaults(func=order)
         order_parsers[action] = subparser
 
