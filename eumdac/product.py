@@ -137,6 +137,11 @@ class Product:
         response_data = response.json()
         download_properties = response_data["properties"]
         self._download_properties = download_properties
+        # Merge download properties into browse properties
+        self._properties["acquisitionInformation"][0] = (  # type: ignore[index]
+            self._properties["acquisitionInformation"][0]  # type: ignore[index]
+            | download_properties["acquisitionInformation"][0]
+        )
         product_info = download_properties["productInformation"]
         self._properties["productInformation"][  # type: ignore[index]
             "processingInformation"
@@ -248,7 +253,6 @@ class Product:
         if "qualityStatus" in self._properties["productInformation"]["qualityInformation"]:  # type: ignore[index]
             return self._properties["productInformation"]["qualityInformation"]["qualityStatus"]  # type: ignore[index]
         return False
-        
 
     @property
     def ingested(self) -> datetime or bool:  # type: ignore[valid-type]
@@ -266,10 +270,8 @@ class Product:
     @property
     def orbit_is_LEO(self) -> bool:
         """Is Orbit Type LEO?"""
-        self._ensure_properties()
-        if "orbitNumber" in self._properties["acquisitionInformation"][0]["acquisitionParameters"]:  # type: ignore[index]
-            return True
-        return False
+        self._ensure_download_properties()
+        return self._download_properties["acquisitionInformation"][0]["platform"]["orbitType"] == "LEO"  # type: ignore[index]
 
     @property
     def orbit_number(self) -> int or bool:  # type: ignore[valid-type]

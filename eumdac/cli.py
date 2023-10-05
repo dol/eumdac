@@ -163,7 +163,7 @@ def describe(args: argparse.Namespace) -> None:
     elif args.collection is None and args.product is not None:
         raise ValueError("Please provide a collection id and a product id")
     else:
-        noneLabel : str = "(Not available for product)"
+        noneLabel: str = "(Not available for product)"
         product = datastore.get_product(args.collection, args.product)
         attributes = {
             "Platform": product.satellite,
