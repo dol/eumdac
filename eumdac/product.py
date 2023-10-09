@@ -256,6 +256,12 @@ class Product:
             return datetime.fromisoformat(ingestion_time)
 
     @property
+    def orbit_type(self) -> str:
+        """Orbit Type (GEO/LEO)"""
+        self._ensure_download_properties()
+        return self._download_properties["acquisitionInformation"][0]["platform"]["orbitType"] # type: ignore[index]
+
+    @property
     def orbit_is_LEO(self) -> bool:
         """Is Orbit Type LEO?"""
         self._ensure_download_properties()
@@ -309,9 +315,11 @@ class Product:
     def metadata(self) -> MutableMapping[str, Any]:
         """Product metadata"""
         self._ensure_properties()
+        self._ensure_download_properties()
         return {
             "geometry": self._geometry.copy(),  # type: ignore[union-attr]
             "properties": self._browse_properties.copy(),  # type: ignore[union-attr]
+            "download_properties": self._download_properties.copy(),  # type: ignore[union-attr]
         }
 
     @property
