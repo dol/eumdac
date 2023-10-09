@@ -2,6 +2,7 @@ stages:
   - unit_testing
   - integration_testing
   - distribution
+  - binary_testing
 
 test-long:
   stage: unit_testing
