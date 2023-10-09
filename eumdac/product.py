@@ -259,7 +259,7 @@ class Product:
     def orbit_type(self) -> str:
         """Orbit Type (GEO/LEO)"""
         self._ensure_download_properties()
-        return self._download_properties["acquisitionInformation"][0]["platform"]["orbitType"] # type: ignore[index]
+        return self._download_properties["acquisitionInformation"][0]["platform"]["orbitType"]  # type: ignore[index]
 
     @property
     def orbit_is_LEO(self) -> bool:
