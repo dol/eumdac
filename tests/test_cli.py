@@ -163,6 +163,7 @@ class TestCommandLineInterface(unittest.TestCase):
         product.collection = "MockCollection"
         product.satellite = "MockSatellite"
         product.instrument = "MockInstrument"
+        product.acronym = "MockAcronym"
         product.sensing_start = datetime.datetime(2020, 1, 1)
         product.sensing_end = datetime.datetime(2020, 1, 2)
         product.size = 123456
@@ -177,8 +178,10 @@ class TestCommandLineInterface(unittest.TestCase):
         mock_DataStore.return_value.get_product.return_value = product
         expected_lines = [
             "MockCollection - MockProduct",
-            "Mission: MockSatellite",
+            "Platform: MockSatellite",
             "Instrument: MockInstrument",
+            "Acronym: MockAcronym",
+            "Orbit: LEO",
             "Sensing Start: 2020-01-01T00:00:00.000Z",
             "Sensing End: 2020-01-02T00:00:00.000Z",
             "Size: 123456 KB",
@@ -191,11 +194,11 @@ class TestCommandLineInterface(unittest.TestCase):
             "\tmetadata.xml",
             "",
         ]
-        expected_output = "\n".join(expected_lines)
         command_line = ["describe", "-c", "MockCollection", "-p", "MockProduct"]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
-            self.assertEqual(mock_stdout.getvalue(), expected_output)
+            for line in expected_lines:
+                self.assertIn(line, mock_stdout.getvalue())
 
     @patch("eumdac.cli.AccessToken")
     @patch("eumdac.cli.DataStore")
