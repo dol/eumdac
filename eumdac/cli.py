@@ -230,6 +230,7 @@ def get_cli_parameter(option: str) -> str:
         "dtend": "-e, --end",
         "publication": "--publication-after, --publication-before",
         "sort": "--sort, --asc, --desc",
+        "type": "--product-type, --acronym",
         "timeliness": "--timeliness",
         "orbit": "--orbit",
         "relorbit": "--relorbit",
@@ -366,6 +367,7 @@ def _search(args: argparse.Namespace) -> Tuple[Collection[Product], int, str]:
             "relorbit": args.relorbit,
             "title": args.filename,
             "timeliness": args.timeliness,
+            "type": args.product_type,
         }
 
         query = {key: value for key, value in _query.items() if value is not None}
@@ -541,6 +543,10 @@ def download(args: argparse.Namespace) -> None:
             if args.sat:
                 logger.warning(
                     "Parameter for filtering using satellite/platform ignored as specific product ID was given."
+                )
+            if args.product_type:
+                logger.warning(
+                    "Parameter for filtering using product type/acronym ignored as specific product ID was given."
                 )
             if args.cycle or args.orbit or args.relorbit:
                 logger.warning(
@@ -1397,6 +1403,13 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="filter by timeliness",
         dest="timeliness",
         choices=["NT", "NR", "ST"],
+    )
+    search_argument_parser.add_argument(
+        "--product-type",
+        "--acronym",
+        help="filter by product type/acronym, e.g. MSG15",
+        dest="product_type",
+        type=str,
     )
     search_argument_parser.add_argument(
         "--satellite", help="filter by satellite, e.g. MSG4", dest="sat"
