@@ -38,6 +38,13 @@ class FakeProduct:
 def fake_stream(name):
     ret = io.BytesIO(b"Content")
     ret.name = name
+
+    def getheader(header):
+        # getheader(Content-Length) returns
+        # length of "Content, 7 bytes
+        return 7
+
+    ret.getheader = getheader
     ret.decode_content = True
     yield ret
 
