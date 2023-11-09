@@ -472,7 +472,7 @@ def safe_run(
     collection: Optional[str] = None,
     num_products: int = -1,
     keep_order: bool = False,
-) -> None:
+) -> bool:
     """wrapper around app.run() for exception handling and logging"""
 
     if num_products < 0:
@@ -644,7 +644,9 @@ def download(args: argparse.Namespace) -> None:
     if args.onedir:
         logger.warn("Subdirectories per product will not be created, as per the --onedir option")
 
-    success = safe_run(app, collection=collection, num_products=products_count, keep_order=args.keep_order)
+    success = safe_run(
+        app, collection=collection, num_products=products_count, keep_order=args.keep_order
+    )
     if not success:
         raise EumdacError("Downloads didn't finish successfully")
 
@@ -741,7 +743,7 @@ def order(args: argparse.Namespace) -> None:
 
     else:
         raise Exception(f"Unknown Order Type: {typ}")
-    
+
     success = safe_run(app, keep_order=args.keep_order)
     if not success:
         raise EumdacError("Process didn't finish successfully")
@@ -1772,6 +1774,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
             sys.exit(1)
     else:
         parser.print_help()
+
 
 def log_error(error: Exception) -> None:
     logger.error(str(error))

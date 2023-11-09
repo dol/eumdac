@@ -87,12 +87,14 @@ class TailorApp:
             self.output_dir.mkdir(exist_ok=True, parents=True)
             self.chain = Chain(**order_d["chain"])
 
-    def run(self) -> None:
+    def run(self) -> bool:
         try:
             return self.resume()
         except FatalEumdacError as fee:
             logger.error(f"Fatal error during execution: {fee}")
             self.order.remote_delete_failed(self.datatailor)
+
+        return False
 
     def shutdown(self) -> None:
         self.server_state_monitor_executor.pool_shutdown()

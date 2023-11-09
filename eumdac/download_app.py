@@ -28,7 +28,7 @@ class DownloadApp:
         num_jobs = len(list(self.order.iter_product_info()))
         self.job_identificator = JobIdentifactor(num_jobs)
 
-    def run(self) -> None:
+    def run(self) -> bool:
         logger.debug("Starting download(s)")
         return self._run_app()
 
@@ -70,7 +70,7 @@ class DownloadApp:
 
             if download_success:
                 self.order.update(None, product._id, "DONE")
-        
+
         return download_success
 
     def download_product(
@@ -122,7 +122,7 @@ class DownloadApp:
                 logger.info(f"{job_id} Downloading {output}")
                 start = time.perf_counter()
 
-                fully_transferred : bool = False
+                fully_transferred: bool = False
 
                 with tempfile.TemporaryDirectory(dir=output.parent, suffix=".tmp") as tempdir:
                     tmp = Path(tempdir) / fsrc.name
@@ -149,13 +149,15 @@ class DownloadApp:
                                     transferred,
                                     total,
                                 )
-                                fully_transferred = (transferred == total)
+                                fully_transferred = transferred == total
                             else:
                                 shutil.copyfileobj(fsrc, fdst)
                                 fully_transferred = True
 
                     if not fully_transferred:
-                        logger.error(f"{job_id} Product data was not fully transferred, download failed")
+                        logger.error(
+                            f"{job_id} Product data was not fully transferred, download failed"
+                        )
                         success = False
                         return success
 
