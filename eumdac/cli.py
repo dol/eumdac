@@ -488,10 +488,11 @@ def safe_run(
 
     logger.info(f"Using order: {app.order}")
     try:
-        app.run()
+        success = app.run()
         if not keep_order and app.order.status() == "DONE":
             logger.info(f"Removing successfully finished order {app.order}")
             app.order.delete()
+        return success
     except KeyboardInterrupt:
         signal.signal(signal.SIGINT, AngrySigIntHandler())
         logger.info("Received request to shut down.")
@@ -643,7 +644,9 @@ def download(args: argparse.Namespace) -> None:
     if args.onedir:
         logger.warn("Subdirectories per product will not be created, as per the --onedir option")
 
-    safe_run(app, collection=collection, num_products=products_count, keep_order=args.keep_order)
+    success = safe_run(app, collection=collection, num_products=products_count, keep_order=args.keep_order)
+    if not success:
+        raise EumdacError("Downloads didn't finish successfully")
 
 
 def order(args: argparse.Namespace) -> None:
@@ -738,7 +741,10 @@ def order(args: argparse.Namespace) -> None:
 
     else:
         raise Exception(f"Unknown Order Type: {typ}")
-    safe_run(app, keep_order=args.keep_order)
+    
+    success = safe_run(app, keep_order=args.keep_order)
+    if not success:
+        raise EumdacError("Process didn't finish successfully")
 
 
 def local_tailor(args: argparse.Namespace) -> None:
@@ -1763,10 +1769,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
             log_error(error)
             if args.debug:
                 raise
-
+            sys.exit(1)
     else:
         parser.print_help()
-
 
 def log_error(error: Exception) -> None:
     logger.error(str(error))

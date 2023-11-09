@@ -36,7 +36,7 @@ class DownloadApp:
         with self.order._lock:
             return
 
-    def _run_app(self) -> None:
+    def _run_app(self) -> bool:
         with self.order.dict_from_file() as order_d:
             output_dir = order_d["output_dir"]
             output_dir = Path(output_dir)
@@ -70,6 +70,8 @@ class DownloadApp:
 
             if download_success:
                 self.order.update(None, product._id, "DONE")
+        
+        return download_success
 
     def download_product(
         self, product: Product, entry: Optional[str], output_dir: Path, dirs: bool, onedir: bool
@@ -120,6 +122,8 @@ class DownloadApp:
                 logger.info(f"{job_id} Downloading {output}")
                 start = time.perf_counter()
 
+                fully_transferred : bool = False
+
                 with tempfile.TemporaryDirectory(dir=output.parent, suffix=".tmp") as tempdir:
                     tmp = Path(tempdir) / fsrc.name
                     with tmp.open("wb") as fdst:
@@ -145,8 +149,15 @@ class DownloadApp:
                                     transferred,
                                     total,
                                 )
+                                fully_transferred = (transferred == total)
                             else:
                                 shutil.copyfileobj(fsrc, fdst)
+                                fully_transferred = True
+
+                    if not fully_transferred:
+                        logger.error(f"{job_id} Product data was not fully transferred, download failed")
+                        success = False
+                        return success
 
                     if self.check_integrity and product.md5 != None:
                         # md5 check

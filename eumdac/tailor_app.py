@@ -195,7 +195,7 @@ class TailorApp:
 
         _ = concurrent.futures.wait(download_futures, return_when=concurrent.futures.ALL_COMPLETED)
 
-    def resume(self) -> None:
+    def resume(self) -> bool:
         # handle existing customisations
         customisations = []
         products_to_resume = []
@@ -255,6 +255,8 @@ class TailorApp:
                 self.output_dir,
                 customization_add_func=lambda x: self.datatailor.new_customisation(x, self.chain),
             )
+
+        return True
 
 
 class DownloadRunFutureFunc(TailorFutureFunc):
