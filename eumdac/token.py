@@ -31,8 +31,14 @@ class URLs(ConfigParser):
         if inifile:
             self.read(inifile)
         else:
-            with importlib_resources.as_file(importlib_resources.files("eumdac") / "endpoints.ini") as path:
-                self.read(path)        
+            if hasattr(importlib_resources, "as_file"):  # python > 3.9
+                with importlib_resources.as_file(
+                    importlib_resources.files("eumdac") / "endpoints.ini"
+                ) as path:
+                    self.read(path)
+            else:  # python < 3.9
+                with importlib_resources.path("eumdac", "endpoints.ini") as path:
+                    self.read(path)
 
     def get(  # type: ignore[override]
         self,
