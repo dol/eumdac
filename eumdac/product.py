@@ -192,9 +192,14 @@ class Product:
 
     @property
     def acronym(self) -> str:
-        """Acronym of the product"""
+        """Acronym or Product Type of the product"""
         self._ensure_properties()
         return self._browse_properties["productInformation"]["productType"]  # type: ignore[index]
+
+    @property
+    def product_type(self) -> str:
+        """Product Type or Acronym of the product"""
+        return self.acronym
 
     @property
     def timeliness(self) -> int or bool:  # type: ignore[valid-type]
