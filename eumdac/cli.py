@@ -199,6 +199,22 @@ def describe(args: argparse.Namespace) -> None:
             lines = [f"{key}: {value}" for key, value in LEO_attributes.items() if value]
             logger.info("\n".join(lines))
 
+        ## Add additional attributes for MTG products
+        if product.is_mtg:
+            MTG_attributes = {
+                "Coverage": noneLabel
+                if (not product.region_coverage)
+                else f"{product.region_coverage}",
+                "Sub-Region": noneLabel
+                if (not product.subregion_identifier)
+                else f"{product.subregion_identifier}",
+                "Repeat Cycle": noneLabel
+                if (not product.repeat_cycle)
+                else f"{product.repeat_cycle}",
+            }
+            lines = [f"{key}: {value}" for key, value in MTG_attributes.items() if value]
+            logger.info("\n".join(lines))
+
         if args.verbose:
             verbose_attributes = {
                 "Processing Time": noneLabel
@@ -216,8 +232,36 @@ def describe(args: argparse.Namespace) -> None:
             logger.info("\n".join(lines))
 
         if product.entries:
-            lines = ["SIP Entries:"] + [f"\t{filenames}" for filenames in product.entries]
+            entries: list[str] = []
+            if args.flat:
+                entries = sorted(product.entries)
+            else:
+                entries = get_product_entries_tree(product.entries)
+            lines = ["SIP Entries:"] + [f"  {filenames}" for filenames in entries]
             logger.info("\n".join(lines))
+
+
+def get_product_entries_tree(entries: Iterable[str]) -> list[str]:
+    output: list[str] = []
+    groups: dict[str, list[str]] = {}
+    for entry in sorted(entries):
+        if entry.find("/") < 0:
+            groups[entry] = []
+        else:
+            members = entry.split("/", 1)
+            if members[0] not in groups:
+                groups[members[0]] = [members[1]]
+            else:
+                groups[members[0]].append(members[1])
+
+    for group in groups:
+        is_group: bool = bool(groups[group])
+        output.append(f"{'+' if is_group else '-'} {group}{('/' if is_group else '')}")
+        if is_group:
+            for child in sorted(groups[group]):
+                output.append(f"  - {child}")
+
+    return output
 
 
 def get_cli_parameter(option: str) -> str:
@@ -1313,6 +1357,11 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--product",
         help="id of the product to describe, e.g. MSG1-SEVI-MSGCLMK-0100-0100-20040129130000.000000000Z-NA",
         metavar="PRODUCT",
+    )
+    parser_describe.add_argument(
+        "--flat",
+        help="avoid tree view when showing product package contents",
+        action="store_true",
     )
     parser_describe.set_defaults(func=describe)
 

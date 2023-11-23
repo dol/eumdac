@@ -146,6 +146,8 @@ class Product:
             self._browse_properties["date"]  # type: ignore[index]
         ).groupdict()
         sensing_start = sensing_time["start"]
+        if len(sensing_start) > 19:
+            sensing_start = sensing_start.ljust(26, "0")
         if sensing_start is None:
             return False
         else:
@@ -159,6 +161,8 @@ class Product:
             self._browse_properties["date"]  # type: ignore[index]
         ).groupdict()
         sensing_end = sensing_time["end"]
+        if len(sensing_end) > 19:
+            sensing_end = sensing_end.ljust(26, "0")
         if sensing_end is None:
             return False
         else:
@@ -313,6 +317,62 @@ class Product:
         ):
             return self._browse_properties["acquisitionInformation"][0]["acquisitionParameters"][  # type: ignore[index]
                 "cycleNumber"
+            ]
+        return False
+
+    @property
+    def is_mtg(self) -> bool:
+        """Is MTG collection?"""
+        self._ensure_download_properties()
+        if (
+            "mtgCoverage"
+            in self._download_properties["acquisitionInformation"][0]["acquisitionParameters"]  # type: ignore[index]
+        ):
+            return True
+        return False
+
+    @property
+    def repeat_cycle(self) -> str or bool:  # type: ignore[valid-type]
+        """Repeat cycle number (only for MTG products)"""
+        self._ensure_properties()
+        if (
+            "mtgCoverage"
+            in self._download_properties["acquisitionInformation"][0]["acquisitionParameters"]  # type: ignore[index]
+            and "repeatCycleIdentifier"
+            in self._download_properties["acquisitionInformation"][0]["acquisitionParameters"]["mtgCoverage"]  # type: ignore[index]
+        ):
+            return self._download_properties["acquisitionInformation"][0]["acquisitionParameters"]["mtgCoverage"][  # type: ignore[index]
+                "repeatCycleIdentifier"
+            ]
+        return False
+
+    @property
+    def region_coverage(self) -> str or bool:  # type: ignore[valid-type]
+        """Region Coverage (only for MTG products)"""
+        self._ensure_properties()
+        if (
+            "mtgCoverage"
+            in self._download_properties["acquisitionInformation"][0]["acquisitionParameters"]  # type: ignore[index]
+            and "majorRegionCoverage"
+            in self._download_properties["acquisitionInformation"][0]["acquisitionParameters"]["mtgCoverage"]  # type: ignore[index]
+        ):
+            return self._download_properties["acquisitionInformation"][0]["acquisitionParameters"]["mtgCoverage"][  # type: ignore[index]
+                "majorRegionCoverage"
+            ]
+        return False
+
+    @property
+    def subregion_identifier(self) -> str or bool:  # type: ignore[valid-type]
+        """Sub-Region (only for MTG products)"""
+        self._ensure_properties()
+        if (
+            "mtgCoverage"
+            in self._download_properties["acquisitionInformation"][0]["acquisitionParameters"]  # type: ignore[index]
+            and "subRegionIdentifier"
+            in self._download_properties["acquisitionInformation"][0]["acquisitionParameters"]["mtgCoverage"]  # type: ignore[index]
+        ):
+            return self._download_properties["acquisitionInformation"][0]["acquisitionParameters"]["mtgCoverage"][  # type: ignore[index]
+                "subRegionIdentifier"
             ]
         return False
 
