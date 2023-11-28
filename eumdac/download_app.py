@@ -47,13 +47,14 @@ class DownloadApp:
         (file_patterns,) = self.order.get_dict_entries("file_patterns")
         logger.info(f"Output directory: {Path(output_dir).resolve()}")
 
+        download_success = True
+
         for product in self.order.get_products(self.datastore):
             self.job_identificator.register(product)
             with self.order.dict_from_file() as order_d:
                 state = order_d["products_to_process"][product._id]["server_state"]
             if state == "DONE":
                 continue
-            download_success = True
             if file_patterns:
                 entries = product.entries
                 filtered_entries = []
