@@ -10,15 +10,11 @@ from typing import TYPE_CHECKING, NamedTuple
 from urllib.parse import quote as url_quote
 
 import requests
-from pathlib import Path
-from pkg_resources import resource_filename
+from importlib import resources as importlib_resources
 from requests.auth import AuthBase, HTTPBasicAuth
 
 from eumdac.request import post
 import eumdac.common
-
-from eumdac.config import get_url_path
-from eumdac.errors import EumdacError
 
 if TYPE_CHECKING:  # pragma: no cover
     from typing import Optional
@@ -32,7 +28,17 @@ if TYPE_CHECKING:  # pragma: no cover
 class URLs(ConfigParser):
     def __init__(self, inifile: Optional[str] = None) -> None:
         super().__init__()
-        self.read(inifile or resource_filename("eumdac", "endpoints.ini"))
+        if inifile:
+            self.read(inifile)
+        else:
+            if hasattr(importlib_resources, "as_file"):  # python > 3.9
+                with importlib_resources.as_file(
+                    importlib_resources.files("eumdac") / "endpoints.ini"
+                ) as path:
+                    self.read(path)
+            else:  # python < 3.9
+                with importlib_resources.path("eumdac", "endpoints.ini") as path:
+                    self.read(path)
 
     def get(  # type: ignore[override]
         self,
