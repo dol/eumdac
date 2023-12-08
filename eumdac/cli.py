@@ -45,6 +45,11 @@ from eumdac.tailor_app import TailorApp
 from eumdac.tailor_models import Chain
 from eumdac.token import AccessToken, AnonymousAccessToken
 import eumdac.common
+from eumdac.cli_mtg_helpers import (
+    build_entries_from_coverage,
+    pretty_print_entry,
+    is_collection_valid_for_coverage,
+)
 
 if TYPE_CHECKING:  # pragma: no cover
     from typing import Any, Callable, Collection, Dict, Iterator, Optional, Tuple, Union
@@ -638,6 +643,37 @@ def download(args: argparse.Namespace) -> None:
         query = products.search_query  # type: ignore
     except AttributeError:
         query = None
+
+    if args.download_coverage:
+        # Check that a valid, pdu-based collection has been provided (MTG FCI 1C)
+        if not is_collection_valid_for_coverage(collection):
+            logger.error(f"Collection {collection} does not support coverage area downloads.")
+            logger.error(
+                f"Remove coverage: {args.download_coverage} parameter or provide a different collection."
+            )
+            return
+        # Complain about entry being provided with coverage
+        if args.entry:
+            logger.warn(
+                f"The provided --entry values {args.entry} will be discarded in favour of the coverage parameter."
+            )
+        # Prepare multi-entry considering coverage
+        args.entry, expected = build_entries_from_coverage(args.download_coverage)
+        # Check first if all the chunks are in the product
+        if args.entry:
+            for product in products:
+                matches = []
+                for pattern in args.entry:
+                    matches.extend(fnmatch.filter(product.entries, pattern))
+                logger.info(f"{len(matches)} entries will be downloaded for {product}")
+                if args.verbose:
+                    logger.info(
+                        "\n".join([f"  - {pretty_print_entry(match)}" for match in sorted(matches)])
+                    )
+                if len(matches) < expected:
+                    logger.warn(
+                        f"Warning: not all the expected chunks could be found: found {len(matches)} out of {expected}"
+                    )
 
     if args.tailor and args.chain:
         raise ValueError("Please provide either a tailor file or chain yaml string!")
@@ -1523,6 +1559,11 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--entry",
         nargs="+",
         help="shell-style wildcard pattern(s) to filter product files",
+    )
+    parser_download.add_argument(
+        "--download-coverage",
+        choices=["FD", "H1", "H2", "T1", "T2", "T3", "Q1", "Q2", "Q3", "Q4"],
+        help="download only the area matching the provided coverage (only for specific missions)",
     )
     parser_download.add_argument(
         "--tailor",

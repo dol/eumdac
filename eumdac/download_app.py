@@ -62,7 +62,7 @@ class DownloadApp:
                     matches = fnmatch.filter(entries, pattern)
                     filtered_entries.extend(matches)
                 entries = filtered_entries
-                for entry in entries:
+                for entry in sorted(entries):
                     download_success &= self.download_product(
                         product, entry, output_dir, dirs, onedir
                     )
