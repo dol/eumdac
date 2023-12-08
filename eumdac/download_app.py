@@ -4,6 +4,8 @@ import fnmatch
 import shutil
 import tempfile
 import time
+
+from hashlib import md5
 from pathlib import Path
 from typing import *
 
@@ -18,13 +20,15 @@ class DownloadApp:
         self,
         order: Order,
         datastore: Any,
+        integrity: bool = False,
     ) -> None:
         self.order = order
         self.datastore = datastore
+        self.check_integrity = integrity
         num_jobs = len(list(self.order.iter_product_info()))
         self.job_identificator = JobIdentifactor(num_jobs)
 
-    def run(self) -> None:
+    def run(self) -> bool:
         logger.debug("Starting download(s)")
         return self._run_app()
 
@@ -32,7 +36,7 @@ class DownloadApp:
         with self.order._lock:
             return
 
-    def _run_app(self) -> None:
+    def _run_app(self) -> bool:
         with self.order.dict_from_file() as order_d:
             output_dir = order_d["output_dir"]
             output_dir = Path(output_dir)
@@ -42,6 +46,8 @@ class DownloadApp:
 
         (file_patterns,) = self.order.get_dict_entries("file_patterns")
         logger.info(f"Output directory: {Path(output_dir).resolve()}")
+
+        download_success = True
 
         for product in self.order.get_products(self.datastore):
             self.job_identificator.register(product)
@@ -56,16 +62,24 @@ class DownloadApp:
                     matches = fnmatch.filter(entries, pattern)
                     filtered_entries.extend(matches)
                 entries = filtered_entries
-                for entry in entries:
-                    self.download_product(product, entry, output_dir, dirs, onedir)
+                for entry in sorted(entries):
+                    download_success &= self.download_product(
+                        product, entry, output_dir, dirs, onedir
+                    )
             else:
-                self.download_product(product, None, output_dir, dirs, onedir)
-            self.order.update(None, product._id, "DONE")
+                download_success &= self.download_product(product, None, output_dir, dirs, onedir)
+
+            if download_success:
+                self.order.update(None, product._id, "DONE")
+
+        return download_success
 
     def download_product(
         self, product: Product, entry: Optional[str], output_dir: Path, dirs: bool, onedir: bool
-    ) -> None:
+    ) -> bool:
         job_id = self.job_identificator.job_id_str(product)
+
+        success = True
 
         with product.open(entry=entry) as fsrc:
             output = output_dir / fsrc.name
@@ -78,15 +92,43 @@ class DownloadApp:
                 output_subdir.mkdir(exist_ok=True)
                 output = output_subdir / fsrc.name
 
+            skip = False
+
             if output.is_file():
-                logger.info(f"{job_id} Skip {output} it already exists")
-            else:
+                if self.check_integrity and product.md5 != None:
+                    # md5 check
+                    md5sum = md5()
+                    with output.open("rb") as f:
+                        for chunk in iter(lambda: f.read(4096), b""):
+                            md5sum.update(chunk)
+                    if product.md5 == md5sum.hexdigest():
+                        logger.info(
+                            f"{job_id} Skip {output.name}: file already exists and passes integrity check with MD5 (computed/expected): {md5sum.hexdigest()}/{product.md5}"
+                        )
+                        skip = True
+                    else:
+                        logger.info(
+                            f"{job_id} Found existing {output.name}, but failed integrity check with MD5 (computed/expected): {md5sum.hexdigest()}/{product.md5}"
+                        )
+                        skip = False
+                else:
+                    if self.check_integrity:
+                        logger.warn(
+                            f"Skipping integrity check: no MD5 metadata found for {output.name}"
+                        )
+                    logger.info(f"{job_id} Skip {output}, file already exists")
+                    skip = True
+
+            if not skip:
                 logger.info(f"{job_id} Downloading {output}")
                 start = time.perf_counter()
 
-                with tempfile.TemporaryDirectory(dir=output_dir, suffix=".tmp") as tempdir:
-                    tmp = Path(tempdir) / output
+                fully_transferred: bool = False
+
+                with tempfile.TemporaryDirectory(dir=output.parent, suffix=".tmp") as tempdir:
+                    tmp = Path(tempdir) / fsrc.name
                     with tmp.open("wb") as fdst:
+                        logger.debug(f"Downloading into temporary file: {tmp}")
                         if hasattr(fsrc, "getheader"):
                             content_size_header = fsrc.getheader("Content-Length")  # type:ignore
                             if content_size_header:
@@ -108,6 +150,40 @@ class DownloadApp:
                                     transferred,
                                     total,
                                 )
+                                fully_transferred = transferred == total
                             else:
                                 shutil.copyfileobj(fsrc, fdst)
+                                fully_transferred = True
+
+                    if not fully_transferred:
+                        logger.error(
+                            f"{job_id} Product data was not fully transferred, download failed"
+                        )
+                        success = False
+                        return success
+
+                    if self.check_integrity and product.md5 != None:
+                        # md5 check
+                        md5sum = md5()
+                        with tmp.open("rb") as f:
+                            for chunk in iter(lambda: f.read(4096), b""):
+                                md5sum.update(chunk)
+
+                        if product.md5 == md5sum.hexdigest():
+                            logger.info(
+                                f"{job_id} Integrity check successful for {output.name} with MD5 (computed/expected): {md5sum.hexdigest()}/{product.md5}"
+                            )
+                        else:
+                            logger.warning(
+                                f"{job_id} Integrity check failed for {output.name} with MD5 (computed/expected): {md5sum.hexdigest()}/{product.md5}"
+                            )
+                            success = False
+                    elif self.check_integrity and product.md5 == None:
+                        logger.warn(
+                            f"Skipping integrity check: no MD5 metadata found for {output.name}"
+                        )
+
+                    logger.debug(f"Download finished, moving to final location {output}")
                     shutil.move(str(tmp), output)
+
+        return success

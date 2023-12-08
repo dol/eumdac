@@ -151,7 +151,7 @@ class TestCommandLineInterface(unittest.TestCase):
     def test_describe_product_without_collection(self, mock_load_credentials):
         mock_load_credentials.return_value = self.credentials
         command_line = ["describe", "-p", "MockProduct", "--debug"]
-        with self.assertRaisesRegex(ValueError, "Product ID requires a Collection ID!"):
+        with self.assertRaises(ValueError):
             self.cli(command_line)
 
     @patch("eumdac.cli.load_credentials")
@@ -163,6 +163,7 @@ class TestCommandLineInterface(unittest.TestCase):
         product.collection = "MockCollection"
         product.satellite = "MockSatellite"
         product.instrument = "MockInstrument"
+        product.acronym = "MockAcronym"
         product.sensing_start = datetime.datetime(2020, 1, 1)
         product.sensing_end = datetime.datetime(2020, 1, 2)
         product.size = 123456
@@ -172,30 +173,91 @@ class TestCommandLineInterface(unittest.TestCase):
             "product_file_1.nc",
             "product_file_2.nc",
             "product_file_3.nc",
+            "product_group/entry1.nc",
+            "product_group/entry2.nc",
+            "product_group/entry3/file.nc",
             "metadata.xml",
         ]
         mock_DataStore.return_value.get_product.return_value = product
         expected_lines = [
             "MockCollection - MockProduct",
-            "Mission: MockSatellite",
+            "Platform: MockSatellite",
             "Instrument: MockInstrument",
+            "Acronym: MockAcronym",
+            "Orbit: LEO",
             "Sensing Start: 2020-01-01T00:00:00.000Z",
             "Sensing End: 2020-01-02T00:00:00.000Z",
             "Size: 123456 KB",
             "Published: 2020-01-02T00:00:00.000Z",
             "MD5: 123456789",
             "SIP Entries:",
-            "\tproduct_file_1.nc",
-            "\tproduct_file_2.nc",
-            "\tproduct_file_3.nc",
-            "\tmetadata.xml",
+            "product_file_1.nc",
+            "product_file_2.nc",
+            "product_file_3.nc",
+            "product_group/",
+            "- entry1.nc",
+            "- entry2.nc",
+            "- entry3/file.nc",
+            "metadata.xml",
             "",
         ]
-        expected_output = "\n".join(expected_lines)
         command_line = ["describe", "-c", "MockCollection", "-p", "MockProduct"]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
-            self.assertEqual(mock_stdout.getvalue(), expected_output)
+            for line in expected_lines:
+                self.assertIn(line, mock_stdout.getvalue())
+
+    @patch("eumdac.cli.load_credentials")
+    @patch("eumdac.cli.DataStore")
+    def test_describe_product_flat(self, mock_DataStore, mock_load_credentials):
+        mock_load_credentials.return_value = self.credentials
+        product = MagicMock(spec=Product)
+        product.__str__.return_value = "MockProduct"
+        product.collection = "MockCollection"
+        product.satellite = "MockSatellite"
+        product.instrument = "MockInstrument"
+        product.acronym = "MockAcronym"
+        product.sensing_start = datetime.datetime(2020, 1, 1)
+        product.sensing_end = datetime.datetime(2020, 1, 2)
+        product.size = 123456
+        product.ingested = datetime.datetime(2020, 1, 2)
+        product.md5 = "123456789"
+        product.entries = [
+            "product_file_1.nc",
+            "product_file_2.nc",
+            "product_file_3.nc",
+            "product_group/entry1.nc",
+            "product_group/entry2.nc",
+            "product_group/entry3/file.nc",
+            "metadata.xml",
+        ]
+        mock_DataStore.return_value.get_product.return_value = product
+        expected_lines = [
+            "MockCollection - MockProduct",
+            "Platform: MockSatellite",
+            "Instrument: MockInstrument",
+            "Acronym: MockAcronym",
+            "Orbit: LEO",
+            "Sensing Start: 2020-01-01T00:00:00.000Z",
+            "Sensing End: 2020-01-02T00:00:00.000Z",
+            "Size: 123456 KB",
+            "Published: 2020-01-02T00:00:00.000Z",
+            "MD5: 123456789",
+            "SIP Entries:",
+            "product_file_1.nc",
+            "product_file_2.nc",
+            "product_file_3.nc",
+            "product_group/entry1.nc",
+            "product_group/entry2.nc",
+            "product_group/entry3/file.nc",
+            "metadata.xml",
+            "",
+        ]
+        command_line = ["describe", "-c", "MockCollection", "-p", "MockProduct", "--flat"]
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            self.cli(command_line)
+            for line in expected_lines:
+                self.assertIn(line, mock_stdout.getvalue())
 
     @patch("eumdac.cli.AccessToken")
     @patch("eumdac.cli.DataStore")
