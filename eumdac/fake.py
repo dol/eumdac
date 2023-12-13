@@ -26,11 +26,25 @@ class FakeProduct:
     def open(self, entry):
         return fake_stream(self._id)
 
+    @property
+    def md5(self):
+        import hashlib
+
+        with self.open(None) as f:
+            return hashlib.md5(f.read()).hexdigest()
+
 
 @contextmanager
 def fake_stream(name):
     ret = io.BytesIO(b"Content")
     ret.name = name
+
+    def getheader(header):
+        # getheader(Content-Length) returns
+        # length of "Content, 7 bytes
+        return 7
+
+    ret.getheader = getheader
     ret.decode_content = True
     yield ret
 

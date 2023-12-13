@@ -2,6 +2,7 @@ stages:
   - unit_testing
   - integration_testing
   - distribution
+  - binary_testing
 
 test-long:
   stage: unit_testing
@@ -52,6 +53,7 @@ test-integration:
     - tox -v -e integration
   rules:
     - if: '$INTEGRATION'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
 
 build-win-exec:
   stage: distribution
@@ -79,7 +81,11 @@ build-win-exec:
     name: "eumdac-win"
     paths: [ eumdac.exe ]
 
-  when: manual # This setting turns a job into a manual one
+  # when: manual # This setting turns a job into a manual one
+  rules:
+    - if: '$INTEGRATION'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
 
 build-linux-exec:
   stage: distribution
@@ -100,11 +106,16 @@ build-linux-exec:
     - pyinstaller bin/eumdac --add-data "eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli
     # Rename the executable from 'eumdac.cli' to 'eumdac'
     - mv eumdac eumdac.folder
-    - mv dist/eumdac.cli eumdac
+    - mv dist/eumdac.cli eumdac-linux
+    - ls
   artifacts:
     name: "eumdac-linux"
-    paths: [ eumdac ]
-  when: manual # This setting turns a job into a manual one
+    paths: [ eumdac-linux ]
+  # when: manual # This setting turns a job into a manual one
+  rules:
+    - if: '$INTEGRATION'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
 
 build-mac-binary:
   stage: distribution
@@ -133,4 +144,35 @@ build-mac-binary:
   artifacts:
     name: "eumdac-macos-x86_64"
     paths: [ dist/x86_64/eumdac, dist/arm64/eumdac ]
-  when: manual
+  # when: manual
+  rules:
+    - if: '$INTEGRATION'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+
+test-linux-binary:
+  stage: binary_testing
+  tags: 
+    - linux
+  dependencies:
+    - "build-linux-exec"
+  script:
+    - ls
+    - conda activate eumdac_binary_test
+    - python --version
+    - pip --version
+    - pip install pytest
+    - pytest --version
+    - git clone https://$EUMDAC_TESTING_READ_ONLY_USERNAME:$EUMDAC_TESTING_READ_ONLY_TOKEN@gitlab.eumetsat.int/dso/dso_test_scripts/eumdac-testing.git
+    - cp eumdac-linux eumdac-testing/cli-testing/eumdac_OPE
+    - mv eumdac-linux eumdac
+    - cd eumdac-testing/cli-testing/
+    - git checkout $EUMDAC_TESTING_BRANCH
+    - export ENV_VARIABLE=OPE ; export consumer_key_OPE=$CONSUMER_KEY ; export consumer_secret_OPE=$CONSUMER_SECRET ; pytest eumdac_cli_tests.py -v
+  rules:
+    - if: '$INTEGRATION'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+
+#  could move the executable back to name eumdac if this test is run automatically
+  # when: manual
