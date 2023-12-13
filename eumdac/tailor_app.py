@@ -87,12 +87,14 @@ class TailorApp:
             self.output_dir.mkdir(exist_ok=True, parents=True)
             self.chain = Chain(**order_d["chain"])
 
-    def run(self) -> None:
+    def run(self) -> bool:
         try:
             return self.resume()
         except FatalEumdacError as fee:
             logger.error(f"Fatal error during execution: {fee}")
             self.order.remote_delete_failed(self.datatailor)
+
+        return False
 
     def shutdown(self) -> None:
         self.server_state_monitor_executor.pool_shutdown()
@@ -195,7 +197,7 @@ class TailorApp:
 
         _ = concurrent.futures.wait(download_futures, return_when=concurrent.futures.ALL_COMPLETED)
 
-    def resume(self) -> None:
+    def resume(self) -> bool:
         # handle existing customisations
         customisations = []
         products_to_resume = []
@@ -255,6 +257,8 @@ class TailorApp:
                 self.output_dir,
                 customization_add_func=lambda x: self.datatailor.new_customisation(x, self.chain),
             )
+
+        return True
 
 
 class DownloadRunFutureFunc(TailorFutureFunc):
