@@ -621,6 +621,13 @@ def download(args: argparse.Namespace) -> None:
 
     products_count = len(products)
 
+    if args.integrity:
+        if args.download_coverage:
+            logger.warn("Ignoring --integrity flag as --download-coverage was provided.")
+        elif args.entry:
+            logger.warn("Ignoring --integrity flag as --entry was provided.")
+        args.integrity = False
+
     if products_count > 10000:
         logger.info(f"Processing 10000 out of the total {products_count} products.")
         products = itertools.islice(products, 10000)  # type: ignore
@@ -819,6 +826,9 @@ def order(args: argparse.Namespace) -> None:
 
     (typ,) = order.get_dict_entries("type")
     if typ == "download":
+        if args.integrity and order.get_dict_entries("file_patterns"):
+            logger.warn("Ignoring --integrity flag as Order is configured to download entries.")
+            args.integrity = False
         app: Any = DownloadApp(order, get_datastore(args), integrity=args.integrity)
 
     elif typ == "tailor":
