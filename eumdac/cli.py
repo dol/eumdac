@@ -624,9 +624,10 @@ def download(args: argparse.Namespace) -> None:
     if args.integrity:
         if args.download_coverage:
             logger.warn("Ignoring --integrity flag as --download-coverage was provided.")
+            args.integrity = False
         elif args.entry:
             logger.warn("Ignoring --integrity flag as --entry was provided.")
-        args.integrity = False
+            args.integrity = False
 
     if products_count > 10000:
         logger.info(f"Processing 10000 out of the total {products_count} products.")
