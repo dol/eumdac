@@ -2,7 +2,7 @@
 
 **EUMDAC** is the **EUM**ETSAT **D**ata **A**ccess **C**lient. It provides simple access to the EUMETSAT data of all satellite missions. As a **Python library**, it comes with many methods and helpers to use EUMETSATs APIs and services, like Data Store and Data Tailor. As a **CLI**, it provides a variety of useful command line utilities for data search, translation and processing.
 
-Check the [EUMDAC knowledge base](https://eumetsatspace.atlassian.net/wiki/spaces/EUMDAC/overview) for more information on installing and using the CLI and library.
+Check the [EUMDAC User Guide](https://user.eumetsat.int/resources/user-guides/eumetsat-data-access-client-eumdac-guide) for more information on installing and using the CLI and library.
 
 ## Prerequisites
  
@@ -39,7 +39,7 @@ If an installation of EUMDAC is not possible due to missing technical prerequisi
 
 The binaries are available for Windows, Linux and Mac in the [Releases section](https://gitlab.eumetsat.int/eumetlab/data-services/eumdac/-/releases).
 
-You can find more information in the [EUMDAC knowledge base](https://eumetsatspace.atlassian.net/wiki/spaces/EUMDAC/pages/1759805454/Command+Line+User+Guide).
+You can find more information in the [EUMDAC User Guide](https://user.eumetsat.int/resources/user-guides/eumetsat-data-access-client-eumdac-guide#ID-Command-Line-guide).
 
 ## Contributing
 If you feel like something is missing, should work differently or you find a bug in EUMDAC you are encouraged to provide feedback to the development team on EUMDAC. Please contact us via the [EUMETSAT User Support Helpdesk](mailto:ops@eumetsat.int) if you have suggestions or questions.
