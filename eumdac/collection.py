@@ -115,7 +115,7 @@ class SearchResults:
                 headers=eumdac.common.headers,
             )
         else:
-            response = session.get(url, params=params, auth=auth)
+            response = session.get(url, params=params, auth=auth, headers=eumdac.common.headers)
         eumdac_raise_for_status(
             f"Search query load page failed for {self.collection} with {self._query}",
             response,
