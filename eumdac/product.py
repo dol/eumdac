@@ -399,13 +399,19 @@ class Product:
     @property
     def url(self) -> str:
         """URL of the product"""
-        auth = str(self.datastore.token.access_token)
+        access_token = None
+        if hasattr(self.datastore.token, "access_token"):
+            access_token = str(self.datastore.token.access_token)
+
         url = self.datastore.urls.get(
             "datastore",
             "download product",
             vars={"collection_id": self.collection._id, "product_id": self._id},
         )
-        download_url = str(url) + "?access_token=" + auth
+        download_url = str(url)
+        if access_token is not None:
+            download_url += "?access_token=" + access_token
+
         return download_url
 
     @contextmanager
