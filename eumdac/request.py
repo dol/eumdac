@@ -1,13 +1,12 @@
 import json
 import random
-from types import TracebackType
 import requests
 import time
 
 from datetime import datetime
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
-from typing import Any, Callable, Dict
+from typing import Any, Dict
 
 from eumdac.errors import EumdacError
 from eumdac.logging import logger
@@ -140,15 +139,20 @@ def delete(url: str, **kwargs: Any) -> requests.Response:
 
 
 def pretty_print(method: str, url: str, kwargs: Dict[str, Any]) -> str:
-    pargs = dict(kwargs)
-    if "headers" in pargs:
-        pargs["headers"].pop("referer", None)
-        pargs["headers"].pop("User-Agent", None)
-        if len(pargs["headers"]) == 0:
-            pargs.pop("headers")
-    if "auth" in pargs:
-        if hasattr(pargs["auth"], "token"):
-            pargs["auth"] = f"Bearer {str(pargs['auth'].token)}"
+    pargs = {}
+    for key in kwargs.keys():
+        if key == "headers":
+            headers = {}
+            for header in kwargs[key]:
+                if header not in ["referer", "User-Agent"]:
+                    headers[header] = kwargs[key][header]
+            if len(headers) > 0:
+                pargs[key] = headers
+        elif key == "auth":
+            if hasattr(kwargs[key], "token"):
+                pargs[key] = f"Bearer {str(kwargs[key].token)}"  # type: ignore
+            else:
+                pargs[key] = f"{type(kwargs[key]).__name__}"  # type: ignore
         else:
-            pargs["auth"] = f"{type(pargs['auth']).__name__}"
+            pargs[key] = kwargs[key]
     return f"Request: {method.upper()} {url}, payload: {pargs}"
