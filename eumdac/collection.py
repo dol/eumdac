@@ -228,12 +228,14 @@ class Collection:
     def product_type(self) -> Optional[str]:
         """Product type"""
         self._ensure_properties()
-        auth = self.datastore.token._access_token
+        auth = self.datastore.token.auth
         url = self.datastore.urls.get("tailor", "products")
         response = get(
             url,
-            headers=dict(eumdac.common.headers, **{"Authorization": "Bearer {}".format(auth)}),
+            auth=auth,
+            headers=eumdac.common.headers,
         )
+        eumdac_raise_for_status(f"Could not get search product type", response, CollectionError)
         api_response = json.loads(response.text)
 
         collection_ids = [i["pn_id"] for i in api_response["data"]]

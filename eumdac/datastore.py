@@ -8,7 +8,7 @@ from eumdac.collection import Collection, SearchResults
 from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.product import Product
 from eumdac.request import get, post
-from eumdac.token import AccessToken, URLs
+from eumdac.token import BaseToken, URLs
 from eumdac.logging import logger
 import eumdac.common
 
@@ -23,11 +23,11 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class DataStore:
-    token: AccessToken
+    token: BaseToken
     urls: URLs
     _collections: Mapping[str, Collection]
 
-    def __init__(self, token: AccessToken) -> None:
+    def __init__(self, token: BaseToken) -> None:
         self.token = token
         self.urls = token.urls
         self._collections = {}
