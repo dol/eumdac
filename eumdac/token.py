@@ -31,7 +31,7 @@ class URLs(ConfigParser):
         if inifile:
             self.read(inifile)
         else:
-            if hasattr(importlib_resources, "as_file"):  # python > 3.9
+            if sys.version_info >= (3, 9):
                 with importlib_resources.as_file(
                     importlib_resources.files("eumdac") / "endpoints.ini"
                 ) as path:
