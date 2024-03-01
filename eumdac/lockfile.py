@@ -1,3 +1,4 @@
+"""Lockfile implementation mindful of OS specifics."""
 import sys
 
 from contextlib import contextmanager
@@ -19,6 +20,7 @@ def open_locked(
     timeout: Optional[timedelta] = None,
     delete: Optional[bool] = False,
 ) -> Generator[Optional[IO[str]], None, None]:
+    """Open a file, locking it."""
     with open_locked.lock:  # type: ignore
         try:
             open_locked.locks  # type: ignore

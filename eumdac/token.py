@@ -26,6 +26,8 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class URLs(ConfigParser):
+    """Dictionary-like ConfigParser based storage of EUMDAC related URLs"""
+
     def __init__(self, inifile: Optional[str] = None) -> None:
         super().__init__()
         if inifile:
@@ -48,12 +50,21 @@ class URLs(ConfigParser):
         vars: Optional[Mapping[str, str]] = None,
         fallback: str = "",
     ) -> str:
+        """Get an option value for the given section"""
         if vars is not None:
             vars = {k: url_quote(str(v).encode()).replace("%", "%%") for k, v in vars.items()}
         return super().get(section, option, raw=raw, vars=vars, fallback=fallback)
 
 
 class Credentials(NamedTuple):
+    """Pair of Consumer Key and Secret authentication parameters.
+
+    Attributes
+    ----------
+    consumer_key : str
+    consumer_secret : str
+    """
+
     consumer_key: str
     consumer_secret: str
 
@@ -61,42 +72,49 @@ class Credentials(NamedTuple):
 class HTTPBearerAuth(AuthBase):
     """Attaches HTTP Bearer Authentication to the given Request object.
 
-    Attributes:
-        token: Bearer token
-
-    Arguments:
-        token: Bearer token
+    Attributes
+    ----------
+    token: str
+        Bearer token
     """
 
     def __init__(self, token: str) -> None:
+        """
+        Parameters
+        ----------
+        token : str
+            Token to use for authentication
+        """
         self.token = token
 
     def __call__(self, request: requests.PreparedRequest) -> requests.PreparedRequest:
+        """Returns the given 'request' with the Bearer authentication parameter attached to the headers."""
         request.headers["authorization"] = f"Bearer {self.token}"
         return request
 
 
 class BaseToken(metaclass=abc.ABCMeta):
+    """Base class from which all eumdac authentication implementations derive"""
+
     urls: URLs
 
     @property
     def auth(self) -> Optional[AuthBase]:
+        """To be overloaded in subclasses, shall return a configured AuthBase instance."""
         # overload in subclasses
         pass
 
 
 class AccessToken(BaseToken):
-    """Eumetsat API access token.
+    """EUMETSAT API access token
 
-    Used to handle requesting of API tokens and there refreshment after expiration.
+    Handles requesting of API tokens and their renewal after expiration.
+    The str representation of AccessToken instances will be the current token value.
 
-    Attributes:
-        request_margin: seconds before expiration to start re-requesting
-        expires_in: seconds before token expiration
-        access_token: the value of the access token
-
-    Arguments:
-        cache (default: true): if true, use data from previous request until expiration
+    Attributes
+    ----------
+        request_margin : int
+            seconds before expiration to start requesting a new token
     """
 
     request_margin: int = 15  # seconds
@@ -113,11 +131,23 @@ class AccessToken(BaseToken):
         cache: bool = True,
         urls: Optional[URLs] = None,
     ) -> None:
+        """Initializes the AccessToken, but does not request a token.
+
+        Parameters
+        ----------
+        credentials: (consumer_key, consumer_secret)
+            Authentication credentials in the form of a pair of key and secret.
+        cache: bool, default: False
+            Set to false to always request new tokens, even if the current one has not expired.
+        urls: URLs, optional
+            URLs instance to be used, will be initalized to the default if not provided.
+        """
         self.credentials = Credentials(*credentials)
         self.urls = urls or URLs()
         self.cache = cache
 
     def __str__(self) -> str:
+        """Return the current token in str form."""
         return self.access_token
 
     @property
@@ -138,9 +168,11 @@ class AccessToken(BaseToken):
 
     @property
     def auth(self) -> AuthBase:
+        """Authentication object using the current token"""
         return HTTPBearerAuth(self.access_token)
 
     def _update_token_data(self) -> None:
+        """Request a new token and renew the expiration time"""
         auth = HTTPBasicAuth(*self.credentials)
         now = time.time()
         response = post(
@@ -156,9 +188,13 @@ class AccessToken(BaseToken):
 
 
 class AnonymousAccessToken(BaseToken):
+    """Token class for anonymous access, provides no authentication parameters."""
+
     def __init__(self, urls: Optional[URLs] = None):
+        """Init the token."""
         self.urls = urls or URLs()
 
     @property
     def auth(self) -> Optional[AuthBase]:
+        """Return None"""
         return None

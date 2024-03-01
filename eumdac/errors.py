@@ -11,7 +11,14 @@ import requests
 def eumdac_raise_for_status(
     msg: str, response: requests.Response, exc_cls: Type[Exception]
 ) -> None:
-    """take a message and a requests response to transform it into a eumdac error."""
+    """Raises an EumdacError with the given message wrapping an HTTPError, if one occurred.
+
+    Raises
+    ------
+    EumdacError
+        If the provided response raises an HTTPError
+    """
+
     try:
         response.raise_for_status()
     except requests.HTTPError as exc:
@@ -31,9 +38,19 @@ def eumdac_raise_for_status(
 
 
 class EumdacError(Exception):
-    """All eumdac errors will inherit from a EumdacError"""
+    """Common base class for eumdac errors
+
+    Attributes
+    ----------
+    msg : str
+        exception text
+    extra_info : Optional[Dict[str, Any]]
+        Dictionary containing additional information
+        The title and description entries are embedded into the msg attribute, if present
+    """
 
     def __init__(self, msg: str, extra_info: Optional[Dict[str, Any]] = None):
+        """Init the error, putting common extra_info members into the message."""
         self.extra_info = extra_info
         if extra_info:
             if "title" in extra_info:

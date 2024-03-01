@@ -1,4 +1,4 @@
-"""Module contianing the data tailor class"""
+"""Module containing the Data Tailor class and related errors"""
 from __future__ import annotations
 
 import json
@@ -25,6 +25,13 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class DataTailor:
+    """Interface with the EUMETSAT Data Tailor Webservice
+
+    Instance it by providing a token and access the Data Tailor functions like
+    posting new customisation jobs, listing the current jobs, cancelling running ones,
+    download job outputs, and delete finished jobs.
+    """
+
     token: BaseToken
     urls: URLs
     chains: DataTailorCRUD
@@ -44,6 +51,7 @@ class DataTailor:
 
     @property
     def customisations(self) -> Sequence[Customisation]:
+        """Return the list of customisations"""
         url = self.urls.get("tailor", "customisations")
         response = get(
             url,
@@ -56,6 +64,7 @@ class DataTailor:
 
     @property
     def info(self) -> Mapping[str, Any]:
+        """Return information about Data Tailor Webservice in a Dict-like format."""
         if self._info is None:
             url = self.urls.get("tailor", "info")
             auth = self.token.auth
@@ -70,6 +79,7 @@ class DataTailor:
 
     @property
     def user_info(self) -> Mapping[str, Any]:
+        """Return information about the current Data Tailor Webservice user in a Dict-like format."""
         if self._user_info is None:
             url = self.urls.get("tailor", "user info")
             auth = self.token.auth
@@ -84,6 +94,7 @@ class DataTailor:
 
     @property
     def quota(self) -> Mapping[str, Any]:
+        """Return information about the user workspace quota on the Data Tailor Webservice in a Dict-like format."""
         url = self.urls.get("tailor", "report quota")
         auth = self.token.auth
         response = get(
@@ -96,19 +107,45 @@ class DataTailor:
 
     @property
     def is_local(self) -> bool:
+        """Return if the configured Data Tailor is the Data Tailor Webservice or a local instance."""
         # when no token for datatailor exists we assume this is a local tailor instance
         return isinstance(self.token, AnonymousAccessToken)
 
     def get_customisation(self, cutomisation_id: str) -> Customisation:
+        """Return a customisation job given its id"""
         return Customisation(cutomisation_id, self)
 
     def new_customisation(self, product: Product, chain: Chain) -> Customisation:
+        """Start a new customisation job for the given product.
+
+        Started customisations will run asynchronously and need to be monitored.
+        Once finished, their outputs can be downloaded, and then they need to be deleted.
+
+        Arguments
+        ---------
+        product : Product
+            Data Store product to customise
+        chain : Chain
+            Chain configuration to use for the customisation
+        """
         (customisation,) = self.new_customisations([product], chain)
         return customisation
 
     def new_customisations(
         self, products: Iterable[Product], chain: Chain
     ) -> Sequence[Customisation]:
+        """Starts multiple customisation jobs for the given products
+
+        Started customisations will run asynchronously and need to be monitored.
+        Once finished, their outputs can be downloaded, and then they need to be deleted.
+
+        Arguments
+        ---------
+        products : Iterable[Product]
+            Data Store products to customise
+        chain : Chain
+            Chain configuration to use for the customisation
+        """
         product_paths = "|||".join(
             self.urls.get(
                 "datastore",

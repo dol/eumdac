@@ -1,13 +1,12 @@
+"""Module containing the Data Store class and related errors"""
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-import requests
-
 from eumdac.collection import Collection, SearchResults
 from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.product import Product
-from eumdac.request import get, post
+from eumdac.request import get
 from eumdac.token import BaseToken, URLs
 from eumdac.logging import logger
 import eumdac.common
@@ -23,6 +22,13 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class DataStore:
+    """Interface with EUMETSAT Data Store.
+
+    Instance it providing a token and access Data Store functions like
+    listing available collections, fetching specific products or performing
+    OpenSearch queries.
+    """
+
     token: BaseToken
     urls: URLs
     _collections: Mapping[str, Collection]
@@ -50,15 +56,21 @@ class DataStore:
 
     @property
     def collections(self) -> Iterable[Collection]:
+        """Collections available"""
         self._load_collections()
         return list(self._collections.values())
 
     def get_collection(self, collection_id: str) -> Collection:
-        """collection factory"""
+        """Return the collection with the given collection id.
+
+        Parameters
+        ----------
+        collection_id : str
+            Collection id, i.e. 'EO:EUM:DAT:MSG:HRSEVIRI'"""
         return Collection(collection_id, self)
 
     def check_collection_id(self, collection_id: str) -> None:
-        """Used to validate the existence of a collection"""
+        """Validate a collection id, raising CollectionNotFoundError if it's not valid."""
         url = self.urls.get("datastore", "browse collection", vars={"collection_id": collection_id})
         response = None
         try:
@@ -78,10 +90,20 @@ class DataStore:
             )
 
     def get_product(self, collection_id: str, product_id: str) -> Product:
-        """product factory"""
+        """Return the product with the given id, from the provided collection"""
         return Product(collection_id, product_id, self)
 
     def opensearch(self, query: str) -> SearchResults:
+        """Perform an OpenSearch query, returning a SearchResults object with the results.
+
+        Raises DataStoreError if no collection id is provided through the pi parameter.
+
+        Parameters
+        ----------
+            query : str
+                OpenSearch query, i.e. 'pi=EO:EUM:DAT:MSG:HRSEVIRI'
+        """
+
         q = self._parse_opensearchquery(query)
         if not "pi" in q:
             raise DataStoreError(
@@ -106,4 +128,4 @@ class DataStoreError(EumdacError):
 
 
 class CollectionNotFoundError(EumdacError):
-    """Error that will be raised when a collection does not exist"""
+    """Collection not found error"""
