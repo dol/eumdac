@@ -1,4 +1,4 @@
-"""module that is used for logging in eumdac"""
+"""Module used for logging in eumdac CLI."""
 import logging
 import platform
 import sys
