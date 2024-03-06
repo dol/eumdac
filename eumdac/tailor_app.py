@@ -22,7 +22,7 @@ from eumdac.datastore import DataStore
 from eumdac.datatailor import DataTailor
 from eumdac.errors import EumdacError
 from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
-from eumdac.job_id import JobIdentifactor
+from eumdac.job_id import JobIdentifier
 from eumdac.logging import logger
 from eumdac.order import Order
 from eumdac.product import Product
@@ -116,7 +116,7 @@ class TailorApp:
         done_customistations = []
 
         num_jobs = len(list(self.order.iter_product_info()))
-        job_identificator = JobIdentifactor(num_jobs)
+        job_identificator = JobIdentifier(num_jobs)
 
         for product in products:
             customisation_futures.append(
@@ -437,7 +437,7 @@ class WaitForDoneCustomisationFutureFunc(TailorFutureFunc):
         self,
         customization_add_func: Callable[[Product], Customisation],
         order: Order,
-        job_identificator: JobIdentifactor,
+        job_identificator: JobIdentifier,
         timeout: float = 1800,
         polling_interval: float = 1.0,
         max_retries: int = 10,

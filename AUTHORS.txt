@@ -6,8 +6,13 @@ Carlos Horn
 Ben Loveday
 Niklas Jordan
 Paulo Carmo
-Joaquin Rodriguez Guerra 
-Rafa de la Hoz
+Christopher Saloman
+Matthias Schwarz
+Eoin O'Neill
+Pramit Ghosh
+Luisa Araujo
+Joaquin Rodriguez-Guerra - EUMETSAT
+Rafa de la Hoz - EUMETSAT
 
 # Support
 

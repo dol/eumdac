@@ -9,7 +9,7 @@ from hashlib import md5
 from pathlib import Path
 from typing import *
 
-from eumdac.job_id import JobIdentifactor
+from eumdac.job_id import JobIdentifier
 from eumdac.logging import logger
 from eumdac.order import Order
 from eumdac.product import Product
@@ -26,7 +26,7 @@ class DownloadApp:
         self.datastore = datastore
         self.check_integrity = integrity
         num_jobs = len(list(self.order.iter_product_info()))
-        self.job_identificator = JobIdentifactor(num_jobs)
+        self.job_identificator = JobIdentifier(num_jobs)
 
     def run(self) -> bool:
         logger.debug("Starting download(s)")

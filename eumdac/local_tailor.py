@@ -1,3 +1,4 @@
+"""Module for interfacing with local Data Tailor instances."""
 from pathlib import Path
 from urllib.parse import urlparse
 
