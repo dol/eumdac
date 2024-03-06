@@ -1,4 +1,4 @@
-"""module that enables order management in eumdac"""
+"""Module that enables order management in eumdac CLI."""
 import os
 import re
 import threading

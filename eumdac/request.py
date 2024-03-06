@@ -1,25 +1,30 @@
+"""This module contains the eumdac requests wrapper that includes automatic retries and management of throttling."""
 import json
 import random
-from types import TracebackType
 import requests
 import time
 
 from datetime import datetime
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
-from typing import Any, Callable, Dict
+from typing import Any, Dict
 
 from eumdac.errors import EumdacError
 from eumdac.logging import logger
 
 
 class RequestError(EumdacError):
-    """Error for requests"""
+    """Error related to requests."""
 
     pass
 
 
 class RetryAndLog(Retry):
+    """Retry configuration that will log retry attempts.
+
+    Extends urllib3.util.retry.Retry, decorating the 'increment' method.
+    """
+
     def increment(
         self,
         method: Any = None,
@@ -29,6 +34,7 @@ class RetryAndLog(Retry):
         _pool: Any = None,
         _stacktrace: Any = None,
     ) -> Retry:
+        """Decorated urllib3.util.retry.Retry::increment to include logging."""
         target_uri = ""
         if _pool:
             target_uri = f"{method} {_pool.scheme}://{_pool.host}:{_pool.port}{url}"
@@ -46,6 +52,23 @@ class RetryAndLog(Retry):
 
 
 def _get_adapter(max_retries: int, backoff_factor: float) -> HTTPAdapter:
+    """Prepare an an HTTPAdapter that will retry failed requests up to 'max_retries' times.
+
+    Only requests that return a 50X error code will be retried.
+
+    Parameters
+    ----------
+    max_retries : int
+        Number of retries to perform.
+    backoff_factor : float
+        Backoff factor to apply between attempts after the second try.
+
+    Returns
+    -------
+    HTTPAdapter
+        Adapter prepared with the given 'max_retries' and 'backoff_factor'.
+    """
+
     retry = RetryAndLog(
         total=max_retries,
         backoff_factor=backoff_factor,
@@ -58,6 +81,17 @@ def _get_adapter(max_retries: int, backoff_factor: float) -> HTTPAdapter:
 
 
 def _should_retry(response: requests.Response, backoff: int = random.randint(1, 6) * 10) -> bool:
+    """Decide whether the request should be retried considering the received response.
+
+    Handles the throttling of requests done by the Data Store API.
+
+    Paramters
+    ---------
+    response : requests.Response
+        Response received from the server.
+    backoff : int, optional
+        Backoff, in seconds, to apply between attempts, defaults to a random value smaller than 1 minute.
+    """
     if response.status_code == 429:
         rd = json.loads(response.text)
         # handle throttling
@@ -93,6 +127,27 @@ def _request(
     backoff_factor: float = 0.3,
     **kwargs: Any,
 ) -> requests.Response:
+    """Perform a request with the given `method`, `url` and parameters with automatic retries and throttling management.
+
+    Parameters
+    ----------
+    method: {'get', 'post', 'patch', 'put', 'delete'}
+        HTTP request method to use in the request.
+    url: str
+        URL to make the request to.
+    max_retries: int, optional
+        Max number of retries to perform if the request fails, default: 3.
+    backoff_factor: float, optional
+        Backoff factor to apply between attempts, default 0.3.
+    **kwargs: dict, optional
+        Extra arguments to pass to the request, refer to the requests library documentation for a list of possible arguments.
+
+    Returns
+    -------
+    requests.Response:
+        Response received from the server.
+    """
+
     adapter = _get_adapter(max_retries, backoff_factor)
     session = requests.Session()
 
@@ -102,7 +157,7 @@ def _request(
     try:
         while True:
             if hasattr(session, method):
-                logger.debug(pretty_print(method, url, kwargs))
+                logger.debug(_pretty_print(method, url, kwargs))
                 response = getattr(session, method.lower())(url, **kwargs)
                 if _should_retry(response):
                     continue
@@ -120,35 +175,123 @@ def _request(
 
 
 def get(url: str, **kwargs: Any) -> requests.Response:
+    """Perform a GET HTTP request to the given `url` with the given parameters.
+
+    Retries and throttling will be managed in a transparent way when making the request.
+
+    Arguments
+    ---------
+    url: str
+        URL to make the request to.
+    **kwargs: dict, optional
+        Extra arguments to pass to the request, refer to the requests library documentation for a list of possible arguments.
+
+    Returns
+    -------
+    request.Response:
+        Response received from the server.
+    """
+
     return _request("get", url, **kwargs)
 
 
 def post(url: str, **kwargs: Any) -> requests.Response:
+    """Perform a POST HTTP request to the given `url` with the given parameters.
+
+    Retries and throttling will be managed in a transparent way when making the request.
+
+    Arguments
+    ---------
+    url: str
+        URL to make the request to.
+    **kwargs: dict, optional
+        Extra arguments to pass to the request, refer to the requests library documentation for a list of possible arguments.
+
+    Returns
+    -------
+    request.Response:
+        Response received from the server.
+    """
     return _request("post", url, **kwargs)
 
 
 def patch(url: str, **kwargs: Any) -> requests.Response:
+    """Perform a PATCH HTTP request to the given `url` with the given parameters.
+
+    Retries and throttling will be managed in a transparent way when making the request.
+
+    Arguments
+    ---------
+    url: str
+        URL to make the request to.
+    **kwargs: dict, optional
+        Extra arguments to pass to the request, refer to the requests library documentation for a list of possible arguments.
+
+    Returns
+    -------
+    request.Response:
+        Response received from the server.
+    """
     return _request("patch", url, **kwargs)
 
 
 def put(url: str, **kwargs: Any) -> requests.Response:
+    """Perform a PUT HTTP request to the given `url` with the given parameters.
+
+    Retries and throttling will be managed in a transparent way when making the request.
+
+    Arguments
+    ---------
+    url: str
+        URL to make the request to.
+    **kwargs: dict, optional
+        Extra arguments to pass to the request, refer to the requests library documentation for a list of possible arguments.
+
+    Returns
+    -------
+    request.Response:
+        Response received from the server.
+    """
     return _request("put", url, **kwargs)
 
 
 def delete(url: str, **kwargs: Any) -> requests.Response:
+    """Perform a DELETE HTTP request to the given `url` with the given parameters.
+
+    Retries and throttling will be managed in a transparent way when making the request.
+
+    Arguments
+    ---------
+    url: str
+        URL to make the request to.
+    **kwargs: dict, optional
+        Extra arguments to pass to the request, refer to the requests library documentation for a list of possible arguments.
+
+    Returns
+    -------
+    request.Response:
+        Response received from the server.
+    """
+
     return _request("delete", url, **kwargs)
 
 
-def pretty_print(method: str, url: str, kwargs: Dict[str, Any]) -> str:
-    pargs = dict(kwargs)
-    if "headers" in pargs:
-        pargs["headers"].pop("referer", None)
-        pargs["headers"].pop("User-Agent", None)
-        if len(pargs["headers"]) == 0:
-            pargs.pop("headers")
-    if "auth" in pargs:
-        if hasattr(pargs["auth"], "token"):
-            pargs["auth"] = f"Bearer {str(pargs['auth'].token)}"
+def _pretty_print(method: str, url: str, kwargs: Dict[str, Any]) -> str:
+    """Returns a readable str of the given request."""
+    pargs = {}
+    for key in kwargs.keys():
+        if key == "headers":
+            headers = {}
+            for header in kwargs[key]:
+                if header not in ["referer", "User-Agent"]:
+                    headers[header] = kwargs[key][header]
+            if len(headers) > 0:
+                pargs[key] = headers
+        elif key == "auth":
+            if hasattr(kwargs[key], "token"):
+                pargs[key] = f"Bearer {str(kwargs[key].token)}"  # type: ignore
+            else:
+                pargs[key] = f"{type(kwargs[key]).__name__}"  # type: ignore
         else:
-            pargs["auth"] = f"{type(pargs['auth']).__name__}"
+            pargs[key] = kwargs[key]
     return f"Request: {method.upper()} {url}, payload: {pargs}"
