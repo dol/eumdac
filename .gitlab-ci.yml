@@ -1,4 +1,5 @@
 stages:
+  - documentation
   - unit_testing
   - integration_testing
   - distribution
@@ -19,13 +20,12 @@ test-long:
         coverage_format: cobertura
         path: coverage.xml
 
-
   rules:
-    - if: '$CI_MERGE_REQUEST_TITLE =~ /^Draft:/'
+    - if: "$CI_MERGE_REQUEST_TITLE =~ /^Draft:/"
       when: never
-    - if: '$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH'
+    - if: "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH"
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
-    - if: '$CI_PIPELINE_SOURCE == $CI_PIPELINE_SOURCE'
+    - if: "$CI_PIPELINE_SOURCE == $CI_PIPELINE_SOURCE"
 
 test-short:
   stage: unit_testing
@@ -37,8 +37,8 @@ test-short:
     - pip install tox tox-conda
     - tox -v -e linters,py39
   rules:
-    - if: '$CI_MERGE_REQUEST_TITLE =~ /^Draft:/'
-    - if: '$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH'
+    - if: "$CI_MERGE_REQUEST_TITLE =~ /^Draft:/"
+    - if: "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH"
       when: never
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: never
@@ -53,7 +53,7 @@ test-integration:
     - pip install tox tox-conda
     - tox -v -e integration
   rules:
-    - if: '$INTEGRATION'
+    - if: "$INTEGRATION"
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
 
 build-win-exec:
@@ -61,7 +61,7 @@ build-win-exec:
   # This Job must be executed by a Windows Gitlab Runner, and that explains the 'Windows' tag below.
   tags:
     - Windows
-  
+
   script:
     - Get-Host
     - conda --version
@@ -77,14 +77,14 @@ build-win-exec:
     - cd ..
     - pyinstaller win\eumdac-win --add-data "eumdac\endpoints.ini;eumdac" --onefile --name eumdac --version-file=win\eumdac-win-version.py --icon win\eumdac-logo.png
     - copy .\dist\eumdac.exe .
-  
+
   artifacts:
     name: "eumdac-win"
-    paths: [ eumdac.exe ]
+    paths: [eumdac.exe]
 
   # when: manual # This setting turns a job into a manual one
   rules:
-    - if: '$INTEGRATION'
+    - if: "$INTEGRATION"
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
 
@@ -111,10 +111,10 @@ build-linux-exec:
     - ls
   artifacts:
     name: "eumdac-linux"
-    paths: [ eumdac-linux ]
+    paths: [eumdac-linux]
   # when: manual # This setting turns a job into a manual one
   rules:
-    - if: '$INTEGRATION'
+    - if: "$INTEGRATION"
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
 
@@ -144,16 +144,16 @@ build-mac-binary:
     - mv dist/eumdac.cli dist/arm64/eumdac
   artifacts:
     name: "eumdac-macos-x86_64"
-    paths: [ dist/x86_64/eumdac, dist/arm64/eumdac ]
+    paths: [dist/x86_64/eumdac, dist/arm64/eumdac]
   # when: manual
   rules:
-    - if: '$INTEGRATION'
+    - if: "$INTEGRATION"
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
 
 test-linux-binary:
   stage: binary_testing
-  tags: 
+  tags:
     - linux
   dependencies:
     - "build-linux-exec"
@@ -171,9 +171,142 @@ test-linux-binary:
     - git checkout $EUMDAC_TESTING_BRANCH
     - export ENV_VARIABLE=OPE ; export consumer_key_OPE=$CONSUMER_KEY ; export consumer_secret_OPE=$CONSUMER_SECRET ; pytest eumdac_cli_tests.py -v
   rules:
-    - if: '$INTEGRATION'
+    - if: "$INTEGRATION"
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
 
 #  could move the executable back to name eumdac if this test is run automatically
-  # when: manual
+# when: manual
+
+generate-docs:
+  stage: documentation
+  # use miniconda3 docker image, for simple access to various python versions with tox-conda
+  image: continuumio/miniconda3
+  dependencies: []
+  script:
+    - source /opt/conda/bin/activate
+    - python -V
+    - pip install pdoc PyYAML
+    - pdoc --version
+    - mkdir template
+    - echo "Extracting EUMDAC version"
+    - version=$(cat eumdac/__version__.py | grep '__version__ = ' | cut -d'"' -f 2)
+    - echo "v$version"
+    - >
+      echo "{#
+      We want to extend the default template instead of defining everything ourselves.
+      #}
+
+      {% extends 'default/module.html.jinja2' %}
+
+      {#
+      We can access system environment variables in the template, for example to pass version information.
+      #}
+
+      {% block nav_title %}
+        {% if logo %}
+            {% if logo_link %}<a href="{{ logo_link }}">{% endif %}
+            <img src="{{ logo }}" class="logo" alt="project logo"/>
+            {% if logo_link %}</a>{% endif %}
+        {% endif %}
+        <div><i>v$version</i><br><br></div>
+      {% endblock %}
+
+      {% block nav_footer %}
+
+      <footer>
+      </footer>
+
+      {% endblock %}" > template/module.html.jinja2
+    - cat template/module.html.jinja2
+    - >
+      echo ".pdoc {
+        font-family: Roboto, Helvetica Neue, sans-serif;
+      }
+      nav.pdoc {
+        background-color: #00205B;
+        color: #FFF;
+      }
+      nav.pdoc a, nav.pdoc a:hover {
+        color: #FFF;
+      }
+        nav.pdoc .module-list-button {
+        display: inline-flex;
+        align-items: center;
+        color: #FFF;
+        border-color: #5B7F95;
+        margin-bottom: 1rem;
+      }
+      @media (max-width: 769px) {
+        #navtoggle {
+          cursor: pointer;
+          position: absolute;
+          width: 50px;
+          height: 40px;
+          top: 1rem;
+          right: 1rem;
+          border-color: #5B7F95;
+          color: #5B7F95;
+          display: flex;
+          opacity: 0.8;
+          z-index: 999;
+        }
+
+        #navtoggle:hover {
+          opacity: 1;
+        }
+
+        #togglestate + div {
+          display: none;
+        }
+
+        #togglestate:checked + div {
+          display: inherit;
+        }
+
+        main, header {
+          padding: 2rem 3vw;
+        }
+
+        header + main {
+          margin-top: -3rem;
+        }
+
+        .git-button {
+          display: none !important;
+        }
+
+        nav input[type="search"] {
+          /* don't overflow into menu button */
+          max-width: 77%;
+        }
+
+        nav input[type="search"]:first-child {
+          /* align vertically with the hamburger menu */
+          margin-top: -6px;
+        }
+
+        nav input[type="search"]:valid ~ * {
+          /* hide rest of the menu when search has contents */
+          display: none !important;
+        }
+      }" > template/custom.css
+    - cat template/custom.css
+    - mkdir -p "docs/v$version"
+    - pdoc -o "./docs/v$version" -t ./template/ --logo /docs/eumdac/eumdac-logo-text.png eumdac
+  artifacts:
+    paths:
+      - docs/
+
+deploy-docs:
+  stage: documentation
+  tags:
+    - linux
+  needs:
+    - generate-docs
+  script:
+    - cat $EUMDAC_DOCS_DEPLOY
+    - echo
+    - bash $EUMDAC_DOCS_DEPLOY
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'

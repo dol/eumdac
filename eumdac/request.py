@@ -1,13 +1,14 @@
 """This module contains the eumdac requests wrapper that includes automatic retries and management of throttling."""
+
 import json
 import random
-import requests
 import time
-
 from datetime import datetime
+from typing import Any, Dict
+
+import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
-from typing import Any, Dict
 
 from eumdac.errors import EumdacError
 from eumdac.logging import logger
@@ -25,7 +26,7 @@ class RetryAndLog(Retry):
     Extends urllib3.util.retry.Retry, decorating the 'increment' method.
     """
 
-    def increment(
+    def increment(  # type: ignore
         self,
         method: Any = None,
         url: Any = None,
@@ -58,14 +59,14 @@ def _get_adapter(max_retries: int, backoff_factor: float) -> HTTPAdapter:
 
     Parameters
     ----------
-    max_retries : int
+    - `max_retries` : *int*
         Number of retries to perform.
-    backoff_factor : float
+    - `backoff_factor` : *float*
         Backoff factor to apply between attempts after the second try.
 
     Returns
     -------
-    HTTPAdapter
+    - `HTTPAdapter`
         Adapter prepared with the given 'max_retries' and 'backoff_factor'.
     """
 
@@ -85,11 +86,11 @@ def _should_retry(response: requests.Response, backoff: int = random.randint(1, 
 
     Handles the throttling of requests done by the Data Store API.
 
-    Paramters
+    Parameters
     ---------
-    response : requests.Response
+    - `response` : *requests.Response*
         Response received from the server.
-    backoff : int, optional
+    - `backoff` : *int, optional*
         Backoff, in seconds, to apply between attempts, defaults to a random value smaller than 1 minute.
     """
     if response.status_code == 429:
@@ -131,20 +132,20 @@ def _request(
 
     Parameters
     ----------
-    method: {'get', 'post', 'patch', 'put', 'delete'}
+    - `method`: *{'get', 'post', 'patch', 'put', 'delete'}*
         HTTP request method to use in the request.
-    url: str
+    - `url`: *str*
         URL to make the request to.
-    max_retries: int, optional
+    - `max_retries`: *int, optional*
         Max number of retries to perform if the request fails, default: 3.
-    backoff_factor: float, optional
+    - `backoff_factor`: *float, optional*
         Backoff factor to apply between attempts, default 0.3.
-    **kwargs: dict, optional
+    - `**kwargs`: *dict, optional*
         Extra arguments to pass to the request, refer to the requests library documentation for a list of possible arguments.
 
     Returns
     -------
-    requests.Response:
+    - `requests.Response`:
         Response received from the server.
     """
 
@@ -181,14 +182,14 @@ def get(url: str, **kwargs: Any) -> requests.Response:
 
     Arguments
     ---------
-    url: str
+    - `url`: *str*
         URL to make the request to.
-    **kwargs: dict, optional
+    - `**kwargs`: *dict, optional*
         Extra arguments to pass to the request, refer to the requests library documentation for a list of possible arguments.
 
     Returns
     -------
-    request.Response:
+    - `request.Response`:
         Response received from the server.
     """
 
@@ -202,14 +203,14 @@ def post(url: str, **kwargs: Any) -> requests.Response:
 
     Arguments
     ---------
-    url: str
+    - `url`: *str*
         URL to make the request to.
-    **kwargs: dict, optional
+    - `**kwargs`: *dict, optional*
         Extra arguments to pass to the request, refer to the requests library documentation for a list of possible arguments.
 
     Returns
     -------
-    request.Response:
+    - `request.Response`:
         Response received from the server.
     """
     return _request("post", url, **kwargs)
@@ -222,14 +223,14 @@ def patch(url: str, **kwargs: Any) -> requests.Response:
 
     Arguments
     ---------
-    url: str
+    - `url`: *str*
         URL to make the request to.
-    **kwargs: dict, optional
+    - `**kwargs`: *dict, optional*
         Extra arguments to pass to the request, refer to the requests library documentation for a list of possible arguments.
 
     Returns
     -------
-    request.Response:
+    - `request.Response`:
         Response received from the server.
     """
     return _request("patch", url, **kwargs)
@@ -242,14 +243,14 @@ def put(url: str, **kwargs: Any) -> requests.Response:
 
     Arguments
     ---------
-    url: str
+    - `url`: *str*
         URL to make the request to.
-    **kwargs: dict, optional
+    - `**kwargs`: *dict, optional*
         Extra arguments to pass to the request, refer to the requests library documentation for a list of possible arguments.
 
     Returns
     -------
-    request.Response:
+    - `request.Response`:
         Response received from the server.
     """
     return _request("put", url, **kwargs)
@@ -262,14 +263,14 @@ def delete(url: str, **kwargs: Any) -> requests.Response:
 
     Arguments
     ---------
-    url: str
+    - `url`: *str*
         URL to make the request to.
-    **kwargs: dict, optional
+    - `**kwargs`: *dict, optional*
         Extra arguments to pass to the request, refer to the requests library documentation for a list of possible arguments.
 
     Returns
     -------
-    request.Response:
+    - `request.Response`:
         Response received from the server.
     """
 
