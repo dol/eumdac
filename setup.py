@@ -17,6 +17,10 @@ setup(
     author=about["__author__"],
     author_email=about["__author_email__"],
     url=about["__url__"],
+    project_urls={
+        "User guide": about["__documentation__"],
+        "API reference": about["__api_documentation__"],
+    },
     license=about["__license__"],
     classifiers=[
         "Development Status :: 5 - Production/Stable",

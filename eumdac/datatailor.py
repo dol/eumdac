@@ -123,9 +123,9 @@ class DataTailor:
 
         Arguments
         ---------
-        product : Product
+        - `product` : *Product*
             Data Store product to customise
-        chain : Chain
+        - `chain` : *Chain*
             Chain configuration to use for the customisation
         """
         (customisation,) = self.new_customisations([product], chain)
@@ -141,9 +141,9 @@ class DataTailor:
 
         Arguments
         ---------
-        products : Iterable[Product]
+        - `products` : *Iterable[Product]*
             Data Store products to customise
-        chain : Chain
+        - `chain` : *Chain*
             Chain configuration to use for the customisation
         """
         product_paths = "|||".join(

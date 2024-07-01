@@ -61,12 +61,14 @@ class DataStore:
         return list(self._collections.values())
 
     def get_collection(self, collection_id: str) -> Collection:
-        """Return the collection with the given collection id.
+        """
+        Return the collection with the given collection id.
 
         Parameters
         ----------
-        collection_id : str
-            Collection id, i.e. 'EO:EUM:DAT:MSG:HRSEVIRI'"""
+        - `collection_id` : *str*
+            Collection id, e.g. 'EO:EUM:DAT:MSG:HRSEVIRI'
+        """
         return Collection(collection_id, self)
 
     def check_collection_id(self, collection_id: str) -> None:
@@ -100,8 +102,8 @@ class DataStore:
 
         Parameters
         ----------
-            query : str
-                OpenSearch query, i.e. 'pi=EO:EUM:DAT:MSG:HRSEVIRI'
+        - `query` : *str*
+            OpenSearch query, e.g. 'pi=EO:EUM:DAT:MSG:HRSEVIRI'
         """
 
         q = self._parse_opensearchquery(query)

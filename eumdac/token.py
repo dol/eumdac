@@ -61,8 +61,8 @@ class Credentials(NamedTuple):
 
     Attributes
     ----------
-    consumer_key : str
-    consumer_secret : str
+    - `consumer_key` : *str*
+    - `consumer_secret` : *str*
     """
 
     consumer_key: str
@@ -74,7 +74,7 @@ class HTTPBearerAuth(AuthBase):
 
     Attributes
     ----------
-    token: str
+    - `token`: *str*
         Bearer token
     """
 
@@ -82,7 +82,7 @@ class HTTPBearerAuth(AuthBase):
         """
         Parameters
         ----------
-        token : str
+        - `token` : *str*
             Token to use for authentication
         """
         self.token = token
@@ -113,8 +113,8 @@ class AccessToken(BaseToken):
 
     Attributes
     ----------
-        request_margin : int
-            seconds before expiration to start requesting a new token
+    - `request_margin` : *int*
+        seconds before expiration to start requesting a new token
     """
 
     request_margin: int = 15  # seconds
@@ -122,12 +122,14 @@ class AccessToken(BaseToken):
     _access_token: str = ""
 
     credentials: Credentials
+    validity_period: int  # seconds
     urls: URLs
     cache: bool
 
     def __init__(
         self,
         credentials: Iterable[str],
+        validity: int = 86400,
         cache: bool = True,
         urls: Optional[URLs] = None,
     ) -> None:
@@ -135,14 +137,17 @@ class AccessToken(BaseToken):
 
         Parameters
         ----------
-        credentials: (consumer_key, consumer_secret)
+        - `credentials`: *(consumer_key, consumer_secret)*
             Authentication credentials in the form of a pair of key and secret.
-        cache: bool, default: False
+        - `cache`: *bool, default: False*
             Set to false to always request new tokens, even if the current one has not expired.
-        urls: URLs, optional
-            URLs instance to be used, will be initalized to the default if not provided.
+        - `validity`: *int*
+            Validity period for tokens, in seconds
+        - `urls`: *URLs, optional*
+            URLs instance to be used, will be initialized to the default if not provided.
         """
         self.credentials = Credentials(*credentials)
+        self.validity_period = validity
         self.urls = urls or URLs()
         self.cache = cache
 
@@ -163,6 +168,8 @@ class AccessToken(BaseToken):
         """Token string"""
         expires_in = self._expiration - time.time()
         if not self.cache or expires_in < self.request_margin:
+            if self._access_token:
+                self._revoke()
             self._update_token_data()
         return self._access_token
 
@@ -178,13 +185,26 @@ class AccessToken(BaseToken):
         response = post(
             self.urls.get("token", "token"),
             auth=auth,
-            data={"grant_type": "client_credentials"},
+            data={"grant_type": "client_credentials", "validity_period": self.validity_period},
             headers=eumdac.common.headers,
         )
         response.raise_for_status()
         token_data = response.json()
         self._expiration = now + token_data["expires_in"]
         self._access_token = token_data["access_token"]
+
+    def _revoke(self) -> None:
+        """Revoke the current token"""
+        auth = HTTPBasicAuth(*self.credentials)
+        response = post(
+            self.urls.get("token", "revoke"),
+            auth=auth,
+            data={"grant_type": "client_credentials", "token": self._access_token},
+            headers=eumdac.common.headers,
+        )
+        response.raise_for_status()
+        self._expiration = 0
+        self._access_token = ""
 
 
 class AnonymousAccessToken(BaseToken):
