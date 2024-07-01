@@ -629,7 +629,7 @@ def download(args: argparse.Namespace) -> None:
             logger.warn("Ignoring --integrity flag as --entry was provided.")
             args.integrity = False
 
-    if products_count > 10000:
+    if not args.product and products_count > 10000:
         logger.info(f"Processing 10000 out of the total {products_count} products.")
         products = itertools.islice(products, 10000)  # type: ignore
         products_count = 10000

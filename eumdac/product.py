@@ -30,13 +30,20 @@ class Product:
     """Product of a Collection in the Data Store
 
     Attributes:
-        datastore: Reference to the Data Store
-        download_url: URL to the download endpoint of the Data Store
+    -----------
+    - `datastore`:
+        Reference to the Data Store
+    - `download_url`:
+        URL to the download endpoint of the Data Store
 
     Arguments:
-        collection_id: Data Store ID of the collection
-        product_id: Data Store ID of the product
-        datastore: Reference to the Data Store
+    ----------
+    - `collection_id`:
+        Data Store ID of the collection
+    - `product_id`:
+        Data Store ID of the product
+    - `datastore`:
+        Reference to the Data Store
     """
 
     _id: str
@@ -48,12 +55,12 @@ class Product:
     _entries: Optional[Sequence[str]] = None
     _extract_filename: Pattern[str] = re.compile(r'filename="(.*?)"')
     _extract_sensing_time: Pattern[str] = re.compile(
-        r"(?P<start>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3,6})?)?"
+        r"(?P<start>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?)?"
         r"\d*Z?[\\/]+"
-        r"(?P<end>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3,6})?)?"
+        r"(?P<end>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?)?"
     )
     _extract_ingestion_time: Pattern[str] = re.compile(
-        r"(?P<updated>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3,6})?)?"
+        r"(?P<updated>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?)?"
     )
 
     def __init__(self, collection_id: str, product_id: str, datastore: DataStore) -> None:
@@ -259,6 +266,8 @@ class Product:
             self._browse_properties["updated"]  # type: ignore[index]
         ).groupdict()
         ingestion_time = ingestion_time["updated"]
+        if len(ingestion_time) > 19:
+            ingestion_time = ingestion_time.ljust(26, "0")
         if ingestion_time is None:
             return False
         else:
@@ -422,7 +431,7 @@ class Product:
             A Data Store product refers to a zip archive containing the data.
 
         Arguments:
-            entry (optional): specific file inside the product
+            - `entry` (optional): specific file inside the product
         """
         url = self.datastore.urls.get(
             "datastore",

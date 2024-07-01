@@ -40,12 +40,12 @@ class Filter(AsDictMixin):
 
     Attributes
     ----------
-    id: str
-    name: str
+    - `id`: *str*
+    - `name`: *str*
         Human readable name.
-    product: str
+    - `product`: *str*
         Product that the filter applies to.
-    bands: list[dict]
+    - `bands`: *list[dict]*
         List of bands part of the filter, as dicts of {id, number, name}.
     """
 
@@ -58,16 +58,16 @@ class Filter(AsDictMixin):
 
 @dataclass
 class RegionOfInterest(AsDictMixin):
-    """Region if interest, a geographical area defined by its `NSWE` coordinates.
+    """Region of interest, a geographical area defined by its `NSWE` coordinates.
 
     Attributes
     ----------
-    id: str
-    name: str
+    - `id`: *str*
+    - `name`: *str*
         Human readable name.
-    description: str
+    - `description`: *str*
         Human readable description.
-    NSWE:
+    - `NSWE`:
         North, south, west, east coordinates, in decimal degrees.
     """
 
