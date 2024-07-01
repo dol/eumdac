@@ -15,7 +15,7 @@ def eumdac_raise_for_status(
 
     Raises
     ------
-    EumdacError
+    - `EumdacError`
         If the provided response raises an HTTPError
     """
 
@@ -42,9 +42,9 @@ class EumdacError(Exception):
 
     Attributes
     ----------
-    msg : str
+    - `msg` : *str*
         exception text
-    extra_info : Optional[Dict[str, Any]]
+    - `extra_info` : *Optional[Dict[str, Any]]*
         Dictionary containing additional information
         The title and description entries are embedded into the msg attribute, if present
     """

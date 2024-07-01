@@ -37,20 +37,20 @@ class SearchResults:
 
     Attributes
     ----------
-    collection: Collection
+    - `collection`: *Collection*
 
     Parameters
     ----------
-    total_results: int
+    - `total_results`: *int*
         Number of total results in the search.
-    query: dict
+    - `query`: *dict*
         Query parameters for the search.
 
     Methods
     -------
-    update_query(**query): SearchResults
+    - `update_query(**query)`: *SearchResults*
         Perform a new search updating the current params with `query` and return its results. Does not modify this instance.
-    first: Product
+    - `first`: *Product*
         Return the first product of the search.
     """
 
@@ -196,21 +196,21 @@ class Collection:
 
     Attributes
     ----------
-    datastore: DataStore
+    - `datastore`: *DataStore*
 
     Properties
     ----------
-    abstract: str
+    - `abstract`: *str*
         Detailed description of the collection products.
-    title: str
-    medatadata: dict
-    product_type: str
-    search_options: dict
+    - `title`: *str*
+    - `medatadata`: *dict*
+    - `product_type`: *str*
+    - `search_options`: *dict*
         Dictionary of available search options for the collection.
 
     Methods
     -------
-    search(**query): SearchResults
+    - `search(**query)`: *SearchResults*
         Perform a product search inside the collection
     """
 
@@ -228,9 +228,9 @@ class Collection:
 
         Arguments
         ---------
-        collection_id: str
+        - `collection_id`: *str*
             Id of the collection in Data Store.
-        datastore: DataStore
+        - `datastore`: *DataStore*
             Reference to Data Store.
         """
 

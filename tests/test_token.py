@@ -25,6 +25,30 @@ class TestAccessToken(DataServiceTestCase):
         # increase the request margin to enforce re-requesting
         self.token.request_margin = 10000
         str(self.token)
+        self.requests_mock.assert_call_count(token_url, 1)
+
+    def test_revoke_not_expired(self):
+        token_url = self.token.urls.get("token", "token")
+        revoke_url = self.token.urls.get("token", "revoke")
+        self.token = AccessToken(self.credentials)
+        str(self.token)
+        str(self.token)
+        # no revoking
+        self.requests_mock.assert_call_count(revoke_url, 0)
+        # token cached, only 1 request
+        self.requests_mock.assert_call_count(token_url, 1)
+
+    def test_revoke_expired(self):
+        token_url = self.token.urls.get("token", "token")
+        revoke_url = self.token.urls.get("token", "revoke")
+        self.token = AccessToken(self.credentials, validity=17)
+        str(self.token)
+        # increase the request margin to enforce re-requesting
+        self.token.request_margin = 100000
+        str(self.token)
+        # token revoked
+        self.requests_mock.assert_call_count(revoke_url, 1)
+        # new token requested
         self.requests_mock.assert_call_count(token_url, 2)
 
     def test_properties(self):
