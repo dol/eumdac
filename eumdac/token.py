@@ -16,6 +16,8 @@ from requests.auth import AuthBase, HTTPBasicAuth
 from eumdac.request import post
 import eumdac.common
 
+from eumdac.logging import logger
+
 if TYPE_CHECKING:  # pragma: no cover
     from typing import Optional
 
@@ -129,7 +131,7 @@ class AccessToken(BaseToken):
     def __init__(
         self,
         credentials: Iterable[str],
-        validity: int = 86400,
+        validity: int = 120,
         cache: bool = True,
         urls: Optional[URLs] = None,
     ) -> None:
@@ -171,6 +173,13 @@ class AccessToken(BaseToken):
             if self._access_token:
                 self._revoke()
             self._update_token_data()
+            # Manage previously generated tokens: validity and expiration
+            expires_in = self._expiration - time.time()
+            logger.debug(f"expires in: {expires_in}, exp-validity={abs(expires_in - self.validity_period)}")
+            if expires_in < self.request_margin or abs(expires_in - self.validity_period) > 15:
+                logger.debug(f"Refreshing old token {self._access_token}")
+                self._revoke()
+                self._update_token_data()
         return self._access_token
 
     @property
