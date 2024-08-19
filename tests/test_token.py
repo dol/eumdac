@@ -23,7 +23,7 @@ class TestAccessToken(DataServiceTestCase):
     def test_cache(self):
         self.token = AccessToken(self.credentials, validity=86400)
         token_url = self.token.urls.get("token", "token")
-        # check lazy loading        
+        # check lazy loading
         str(self.token)
         str(self.token)
         str(self.token)
