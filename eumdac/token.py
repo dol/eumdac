@@ -175,8 +175,12 @@ class AccessToken(BaseToken):
                 self._revoke()
             self._update_token_data()
             # Manage previously generated tokens: validity and expiration
-            expires_in = (self._expiration - time.time())
-            got_new_token = not (old_token == self._access_token or expires_in < self.request_margin or abs(expires_in - self.validity_period) > self.request_margin)
+            expires_in = self._expiration - time.time()
+            got_new_token = not (
+                old_token == self._access_token
+                or expires_in < self.request_margin
+                or abs(expires_in - self.validity_period) > self.request_margin
+            )
             while not got_new_token:
                 logger.debug(
                     f"Failed to get new token, got: {self._access_token}, which expires in: {expires_in}s, exp-validity={abs(expires_in - self.validity_period)}"
@@ -185,7 +189,11 @@ class AccessToken(BaseToken):
                 self._revoke()
                 self._update_token_data()
                 expires_in = self._expiration - time.time()
-                got_new_token = not (old_token == self._access_token or expires_in < self.request_margin or abs(expires_in - self.validity_period) > self.request_margin)
+                got_new_token = not (
+                    old_token == self._access_token
+                    or expires_in < self.request_margin
+                    or abs(expires_in - self.validity_period) > self.request_margin
+                )
         return self._access_token
 
     @property
