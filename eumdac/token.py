@@ -175,7 +175,9 @@ class AccessToken(BaseToken):
             self._update_token_data()
             # Manage previously generated tokens: validity and expiration
             expires_in = self._expiration - time.time()
-            logger.debug(f"expires in: {expires_in}, exp-validity={abs(expires_in - self.validity_period)}")
+            logger.debug(
+                f"expires in: {expires_in}, exp-validity={abs(expires_in - self.validity_period)}"
+            )
             if expires_in < self.request_margin or abs(expires_in - self.validity_period) > 15:
                 logger.debug(f"Refreshing old token {self._access_token}")
                 self._revoke()

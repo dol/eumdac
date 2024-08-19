@@ -87,7 +87,8 @@ def test_set_credentials(temp_config_dir):
         r"Credentials are written to file .*credentials"
     )
     with patch("eumdac.token.AccessToken._update_token_data"):
-        assert_eumdac_output(args, regex)
+        with patch("eumdac.token.AccessToken._revoke"):
+            assert_eumdac_output(args, regex)
 
 
 @unittest.skipIf(INTEGRATION_TESTING, "Covered by integration testing")
