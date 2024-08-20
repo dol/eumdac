@@ -28,7 +28,7 @@ def temp_config_dir(request):
     os.environ["EUMDAC_CONFIG_DIR"] = str(config_dir_name)
     # Delete temp config dir if it exists for whatereever reason
     if config_dir_name.exists():
-        del os.environ["EUMDAC_CONFIG_DIR"]
+        rmtree(config_dir_name)
     
     config_dir_name.mkdir()
 
