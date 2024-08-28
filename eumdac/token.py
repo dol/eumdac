@@ -119,7 +119,7 @@ class AccessToken(BaseToken):
         seconds before expiration to start requesting a new token
     """
 
-    request_margin: int = 15  # seconds
+    request_margin: int = 2  # seconds
     _expiration: int = 0
     _access_token: str = ""
 
@@ -169,31 +169,13 @@ class AccessToken(BaseToken):
     def access_token(self) -> str:
         """Token string"""
         expires_in = self._expiration - time.time()
-        old_token = self._access_token
         if not self.cache or expires_in < self.request_margin:
-            if self._access_token:
-                self._revoke()
+            if self._access_token and expires_in < self.request_margin:
+                logger.debug(f"Waiting {expires_in + 0.5} seconds for current token to expire...")
+                time.sleep(expires_in + 0.5)
+            logger.debug(f"Requesting new token")
             self._update_token_data()
-            # Manage previously generated tokens: validity and expiration
-            expires_in = self._expiration - time.time()
-            got_new_token = not (
-                old_token == self._access_token
-                or expires_in < self.request_margin
-                or abs(expires_in - self.validity_period) > self.request_margin
-            )
-            while not got_new_token:
-                logger.debug(
-                    f"Failed to get new token, got: {self._access_token}, which expires in: {expires_in}s, exp-validity={abs(expires_in - self.validity_period)}"
-                )
-                old_token = self._access_token
-                self._revoke()
-                self._update_token_data()
-                expires_in = self._expiration - time.time()
-                got_new_token = not (
-                    old_token == self._access_token
-                    or expires_in < self.request_margin
-                    or abs(expires_in - self.validity_period) > self.request_margin
-                )
+
         return self._access_token
 
     @property

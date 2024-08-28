@@ -15,6 +15,7 @@ import sys
 import tempfile
 from datetime import datetime
 from pathlib import Path
+import time
 from typing import TYPE_CHECKING
 
 import requests
@@ -115,7 +116,30 @@ def token(args: argparse.Namespace) -> None:
         raise EumdacError("No credentials found! Please set credentials!") from exc
 
     try:
-        token = AccessToken(creds)
+        old_token = ""
+        token = AccessToken(creds, validity=args.validity)
+        # Make sure we have token data for checking
+        str(token)
+        # TODO: Manage previously generated tokens: validity and expiration
+        expires_in = token._expiration - time.time()
+        logger.debug(f"Got token {token}, which expires in {expires_in} seconds.")
+        got_new_token = not (
+            old_token == token._access_token
+            or abs(expires_in - token.validity_period) > token.request_margin
+        )
+        while not got_new_token:
+            logger.debug(
+                f"Failed to get new token, got: {token._access_token}, which expires in: {expires_in} seconds."
+            )
+            old_token = token._access_token
+            token._revoke()
+            token._update_token_data()
+            expires_in = token._expiration - time.time()
+            logger.debug(f"Got token {token}, which expires in {expires_in} seconds.")
+            got_new_token = not (
+                old_token == token._access_token
+                or abs(expires_in - token.validity_period) > token.request_margin
+            )
         print(token)
     except HTTPError as e:
         if e.response.status_code == 401:
@@ -1383,6 +1407,14 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="generate an access token",
         epilog="example: %(prog)s",
         parents=[common_parser],
+    )
+    parser_token.add_argument(
+        "--val",
+        "--validity",
+        help="duration of the token, in seconds, default: 86400 seconds (1 day)",
+        dest="validity",
+        default=86400,
+        type=int,
     )
     parser_token.set_defaults(func=token)
 
