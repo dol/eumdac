@@ -140,6 +140,9 @@ def token(args: argparse.Namespace) -> None:
                 old_token == token._access_token
                 or abs(expires_in - token.validity_period) > token.request_margin
             )
+        # Report the validity
+        logger.warning(f"The generated token is valid until {token.expiration}")
+        # Show the token to the user
         print(token)
     except HTTPError as e:
         if e.response.status_code == 401:

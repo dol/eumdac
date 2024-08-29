@@ -169,8 +169,9 @@ class AccessToken(BaseToken):
     def access_token(self) -> str:
         """Token string"""
         expires_in = self._expiration - time.time()
+        logger.debug(f"Current token {self._access_token} expires in {expires_in} seconds.")
         if not self.cache or expires_in < self.request_margin:
-            if self._access_token and expires_in < self.request_margin:
+            if self._access_token and expires_in > 0 and expires_in < self.request_margin:
                 logger.debug(f"Waiting {expires_in + 0.5} seconds for current token to expire...")
                 time.sleep(expires_in + 0.5)
             logger.debug(f"Requesting new token")
