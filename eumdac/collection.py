@@ -215,7 +215,7 @@ class Collection:
     """
 
     _id: str
-    _title: str
+    _title: Optional[str]
     datastore: DataStore
     _geometry: Optional[Mapping[str, Any]] = None
     _properties: Optional[Mapping[str, Any]] = None
