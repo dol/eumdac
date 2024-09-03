@@ -215,6 +215,7 @@ class Collection:
     """
 
     _id: str
+    _title: str
     datastore: DataStore
     _geometry: Optional[Mapping[str, Any]] = None
     _properties: Optional[Mapping[str, Any]] = None
@@ -223,7 +224,9 @@ class Collection:
     # We use this regex to substitue them with a normal space.
     _whitespaces: Pattern[str] = re.compile(r"\s+")
 
-    def __init__(self, collection_id: str, datastore: DataStore) -> None:
+    def __init__(
+        self, collection_id: str, datastore: DataStore, title: Optional[str] = None
+    ) -> None:
         """Init the collection.
 
         Arguments
@@ -232,10 +235,13 @@ class Collection:
             Id of the collection in Data Store.
         - `datastore`: *DataStore*
             Reference to Data Store.
+        - `title`: *str, optional, internal*
+            Collection title, used by DataStore when listing collections
         """
 
         self._id = collection_id
         self.datastore = datastore
+        self._title = self._whitespaces.sub(" ", title) if title else None
 
     def __str__(self) -> str:
         return self._id
@@ -285,8 +291,11 @@ class Collection:
     @property
     def title(self) -> str:
         """Collection title."""
-        self._ensure_properties()
-        return str(self._properties["title"])  # type: ignore[index]
+        if self._title:
+            return self._title
+        else:
+            self._ensure_properties()
+            return str(self._properties["title"])  # type: ignore[index]
 
     @property
     def metadata(self) -> Mapping[str, Any]:
