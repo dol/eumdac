@@ -95,6 +95,18 @@ class DataStore:
         """Return the product with the given id, from the provided collection"""
         return Product(collection_id, product_id, self)
 
+    def get_product_from_url(self, product_url: str) -> Product:
+        """Return the product matching the given URL, if any"""
+        try:
+            url_members: list[str] = product_url.split("/")
+            products_index = url_members.index("products")
+            # Fetch collection id and de-sanitize it (%3A -> :)
+            collection_str = url_members[products_index - 1].replace("%3A", ":")
+            product_str = url_members[products_index + 1]
+            return self.get_product(collection_str, product_str)
+        except Exception as e:
+            raise DataStoreError("Could not parse product url: {product_url}") from e
+
     def opensearch(self, query: str) -> SearchResults:
         """Perform an OpenSearch query, returning a SearchResults object with the results.
 
