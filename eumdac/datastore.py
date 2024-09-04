@@ -98,6 +98,8 @@ class DataStore:
     def get_product_from_url(self, product_url: str) -> Product:
         """Return the product matching the given URL, if any"""
         try:
+            if product_url.find("api.eumetsat.int/data/download") < 0:
+                raise ValueError(f"{product_url} is not a valid Data Store URL")
             url_members: list[str] = product_url.split("/")
             products_index = url_members.index("products")
             # Fetch collection id and de-sanitize it (%3A -> :)
@@ -105,7 +107,7 @@ class DataStore:
             product_str = url_members[products_index + 1]
             return self.get_product(collection_str, product_str)
         except Exception as e:
-            raise DataStoreError("Could not parse product url: {product_url}") from e
+            raise DataStoreError(f"Could not parse product url {product_url}: {e}") from e
 
     def opensearch(self, query: str) -> SearchResults:
         """Perform an OpenSearch query, returning a SearchResults object with the results.
