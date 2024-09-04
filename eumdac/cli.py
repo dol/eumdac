@@ -756,16 +756,16 @@ def download_cart(args: argparse.Namespace) -> None:
         cart_dom = parse(cart_filename)
         urls = cart_dom.getElementsByTagName("url")
         for u in urls:
-            product : Product = datastore.get_product_from_url(u.firstChild.data)
+            product: Product = datastore.get_product_from_url(u.firstChild.data)  # type: ignore
             # TODO: Verify product url?
             # product._ensure_properties()
-            products.append(product)  # type: ignore
+            products.append(product)
     except eumdac.datastore.DataStoreError:
         raise
     except Exception as e:
         logger.error(f"Cart XML file could not be read due to {e}")
         sys.exit(1)
-    
+
     products_count = len(products)
     plural = "" if products_count == 1 else "s"
     logger.info(f"Processing {products_count} product{plural}.")
