@@ -1322,6 +1322,12 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         # commandline by setting sys.argv accordingly
         sys.argv = ["eumdac"] + list(command_line)
 
+    # support type for argparse positive int
+    def positive_int(value : str) -> int:
+        if int(value) <= 0:
+            raise argparse.ArgumentTypeError(f"{value} is an invalid positive integer")
+        return int(value)
+
     # main parser
     parser = argparse.ArgumentParser(description=__doc__, fromfile_prefix_chars="@")
     parser.add_argument(
@@ -1482,19 +1488,19 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--cycle",
         help="filter by cycle number, must be a positive integer",
         dest="cycle",
-        type=int,
+        type=positive_int,
     )
     search_argument_parser.add_argument(
         "--orbit",
         help="filter by orbit number, must be a positive integer",
         dest="orbit",
-        type=int,
+        type=positive_int,
     )
     search_argument_parser.add_argument(
         "--relorbit",
         help="filter by relative orbit number, must be a positive integer",
         dest="relorbit",
-        type=int,
+        type=positive_int,
     )
     search_argument_parser.add_argument(
         "--filename",
@@ -1527,7 +1533,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     sorting_direction.add_argument("--asc", action="store_true", help="sort ascending")
     sorting_direction.add_argument("--desc", action="store_true", help="sort descending")
     search_argument_parser.add_argument(
-        "--limit", type=int, help="max number of products to return"
+        "--limit", type=positive_int, help="max number of products to return"
     )
     parser_search = subparsers.add_parser(
         "search",
