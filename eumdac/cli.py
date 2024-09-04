@@ -683,13 +683,9 @@ def download(args: argparse.Namespace) -> None:
                         f"Warning: not all the expected chunks could be found: found {len(matches)} out of {expected}"
                     )
 
-    if args.tailor and args.chain:
-        raise ValueError("Please provide either a tailor file or chain yaml string!")
-    elif args.tailor or args.chain:
+    if args.chain:
         chain_config = ""
-        if args.tailor:
-            chain_config = args.tailor
-        elif args.chain:
+        if args.chain:
             chain_config = args.chain
         if chain_config.endswith(".yml") or chain_config.endswith(".yaml"):
             with open(chain_config, "r") as file:
