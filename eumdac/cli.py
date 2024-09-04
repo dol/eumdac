@@ -1323,7 +1323,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         sys.argv = ["eumdac"] + list(command_line)
 
     # support type for argparse positive int
-    def positive_int(value : str) -> int:
+    def positive_int(value: str) -> int:
         if int(value) <= 0:
             raise argparse.ArgumentTypeError(f"{value} is an invalid positive integer")
         return int(value)
@@ -1583,12 +1583,8 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="download only the area matching the provided coverage (only for specific missions)",
     )
     parser_download.add_argument(
-        "--tailor",
-        help="chain file or YAML string for customising the data",
-        metavar="CHAIN",
-    )
-    parser_download.add_argument(
         "--chain",
+        "--tailor",
         help="chain file or YAML string for customising the data",
         metavar="CHAIN",
     )
@@ -1655,6 +1651,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     tailor_post_parser.add_argument(
         "--chain",
+        "--tailor",
         help="chain file or YAML string for customising the data",
         metavar="CHAIN",
     )
