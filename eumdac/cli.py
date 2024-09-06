@@ -392,11 +392,13 @@ def _search(args: argparse.Namespace) -> Tuple[Collection[Product], int, str]:
         if args.sort or args.asc or args.desc:
             if args.sort == "ingestion":
                 sort_prefix = "publicationDate,,"
-            else: # default to sensing time sorting
+            else:  # default to sensing time sorting
                 sort_prefix = "start,time,"
                 if not args.sort:
-                    logger.warn("Sorting by sensing time by default, use --sort {sensing, ingestion} to remove this warning.")
-            
+                    logger.warn(
+                        "Sorting by sensing time by default, use --sort {sensing, ingestion} to remove this warning."
+                    )
+
             direction = 1
             if args.desc:
                 direction = 0
