@@ -39,7 +39,14 @@ setup(
     python_requires=">=3.7",
     install_requires=["requests>=2.5.0", "pyyaml", "urllib3"],
     extras_require={
-        "test": ["mypy", "pytest", "pytest-cov", "responses", "types-requests<2.32.0.20240905", "types-setuptools"]
+        "test": [
+            "mypy",
+            "pytest",
+            "pytest-cov",
+            "responses",
+            "types-requests<2.32.0.20240905",
+            "types-setuptools",
+        ]
     },
     entry_points={"console_scripts": ["eumdac=eumdac.cli:cli"]},
 )
