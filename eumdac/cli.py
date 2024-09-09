@@ -416,13 +416,16 @@ def _search(args: argparse.Namespace) -> Tuple[Collection[Product], int, str]:
             publication = None
 
         sort_query = None
-        if args.sort:
+        if args.sort or args.asc or args.desc:
             if args.sort == "ingestion":
                 sort_prefix = "publicationDate,,"
-            elif args.sort == "sensing":
+            else:  # default to sensing time sorting
                 sort_prefix = "start,time,"
-            else:
-                raise EumdacError("Unexpected sorting argument: {args.sort}")
+                if not args.sort:
+                    logger.warn(
+                        "Sorting by sensing time by default, use --sort {sensing, ingestion} to remove this warning."
+                    )
+
             direction = 1
             if args.desc:
                 direction = 0
@@ -710,13 +713,9 @@ def download(args: argparse.Namespace) -> None:
                         f"Warning: not all the expected chunks could be found: found {len(matches)} out of {expected}"
                     )
 
-    if args.tailor and args.chain:
-        raise ValueError("Please provide either a tailor file or chain yaml string!")
-    elif args.tailor or args.chain:
+    if args.chain:
         chain_config = ""
-        if args.tailor:
-            chain_config = args.tailor
-        elif args.chain:
+        if args.chain:
             chain_config = args.chain
         if chain_config.endswith(".yml") or chain_config.endswith(".yaml"):
             with open(chain_config, "r") as file:
@@ -1349,6 +1348,12 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         # commandline by setting sys.argv accordingly
         sys.argv = ["eumdac"] + list(command_line)
 
+    # support type for argparse positive int
+    def positive_int(value: str) -> int:
+        if int(value) <= 0:
+            raise argparse.ArgumentTypeError(f"{value} is an invalid positive integer")
+        return int(value)
+
     # main parser
     parser = argparse.ArgumentParser(description=__doc__, fromfile_prefix_chars="@")
     parser.add_argument(
@@ -1517,19 +1522,19 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--cycle",
         help="filter by cycle number, must be a positive integer",
         dest="cycle",
-        type=int,
+        type=positive_int,
     )
     search_argument_parser.add_argument(
         "--orbit",
         help="filter by orbit number, must be a positive integer",
         dest="orbit",
-        type=int,
+        type=positive_int,
     )
     search_argument_parser.add_argument(
         "--relorbit",
         help="filter by relative orbit number, must be a positive integer",
         dest="relorbit",
-        type=int,
+        type=positive_int,
     )
     search_argument_parser.add_argument(
         "--filename",
@@ -1562,7 +1567,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     sorting_direction.add_argument("--asc", action="store_true", help="sort ascending")
     sorting_direction.add_argument("--desc", action="store_true", help="sort descending")
     search_argument_parser.add_argument(
-        "--limit", type=int, help="max number of products to return"
+        "--limit", type=positive_int, help="max number of products to return"
     )
     parser_search = subparsers.add_parser(
         "search",
@@ -1612,12 +1617,8 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="download only the area matching the provided coverage (only for specific missions)",
     )
     parser_download.add_argument(
-        "--tailor",
-        help="chain file or YAML string for customising the data",
-        metavar="CHAIN",
-    )
-    parser_download.add_argument(
         "--chain",
+        "--tailor",
         help="chain file or YAML string for customising the data",
         metavar="CHAIN",
     )
@@ -1684,6 +1685,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     tailor_post_parser.add_argument(
         "--chain",
+        "--tailor",
         help="chain file or YAML string for customising the data",
         metavar="CHAIN",
     )

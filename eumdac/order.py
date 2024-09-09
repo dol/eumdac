@@ -329,6 +329,6 @@ def resolve_order(order_name: str) -> Order:
     if order_name == "latest":
         filenames = list(all_order_filenames())
         if len(filenames) == 0:
-            raise EumdacError("No order files found. Cannot use 'latest'")
+            raise EumdacError("No order files found.")
         return Order(latest_order_file())
     return Order(get_order_dir() / Path(f"{order_name}.yml"))
