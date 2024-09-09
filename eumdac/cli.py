@@ -1472,6 +1472,13 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
     )
     search_argument_parser.add_argument(
+        "--daily-window",
+        nargs=2,
+        metavar=("HH[:MM[:SS]]", "HH[:MM[:SS]]"),
+        dest=("daily_start", "daily_end"),
+        help="filter by daily time window, e.g. 10:00:00, 12:30:00",
+    )
+    search_argument_parser.add_argument(
         "--bbox",
         nargs=4,
         type=float,
