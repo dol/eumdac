@@ -1,7 +1,7 @@
 """Module containing the Data Store class and related errors"""
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from eumdac.collection import Collection, SearchResults
 from eumdac.errors import EumdacError, eumdac_raise_for_status
@@ -95,7 +95,9 @@ class DataStore:
         """Return the product with the given id, from the provided collection"""
         return Product(collection_id, product_id, self)
 
-    def get_product_from_search_feature(self, collection_id: str, feature: dict) -> Product:
+    def get_product_from_search_feature(
+        self, collection_id: str, feature: dict[str, Any]
+    ) -> Product:
         product = Product(collection_id, feature["id"], self)
         product._parse_browse_properties(feature["properties"], feature["geometry"])
         return product

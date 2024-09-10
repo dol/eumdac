@@ -86,12 +86,14 @@ class Product:
     def __hash__(self) -> int:
         return hash(repr(self))
 
-    def _parse_browse_properties(self, properties: dict, geometry: dict) -> None:
+    def _parse_browse_properties(
+        self, properties: dict[str, str | Any], geometry: Optional[dict[str, Any]]
+    ) -> None:
         # Remove collection ID
         properties.pop("parentIdentifier")
         # Bring MD5 to base properties
         if "md5" in properties["extraInformation"]:
-            properties.update({"md5": properties["extraInformation"]["md5"]})
+            properties.update({"md5": properties["extraInformation"]["md5"]})  # type: ignore
         else:
             properties.update({"md5": None})
         self._browse_properties = properties
@@ -101,7 +103,7 @@ class Product:
         else:
             self._geometry = geometry
         # Handle entries
-        self._entries = [link["title"] for link in properties["links"]["sip-entries"]]
+        self._entries = [link["title"] for link in properties["links"]["sip-entries"]]  # type: ignore
 
     def _ensure_properties(self) -> None:
         if self._browse_properties is not None:
@@ -123,7 +125,7 @@ class Product:
         )
 
         properties = response.json()["properties"]
-        geometry = None
+        geometry: Optional[dict[str, Any]] = None
         if "geometry" in response.json():
             geometry = response.json()["geometry"]
 
