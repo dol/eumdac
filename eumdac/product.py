@@ -393,7 +393,7 @@ class Product:
         self._ensure_properties()
         self._ensure_download_properties()
         return {
-            "geometry": self._geometry.copy(),  # type: ignore[union-attr]
+            "geometry": self._geometry.copy() if self._geometry else None,  # type: ignore[union-attr]
             "properties": self._browse_properties.copy(),  # type: ignore[union-attr]
             "download_properties": self._download_properties.copy(),  # type: ignore[union-attr]
         }
