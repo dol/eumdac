@@ -501,14 +501,12 @@ def search(args: argparse.Namespace) -> None:
     if args.daily_window:
         daily_window_start : datetime = parse_time_str(args.daily_window[0])
         daily_window_end : datetime = parse_time_str(args.daily_window[1])
-        logger.warn(f"Only products within the following daily window are returned: {args.daily_window}")
+        logger.warn(f"The search found {products_count} products, but only those within the daily time window are returned: {datetime.strftime(daily_window_start, "%H:%M:%S")} - {datetime.strftime(daily_window_end, "%H:%M:%S")}")
 
     CRLF = "\r\n"
     for product in products:
-        if product.sensing_end.time() >= daily_window_start.time() and product.sensing_start.time() <= daily_window_end.time():
+        if not args.daily_window or (product.sensing_end.time() >= daily_window_start.time() and product.sensing_start.time() <= daily_window_end.time()):
             logger.info(str(product).replace(CRLF, "-"))
-        else:
-            logger.debug(str(f"{product} with sensing start/end {product.sensing_start}/{product.sensing_end} is not within {args.daily_window}").replace(CRLF, "-"))
 
 
 class AngrySigIntHandler:
@@ -631,18 +629,6 @@ def download(args: argparse.Namespace) -> None:
         else:
             products, products_count, _ = _search(args)
 
-    if args.daily_window:
-        daily_window_start : datetime = parse_time_str(args.daily_window[0])
-        daily_window_end : datetime = parse_time_str(args.daily_window[1])
-        filtered_products = []
-        logger.warn(f"Only products within the following daily window are returned: {args.daily_window}")
-        for product in products:
-            if product.sensing_start.time() >= daily_window_start.time() and product.sensing_end.time() <= daily_window_end.time():
-                filtered_products.append(product)
-        product = filtered_products
-
-    products_count = len(products)
-
     if args.integrity:
         if args.download_coverage:
             logger.warn("Ignoring --integrity flag as --download-coverage was provided.")
@@ -661,6 +647,21 @@ def download(args: argparse.Namespace) -> None:
     else:
         plural = "" if products_count == 1 else "s"
         logger.info(f"Processing {products_count} product{plural}.")
+    
+    if args.daily_window:
+        daily_window_start : datetime = parse_time_str(args.daily_window[0])
+        daily_window_end : datetime = parse_time_str(args.daily_window[1])
+
+        logger.info(f"Filtering products by daily search window: {datetime.strftime(daily_window_start, "%H:%M:%S")} - {datetime.strftime(daily_window_end, "%H:%M:%S")} (this may take a while)")
+
+        filtered_products = []
+        for product in products:
+            if product.sensing_end.time() >= daily_window_start.time() and product.sensing_start.time() <= daily_window_end.time():
+                filtered_products.append(product)
+        products = filtered_products
+        total_count = products_count
+        products_count = len(products)
+        logger.info(f"From the {total_count} products found, only {products_count} sensed within the daily time window will be downloaded.")
 
     if products_count >= 10 and not args.yes:
         user_in = input("Do you want to continue (Y/n)? ")
@@ -1504,6 +1505,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         metavar=("HH[:MM[:SS]]", "HH[:MM[:SS]]"),
         dest="daily_window",
         help="filter by daily time window, e.g. 10:00:00, 12:30:00",
+        default=None
     )
     search_argument_parser.add_argument(
         "--bbox",

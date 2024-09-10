@@ -86,6 +86,24 @@ class Product:
     def __hash__(self) -> int:
         return hash(repr(self))
 
+    def _parse_browse_properties(self, properties : dict, geometry : dict) -> None:
+        # Remove collection ID
+        properties.pop("parentIdentifier")
+        # Bring MD5 to base properties
+        if "md5" in properties["extraInformation"]:
+            properties.update({"md5": properties["extraInformation"]["md5"]})
+        else:
+            properties.update({"md5": None})
+        self._browse_properties = properties
+        # Handle geometry
+        if not geometry or len(geometry) == 0:
+            self._geometry = None
+        else:
+            self._geometry = geometry
+        # Handle entries
+        self._entries = [link["title"] for link in properties["links"]["sip-entries"]]
+        
+
     def _ensure_properties(self) -> None:
         if self._browse_properties is not None:
             return
@@ -105,23 +123,12 @@ class Product:
             f"Product {self._id} not found in {self.collection._id}", response, ProductError
         )
 
+        properties = response.json()["properties"]
+        geometry = None
         if "geometry" in response.json():
             geometry = response.json()["geometry"]
-        else:
-            geometry = None
 
-        properties = response.json()["properties"]
-        properties.pop("parentIdentifier")
-
-        ## Fetch MD5
-        if "md5" in properties["extraInformation"]:
-            properties.update({"md5": properties["extraInformation"]["md5"]})
-        else:
-            properties.update({"md5": None})
-
-        self._geometry = geometry
-        self._browse_properties = properties
-        self._entries = [link["title"] for link in properties["links"]["sip-entries"]]
+        self._parse_browse_properties(properties, geometry)
 
     def _ensure_download_properties(self) -> None:
         if self._download_properties is not None:
@@ -146,7 +153,7 @@ class Product:
         self._download_properties = download_properties
 
     @property
-    def sensing_start(self) -> datetime or bool:  # type: ignore[valid-type]
+    def sensing_start(self) -> datetime:  # type: ignore[valid-type]
         """Sensing start date"""
         self._ensure_properties()
         sensing_time = self._extract_sensing_time.search(  # type: ignore[union-attr]
@@ -155,13 +162,10 @@ class Product:
         sensing_start = sensing_time["start"]
         if len(sensing_start) > 19:
             sensing_start = sensing_start.ljust(26, "0")
-        if sensing_start is None:
-            return False
-        else:
-            return datetime.fromisoformat(sensing_start)
+        return datetime.fromisoformat(sensing_start)
 
     @property
-    def sensing_end(self) -> datetime or bool:  # type: ignore[valid-type]
+    def sensing_end(self) -> datetime:  # type: ignore[valid-type]
         """Sensing end date"""
         self._ensure_properties()
         sensing_time = self._extract_sensing_time.search(  # type: ignore[union-attr]
@@ -170,10 +174,7 @@ class Product:
         sensing_end = sensing_time["end"]
         if len(sensing_end) > 19:
             sensing_end = sensing_end.ljust(26, "0")
-        if sensing_end is None:
-            return False
-        else:
-            return datetime.fromisoformat(sensing_end)
+        return datetime.fromisoformat(sensing_end)
 
     @property
     def satellite(self) -> str:

@@ -95,6 +95,11 @@ class DataStore:
         """Return the product with the given id, from the provided collection"""
         return Product(collection_id, product_id, self)
 
+    def get_product_from_search_feature(self, collection_id: str, feature : dict) -> Product:
+        product = Product(collection_id, feature["id"], self)
+        product._parse_browse_properties(feature["properties"], feature["geometry"])
+        return product
+
     def opensearch(self, query: str) -> SearchResults:
         """Perform an OpenSearch query, returning a SearchResults object with the results.
 
