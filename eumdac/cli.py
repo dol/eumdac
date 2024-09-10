@@ -497,9 +497,18 @@ def search(args: argparse.Namespace) -> None:
         logger.error(
             "Notice: EUMETSATs DataStore APIs allow a maximum of 10.000 items in a single request. If more than 10.000 items are needed, please split your requests."
         )
+
+    if args.daily_window:
+        daily_window_start : datetime = parse_time_str(args.daily_window[0])
+        daily_window_end : datetime = parse_time_str(args.daily_window[1])
+        logger.warn(f"Only products within the following daily window are returned: {args.daily_window}")
+
+    CRLF = "\r\n"
     for product in products:
-        CRLF = "\r\n"
-        logger.info(str(product).replace(CRLF, "-"))
+        if product.sensing_end.time() >= daily_window_start.time() and product.sensing_start.time() <= daily_window_end.time():
+            logger.info(str(product).replace(CRLF, "-"))
+        else:
+            logger.debug(str(f"{product} with sensing start/end {product.sensing_start}/{product.sensing_end} is not within {args.daily_window}").replace(CRLF, "-"))
 
 
 class AngrySigIntHandler:
@@ -621,6 +630,16 @@ def download(args: argparse.Namespace) -> None:
             products_count = len(products)
         else:
             products, products_count, _ = _search(args)
+
+    if args.daily_window:
+        daily_window_start : datetime = parse_time_str(args.daily_window[0])
+        daily_window_end : datetime = parse_time_str(args.daily_window[1])
+        filtered_products = []
+        logger.warn(f"Only products within the following daily window are returned: {args.daily_window}")
+        for product in products:
+            if product.sensing_start.time() >= daily_window_start.time() and product.sensing_end.time() <= daily_window_end.time():
+                filtered_products.append(product)
+        product = filtered_products
 
     products_count = len(products)
 
@@ -1270,7 +1289,7 @@ def parse_isoformat(input_string: str, time_default: str = "start") -> datetime:
         return datetime.fromisoformat(input_string)
     except ValueError as exc:
         raise argparse.ArgumentTypeError(
-            "The format of the provided date was not recognized. "
+            "The format of the provided date was not recognized."
             "Expecting YYYY-MM-DD[THH[:MM[:SS]]]"
         ) from exc
 
@@ -1284,6 +1303,14 @@ def parse_isoformat_end_of_day_default(input_string: str) -> datetime:
     """helper function to provide to parse end dates"""
     return parse_isoformat(input_string, time_default="end")
 
+def parse_time_str(input_string: str) -> datetime:
+    """helper function to parse time with optional minutes and seconds: HH[:MM[:SS]]"""
+    if len(input_string) == 2:
+        input_string += ":00:00"
+    elif len(input_string) == 5:
+        input_string += ":00"
+    return datetime.strptime(input_string, "%H:%M:%S")
+    
 
 def get_piped_args() -> str:
     """
@@ -1475,7 +1502,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--daily-window",
         nargs=2,
         metavar=("HH[:MM[:SS]]", "HH[:MM[:SS]]"),
-        dest=("daily_start", "daily_end"),
+        dest="daily_window",
         help="filter by daily time window, e.g. 10:00:00, 12:30:00",
     )
     search_argument_parser.add_argument(
