@@ -86,7 +86,7 @@ class Product:
     def __hash__(self) -> int:
         return hash(repr(self))
 
-    def _parse_browse_properties(self, properties : dict, geometry : dict) -> None:
+    def _parse_browse_properties(self, properties: dict, geometry: dict) -> None:
         # Remove collection ID
         properties.pop("parentIdentifier")
         # Bring MD5 to base properties
@@ -102,7 +102,6 @@ class Product:
             self._geometry = geometry
         # Handle entries
         self._entries = [link["title"] for link in properties["links"]["sip-entries"]]
-        
 
     def _ensure_properties(self) -> None:
         if self._browse_properties is not None:

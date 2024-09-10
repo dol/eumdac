@@ -173,7 +173,9 @@ class SearchResults:
         """Return all products."""
         collection_id = str(self.collection)
         for feature in page_json["features"]:
-            product = self.collection.datastore.get_product_from_search_feature(collection_id, feature)
+            product = self.collection.datastore.get_product_from_search_feature(
+                collection_id, feature
+            )
             yield product
 
     def _get_request_params(self) -> MutableMapping[str, Any]:

@@ -499,13 +499,18 @@ def search(args: argparse.Namespace) -> None:
         )
 
     if args.daily_window:
-        daily_window_start : datetime = parse_time_str(args.daily_window[0])
-        daily_window_end : datetime = parse_time_str(args.daily_window[1])
-        logger.warn(f"The search found {products_count} products, but only those within the daily time window are returned: {datetime.strftime(daily_window_start, "%H:%M:%S")} - {datetime.strftime(daily_window_end, "%H:%M:%S")}")
+        daily_window_start: datetime = parse_time_str(args.daily_window[0])
+        daily_window_end: datetime = parse_time_str(args.daily_window[1])
+        logger.warn(
+            f"The search found {products_count} products, but only those within the daily time window are returned: {datetime.strftime(daily_window_start, '%H:%M:%S')} - {datetime.strftime(daily_window_end, '%H:%M:%S')}"
+        )
 
     CRLF = "\r\n"
     for product in products:
-        if not args.daily_window or (product.sensing_end.time() >= daily_window_start.time() and product.sensing_start.time() <= daily_window_end.time()):
+        if not args.daily_window or (
+            product.sensing_end.time() >= daily_window_start.time()
+            and product.sensing_start.time() <= daily_window_end.time()
+        ):
             logger.info(str(product).replace(CRLF, "-"))
 
 
@@ -647,21 +652,28 @@ def download(args: argparse.Namespace) -> None:
     else:
         plural = "" if products_count == 1 else "s"
         logger.info(f"Processing {products_count} product{plural}.")
-    
-    if args.daily_window:
-        daily_window_start : datetime = parse_time_str(args.daily_window[0])
-        daily_window_end : datetime = parse_time_str(args.daily_window[1])
 
-        logger.info(f"Filtering products by daily search window: {datetime.strftime(daily_window_start, "%H:%M:%S")} - {datetime.strftime(daily_window_end, "%H:%M:%S")} (this may take a while)")
+    if args.daily_window:
+        daily_window_start: datetime = parse_time_str(args.daily_window[0])
+        daily_window_end: datetime = parse_time_str(args.daily_window[1])
+
+        logger.info(
+            f"Filtering products by daily search window: {datetime.strftime(daily_window_start, '%H:%M:%S')} - {datetime.strftime(daily_window_end, '%H:%M:%S')}"
+        )
 
         filtered_products = []
         for product in products:
-            if product.sensing_end.time() >= daily_window_start.time() and product.sensing_start.time() <= daily_window_end.time():
+            if (
+                product.sensing_end.time() >= daily_window_start.time()
+                and product.sensing_start.time() <= daily_window_end.time()
+            ):
                 filtered_products.append(product)
         products = filtered_products
         total_count = products_count
         products_count = len(products)
-        logger.info(f"From the {total_count} products found, only {products_count} sensed within the daily time window will be downloaded.")
+        logger.info(
+            f"From the {total_count} products found, only {products_count} sensed within the daily time window will be downloaded."
+        )
 
     if products_count >= 10 and not args.yes:
         user_in = input("Do you want to continue (Y/n)? ")
@@ -1304,6 +1316,7 @@ def parse_isoformat_end_of_day_default(input_string: str) -> datetime:
     """helper function to provide to parse end dates"""
     return parse_isoformat(input_string, time_default="end")
 
+
 def parse_time_str(input_string: str) -> datetime:
     """helper function to parse time with optional minutes and seconds: HH[:MM[:SS]]"""
     if len(input_string) == 2:
@@ -1311,7 +1324,7 @@ def parse_time_str(input_string: str) -> datetime:
     elif len(input_string) == 5:
         input_string += ":00"
     return datetime.strptime(input_string, "%H:%M:%S")
-    
+
 
 def get_piped_args() -> str:
     """
@@ -1505,7 +1518,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         metavar=("HH[:MM[:SS]]", "HH[:MM[:SS]]"),
         dest="daily_window",
         help="filter by daily time window, e.g. 10:00:00, 12:30:00",
-        default=None
+        default=None,
     )
     search_argument_parser.add_argument(
         "--bbox",
