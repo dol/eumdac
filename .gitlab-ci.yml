@@ -124,6 +124,8 @@ build-mac-binary:
     - macos
   script:
     - echo "Manual Job to create a MacOS executable of EUMDAC"
+    - export PATH=/Library/Frameworks/Python.framework/Versions/3.12/bin:$PATH
+    - echo $PATH
     # Installation of the missing dependencies and verification of the version of all relevant dependencies
     - python3 --version
     - pip3 --version
