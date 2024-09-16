@@ -26,10 +26,7 @@ def temp_output_dir(request):
 def temp_config_dir(request):
     config_dir_name = Path(f"config_dir_{request.node.name}")
     os.environ["EUMDAC_CONFIG_DIR"] = str(config_dir_name)
-
-    if not config_dir_name.exists():
-        config_dir_name.mkdir()
-
+    config_dir_name.mkdir(exist_ok=True)
     yield config_dir_name
     rmtree(config_dir_name)
     del os.environ["EUMDAC_CONFIG_DIR"]
