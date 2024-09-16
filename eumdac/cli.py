@@ -501,7 +501,11 @@ def search(args: argparse.Namespace) -> None:
     if args.daily_window:
         daily_window_start: datetime = parse_time_str(args.daily_window[0])
         daily_window_end: datetime = parse_time_str(args.daily_window[1])
-        logger.warn(
+        if daily_window_start > daily_window_end:
+            raise ValueError(
+                f"The daily window start time must be earlier than the end time. Please review the provided window: {datetime.strftime(daily_window_start, '%H:%M:%S')} - {datetime.strftime(daily_window_end, '%H:%M:%S')}"
+            )
+        logger.warning(
             f"The search found {products_count} products, but only those within the daily time window are returned: {datetime.strftime(daily_window_start, '%H:%M:%S')} - {datetime.strftime(daily_window_end, '%H:%M:%S')}"
         )
 
@@ -656,7 +660,10 @@ def download(args: argparse.Namespace) -> None:
     if args.daily_window:
         daily_window_start: datetime = parse_time_str(args.daily_window[0])
         daily_window_end: datetime = parse_time_str(args.daily_window[1])
-
+        if daily_window_start > daily_window_end:
+            raise ValueError(
+                f"The daily window start time must be earlier than the end time. Please review the provided window: {datetime.strftime(daily_window_start, '%H:%M:%S')} - {datetime.strftime(daily_window_end, '%H:%M:%S')}"
+            )
         logger.info(
             f"Filtering products by daily search window: {datetime.strftime(daily_window_start, '%H:%M:%S')} - {datetime.strftime(daily_window_end, '%H:%M:%S')}"
         )
