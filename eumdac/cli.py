@@ -746,15 +746,12 @@ def download_cart(args: argparse.Namespace) -> None:
     datastore = get_datastore(args)
     products = []
     try:
-        # Load cart data
         from xml.dom.minidom import parse
 
         cart_dom = parse(cart_filename)
         urls = cart_dom.getElementsByTagName("url")
         for u in urls:
             product: Product = datastore.get_product_from_url(u.firstChild.data)  # type: ignore
-            # TODO: Verify product url?
-            # product._ensure_properties()
             products.append(product)
     except eumdac.datastore.DataStoreError:
         raise
@@ -795,9 +792,6 @@ def download_cart(args: argparse.Namespace) -> None:
     )
     if not success:
         raise EumdacError("Downloads didn't finish successfully")
-
-
-pass
 
 
 def order(args: argparse.Namespace) -> None:
