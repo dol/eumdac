@@ -22,7 +22,6 @@ def temp_output_dir(request):
 
 
 @pytest.fixture
-@unittest.skip("Temporarily skipping")
 @unittest.skipIf(INTEGRATION_TESTING, "Covered by integration testing")
 def temp_config_dir(request):
     config_dir_name = Path(f"config_dir_{request.node.name}")

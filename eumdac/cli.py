@@ -118,9 +118,9 @@ def token(args: argparse.Namespace) -> None:
     try:
         old_token = ""
         token = AccessToken(creds, validity=args.validity)
-        # Make sure we have token data for checking
+        # Request the token value to fetch an actual token
         str(token)
-        # TODO: Manage previously generated tokens: validity and expiration
+        # Manage previously generated tokens: validity and expiration
         expires_in = token._expiration - time.time()
         logger.debug(f"Got token {token}, which expires in {expires_in} seconds.")
         got_new_token = not (
