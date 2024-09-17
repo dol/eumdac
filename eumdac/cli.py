@@ -725,7 +725,7 @@ def download(args: argparse.Namespace) -> None:
         raise EumdacError("Downloads didn't finish successfully")
 
 
-def parse_arguments_chain(args_chain: str, datatailor : Any) -> Chain:
+def parse_arguments_chain(args_chain: str, datatailor: Any) -> Chain:
     chain_config = args_chain
     if chain_config.endswith(".yml") or chain_config.endswith(".yaml"):
         with open(chain_config, "r") as file:
