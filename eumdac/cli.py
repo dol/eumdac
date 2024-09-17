@@ -735,7 +735,7 @@ def download(args: argparse.Namespace) -> None:
                     chain = yaml.safe_load(file)
                 except:
                     logger.error("YAML file is corrupted. Please, check the YAML syntax.")
-                    sys.exit()
+                    sys.exit(1)
         else:
             chain_config = chain_config.strip()
             if not chain_config.startswith("{"):
@@ -744,7 +744,7 @@ def download(args: argparse.Namespace) -> None:
                 chain = yaml.safe_load(chain_config)
             except:
                 logger.error("YAML string is corrupted. Please, check the YAML syntax.")
-                sys.exit()
+                sys.exit(1)
         chain = Chain(**chain)
         order.initialize(
             chain,
@@ -778,6 +778,59 @@ def download(args: argparse.Namespace) -> None:
 
     success = safe_run(
         app, collection=collection, num_products=products_count, keep_order=args.keep_order
+    )
+    if not success:
+        raise EumdacError("Downloads didn't finish successfully")
+
+
+def download_cart(args: argparse.Namespace) -> None:
+    cart_filename = args.file
+    datastore = get_datastore(args)
+    products = []
+    try:
+        from xml.dom.minidom import parse
+
+        cart_dom = parse(cart_filename)
+        urls = cart_dom.getElementsByTagName("url")
+        for u in urls:
+            product: Product = datastore.get_product_from_url(u.firstChild.data)  # type: ignore
+            products.append(product)
+    except eumdac.datastore.DataStoreError:
+        raise
+    except Exception as e:
+        logger.error(f"Cart XML file could not be read due to {e}")
+        sys.exit(1)
+
+    products_count = len(products)
+    plural = "" if products_count == 1 else "s"
+    logger.info(f"Processing {products_count} product{plural}.")
+
+    if products_count >= 10 and not args.yes:
+        user_in = input("Do you want to continue (Y/n)? ")
+        if user_in.lower() == "n":
+            return
+
+    order = Order()
+
+    order.initialize(
+        None,
+        products,
+        Path(args.output_dir),
+        None,
+        None,
+        args.dirs,
+        args.onedir,
+        False,
+    )
+    app = DownloadApp(order, datastore, integrity=args.integrity)
+
+    if args.dirs:
+        logger.warn("A subdirectory per product will be created, as per the --dirs option")
+    if args.onedir:
+        logger.warn("Subdirectories per product will not be created, as per the --onedir option")
+
+    success = safe_run(
+        app, collection=None, num_products=products_count, keep_order=args.keep_order
     )
     if not success:
         raise EumdacError("Downloads didn't finish successfully")
@@ -857,15 +910,15 @@ def order(args: argparse.Namespace) -> None:
                 logger.info(f"Order {order_name} wasn't deleted.")
         else:
             logger.info(f"Order {order_name} doesn't exist.")
-        sys.exit()
+        sys.exit(1)
 
     if not order._order_file.is_file():
         logger.info(f"Order {order_name} doesn't exist.")
-        sys.exit()
+        sys.exit(1)
 
     (typ,) = order.get_dict_entries("type")
     if typ == "download":
-        if args.integrity and order.get_dict_entries("file_patterns"):
+        if args.integrity and order.get_dict_entries("file_patterns")[0]:
             logger.warn("Ignoring --integrity flag as Order is configured to download entries.")
             args.integrity = False
         app: Any = DownloadApp(order, get_datastore(args), integrity=args.integrity)
@@ -1021,7 +1074,7 @@ def tailor_post_job(args: argparse.Namespace) -> None:
                 chain = yaml.safe_load(file)
             except:
                 logger.error("YAML file is corrupted. Please, check the YAML syntax.")
-                sys.exit()
+                sys.exit(1)
     else:
         chain_config = chain_config.strip()
         if not chain_config.startswith("{"):
@@ -1030,7 +1083,7 @@ def tailor_post_job(args: argparse.Namespace) -> None:
             chain = yaml.safe_load(chain_config)
         except:
             logger.error("YAML string is corrupted. Please, check the YAML syntax.")
-            sys.exit()
+            sys.exit(1)
     chain = Chain(**chain)
     products = [datastore.get_product(collection_id, product_id) for product_id in product_ids]
     try:
@@ -1673,6 +1726,50 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
     )
     parser_download.set_defaults(func=download)
+
+    parser_download_cart = subparsers.add_parser(
+        "download-cart",
+        help="download Data Store cart",
+        parents=[
+            common_parser,
+        ],
+    )
+    parser_download_cart.add_argument(
+        "file", help="Data Store cart to download, i.e. cart-user.xml"
+    )
+    parser_download_cart.add_argument(
+        "-o",
+        "--output-dir",
+        type=pathlib.Path,
+        help="path to output directory, default: current directory",
+        metavar="DIR",
+        default=pathlib.Path.cwd(),
+    )
+    parser_download_cart.add_argument(
+        "-i",
+        "--integrity",
+        action="store_true",
+        help="verify integrity of downloaded files through their md5, if available",
+    )
+    dir_group = parser_download_cart.add_mutually_exclusive_group()
+    dir_group.add_argument(
+        "--onedir", action="store_true", help="avoid creating a subdirectory for each product"
+    )
+    dir_group.add_argument(
+        "--dirs",
+        help="download each product into its own individual directory",
+        action="store_true",
+    )
+    parser_download_cart.add_argument(
+        "-k",
+        "--keep-order",
+        action="store_true",
+        help="keep order file after finishing successfully",
+    )
+    parser_download_cart.add_argument(
+        "--no-progress-bars", help="don't show download progress bars", action="store_true"
+    )
+    parser_download_cart.set_defaults(func=download_cart)
 
     # tailor parser
     # tailor parser common arguments
