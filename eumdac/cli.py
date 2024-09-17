@@ -725,13 +725,12 @@ def download(args: argparse.Namespace) -> None:
         raise EumdacError("Downloads didn't finish successfully")
 
 
-def parse_arguments_chain(args_chain: str, datatailor) -> Chain:
-    chain = None
+def parse_arguments_chain(args_chain: str, datatailor : Any) -> Chain:
     chain_config = args_chain
     if chain_config.endswith(".yml") or chain_config.endswith(".yaml"):
         with open(chain_config, "r") as file:
             try:
-                chain = Chain(**yaml.safe_load(file))
+                return Chain(**yaml.safe_load(file))
             except:
                 logger.error("YAML file is corrupted. Please, check the YAML syntax.")
                 sys.exit()
@@ -741,16 +740,15 @@ def parse_arguments_chain(args_chain: str, datatailor) -> Chain:
             # Assume chain name is being provided
             chain_name = chain_config
             logger.info(f"Using chain name: {chain_name}")
-            chain = datatailor.chains.read(chain_name)
+            return datatailor.chains.read(chain_name)
         else:
             if not chain_config.startswith("{"):
                 chain_config = "{" + chain_config + "}"
             try:
-                chain = Chain(**yaml.safe_load(chain_config))
+                return Chain(**yaml.safe_load(chain_config))
             except:
                 logger.error("YAML string is corrupted. Please, check the YAML syntax.")
                 sys.exit()
-    return chain
 
 
 def order(args: argparse.Namespace) -> None:
