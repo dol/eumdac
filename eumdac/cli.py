@@ -725,7 +725,7 @@ def download(args: argparse.Namespace) -> None:
         raise EumdacError("Downloads didn't finish successfully")
 
 
-def parse_arguments_chain(args_chain : str, datatailor) -> Chain:
+def parse_arguments_chain(args_chain: str, datatailor) -> Chain:
     chain = None
     chain_config = args_chain
     if chain_config.endswith(".yml") or chain_config.endswith(".yaml"):
@@ -751,6 +751,7 @@ def parse_arguments_chain(args_chain : str, datatailor) -> Chain:
                 logger.error("YAML string is corrupted. Please, check the YAML syntax.")
                 sys.exit()
     return chain
+
 
 def order(args: argparse.Namespace) -> None:
     """eumdac order entrypoint"""
