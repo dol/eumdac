@@ -49,9 +49,12 @@ class DataStore:
             headers=eumdac.common.headers,
         )
         eumdac_raise_for_status("Load collections failed", response, DataStoreError)
-        collection_ids = [item["title"] for item in response.json()["links"]]
+        collection_ids_titles = [
+            (item["title"], item["datasetTitle"]) for item in response.json()["links"]
+        ]
         self._collections = {
-            collection_id: Collection(collection_id, self) for collection_id in collection_ids
+            collection_id: Collection(collection_id, self, title)
+            for collection_id, title in collection_ids_titles
         }
 
     @property
