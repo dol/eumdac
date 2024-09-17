@@ -389,13 +389,16 @@ def _search(args: argparse.Namespace) -> Tuple[Collection[Product], int, str]:
             publication = None
 
         sort_query = None
-        if args.sort:
+        if args.sort or args.asc or args.desc:
             if args.sort == "ingestion":
                 sort_prefix = "publicationDate,,"
-            elif args.sort == "sensing":
+            else:  # default to sensing time sorting
                 sort_prefix = "start,time,"
-            else:
-                raise EumdacError("Unexpected sorting argument: {args.sort}")
+                if not args.sort:
+                    logger.warn(
+                        "Sorting by sensing time by default, use --sort {sensing, ingestion} to remove this warning."
+                    )
+
             direction = 1
             if args.desc:
                 direction = 0
