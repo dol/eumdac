@@ -726,26 +726,8 @@ def download(args: argparse.Namespace) -> None:
                     )
 
     if args.chain:
-        chain_config = ""
-        if args.chain:
-            chain_config = args.chain
-        if chain_config.endswith(".yml") or chain_config.endswith(".yaml"):
-            with open(chain_config, "r") as file:
-                try:
-                    chain = yaml.safe_load(file)
-                except:
-                    logger.error("YAML file is corrupted. Please, check the YAML syntax.")
-                    sys.exit(1)
-        else:
-            chain_config = chain_config.strip()
-            if not chain_config.startswith("{"):
-                chain_config = "{" + chain_config + "}"
-            try:
-                chain = yaml.safe_load(chain_config)
-            except:
-                logger.error("YAML string is corrupted. Please, check the YAML syntax.")
-                sys.exit(1)
-        chain = Chain(**chain)
+        datatailor = get_datatailor(args)
+        chain = parse_arguments_chain(args.chain, datatailor)
         order.initialize(
             chain,
             products,
@@ -756,7 +738,6 @@ def download(args: argparse.Namespace) -> None:
             args.onedir,
             args.no_warning_logs,
         )
-        datatailor = get_datatailor(args)
         app: Any = TailorApp(order, datastore, datatailor)
     else:
         order.initialize(
@@ -834,6 +815,32 @@ def download_cart(args: argparse.Namespace) -> None:
     )
     if not success:
         raise EumdacError("Downloads didn't finish successfully")
+
+
+def parse_arguments_chain(args_chain: str, datatailor: Any) -> Chain:
+    chain_config = args_chain
+    if chain_config.endswith(".yml") or chain_config.endswith(".yaml"):
+        with open(chain_config, "r") as file:
+            try:
+                return Chain(**yaml.safe_load(file))
+            except:
+                logger.error("YAML file is corrupted. Please, check the YAML syntax.")
+                sys.exit()
+    else:
+        chain_config = chain_config.strip()
+        if chain_config.find(" ") < 0:
+            # Assume chain name is being provided
+            chain_name = chain_config
+            logger.info(f"Using chain name: {chain_name}")
+            return datatailor.chains.read(chain_name)
+        else:
+            if not chain_config.startswith("{"):
+                chain_config = "{" + chain_config + "}"
+            try:
+                return Chain(**yaml.safe_load(chain_config))
+            except:
+                logger.error("YAML string is corrupted. Please, check the YAML syntax.")
+                sys.exit()
 
 
 def order(args: argparse.Namespace) -> None:
@@ -1064,27 +1071,11 @@ def tailor_post_job(args: argparse.Namespace) -> None:
     datatailor = get_datatailor(args)
     collection_id = args.collection
     product_ids = args.product
-    chain_config = args.chain
 
     if not args.collection or not args.product or not args.chain:
         raise ValueError("Please provide collection ID, product ID and a chain file!")
-    if chain_config.endswith(".yml") or chain_config.endswith(".yaml"):
-        with open(chain_config, "r") as file:
-            try:
-                chain = yaml.safe_load(file)
-            except:
-                logger.error("YAML file is corrupted. Please, check the YAML syntax.")
-                sys.exit(1)
-    else:
-        chain_config = chain_config.strip()
-        if not chain_config.startswith("{"):
-            chain_config = "{" + chain_config + "}"
-        try:
-            chain = yaml.safe_load(chain_config)
-        except:
-            logger.error("YAML string is corrupted. Please, check the YAML syntax.")
-            sys.exit(1)
-    chain = Chain(**chain)
+
+    chain = parse_arguments_chain(args.chain, datatailor)
     products = [datastore.get_product(collection_id, product_id) for product_id in product_ids]
     try:
         customisation = datatailor.new_customisations(products, chain=chain)
