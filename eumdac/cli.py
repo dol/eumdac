@@ -524,9 +524,25 @@ def search(args: argparse.Namespace) -> None:
         logger.error(
             "Notice: EUMETSATs DataStore APIs allow a maximum of 10.000 items in a single request. If more than 10.000 items are needed, please split your requests."
         )
+
+    if args.daily_window:
+        daily_window_start: datetime = parse_time_str(args.daily_window[0])
+        daily_window_end: datetime = parse_time_str(args.daily_window[1])
+        if daily_window_start > daily_window_end:
+            raise ValueError(
+                f"The daily window start time must be earlier than the end time. Please review the provided window: {datetime.strftime(daily_window_start, '%H:%M:%S')} - {datetime.strftime(daily_window_end, '%H:%M:%S')}"
+            )
+        logger.warning(
+            f"The search found {products_count} products, but only those within the daily time window are returned: {datetime.strftime(daily_window_start, '%H:%M:%S')} - {datetime.strftime(daily_window_end, '%H:%M:%S')}"
+        )
+
+    CRLF = "\r\n"
     for product in products:
-        CRLF = "\r\n"
-        logger.info(str(product).replace(CRLF, "-"))
+        if not args.daily_window or (
+            product.sensing_end.time() >= daily_window_start.time()
+            and product.sensing_start.time() <= daily_window_end.time()
+        ):
+            logger.info(str(product).replace(CRLF, "-"))
 
 
 class AngrySigIntHandler:
@@ -649,8 +665,6 @@ def download(args: argparse.Namespace) -> None:
         else:
             products, products_count, _ = _search(args)
 
-    products_count = len(products)
-
     if args.integrity:
         if args.download_coverage:
             logger.warn("Ignoring --integrity flag as --download-coverage was provided.")
@@ -669,6 +683,31 @@ def download(args: argparse.Namespace) -> None:
     else:
         plural = "" if products_count == 1 else "s"
         logger.info(f"Processing {products_count} product{plural}.")
+
+    if args.daily_window:
+        daily_window_start: datetime = parse_time_str(args.daily_window[0])
+        daily_window_end: datetime = parse_time_str(args.daily_window[1])
+        if daily_window_start > daily_window_end:
+            raise ValueError(
+                f"The daily window start time must be earlier than the end time. Please review the provided window: {datetime.strftime(daily_window_start, '%H:%M:%S')} - {datetime.strftime(daily_window_end, '%H:%M:%S')}"
+            )
+        logger.info(
+            f"Filtering products by daily search window: {datetime.strftime(daily_window_start, '%H:%M:%S')} - {datetime.strftime(daily_window_end, '%H:%M:%S')}"
+        )
+
+        filtered_products = []
+        for product in products:
+            if (
+                product.sensing_end.time() >= daily_window_start.time()
+                and product.sensing_start.time() <= daily_window_end.time()
+            ):
+                filtered_products.append(product)
+        products = filtered_products
+        total_count = products_count
+        products_count = len(products)
+        logger.info(
+            f"From the {total_count} products found, only {products_count} sensed within the daily time window will be downloaded."
+        )
 
     if products_count >= 10 and not args.yes:
         user_in = input("Do you want to continue (Y/n)? ")
@@ -714,26 +753,8 @@ def download(args: argparse.Namespace) -> None:
                     )
 
     if args.chain:
-        chain_config = ""
-        if args.chain:
-            chain_config = args.chain
-        if chain_config.endswith(".yml") or chain_config.endswith(".yaml"):
-            with open(chain_config, "r") as file:
-                try:
-                    chain = yaml.safe_load(file)
-                except:
-                    logger.error("YAML file is corrupted. Please, check the YAML syntax.")
-                    sys.exit()
-        else:
-            chain_config = chain_config.strip()
-            if not chain_config.startswith("{"):
-                chain_config = "{" + chain_config + "}"
-            try:
-                chain = yaml.safe_load(chain_config)
-            except:
-                logger.error("YAML string is corrupted. Please, check the YAML syntax.")
-                sys.exit()
-        chain = Chain(**chain)
+        datatailor = get_datatailor(args)
+        chain = parse_arguments_chain(args.chain, datatailor)
         order.initialize(
             chain,
             products,
@@ -744,7 +765,6 @@ def download(args: argparse.Namespace) -> None:
             args.onedir,
             args.no_warning_logs,
         )
-        datatailor = get_datatailor(args)
         app: Any = TailorApp(order, datastore, datatailor)
     else:
         order.initialize(
@@ -769,6 +789,85 @@ def download(args: argparse.Namespace) -> None:
     )
     if not success:
         raise EumdacError("Downloads didn't finish successfully")
+
+
+def download_cart(args: argparse.Namespace) -> None:
+    cart_filename = args.file
+    datastore = get_datastore(args)
+    products = []
+    try:
+        from xml.dom.minidom import parse
+
+        cart_dom = parse(cart_filename)
+        urls = cart_dom.getElementsByTagName("url")
+        for u in urls:
+            product: Product = datastore.get_product_from_url(u.firstChild.data)  # type: ignore
+            products.append(product)
+    except eumdac.datastore.DataStoreError:
+        raise
+    except Exception as e:
+        logger.error(f"Cart XML file could not be read due to {e}")
+        sys.exit(1)
+
+    products_count = len(products)
+    plural = "" if products_count == 1 else "s"
+    logger.info(f"Processing {products_count} product{plural}.")
+
+    if products_count >= 10 and not args.yes:
+        user_in = input("Do you want to continue (Y/n)? ")
+        if user_in.lower() == "n":
+            return
+
+    order = Order()
+
+    order.initialize(
+        None,
+        products,
+        Path(args.output_dir),
+        None,
+        None,
+        args.dirs,
+        args.onedir,
+        False,
+    )
+    app = DownloadApp(order, datastore, integrity=args.integrity)
+
+    if args.dirs:
+        logger.warn("A subdirectory per product will be created, as per the --dirs option")
+    if args.onedir:
+        logger.warn("Subdirectories per product will not be created, as per the --onedir option")
+
+    success = safe_run(
+        app, collection=None, num_products=products_count, keep_order=args.keep_order
+    )
+    if not success:
+        raise EumdacError("Downloads didn't finish successfully")
+
+
+def parse_arguments_chain(args_chain: str, datatailor: Any) -> Chain:
+    chain_config = args_chain
+    if chain_config.endswith(".yml") or chain_config.endswith(".yaml"):
+        with open(chain_config, "r") as file:
+            try:
+                return Chain(**yaml.safe_load(file))
+            except:
+                logger.error("YAML file is corrupted. Please, check the YAML syntax.")
+                sys.exit()
+    else:
+        chain_config = chain_config.strip()
+        if chain_config.find(" ") < 0:
+            # Assume chain name is being provided
+            chain_name = chain_config
+            logger.info(f"Using chain name: {chain_name}")
+            return datatailor.chains.read(chain_name)
+        else:
+            if not chain_config.startswith("{"):
+                chain_config = "{" + chain_config + "}"
+            try:
+                return Chain(**yaml.safe_load(chain_config))
+            except:
+                logger.error("YAML string is corrupted. Please, check the YAML syntax.")
+                sys.exit()
 
 
 def order(args: argparse.Namespace) -> None:
@@ -845,15 +944,15 @@ def order(args: argparse.Namespace) -> None:
                 logger.info(f"Order {order_name} wasn't deleted.")
         else:
             logger.info(f"Order {order_name} doesn't exist.")
-        sys.exit()
+        sys.exit(1)
 
     if not order._order_file.is_file():
         logger.info(f"Order {order_name} doesn't exist.")
-        sys.exit()
+        sys.exit(1)
 
     (typ,) = order.get_dict_entries("type")
     if typ == "download":
-        if args.integrity and order.get_dict_entries("file_patterns"):
+        if args.integrity and order.get_dict_entries("file_patterns")[0]:
             logger.warn("Ignoring --integrity flag as Order is configured to download entries.")
             args.integrity = False
         app: Any = DownloadApp(order, get_datastore(args), integrity=args.integrity)
@@ -999,27 +1098,11 @@ def tailor_post_job(args: argparse.Namespace) -> None:
     datatailor = get_datatailor(args)
     collection_id = args.collection
     product_ids = args.product
-    chain_config = args.chain
 
     if not args.collection or not args.product or not args.chain:
         raise ValueError("Please provide collection ID, product ID and a chain file!")
-    if chain_config.endswith(".yml") or chain_config.endswith(".yaml"):
-        with open(chain_config, "r") as file:
-            try:
-                chain = yaml.safe_load(file)
-            except:
-                logger.error("YAML file is corrupted. Please, check the YAML syntax.")
-                sys.exit()
-    else:
-        chain_config = chain_config.strip()
-        if not chain_config.startswith("{"):
-            chain_config = "{" + chain_config + "}"
-        try:
-            chain = yaml.safe_load(chain_config)
-        except:
-            logger.error("YAML string is corrupted. Please, check the YAML syntax.")
-            sys.exit()
-    chain = Chain(**chain)
+
+    chain = parse_arguments_chain(args.chain, datatailor)
     products = [datastore.get_product(collection_id, product_id) for product_id in product_ids]
     try:
         customisation = datatailor.new_customisations(products, chain=chain)
@@ -1297,7 +1380,7 @@ def parse_isoformat(input_string: str, time_default: str = "start") -> datetime:
         return datetime.fromisoformat(input_string)
     except ValueError as exc:
         raise argparse.ArgumentTypeError(
-            "The format of the provided date was not recognized. "
+            "The format of the provided date was not recognized."
             "Expecting YYYY-MM-DD[THH[:MM[:SS]]]"
         ) from exc
 
@@ -1310,6 +1393,15 @@ def parse_isoformat_beginning_of_day_default(input_string: str) -> datetime:
 def parse_isoformat_end_of_day_default(input_string: str) -> datetime:
     """helper function to provide to parse end dates"""
     return parse_isoformat(input_string, time_default="end")
+
+
+def parse_time_str(input_string: str) -> datetime:
+    """helper function to parse time with optional minutes and seconds: HH[:MM[:SS]]"""
+    if len(input_string) == 2:
+        input_string += ":00:00"
+    elif len(input_string) == 5:
+        input_string += ":00"
+    return datetime.strptime(input_string, "%H:%M:%S")
 
 
 def get_piped_args() -> str:
@@ -1507,6 +1599,14 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
     )
     search_argument_parser.add_argument(
+        "--daily-window",
+        nargs=2,
+        metavar=("HH[:MM[:SS]]", "HH[:MM[:SS]]"),
+        dest="daily_window",
+        help="filter by daily time window, e.g. 10:00:00, 12:30:00",
+        default=None,
+    )
+    search_argument_parser.add_argument(
         "--bbox",
         nargs=4,
         type=float,
@@ -1652,6 +1752,50 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
     )
     parser_download.set_defaults(func=download)
+
+    parser_download_cart = subparsers.add_parser(
+        "download-cart",
+        help="download Data Store cart",
+        parents=[
+            common_parser,
+        ],
+    )
+    parser_download_cart.add_argument(
+        "file", help="Data Store cart to download, i.e. cart-user.xml"
+    )
+    parser_download_cart.add_argument(
+        "-o",
+        "--output-dir",
+        type=pathlib.Path,
+        help="path to output directory, default: current directory",
+        metavar="DIR",
+        default=pathlib.Path.cwd(),
+    )
+    parser_download_cart.add_argument(
+        "-i",
+        "--integrity",
+        action="store_true",
+        help="verify integrity of downloaded files through their md5, if available",
+    )
+    dir_group = parser_download_cart.add_mutually_exclusive_group()
+    dir_group.add_argument(
+        "--onedir", action="store_true", help="avoid creating a subdirectory for each product"
+    )
+    dir_group.add_argument(
+        "--dirs",
+        help="download each product into its own individual directory",
+        action="store_true",
+    )
+    parser_download_cart.add_argument(
+        "-k",
+        "--keep-order",
+        action="store_true",
+        help="keep order file after finishing successfully",
+    )
+    parser_download_cart.add_argument(
+        "--no-progress-bars", help="don't show download progress bars", action="store_true"
+    )
+    parser_download_cart.set_defaults(func=download_cart)
 
     # tailor parser
     # tailor parser common arguments
