@@ -56,7 +56,7 @@ class TestProduct(DataServiceTestCase):
         self.assertIsInstance(self.product.acronym, str)
         self.assertIsInstance(self.product.product_type, str)
         self.assertEqual(self.product.product_type, self.product.acronym)
-        self.assertIsInstance(self.product.timeliness, int)
+        self.assertIsNone(self.product.timeliness)
         self.assertIsInstance(self.product.md5, str)
         self.assertIsInstance(self.product.processingTime, str)
         self.assertIsInstance(self.product.processorVersion, str)
@@ -66,11 +66,11 @@ class TestProduct(DataServiceTestCase):
         self.assertIsInstance(self.product.orbit_type, str)
         self.assertIsInstance(self.product.orbit_is_LEO, bool)
         self.assertIsInstance(self.product.url, str)
-        # These shall fail for GEO products
-        self.assertIsInstance(self.product.orbit_number, bool)
-        self.assertIsInstance(self.product.orbit_direction, bool)
-        self.assertIsInstance(self.product.relative_orbit, bool)
-        self.assertIsInstance(self.product.cycle_number, bool)
+        # These are none for GEO products
+        self.assertIsNone(self.product.orbit_number)
+        self.assertIsNone(self.product.orbit_direction)
+        self.assertIsNone(self.product.relative_orbit)
+        self.assertIsNone(self.product.cycle_number)
 
     def test_camparison(self):
         seviri_rss = Product(
