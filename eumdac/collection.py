@@ -67,6 +67,9 @@ class SearchResults:
 
         self.collection = collection
         self.query = query  # type: ignore[assignment]
+        # Use bigger pages for brief searches
+        if self.query["set"] == "brief":
+            self._items_per_page = 500
 
     def __contains__(self, product: Product) -> bool:
         """Return true if 'product' is among the search results.
@@ -87,7 +90,9 @@ class SearchResults:
         page_json = self._load_page(params)
         self._total_results = int(page_json["totalResults"])
         yield from self._yield_products(page_json)
-        for start_index in range(self._items_per_page, self._total_results, self._items_per_page):
+        for start_index in range(
+            self._items_per_page, min(self._total_results, 10000), self._items_per_page
+        ):
             params["si"] = start_index
             page_json = self._load_page(params)
             yield from self._yield_products(page_json)
