@@ -150,3 +150,18 @@ class TestCustomisation(DataServiceTestCase):
             with customisation.stream_output("file.dat") as stream:
                 data = stream.read()
                 del data
+
+    @classmethod
+    def prepare_integration_test(cls):
+        prepare_test_customisation(cls.credentials)
+
+
+def prepare_test_customisation(credentials):
+    """delete all existing customisations"""
+    token = AccessToken(credentials)
+    datatailor = DataTailor(token)
+    for customisation in datatailor.customisations:
+        try:
+            customisation.delete()
+        except:
+            pass
