@@ -59,6 +59,8 @@ class ReplayResponse(responses.Response):
 class ReplayResponsesTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        if INTEGRATION_TESTING:
+            cls.prepare_integration_test()
         cls.recordpath = "{0}/data/{1}.{2}.pickle.gz".format(
             os.path.dirname(__file__), cls.__module__.split(".")[-1], cls.__name__
         )
@@ -108,6 +110,11 @@ class ReplayResponsesTestCase(unittest.TestCase):
             content = response.content
             response.raw = io.BytesIO(content)
         return response
+
+    @classmethod
+    def prepare_integration_test(cls):
+        """This method can be used to check preconditions for integration tests"""
+        pass
 
 
 class DataServiceTestCase(ReplayResponsesTestCase):

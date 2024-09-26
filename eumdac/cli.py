@@ -454,6 +454,9 @@ def _search(args: argparse.Namespace) -> Tuple[Collection[Product], int, str]:
         if bbox is not None:
             query["bbox"] = ",".join(map(str, bbox))
 
+        # Use the set=brief parameter to get results faster
+        query["set"] = "brief"
+
         products = []
         num_products = 0
         for collection_id in args.collection:

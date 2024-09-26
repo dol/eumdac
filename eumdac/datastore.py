@@ -103,7 +103,11 @@ class DataStore:
     ) -> Product:
         """Return a product built from the provided Data Store search results feature object"""
         product = Product(collection_id, feature["id"], self)
-        product._parse_browse_properties(feature["properties"], feature["geometry"])
+        # Full searches yield a longer property page
+        # Brief searches yield a basic property page (sensing and publication time)
+        if len(feature["properties"]) > 4:
+            product._parse_browse_properties(feature["properties"], feature["geometry"])
+
         return product
 
     def get_product_from_url(self, product_url: str) -> Product:
