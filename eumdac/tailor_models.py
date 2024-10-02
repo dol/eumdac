@@ -3,9 +3,10 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
+import requests
 from typing import TYPE_CHECKING
 
-import requests
+from eumdac.request import _request
 import eumdac.common
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -92,6 +93,7 @@ class Quicklook(AsDictMixin):
     nodatacolor: Optional[str] = None
     filter: Union[None, dict, Filter] = None  # type: ignore[type-arg]
     x_size: Optional[int] = None
+    y_size: Optional[int] = None
 
     def __post_init__(self) -> None:
         """Prepare `filter` as a Filter instance if given as dict."""
@@ -154,20 +156,20 @@ class DataTailorCRUD:
         """Search resources by 'format' and 'product'."""
         params = _none_filter(product=product, format=format)
         auth = self.datatailor.token.auth
-        response = self._request("GET", self.url, auth=auth, params=params)
+        response = self._request("get", self.url, auth=auth, params=params)
         return [self.Model(**data) for data in response.json()["data"]]
 
     def create(self, model: CrudModel) -> None:
         """Create a new resource from 'model' on Data Tailor."""
         auth = self.datatailor.token.auth
         payload = model.asdict()
-        self._request("POST", self.url, auth=auth, json=payload)
+        self._request("post", self.url, auth=auth, json=payload)
 
     def read(self, model_id: str) -> CrudModel:
         """Retrieve the resource data with id 'model_id' from Data Tailor."""
         url = f"{self.url}/{model_id}"
         auth = self.datatailor.token.auth
-        response = self._request("GET", url, auth=auth)
+        response = self._request("get", url, auth=auth)
         return self.Model(**response.json())
 
     def update(self, model: CrudModel) -> None:
@@ -175,7 +177,7 @@ class DataTailorCRUD:
         data = model.asdict()
         url = f"{self.url}/{data['id']}"
         auth = self.datatailor.token.auth
-        self._request("PUT", url, auth=auth, json=data)
+        self._request("put", url, auth=auth, json=data)
 
     def delete(self, model: Union[str, CrudModel]) -> None:
         """Remove the resource 'model' from Data Tailor."""
@@ -185,10 +187,10 @@ class DataTailorCRUD:
             model_id = model.id  # type: ignore[assignment]
         url = f"{self.url}/{model_id}"
         auth = self.datatailor.token.auth
-        self._request("DELETE", url, auth=auth)
+        self._request("delete", url, auth=auth)
 
     def _request(self, method: str, url: str, **options: Any) -> requests.Response:
         """Perform a 'method' request to 'url' with 'options'."""
-        response = requests.request(method, url, headers=eumdac.common.headers, **options)
+        response = _request(method, url, headers=eumdac.common.headers, **options)
         eumdac_raise_for_status(f"Request for {self.Model} failed.", response, EumdacError)
         return response
