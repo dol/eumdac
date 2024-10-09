@@ -169,13 +169,23 @@ class AccessToken(BaseToken):
     def access_token(self) -> str:
         """Token string"""
         expires_in = self._expiration - time.time()
-        logger.debug(f"Current token {self._access_token} expires in {expires_in} seconds.")
+        if expires_in > 0:
+            logger.debug(f"Current token {self._access_token} expires in {expires_in} seconds.")
+        # Renew token when cache is disabled or there's less than request_margin time to expire
         if not self.cache or expires_in < self.request_margin:
+            # If we already have a token, we need to make sure it's renewed
             if self._access_token and expires_in > 0 and expires_in < self.request_margin:
-                logger.debug(f"Waiting {expires_in + 0.5} seconds for current token to expire...")
-                time.sleep(expires_in + 0.5)
-            logger.debug(f"Requesting new token")
-            self._update_token_data()
+                previous_token = self._access_token
+                # Loop until we are sure we got the new token
+                while self._access_token == previous_token:
+                    time.sleep(0.5)
+                    logger.debug(f"Requesting new token...")
+                    self._update_token_data()
+                    logger.debug(f"Received/previous {self._access_token}/{previous_token})")
+            else:
+                # If we don't have a token, just get one
+                logger.debug(f"Requesting new token")
+                self._update_token_data()
 
         return self._access_token
 
