@@ -15,6 +15,7 @@ from requests.auth import AuthBase, HTTPBasicAuth
 
 from eumdac.request import post
 import eumdac.common
+from eumdac.errors import EumdacError
 
 from eumdac.logging import logger
 
@@ -126,13 +127,13 @@ class AccessToken(BaseToken):
     credentials: Credentials
     validity_period: int  # seconds
     urls: URLs
-    cache: bool
+    cache: bool  # does nothing, cache is always on in the server
 
     def __init__(
         self,
         credentials: Iterable[str],
         validity: int = 120,
-        cache: bool = True,
+        cache: bool = True,  # does nothing
         urls: Optional[URLs] = None,
     ) -> None:
         """Initializes the AccessToken, but does not request a token.
@@ -171,21 +172,35 @@ class AccessToken(BaseToken):
         expires_in = self._expiration - time.time()
         if expires_in > 0:
             logger.debug(f"Current token {self._access_token} expires in {expires_in} seconds.")
-        # Renew token when cache is disabled or there's less than request_margin time to expire
-        if not self.cache or expires_in < self.request_margin:
-            # If we already have a token, we need to make sure it's renewed
-            if self._access_token and expires_in > 0 and expires_in < self.request_margin:
-                previous_token = self._access_token
-                # Loop until we are sure we got the new token
-                while self._access_token == previous_token:
-                    time.sleep(0.5)
-                    logger.debug(f"Requesting new token...")
-                    self._update_token_data()
-                    logger.debug(f"Received/previous {self._access_token}/{previous_token})")
-            else:
-                # If we don't have a token, just get one
-                logger.debug(f"Requesting new token")
+        else:
+            # If we don't have a token, just get one
+            logger.debug(f"Requesting new token")
+            self._update_token_data()
+            expires_in = self._expiration - time.time()
+
+        # Renew token when if  there's less than request_margin time to expire
+        if expires_in < self.request_margin:
+            tries = 0
+            previous_token = self._access_token
+            logger.debug(
+                f"Token expires in {expires_in:.2f}, starting renewal of {self._access_token}."
+            )
+            # Loop until we are sure we got the new token
+            while (
+                tries < 20
+                and self._access_token == previous_token
+                or expires_in < self.request_margin
+            ):
+                tries += 1
+                time.sleep(0.5)
+                logger.debug(f"Requesting new token...")
                 self._update_token_data()
+                logger.debug(f"Received/previous {self._access_token}/{previous_token})")
+                expires_in = self._expiration - time.time()
+            if tries >= 100:
+                raise EumdacError(
+                    f"Could not get fresh token from server, got {self._access_token}, which expires {datetime.fromtimestamp(self._expiration)}"
+                )
 
         return self._access_token
 
