@@ -1497,7 +1497,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     parser_describe.add_argument(
         "-f",
         "--filter",
-        help="wildcard filter for collection identifier and name, e.g. *MSG*",
+        help='wildcard filter for collection identifier and name, e.g. "*MSG*"',
         dest="filter",
         type=str,
     )
@@ -1527,7 +1527,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "-q",
         "--query",
         nargs=1,
-        help="opensearch query string, e.g. pi=EO:EUM:DAT:MSG:HRSEVIRI&dtstart=2023-06-21T12:27:42Z&dtend=2023-06-22T12:27:42Z",
+        help='opensearch query string, e.g. "pi=EO:EUM:DAT:MSG:HRSEVIRI&dtstart=2023-06-21T12:27:42Z&dtend=2023-06-22T12:27:42Z"',
     )
     query_group.add_argument("-c", "--collection", nargs="+", help="collection id")
 
@@ -1535,7 +1535,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "-s",
         "--start",
         type=parse_isoformat_beginning_of_day_default,
-        help="sensing start date/time in UTC, e.g. 2002-12-21T12:30:15",
+        help='sensing start date/time in UTC, e.g. "2002-12-21T12:30:15"',
         metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
         dest="dtstart",
     )
@@ -1543,7 +1543,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "-e",
         "--end",
         type=parse_isoformat_end_of_day_default,
-        help="sensing end date/time in UTC, e.g. 2002-12-21T12:30:15",
+        help='sensing end date/time in UTC, e.g. "2002-12-21T12:30:15"',
         metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
         dest="dtend",
     )
@@ -1557,13 +1557,13 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     search_argument_parser.add_argument(
         "--publication-after",
         type=parse_isoformat_beginning_of_day_default,
-        help="filter by publication date, products ingested after this UTC date e.g. 2002-12-21T12:30:15",
+        help='filter by publication date, products ingested after this UTC date e.g. "2002-12-21T12:30:15"',
         metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
     )
     search_argument_parser.add_argument(
         "--publication-before",
         type=parse_isoformat_beginning_of_day_default,
-        help="filter by publication date, products ingested before this UTC date e.g. 2002-12-21T12:30:15",
+        help='filter by publication date, products ingested before this UTC date e.g. "2002-12-21T12:30:15"',
         metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
     )
     search_argument_parser.add_argument(
@@ -1571,7 +1571,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         nargs=2,
         metavar=("HH[:MM[:SS]]", "HH[:MM[:SS]]"),
         dest="daily_window",
-        help="filter by daily time window, e.g. 10:00:00, 12:30:00",
+        help="filter by daily time window, e.g. 10:00:00 12:30:00",
         default=None,
     )
     search_argument_parser.add_argument(
@@ -1579,11 +1579,11 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         nargs=4,
         type=float,
         metavar=("W", "S", "E", "N"),
-        help="filter by bounding box, defined in EPSG:4326 decimal degrees, e.g. 51.28 51.69 0.51 0.33",
+        help="filter by bounding box, defined in EPSG:4326 decimal degrees, e.g. 51.69 0.33 0.51 51.69",
     )
     search_argument_parser.add_argument(
         "--geometry",
-        help="filter by geometry, custom geometry in a EPSG:4326 decimal degrees, e.g. POLYGON ((10.09 56.09, 10.34 56.09, 10.34 56.19, 10.09 56.09))",
+        help='filter by geometry, custom geometry in a EPSG:4326 decimal degrees, e.g. "POLYGON ((10.09 56.09, 10.34 56.09, 10.34 56.19, 10.09 56.09))"',
         dest="geo",
     )
     search_argument_parser.add_argument(
@@ -1606,7 +1606,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     search_argument_parser.add_argument(
         "--filename",
-        help="wildcard filter by product identifier, e.g. *MSG*",
+        help='wildcard filter by product identifier, e.g. "*MSG*"',
         dest="filename",
         type=str,
     )
