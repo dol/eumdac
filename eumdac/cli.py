@@ -756,7 +756,7 @@ def download(args: argparse.Namespace) -> None:
                     )
 
     if args.chain:
-        datatailor = get_datatailor(args)
+        datatailor = get_datatailor(args, datastore.token)
         chain = parse_arguments_chain(args.chain, datatailor)
         order.initialize(
             chain,
@@ -964,7 +964,8 @@ def order(args: argparse.Namespace) -> None:
         if order.all_done():
             logger.info("Order already completed")
             return
-        app = TailorApp(order, get_datastore(args), get_datatailor(args))
+        datastore = get_datastore(args)
+        app = TailorApp(order, datastore, get_datatailor(args, datastore.token))
 
     else:
         raise Exception(f"Unknown Order Type: {typ}")
@@ -1063,7 +1064,7 @@ def get_datastore(args: argparse.Namespace, anonymous_allowed: bool = False) -> 
     return DataStore(token)
 
 
-def get_datatailor(args: argparse.Namespace) -> Any:
+def get_datatailor(args: argparse.Namespace, token: Optional[AccessToken] = None) -> Any:
     """get an instance of DataTailor"""
     if args.test:
         logger.info("Using Fake DataTailor instance")
@@ -1071,11 +1072,12 @@ def get_datatailor(args: argparse.Namespace) -> Any:
     if args.local_tailor:
         logger.info(f"Using Data Tailor Standalone instance: {args.local_tailor}")
         return get_local_tailor(args.local_tailor)
-    try:
-        creds = load_credentials()
-    except CredentialsFileNotFoundError as exc:
-        raise EumdacError("No credentials found! Please set credentials!") from exc
-    token = AccessToken(creds)
+    if not token:
+        try:
+            creds = load_credentials()
+        except CredentialsFileNotFoundError as exc:
+            raise EumdacError("No credentials found! Please set credentials!") from exc
+        token = AccessToken(creds)
     logger.info("Using Data Tailor Web Service")
     return DataTailor(token)
 
@@ -1098,7 +1100,7 @@ def tailor_post_job(args: argparse.Namespace) -> None:
     from eumdac.tailor_models import Chain
 
     datastore = get_datastore(args)
-    datatailor = get_datatailor(args)
+    datatailor = get_datatailor(args, datastore.token)
     collection_id = args.collection
     product_ids = args.product
 
