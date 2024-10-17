@@ -2,7 +2,7 @@ import unittest
 import time
 from datetime import datetime
 
-import pytest
+from responses import RequestsMock, _ensure_url_default_path
 
 from eumdac.token import AccessToken
 from .base import DataServiceTestCase, INTEGRATION_TESTING
@@ -29,6 +29,7 @@ class TestAccessToken(DataServiceTestCase):
         # Token shall only be called once
         self.requests_mock.assert_call_count(token_url, 1)
 
+    @unittest.skipIf(INTEGRATION_TESTING, "Avoid revoking tokens on integration")
     def test_revoke_not_expired(self):
         token_url = self.token.urls.get("token", "token")
         revoke_url = self.token.urls.get("token", "revoke")
@@ -52,8 +53,9 @@ class TestAccessToken(DataServiceTestCase):
         str(self.token)
         time.sleep(30)
         str(self.token)
-        # new token requested
-        self.requests_mock.assert_call_count(token_url, 1)
+        # new token requested at least once
+        # (can't know how many times it'll be called, depends on server)
+        self._assert_was_called(self.requests_mock, token_url)
         # no revoking
         self.requests_mock.assert_call_count(revoke_url, 0)
 
@@ -74,3 +76,14 @@ class TestAccessToken(DataServiceTestCase):
         self.token.auth(request)
         auth_header = request.headers.get("authorization")
         self.assertEqual(auth_header, f"Bearer {mock_token}")
+
+
+    def _assert_was_called(self, requests_mock : RequestsMock, url : str):
+        call_count = len(
+            [
+                1
+                for call in requests_mock.calls
+                if call.request.url == _ensure_url_default_path(url)
+            ]
+        )
+        assert call_count > 0
