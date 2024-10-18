@@ -77,13 +77,8 @@ class TestAccessToken(DataServiceTestCase):
         auth_header = request.headers.get("authorization")
         self.assertEqual(auth_header, f"Bearer {mock_token}")
 
-
-    def _assert_was_called(self, requests_mock : RequestsMock, url : str):
+    def _assert_was_called(self, requests_mock: RequestsMock, url: str):
         call_count = len(
-            [
-                1
-                for call in requests_mock.calls
-                if call.request.url == _ensure_url_default_path(url)
-            ]
+            [1 for call in requests_mock.calls if call.request.url == _ensure_url_default_path(url)]
         )
         assert call_count > 0
