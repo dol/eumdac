@@ -2,6 +2,8 @@ import unittest
 import time
 from datetime import datetime
 
+from responses import RequestsMock, _ensure_url_default_path
+
 from eumdac.token import AccessToken
 from .base import DataServiceTestCase, INTEGRATION_TESTING
 
@@ -17,39 +19,45 @@ class TestAccessToken(DataServiceTestCase):
         self.assertEqual(str(self.token), self.token.access_token)
 
     def test_cache(self):
+        self.token = AccessToken(self.credentials, validity=86400)
         token_url = self.token.urls.get("token", "token")
         # check lazy loading
-        self.requests_mock.assert_call_count(token_url, 0)
         str(self.token)
-        self.requests_mock.assert_call_count(token_url, 1)
-        # increase the request margin to enforce re-requesting
-        self.token.request_margin = 10000
         str(self.token)
+        str(self.token)
+        str(self.token)
+        # Token shall only be called once
         self.requests_mock.assert_call_count(token_url, 1)
 
+    @unittest.skipIf(INTEGRATION_TESTING, "Avoid revoking tokens on integration")
     def test_revoke_not_expired(self):
         token_url = self.token.urls.get("token", "token")
         revoke_url = self.token.urls.get("token", "revoke")
         self.token = AccessToken(self.credentials)
         str(self.token)
-        str(self.token)
-        # no revoking
-        self.requests_mock.assert_call_count(revoke_url, 0)
         # token cached, only 1 request
-        self.requests_mock.assert_call_count(token_url, 1)
+        str(self.token)
+        # revoke token
+        self.token._revoke()
+        str(self.token)
+        str(self.token)
+        str(self.token)
+        # 1 revoke, 1 token request, then cached
+        self.requests_mock.assert_call_count(token_url, 2)
+        self.requests_mock.assert_call_count(revoke_url, 1)
 
-    def test_revoke_expired(self):
+    def test_expired_token(self):
         token_url = self.token.urls.get("token", "token")
         revoke_url = self.token.urls.get("token", "revoke")
-        self.token = AccessToken(self.credentials, validity=17)
+        self.token = AccessToken(self.credentials, validity=15)
         str(self.token)
-        # increase the request margin to enforce re-requesting
-        self.token.request_margin = 100000
+        time.sleep(30)
         str(self.token)
-        # token revoked
-        self.requests_mock.assert_call_count(revoke_url, 1)
-        # new token requested
-        self.requests_mock.assert_call_count(token_url, 2)
+        # new token requested at least once
+        # (can't know how many times it'll be called, depends on server)
+        self._assert_was_called(self.requests_mock, token_url)
+        # no revoking
+        self.requests_mock.assert_call_count(revoke_url, 0)
 
     def test_properties(self):
         now = datetime.now()
@@ -68,3 +76,9 @@ class TestAccessToken(DataServiceTestCase):
         self.token.auth(request)
         auth_header = request.headers.get("authorization")
         self.assertEqual(auth_header, f"Bearer {mock_token}")
+
+    def _assert_was_called(self, requests_mock: RequestsMock, url: str):
+        call_count = len(
+            [1 for call in requests_mock.calls if call.request.url == _ensure_url_default_path(url)]
+        )
+        assert call_count > 0

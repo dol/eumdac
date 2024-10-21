@@ -15,6 +15,7 @@ import sys
 import tempfile
 from datetime import datetime
 from pathlib import Path
+import time
 from typing import TYPE_CHECKING
 
 import requests
@@ -115,7 +116,47 @@ def token(args: argparse.Namespace) -> None:
         raise EumdacError("No credentials found! Please set credentials!") from exc
 
     try:
-        token = AccessToken(creds)
+        old_token = ""
+        validity = 86400 if not args.validity else args.validity
+        token = AccessToken(creds, validity=validity)
+        # Request the token value to fetch an actual token
+        str(token)
+        # Manage previously generated tokens: validity and expiration
+        expires_in = token._expiration - time.time()
+        logger.debug(f"Got token {token}, which expires in {expires_in:.2f} seconds")
+        got_new_token = not (
+            old_token == token._access_token
+            or abs(expires_in - token.validity_period) > token.request_margin
+        )
+
+        if args.force:
+            while not got_new_token:
+                logger.debug(
+                    f"Failed to get new token, got: {token._access_token}, which expires in: {expires_in} seconds"
+                )
+                old_token = token._access_token
+                token._revoke()
+                token._update_token_data()
+                expires_in = token._expiration - time.time()
+                logger.debug(f"Got token {token}, which expires in {expires_in} seconds.")
+                got_new_token = not (
+                    old_token == token._access_token
+                    or abs(expires_in - token.validity_period) > token.request_margin
+                )
+            logger.warning("Existing tokens have been revoked as per the  --force parameter")
+            logger.warning(
+                "Note: this has invalidated any other token already in use, effecting other processes using the same credentials"
+            )
+        if not args.force and args.validity:
+            logger.warning(
+                f"The requested validity of {args.validity} seconds may not be applied if a valid token was already available"
+            )
+            logger.warning(
+                "Use --force to revoke any current token and get a token with the desired validity, but this will effect other processes using the same credentials"
+            )
+        # Report the validity
+        logger.warning(f"The following token is valid until {token.expiration}")
+        # Show the token to the user
         print(token)
     except HTTPError as e:
         if e.response.status_code == 401:
@@ -729,7 +770,7 @@ def download(args: argparse.Namespace) -> None:
                     )
 
     if args.chain:
-        datatailor = get_datatailor(args)
+        datatailor = get_datatailor(args, datastore.token)
         chain = parse_arguments_chain(args.chain, datatailor)
         order.initialize(
             chain,
@@ -937,7 +978,8 @@ def order(args: argparse.Namespace) -> None:
         if order.all_done():
             logger.info("Order already completed")
             return
-        app = TailorApp(order, get_datastore(args), get_datatailor(args))
+        datastore = get_datastore(args)
+        app = TailorApp(order, datastore, get_datatailor(args, datastore.token))
 
     else:
         raise Exception(f"Unknown Order Type: {typ}")
@@ -1036,7 +1078,7 @@ def get_datastore(args: argparse.Namespace, anonymous_allowed: bool = False) -> 
     return DataStore(token)
 
 
-def get_datatailor(args: argparse.Namespace) -> Any:
+def get_datatailor(args: argparse.Namespace, token: Optional[AccessToken] = None) -> Any:
     """get an instance of DataTailor"""
     if args.test:
         logger.info("Using Fake DataTailor instance")
@@ -1044,11 +1086,12 @@ def get_datatailor(args: argparse.Namespace) -> Any:
     if args.local_tailor:
         logger.info(f"Using Data Tailor Standalone instance: {args.local_tailor}")
         return get_local_tailor(args.local_tailor)
-    try:
-        creds = load_credentials()
-    except CredentialsFileNotFoundError as exc:
-        raise EumdacError("No credentials found! Please set credentials!") from exc
-    token = AccessToken(creds)
+    if not token:
+        try:
+            creds = load_credentials()
+        except CredentialsFileNotFoundError as exc:
+            raise EumdacError("No credentials found! Please set credentials!") from exc
+        token = AccessToken(creds)
     logger.info("Using Data Tailor Web Service")
     return DataTailor(token)
 
@@ -1071,7 +1114,7 @@ def tailor_post_job(args: argparse.Namespace) -> None:
     from eumdac.tailor_models import Chain
 
     datastore = get_datastore(args)
-    datatailor = get_datatailor(args)
+    datatailor = get_datatailor(args, datastore.token)
     collection_id = args.collection
     product_ids = args.product
 
@@ -1483,6 +1526,18 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="generate an access token",
         epilog="example: %(prog)s",
         parents=[common_parser],
+    )
+    parser_token.add_argument(
+        "--val",
+        "--validity",
+        help="duration of the token, in seconds, default: 86400 seconds (1 day)",
+        dest="validity",
+        type=int,
+    )
+    parser_token.add_argument(
+        "--force",
+        help="revokes current token and forces the generation of a new one. Warning: this will effect other processes using the same credentials",
+        action="store_true",
     )
     parser_token.set_defaults(func=token)
 

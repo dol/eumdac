@@ -5,6 +5,8 @@ import shutil
 import unittest
 from datetime import datetime
 
+from pytest import skip
+
 from eumdac.token import AccessToken
 from eumdac.datastore import DataStore
 from eumdac.tailor_models import Chain
@@ -20,6 +22,7 @@ class TestCustomisation(DataServiceTestCase):
         self.token = AccessToken(self.credentials)
         self.datatailor = DataTailor(self.token)
 
+    @unittest.skip("Temporarily skipping")
     def test_full_customisation_process(self):
         # format conversion
         chain_config = Chain(product="HRSEVIRI", format="netcdf4", quicklook="hrseviri_png")

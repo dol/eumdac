@@ -13,13 +13,14 @@ from eumdac.tailor_models import Chain, Filter, RegionOfInterest, Quicklook
 from .base import DataServiceTestCase, INTEGRATION_TESTING
 
 
+# @pytest.mark.skip("Temporarily skipping")
 class TestDataTailor(DataServiceTestCase):
     def setUp(self):
         super().setUp()
         self.token = AccessToken(self.credentials)
         self.datatailor = DataTailor(self.token)
 
-    @unittest.skipIf(INTEGRATION_TESTING, "Check against changing values!")
+    @unittest.skipIf(INTEGRATION_TESTING, "Tested in unit testing phase")
     def test_property_customisations(self):
         token_url = self.token.urls.get("token", "token")
         self.requests_mock.add(

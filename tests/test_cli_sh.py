@@ -85,7 +85,7 @@ def test_set_credentials(temp_config_dir):
         r"Credentials are correct. Token was generated.*\n"
         r"Credentials are written to file .*credentials"
     )
-    with patch("eumdac.token.AccessToken._update_token_data"):
+    with patch("eumdac.token.AccessToken.access_token", "TOKEN"):
         assert_eumdac_output(args, regex)
 
 
