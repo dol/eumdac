@@ -132,7 +132,7 @@ class AccessToken(BaseToken):
     def __init__(
         self,
         credentials: Iterable[str],
-        validity: int = 120,
+        validity: int = 86400,
         cache: bool = True,  # does nothing
         urls: Optional[URLs] = None,
     ) -> None:
