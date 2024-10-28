@@ -8,6 +8,7 @@ from functools import total_ordering
 from typing import TYPE_CHECKING
 
 from eumdac.request import get
+from eumdac.logging import logger
 
 if TYPE_CHECKING:  # pragma: no cover
     import sys
@@ -124,10 +125,20 @@ class Product:
             f"Product {self._id} not found in {self.collection._id}", response, ProductError
         )
 
-        properties = response.json()["properties"]
+        # DSSHD-658: Better reporting of parsing errors
+        try:
+            response_json = response.json()
+        except Exception as decode_error:
+            logger.debug(f"Failed to parse JSON response: {response.text}")
+            raise EumdacError(
+                "Could not parse response received from server",
+                {"response": response.text, "status_code": response.status_code},
+            ) from decode_error
+
+        properties = response_json["properties"]
         geometry: Optional[dict[str, Any]] = None
-        if "geometry" in response.json():
-            geometry = response.json()["geometry"]
+        if "geometry" in response_json:
+            geometry = response_json["geometry"]
 
         self._parse_browse_properties(properties, geometry)
 
