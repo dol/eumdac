@@ -1,4 +1,5 @@
 """Module containing the Customisation class and related errors."""
+
 from __future__ import annotations
 
 import sys

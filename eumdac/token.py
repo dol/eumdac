@@ -1,4 +1,5 @@
 """Module containing classes to handle the token authentication."""
+
 from __future__ import annotations
 
 import abc

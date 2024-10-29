@@ -1,4 +1,5 @@
 """Module used for logging in eumdac CLI."""
+
 import logging
 import platform
 import sys
@@ -76,26 +77,9 @@ class TraceFilter(logging.Filter):
 class ProgressBarHandler(logging.StreamHandler):  # type:ignore
     def __init__(self) -> None:
         super().__init__(sys.stdout)
-        self.total = 0
-        self.current = 0
-        self.progress_char = "="
-        self.bar_length = 40
-
-    def set_total(self, total: int) -> None:
-        self.total = total
-
-    def set_current(self, current: int) -> None:
-        self.current = current
 
     def emit(self, record: logging.LogRecord) -> None:
-        if self.total <= 0:
-            return
-
-        filled_length = int(self.bar_length * self.current / self.total)
-        bar = self.progress_char * filled_length + "-" * (self.bar_length - filled_length)
-        percentage = self.current * 100 / self.total
-
-        message = f"\r[{bar}] {percentage:03.1f}% {record.msg}"
+        message = f"{record.msg}\r"
         self.stream.write(message)
         self.stream.flush()
 
@@ -110,12 +94,7 @@ class EumdacLogger(logging.Logger):
     def set_progress_handler(self, handler: ProgressBarHandler) -> None:
         self._progress_handler = handler
 
-    def progress(
-        self, msg: str, current: int = 0, total: int = 0, *args: Any, **kwargs: Any
-    ) -> None:
-        if self._progress_handler:
-            self._progress_handler.set_current(current)
-            self._progress_handler.set_total(total)
+    def progress(self, msg: str, *args: Any, **kwargs: Any) -> None:
         self.log(EumdacLogger.LOGLEVEL_PROGRESS, msg, *args, **kwargs)
 
 
@@ -175,7 +154,7 @@ def init_logger(level: str = "INFO", progress_bars: bool = True) -> None:
     stderr_handler.setFormatter(formatter)
     logger.addHandler(stdout_handler)
     logger.addHandler(stderr_handler)
-    if progress_bars:
+    if progress_bars and sys.stdout.isatty():
         logger.addHandler(progress_handler)
     logger.set_progress_handler(progress_handler)  # type:ignore
     logger.setLevel(loglevels[level])

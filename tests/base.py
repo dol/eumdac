@@ -7,7 +7,6 @@ import gzip
 import zlib
 import urllib
 from base64 import b64encode
-from distutils.util import strtobool
 
 import responses
 from responses import matchers
@@ -19,7 +18,7 @@ CONSUMER_SECRET = os.getenv("CONSUMER_SECRET")
 
 # different modes
 # INTEGRATION_TESTING -> Targets real OPE endpoints + record all calls
-INTEGRATION_TESTING = strtobool(os.getenv("INTEGRATION_TESTING", "0"))
+INTEGRATION_TESTING = os.getenv("INTEGRATION_TESTING")
 if INTEGRATION_TESTING and not (CONSUMER_KEY and CONSUMER_SECRET):
     raise RuntimeError("Integration testing requires credentials!")
 
