@@ -697,7 +697,11 @@ def download(args: argparse.Namespace) -> None:
         collection = args.collection[0]
 
         if args.product:
-            products = [datastore.get_product(collection, pid) for pid in args.product]
+            products = []
+            for pid in args.product:
+                pid = pid.strip()
+                if pid:
+                    products.append(datastore.get_product(collection, pid))
             products_count = len(products)
         else:
             products, products_count, _ = _search(args)
