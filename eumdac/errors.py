@@ -1,6 +1,7 @@
 """
 This module defines errors and error handling functions for eumdac.
 """
+
 import json
 from typing import *
 from urllib.parse import urlparse
@@ -31,8 +32,14 @@ def eumdac_raise_for_status(
         except json.decoder.JSONDecodeError:
             extra_info = {"text": response_text}
         extra_info.update({"url": url, "status": response.status_code})
+        if response.status_code == 401:
+            msg += " - Authentication error (401)"
+        elif response.status_code == 403:
+            msg += " - Unauthorised (403)"
+        elif response.status_code == 404:
+            msg += " - Not found (404)"
         if response.status_code > 500:
-            msg += " (due to a server-side error)"
+            msg += f" (due to a server-side error ({response.status_code})"
         exception = exc_cls(msg, extra_info)
         raise exception from exc
 

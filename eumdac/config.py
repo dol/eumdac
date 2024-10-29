@@ -1,4 +1,5 @@
 """Module containing helper functions related to eumdac configuration files"""
+
 import os
 from pathlib import Path
 

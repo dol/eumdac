@@ -1,12 +1,13 @@
 """EUMETSAT Data Access Client"""
+
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import itertools
 import os
 import pathlib
 import re
-import fnmatch
 import shlex
 import shutil
 import signal
@@ -23,34 +24,34 @@ import yaml
 from requests.exceptions import HTTPError
 
 import eumdac
+import eumdac.common
 from eumdac import DataStore, DataTailor
+from eumdac.cli_mtg_helpers import (
+    build_entries_from_coverage,
+    is_collection_valid_for_coverage,
+    pretty_print_entry,
+)
 from eumdac.collection import SearchResults
 from eumdac.config import get_config_dir, get_credentials_path
 from eumdac.download_app import DownloadApp
 from eumdac.errors import EumdacError
 from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
 from eumdac.local_tailor import (
-    is_online,
+    all_url_filenames,
     get_api_url,
     get_local_tailor,
     get_tailor_id,
     get_tailor_path,
+    is_online,
     new_local_tailor,
     remove_local_tailor,
-    all_url_filenames,
 )
 from eumdac.logging import gen_table_printer, init_logger, logger
-from eumdac.order import Order, all_order_filenames, resolve_order
+from eumdac.order import Order, all_order_filenames, get_default_order_dir, resolve_order
 from eumdac.product import Product, ProductError
 from eumdac.tailor_app import TailorApp
 from eumdac.tailor_models import Chain
 from eumdac.token import AccessToken, AnonymousAccessToken
-import eumdac.common
-from eumdac.cli_mtg_helpers import (
-    build_entries_from_coverage,
-    pretty_print_entry,
-    is_collection_valid_for_coverage,
-)
 
 if TYPE_CHECKING:  # pragma: no cover
     from typing import Any, Callable, Collection, Dict, Iterator, Optional, Tuple, Union
@@ -59,6 +60,17 @@ if TYPE_CHECKING:  # pragma: no cover
         from typing import Iterable, Sequence
     else:
         from collections.abc import Iterable, Sequence
+
+
+def parse_size(size_str: str) -> int:
+    size_str = size_str.upper()
+    units = {"B": 1, "KB": 1024, "MB": 1024**2, "GB": 1024**3, "TB": 1024**4}
+    match = re.match(r"^(\d+(?:\.\d+)?)\s*([KMGT]?B)$", size_str)
+    if match:
+        number, unit = match.groups()
+        return int(float(number) * units[unit])
+    else:
+        raise ValueError("Invalid size format")
 
 
 def set_credentials(values: Union[str, Sequence[Any], None]) -> None:
@@ -216,16 +228,22 @@ def describe(args: argparse.Namespace) -> None:
             "Instrument": product.instrument,
             "Acronym": noneLabel if (not product.acronym) else f"{product.acronym}",
             "Orbit": "GEO" if (not product.orbit_is_LEO) else "LEO",
-            "Sensing Start": noneLabel
-            if (not product.sensing_start)
-            else f"{product.sensing_start.isoformat(timespec='milliseconds')}Z",
-            "Sensing End": noneLabel
-            if (not product.sensing_end)
-            else f"{product.sensing_end.isoformat(timespec='milliseconds')}Z",
+            "Sensing Start": (
+                noneLabel
+                if (not product.sensing_start)
+                else f"{product.sensing_start.isoformat(timespec='milliseconds')}Z"
+            ),
+            "Sensing End": (
+                noneLabel
+                if (not product.sensing_end)
+                else f"{product.sensing_end.isoformat(timespec='milliseconds')}Z"
+            ),
             "Size": f"{product.size} KB",
-            "Published": noneLabel
-            if (not product.ingested)
-            else f"{product.ingested.isoformat(timespec='milliseconds')}Z",
+            "Published": (
+                noneLabel
+                if (not product.ingested)
+                else f"{product.ingested.isoformat(timespec='milliseconds')}Z"
+            ),
             "MD5": noneLabel if (not product.md5) else product.md5,
         }
         lines = [f"{product.collection} - {product}"] + [
@@ -248,31 +266,33 @@ def describe(args: argparse.Namespace) -> None:
         ## Add additional attributes for MTG products
         if product.is_mtg:
             MTG_attributes = {
-                "Coverage": noneLabel
-                if (not product.region_coverage)
-                else f"{product.region_coverage}",
-                "Sub-Region": noneLabel
-                if (not product.subregion_identifier)
-                else f"{product.subregion_identifier}",
-                "Repeat Cycle": noneLabel
-                if (not product.repeat_cycle)
-                else f"{product.repeat_cycle}",
+                "Coverage": (
+                    noneLabel if (not product.region_coverage) else f"{product.region_coverage}"
+                ),
+                "Sub-Region": (
+                    noneLabel
+                    if (not product.subregion_identifier)
+                    else f"{product.subregion_identifier}"
+                ),
+                "Repeat Cycle": (
+                    noneLabel if (not product.repeat_cycle) else f"{product.repeat_cycle}"
+                ),
             }
             lines = [f"{key}: {value}" for key, value in MTG_attributes.items() if value]
             logger.info("\n".join(lines))
 
         if args.verbose:
             verbose_attributes = {
-                "Processing Time": noneLabel
-                if (not product.processingTime)
-                else f"{product.processingTime}",
-                "Processor Version": noneLabel
-                if (not product.processorVersion)
-                else f"{product.processorVersion}",
+                "Processing Time": (
+                    noneLabel if (not product.processingTime) else f"{product.processingTime}"
+                ),
+                "Processor Version": (
+                    noneLabel if (not product.processorVersion) else f"{product.processorVersion}"
+                ),
                 "Format": noneLabel if (not product.format) else f"{product.format}",
-                "Quality Status": noneLabel
-                if (not product.qualityStatus)
-                else f"{product.qualityStatus}",
+                "Quality Status": (
+                    noneLabel if (not product.qualityStatus) else f"{product.qualityStatus}"
+                ),
             }
             lines = [f"{key}: {value}" for key, value in verbose_attributes.items() if value]
             logger.info("\n".join(lines))
@@ -609,8 +629,8 @@ def safe_run(
         return success
     except KeyboardInterrupt:
         signal.signal(signal.SIGINT, AngrySigIntHandler())
-        logger.info("Received request to shut down.")
-        logger.info("Finishing Threads..")
+        logger.info("\nReceived request to shut down.")
+        logger.info("Finishing threads... (this may take a while)")
         app.shutdown()
         logger.info("Resume this order with the following command:")
         logger.info(f"$ eumdac order resume {app.order}")
@@ -794,7 +814,13 @@ def download(args: argparse.Namespace) -> None:
             args.onedir,
             args.no_warning_logs,
         )
-        app = DownloadApp(order, datastore, integrity=args.integrity)
+        app = DownloadApp(
+            order,
+            datastore,
+            integrity=args.integrity,
+            download_threads=args.download_threads,
+            chunk_size=parse_size(args.chunk_size) if args.chunk_size else None,
+        )
 
     if args.dirs:
         logger.warn("A subdirectory per product will be created, as per the --dirs option")
@@ -802,7 +828,10 @@ def download(args: argparse.Namespace) -> None:
         logger.warn("Subdirectories per product will not be created, as per the --onedir option")
 
     success = safe_run(
-        app, collection=collection, num_products=products_count, keep_order=args.keep_order
+        app,
+        collection=collection,
+        num_products=products_count,
+        keep_order=args.keep_order,
     )
     if not success:
         raise EumdacError("Downloads didn't finish successfully")
@@ -890,7 +919,7 @@ def parse_arguments_chain(args_chain: str, datatailor: Any) -> Chain:
 def order(args: argparse.Namespace) -> None:
     """eumdac order entrypoint"""
     if args.order_command == "list":
-        filenames = list(all_order_filenames())
+        filenames = list(all_order_filenames(get_default_order_dir()))
         logger.info(f"Found {len(filenames)} order(s):")
         table_printer = gen_table_printer(
             logger.info,
@@ -923,7 +952,7 @@ def order(args: argparse.Namespace) -> None:
         return
 
     order_name = args.order_id
-    order = resolve_order(order_name)
+    order = resolve_order(get_default_order_dir(), order_name)
 
     if args.order_command == "status":
         logger.info(order.pretty_string(print_products=args.verbose))
@@ -937,7 +966,7 @@ def order(args: argparse.Namespace) -> None:
 
     if args.order_command == "delete":
         if args.all:
-            filenames = list(all_order_filenames())
+            filenames = list(all_order_filenames(get_default_order_dir()))
             logger.info(f"Deleting {len(filenames)} order(s):")
             for filename in filenames:
                 try:
@@ -972,7 +1001,13 @@ def order(args: argparse.Namespace) -> None:
         if args.integrity and order.get_dict_entries("file_patterns")[0]:
             logger.warn("Ignoring --integrity flag as Order is configured to download entries.")
             args.integrity = False
-        app: Any = DownloadApp(order, get_datastore(args), integrity=args.integrity)
+        app: Any = DownloadApp(
+            order,
+            get_datastore(args),
+            integrity=args.integrity,
+            download_threads=args.download_threads,
+            chunk_size=parse_size(args.chunk_size) if args.chunk_size else None,
+        )
 
     elif typ == "tailor":
         if order.all_done():
@@ -1448,6 +1483,11 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     """eumdac entrypoint"""
     init_logger("INFO")
 
+    # Change referer and User-Agent to mark CLI usage and parallel prototype
+    eumdac.common.headers["referer"] = "EUMDAC.CLI"
+    common_user_agent = eumdac.common.headers["User-Agent"]
+    eumdac.common.headers["User-Agent"] = f"{common_user_agent}-parallel-prototype"
+
     # append piped args
     if not sys.stdin.isatty():
         pipe_args = get_piped_args()
@@ -1484,10 +1524,15 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         dest="credentials",
     )
     parser.add_argument(
-        "-y", "--yes", help="set any confirmation value to 'yes' automatically", action="store_true"
+        "-y",
+        "--yes",
+        help="set any confirmation value to 'yes' automatically",
+        action="store_true",
     )
     parser.add_argument(
-        "--debug", help="show additional debugging info and traces for errors", action="store_true"
+        "--debug",
+        help="show additional debugging info and traces for errors",
+        action="store_true",
     )
 
     common_parser = argparse.ArgumentParser(add_help=False)
@@ -1500,10 +1545,15 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="increase output verbosity (can be provided multiple times)",
     )
     common_parser.add_argument(
-        "-y", "--yes", help="set any confirmation value to 'yes' automatically", action="store_true"
+        "-y",
+        "--yes",
+        help="set any confirmation value to 'yes' automatically",
+        action="store_true",
     )
     common_parser.add_argument(
-        "--debug", help="show additional debugging info and traces for errors", action="store_true"
+        "--debug",
+        help="show additional debugging info and traces for errors",
+        action="store_true",
     )
 
     subparsers = parser.add_subparsers(dest="command")
@@ -1730,6 +1780,10 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="verify integrity of downloaded files through their md5, if available",
     )
     parser_download.add_argument(
+        "--chunk-size",
+        help=argparse.SUPPRESS,
+    )
+    parser_download.add_argument(
         "--entry",
         nargs="+",
         help="shell-style wildcard pattern(s) to filter product files",
@@ -1752,7 +1806,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     dir_group = parser_download.add_mutually_exclusive_group()
     dir_group.add_argument(
-        "--onedir", action="store_true", help="avoid creating a subdirectory for each product"
+        "--onedir",
+        action="store_true",
+        help="avoid creating a subdirectory for each product",
     )
     dir_group.add_argument(
         "--dirs",
@@ -1769,7 +1825,15 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--no-warning-logs", help="don't show logs when jobs fail", action="store_true"
     )
     parser_download.add_argument(
-        "--no-progress-bars", help="don't show download progress bars", action="store_true"
+        "-t",
+        "--threads",
+        type=int,
+        help="set the number of parallel connections",
+        default=3,
+        dest="download_threads",
+    )
+    parser_download.add_argument(
+        "--no-progress-bars", help="don't show the download status bar", action="store_true"
     )
     parser_download.add_argument(
         dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
@@ -1802,7 +1866,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     dir_group = parser_download_cart.add_mutually_exclusive_group()
     dir_group.add_argument(
-        "--onedir", action="store_true", help="avoid creating a subdirectory for each product"
+        "--onedir",
+        action="store_true",
+        help="avoid creating a subdirectory for each product",
     )
     dir_group.add_argument(
         "--dirs",
@@ -1816,7 +1882,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="keep order file after finishing successfully",
     )
     parser_download_cart.add_argument(
-        "--no-progress-bars", help="don't show download progress bars", action="store_true"
+        "--no-progress-bars",
+        help="don't show download progress bars",
+        action="store_true",
     )
     parser_download_cart.set_defaults(func=download_cart)
 
@@ -1978,7 +2046,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     local_tailor_set_parser = local_tailor_subparsers.add_parser(
         "set",
         help="configure a local instance",
-        description=f"Configure a local Data Tailor instance",
+        description="Configure a local Data Tailor instance",
         parents=[common_parser],
     )
     local_tailor_set_parser.add_argument(
@@ -2035,6 +2103,18 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         )
         if action in ["resume", "restart"]:
             subparser.add_argument(
+                "--chunk-size",
+                help=argparse.SUPPRESS,
+            )
+            subparser.add_argument(
+                "-t",
+                "--threads",
+                type=int,
+                help="set the number of parallel connections",
+                default=3,
+                dest="download_threads",
+            )
+            subparser.add_argument(
                 "-i",
                 "--integrity",
                 action="store_true",
@@ -2069,6 +2149,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         progress_bars = not args.no_progress_bars
     except AttributeError:
         progress_bars = True
+
     if args.debug:
         init_logger("DEBUG", progress_bars)
     elif args.verbose > 1:

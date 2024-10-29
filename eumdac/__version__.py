@@ -1,4 +1,5 @@
 """Module containing package information for setup.py and __init__.py"""
+
 __title__ = "eumdac"
 __description__ = "EUMETSAT Data Access Client"
 __url__ = "https://gitlab.eumetsat.int/eumetlab/data-services/eumdac"

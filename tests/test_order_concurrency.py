@@ -1,14 +1,6 @@
-import pytest
-
 from pathlib import Path
-from dataclasses import asdict
 from eumdac.order import (
     Order,
-    new_order_filename,
-    latest_order_file,
-    all_order_filenames,
-    highest_number_in_order_filenames,
-    get_order_dir,
 )
 import concurrent.futures
 

@@ -1,11 +1,12 @@
 """Module containing the Data Store Product class."""
+
 from __future__ import annotations
 
 import re
 from contextlib import contextmanager
 from datetime import datetime
 from functools import total_ordering
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Tuple, Dict
 
 from eumdac.request import get
 from eumdac.logging import logger
@@ -76,7 +77,10 @@ class Product:
         return f"{self.__class__}({self.collection._id}, {self._id})"
 
     def __eq__(self, other: Any) -> bool:
-        return isinstance(other, self.__class__) and (self.collection._id, self._id) == (
+        return isinstance(other, self.__class__) and (
+            self.collection._id,
+            self._id,
+        ) == (
             other.collection._id,
             other._id,
         )
@@ -122,7 +126,9 @@ class Product:
             headers=eumdac.common.headers,
         )
         eumdac_raise_for_status(
-            f"Product {self._id} not found in {self.collection._id}", response, ProductError
+            f"Product {self._id} not found in {self.collection._id}",
+            response,
+            ProductError,
         )
 
         # DSSHD-658: Better reporting of parsing errors
@@ -158,7 +164,9 @@ class Product:
             headers=eumdac.common.headers,
         )
         eumdac_raise_for_status(
-            f"Product {self._id} not found in {self.collection._id}", response, ProductError
+            f"Product {self._id} not found in {self.collection._id}",
+            response,
+            ProductError,
         )
         response_data = response.json()
         download_properties = response_data["properties"]
@@ -435,14 +443,27 @@ class Product:
         return download_url
 
     @contextmanager
-    def open(self, entry: Optional[str] = None) -> Generator[IO[bytes], None, None]:
+    def open(
+        self,
+        entry: Optional[str] = None,
+        chunk: Optional[Tuple[int, int]] = None,
+        custom_headers: Optional[Dict[str, str]] = None,
+    ) -> Generator[IO[bytes], None, None]:
         """Opens a stream to download the product content.
 
         Note:
             A Data Store product refers to a zip archive containing the data.
 
         Arguments:
-            - `entry` (optional): specific file inside the product
+            - `entry` (optional):
+                specific file inside the product
+            - `chunk` (optional):
+                Byte range to download as (start, end). If None, downloads the full content.
+            - `custom_headers` (optional):
+                Additional HTTP headers to include in the request.
+
+        Yields:
+            Generator[IO[bytes]]: Chunks of the downloaded content.
         """
         url = self.datastore.urls.get(
             "datastore",
@@ -454,12 +475,19 @@ class Product:
         if entry is not None:
             url += "/entry"
             params = {"name": entry}
+
+        headers = eumdac.common.headers.copy()
+        if chunk:
+            headers = {**headers, "Range": f"bytes={chunk[0]}-{chunk[1]-1}"}
+        if custom_headers:
+            headers.update(custom_headers)
+
         with get(
             url,
             auth=auth,
             params=params,
             stream=True,
-            headers=eumdac.common.headers,
+            headers=headers,
         ) as response:
             eumdac_raise_for_status(
                 f"Could not download Product {self._id} of Collection {self.collection._id}",

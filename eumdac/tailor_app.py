@@ -1,5 +1,6 @@
 """module containing the TailorApp which will be used when using 
 eumdac download **with** the --tailor argument."""
+
 from __future__ import annotations
 
 import concurrent
@@ -11,23 +12,25 @@ import threading
 import time
 import typing
 from collections import namedtuple
-from concurrent.futures import Future
 from datetime import timedelta
 from pathlib import Path
-from typing import *
-import sys
+from typing import Any, Callable, Dict, Generator, Iterable, List, Optional, Tuple
 
-from eumdac.customisation import Customisation, CustomisationError, UnableToGetCustomisationError
+from eumdac.config import PERCENTAGE_WARNING
+from eumdac.customisation import (
+    Customisation,
+    CustomisationError,
+    UnableToGetCustomisationError,
+)
 from eumdac.datastore import DataStore
 from eumdac.datatailor import DataTailor
 from eumdac.errors import EumdacError
-from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
+from eumdac.futures import EumdacFutureFunc, EumdacThreadPoolExecutor
 from eumdac.job_id import JobIdentifier
 from eumdac.logging import logger
 from eumdac.order import Order
 from eumdac.product import Product
 from eumdac.tailor_models import Chain
-from eumdac.config import PERCENTAGE_WARNING
 
 
 class FailedStateTransitionError(Exception):
@@ -37,36 +40,10 @@ class FailedStateTransitionError(Exception):
 
     def find_lines(self, search_string: str) -> Generator[str, None, None]:
         if self.faillog:
-            for l in self.faillog.splitlines():
-                if search_string in l:
-                    result_text = l.split(" - ")[-1]
+            for line in self.faillog.splitlines():
+                if search_string in line:
+                    result_text = line.split(" - ")[-1]
                     yield result_text
-
-
-class TailorFutureFunc:
-    def __init__(self) -> None:
-        self.aborted = False
-
-    def __call__(self, *args: Any, **kwargs: Any) -> None:
-        raise NotImplementedError()
-
-    def abort(self) -> None:
-        self.aborted = True
-
-
-class TailorThreadPoolExecutor(concurrent.futures.ThreadPoolExecutor):
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        self.functors: List[TailorFutureFunc] = []
-        super().__init__(*args, **kwargs)
-
-    def pool_shutdown(self) -> None:
-        for f in self.functors:
-            f.abort()
-        return super().shutdown()
-
-    def pool_submit(self, fn: TailorFutureFunc, *args: Any, **kwargs: Any) -> Future[Any]:
-        self.functors.append(fn)
-        return super().submit(fn, *args, **kwargs)
 
 
 class TailorApp:
@@ -76,8 +53,8 @@ class TailorApp:
         datastore: Any,
         datatailor: Any,
     ) -> None:
-        self.server_state_monitor_executor = TailorThreadPoolExecutor(max_workers=3)
-        self.download_executor = TailorThreadPoolExecutor(max_workers=2)
+        self.server_state_monitor_executor = EumdacThreadPoolExecutor(max_workers=3)
+        self.download_executor = EumdacThreadPoolExecutor(max_workers=2)
         self.datastore = datastore
         self.datatailor = datatailor
         self.order = order
@@ -109,7 +86,7 @@ class TailorApp:
         customization_add_func: Callable[[Product], Customisation],
         timeout: float = 600,
     ) -> None:
-        customisation_futures: List[Future[Any]] = []
+        customisation_futures: List[concurrent.futures.Future[Any]] = []
         download_futures = []
 
         failed_customisations = []
@@ -131,8 +108,10 @@ class TailorApp:
             )
 
         while customisation_futures:
-            done_concurrent_futures: List[Future[Any]] = []
-            not_done_concurrent_futures: List[Future[Any]] = customisation_futures
+            done_concurrent_futures: List[concurrent.futures.Future[Any]] = []
+            not_done_concurrent_futures: List[
+                concurrent.futures.Future[Any]
+            ] = customisation_futures
             try:
                 (
                     done_concurrent_futures,
@@ -261,7 +240,7 @@ class TailorApp:
         return True
 
 
-class DownloadRunFutureFunc(TailorFutureFunc):
+class DownloadRunFutureFunc(EumdacFutureFunc):
     def __init__(self, order: Order, output_dir: Path, job_id: str):
         super().__init__()
         self.order = order
@@ -375,7 +354,7 @@ def check_invalid_state_transition_changelog(error: FailedStateTransitionError) 
                 raise FatalEumdacError(EumdacError(line, desc))
 
 
-class StateQueryFutureFunc(TailorFutureFunc):
+class StateQueryFutureFunc(EumdacFutureFunc):
     @typing.no_type_check
     def __call__(
         self,
@@ -432,7 +411,7 @@ class GetCustomisation:
 State = namedtuple("State", "name log")
 
 
-class WaitForDoneCustomisationFutureFunc(TailorFutureFunc):
+class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
     def __init__(
         self,
         customization_add_func: Callable[[Product], Customisation],
@@ -505,8 +484,8 @@ class WaitForDoneCustomisationFutureFunc(TailorFutureFunc):
                 retries += 1
                 try:
                     check_error_response(e)
-                except ExceedingNumberOfCustomisationsEumdacError as exceeding_number_error:
-                    self.order.set_num_workers(exceeding_number_error.number_of_customisations)
+                except ExceedingNumberOfCustomisationsEumdacError as _exceeding_number_error:
+                    pass
 
                 logger.warning(
                     f"{self.job_id} {e}: Could not create customisation. Retry: {retries}"

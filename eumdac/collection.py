@@ -1,4 +1,5 @@
 """Module containing the Data Store Collection related classes."""
+
 from __future__ import annotations
 
 import json
