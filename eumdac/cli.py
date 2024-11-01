@@ -1800,7 +1800,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     parser_download.add_argument(
         "--chain",
         "--tailor",
-        help="chain file or YAML string for customising the data",
+        help="chain id, file, or YAML string for customising the data",
         metavar="CHAIN",
     )
     parser_download.add_argument(
@@ -1925,7 +1925,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     tailor_post_parser.add_argument(
         "--chain",
         "--tailor",
-        help="chain file or YAML string for customising the data",
+        help="chain id, file, or YAML string for customising the data",
         metavar="CHAIN",
     )
     tailor_post_parser.set_defaults(func=tailor_post_job)
