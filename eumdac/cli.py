@@ -1845,14 +1845,14 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     parser_download.set_defaults(func=download)
 
     parser_download_cart = subparsers.add_parser(
-        "download-cart",
-        help="download Data Store cart",
+        "download-metalink",
+        help="download Data Store cart metalink files",
         parents=[
             common_parser,
         ],
     )
     parser_download_cart.add_argument(
-        "file", help="Data Store cart to download, i.e. cart-user.xml"
+        "file", help="Data Store cart metalink file to download, i.e. cart-user.xml"
     )
     parser_download_cart.add_argument(
         "-o",
