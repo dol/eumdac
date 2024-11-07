@@ -102,7 +102,7 @@ logging.setLoggerClass(EumdacLogger)
 logger = logging.getLogger(__package__)  # type:ignore
 
 
-def init_logger(level: str = "INFO", progress_bars: bool = True) -> None:
+def init_logger(level: str = "INFO", progress_bars: bool = False) -> None:
     loglevels = {
         "VERBOSE": logging.DEBUG,  # VERBOSE is DEBUG but less technical
         "DEBUG": logging.DEBUG,

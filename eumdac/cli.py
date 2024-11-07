@@ -1483,6 +1483,7 @@ def get_piped_args() -> str:
 
 def cli(command_line: Optional[Sequence[str]] = None) -> None:
     """eumdac CLI entrypoint"""
+    init_logger("INFO")
 
     # Change referer and User-Agent to mark CLI usage and parallel prototype
     eumdac.common.headers["referer"] = "EUMDAC.CLI"
