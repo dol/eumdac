@@ -74,7 +74,11 @@ def _mb_per_s(bytes_downloaded: int, elapsed_time: float) -> float:
 
 
 def log(level: int, message: str) -> None:
-    if sys.stdout.isatty() and _download_speed_tracker.last_line_was_progress:
+    if (
+        sys.stdout.isatty()
+        and logger._progress_handler
+        and _download_speed_tracker.last_line_was_progress
+    ):
         _download_speed_tracker.last_line_was_progress = False
         logger.log(level, "")
     logger.log(level, message)

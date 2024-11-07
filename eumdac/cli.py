@@ -877,15 +877,13 @@ def download_cart(args: argparse.Namespace) -> None:
         None,
         None,
         args.dirs,
-        args.onedir,
+        False,
         False,
     )
     app = DownloadApp(order, datastore, integrity=args.integrity)
 
     if args.dirs:
         logger.warn("A subdirectory per product will be created, as per the --dirs option")
-    if args.onedir:
-        logger.warn("Subdirectories per product will not be created, as per the --onedir option")
 
     success = safe_run(
         app, collection=None, num_products=products_count, keep_order=args.keep_order
@@ -1484,8 +1482,7 @@ def get_piped_args() -> str:
 
 
 def cli(command_line: Optional[Sequence[str]] = None) -> None:
-    """eumdac entrypoint"""
-    init_logger("INFO")
+    """eumdac CLI entrypoint"""
 
     # Change referer and User-Agent to mark CLI usage and parallel prototype
     eumdac.common.headers["referer"] = "EUMDAC.CLI"
@@ -1868,13 +1865,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         action="store_true",
         help="verify integrity of downloaded files through their md5, if available",
     )
-    dir_group = parser_download_cart.add_mutually_exclusive_group()
-    dir_group.add_argument(
-        "--onedir",
-        action="store_true",
-        help="avoid creating a subdirectory for each product",
-    )
-    dir_group.add_argument(
+    parser_download_cart.add_argument(
         "--dirs",
         help="download each product into its own individual directory",
         action="store_true",

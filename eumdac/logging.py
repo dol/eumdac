@@ -156,5 +156,5 @@ def init_logger(level: str = "INFO", progress_bars: bool = True) -> None:
     logger.addHandler(stderr_handler)
     if progress_bars and sys.stdout.isatty():
         logger.addHandler(progress_handler)
-    logger.set_progress_handler(progress_handler)  # type:ignore
+        logger.set_progress_handler(progress_handler)  # type:ignore
     logger.setLevel(loglevels[level])
