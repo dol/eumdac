@@ -263,7 +263,7 @@ class DownloadRunFutureFunc(EumdacFutureFunc):
                 filtered_results.extend(matches)
             results = filtered_results
 
-        logger.debug(f"{self.job_id} Starting download(s) for {results}")
+        logger.debug(f"{self.job_id}: Starting download(s) for {results}")
         download_states = {result: "PENDING" for result in results}
         self.order.update(
             customisation._id,
@@ -282,18 +282,18 @@ class DownloadRunFutureFunc(EumdacFutureFunc):
             download_states[result] = "DOWNLOAD_ERROR"
             try:
                 logger.info(
-                    f"{self.job_id} Downloading output of job {customisation._id} for {product._id}"
+                    f"{self.job_id}: Downloading output of job {customisation._id} for {product._id}"
                 )
                 self.download_customisation_result(customisation, result, dirs)
-                logger.info(f"{self.job_id} {Path(result).parts[-1]} has been downloaded.")
+                logger.info(f"{self.job_id}: {Path(result).parts[-1]} has been downloaded.")
                 download_states[result] = "DOWNLOADED"
             except DownloadExistsError as err:
-                logger.info(f"{self.job_id} Skipping download. File exists: {err.product_path}")
+                logger.info(f"{self.job_id}: Skipping download. File exists: {err.product_path}")
                 download_states[result] = "DOWNLOADED"
             except DownloadAbortedError as err:
-                logger.warning(f"{self.job_id} Download of {err.product_path} aborted")
+                logger.warning(f"{self.job_id}: Download of {err.product_path} aborted")
             except Exception as exc:
-                logger.error(f"{self.job_id} Error while downloading: {exc}")
+                logger.error(f"{self.job_id}: Error while downloading: {exc}")
 
             self.order.update(
                 customisation._id,
@@ -305,11 +305,13 @@ class DownloadRunFutureFunc(EumdacFutureFunc):
         # delete serverside customisation on success
         if "DOWNLOAD_ERROR" not in download_states.values():
             logger.info(
-                f"{self.job_id} Deleting customization {customisation._id} for {product._id}"
+                f"{self.job_id}: Deleting customization {customisation._id} for {product._id}"
             )
             customisation.delete()
         else:
-            logger.warning(f"{self.job_id} {customisation} download failed. Keeping customisation.")
+            logger.warning(
+                f"{self.job_id}: {customisation} download failed. Keeping customisation."
+            )
 
     fatal_error_logs = {
         "ERROR": ["invalid", "INTERNAL ERROR"],
@@ -461,9 +463,9 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
         self.job_identificator.register(product)
         self.job_id = self.job_identificator.job_id_str(product)
 
-        logger.info(
-            f"Job {self.job_identificator.registered_objects[product]} of "
-            f"{self.job_identificator.total_jobs} starting."
+        logger.info(f"Triggering {self.job_id.lower()} of {self.job_identificator.total_jobs}")
+        logger.debug(
+            f"{self.job_id} tracked as {self.job_identificator.registered_objects[product]}"
         )
         customisation = self.try_to_add_customisation(product)
         return self.wait_for_success(customisation, product)
@@ -476,7 +478,7 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
 
             if retries >= self.max_retries:
                 raise CustomisationError(
-                    f"{self.job_id} Could not add customisation after {retries} retries"
+                    f"{self.job_id}: Could not add customisation after {retries} retries"
                 )
             try:
                 return self.customization_add_func(product)
@@ -488,7 +490,7 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
                     pass
 
                 logger.warning(
-                    f"{self.job_id} {e}: Could not create customisation. Retry: {retries}"
+                    f"{self.job_id}: {e}: Could not create customisation. Retry: {retries}"
                 )
                 time.sleep(self.wait_timedelta.total_seconds())
 
@@ -505,12 +507,12 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
                 while not self.aborted and not self.terminated:
                     self.step(customisation, product._id)
                     if self.timed_out:
-                        logger.error(f"{self.job_id} {self} timed_out")
+                        logger.error(f"{self.job_id}: {self} timed_out")
                         retries += 1
                         timeouts += 1
                         if timeouts >= self.max_timeouts:
                             raise FatalEumdacError(
-                                EumdacError(f"{self.job_id} {customisation._id} timed out")
+                                EumdacError(f"{self.job_id}: {customisation._id} timed out")
                             )
                 break
             except FailedStateTransitionError as fste:
@@ -524,7 +526,7 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
 
                 retries += 1
                 logger.debug(
-                    f"{self.job_id} {self} failed with {fste} on try {retries}/{self.max_retries}"
+                    f"{self.job_id}: {self} failed with {fste} on try {retries}/{self.max_retries}"
                 )
                 if retries < self.max_retries:
                     # if we retry this reinitialize state
@@ -541,7 +543,7 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
                 self.state_timer.cancel()
                 if retries >= self.max_retries:
                     raise FatalEumdacError(
-                        EumdacError(f"{self.job_id} {customisation._id} is inactive")
+                        EumdacError(f"{self.job_id}: {customisation._id} is inactive")
                     )
 
         return customisation, product
@@ -557,15 +559,15 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
             logs = self.get_latest_log(customisation)
             if not self.order._no_warning_logs:
                 log_message = logs.split("\n\n")
-                logger.warning(f"{self.job_id} {log_message[-1]}")
+                logger.warning(f"{self.job_id}: {log_message[-1]}")
             raise FailedStateTransitionError(
-                f"{self.job_id} Server state is: {self.state.name}",
+                f"{self.job_id}: Server state is: {self.state.name}",
                 faillog=logs,
             )
 
         if self.state.name not in self.state_transitions.keys():
             raise InvalidStateTransitionError(
-                "{self.job_id} Unexpected State: {self.state.name})",
+                "{self.job_id}: Unexpected State: {self.state.name})",
                 old_state=self.state,
                 new_state=State(self.state.name, self.get_latest_log(customisation)),
             )
@@ -578,7 +580,7 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
         new_state = customisation.status
         if self.state.name != new_state:
             logger.debug(
-                f"{self.job_id} {customisation}: State change: {self.state.name} -> {new_state}"
+                f"{self.job_id}: {customisation}: State change: {self.state.name} -> {new_state}"
             )
             num_total, num = self.order.resolve_product_num(product_id)
             suffix = {
@@ -589,13 +591,13 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
                 "INACTIVE": "is inactive",
             }
             logger.info(
-                f"{self.job_id} Customisation {customisation._id} for {product_id} {suffix[new_state]}"
+                f"{self.job_id}: Customisation {customisation._id} for {product_id} {suffix[new_state]}"
             )
 
         if new_state not in self.state_transitions[self.state.name]:
             self.state_timer.cancel()
             raise InvalidStateTransitionError(
-                f"{self.job_id} Tried to transition from state {self.state} to {new_state}, "
+                f"{self.job_id}: Tried to transition from state {self.state} to {new_state}, "
                 "which is not expected",
                 old_state=self.state,
                 new_state=State(new_state, self.get_latest_log(customisation)),
@@ -612,13 +614,13 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
                 )
 
     def windup_timer(self) -> threading.Timer:
-        logger.debug(f"{self.job_id} {repr(self)} windup_timer")
+        logger.debug(f"{self.job_id}: {repr(self)} windup_timer")
         timer = threading.Timer(self.timeout, self.on_timeout)
         timer.start()
         return timer
 
     def on_timeout(self) -> None:
-        logger.debug(f"{self.job_id} {repr(self)} on_timeout")
+        logger.debug(f"{self.job_id}: {repr(self)} on_timeout")
         self.timed_out = True
 
     def get_latest_log(self, customisation: Customisation) -> str:

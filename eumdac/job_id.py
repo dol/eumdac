@@ -33,7 +33,7 @@ class JobIdentifier:
             )
 
     def job_id_str(self, obj: Any) -> str:
-        return f"JobID: {self.job_id_tuple(obj)[0]}"
+        return f"Job {self.job_id_tuple(obj)[0]}"
 
     def _make_new_job_id(self) -> int:
         """Reserve a new job id, if the total has not been reached."""
