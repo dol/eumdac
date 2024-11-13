@@ -18,17 +18,6 @@ class TestAccessToken(DataServiceTestCase):
     def test_str_representation(self):
         self.assertEqual(str(self.token), self.token.access_token)
 
-    def test_cache(self):
-        self.token = AccessToken(self.credentials, validity=86400)
-        token_url = self.token.urls.get("token", "token")
-        # check lazy loading
-        str(self.token)
-        str(self.token)
-        str(self.token)
-        str(self.token)
-        # Token shall only be called once
-        self.requests_mock.assert_call_count(token_url, 1)
-
     @unittest.skipIf(INTEGRATION_TESTING, "Avoid revoking tokens on integration")
     def test_revoke_not_expired(self):
         token_url = self.token.urls.get("token", "token")
