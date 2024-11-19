@@ -173,6 +173,8 @@ class DownloadApp:
         (file_patterns,) = self.order.get_dict_entries("file_patterns")
         log(logging.INFO, f"Output directory: {output_dir}")
 
+        success = True
+
         _download_speed_tracker.start()
 
         reassembling_futures = []
@@ -201,6 +203,7 @@ class DownloadApp:
                         content_size = _get_content_size(fsrc)
                 except eumdac.product.ProductError as e:
                     logger.error(f"{_print_job_id_info(job_id)} Skipping download: {e}")
+                    success = False
                     continue
 
                 output = _compute_output_path(
@@ -242,7 +245,6 @@ class DownloadApp:
                     )
                 )
 
-        success = True
         for f in concurrent.futures.as_completed(reassembling_futures):
             success = success and f.result()
 
