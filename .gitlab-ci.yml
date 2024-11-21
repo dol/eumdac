@@ -6,55 +6,54 @@ stages:
   - binary_testing
 
 test-long:
-  stage: unit_testing
-  # use miniconda3 docker image, for simple access to various python versions with tox-conda
-  image: continuumio/miniconda3
-  script:
-    - source /opt/conda/bin/activate
-    - python -V
-    - pip install tox tox-conda
-    - tox -v --recreate
-  artifacts:
-    reports:
-      coverage_report:
-        coverage_format: cobertura
-        path: coverage.xml
-
-  rules:
-    - if: "$CI_MERGE_REQUEST_TITLE =~ /^Draft:/"
-      when: never
-    - if: "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH"
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'
-    - if: "$CI_PIPELINE_SOURCE == $CI_PIPELINE_SOURCE"
+   stage: unit_testing
+   # use miniconda3 docker image, for simple access to various python versions with tox-conda
+   image: continuumio/miniconda3
+   script:
+     - source /opt/conda/bin/activate
+     - python -V
+     - pip install tox tox-conda
+     - tox -v --recreate
+   artifacts:
+     reports:
+       coverage_report:
+         coverage_format: cobertura
+         path: coverage.xml
+   rules:
+     - if: "$CI_MERGE_REQUEST_TITLE =~ /^Draft:/"
+       when: never
+     - if: "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH"
+     - if: '$CI_PIPELINE_SOURCE == "schedule"'
+     - if: "$CI_PIPELINE_SOURCE == $CI_PIPELINE_SOURCE"
 
 test-short:
-  stage: unit_testing
-  # use miniconda3 docker image, for simple access to various python versions with tox-conda
-  image: continuumio/miniconda3
-  script:
-    - source /opt/conda/bin/activate
-    - python -V
-    - pip install tox tox-conda
-    - tox -v -e linters,py39
-  rules:
-    - if: "$CI_MERGE_REQUEST_TITLE =~ /^Draft:/"
-    - if: "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH"
-      when: never
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      when: never
+   stage: unit_testing
+   # use miniconda3 docker image, for simple access to various python versions with tox-conda
+   image: continuumio/miniconda3
+   script:
+     - source /opt/conda/bin/activate
+     - python -V
+     - pip install tox tox-conda
+     - tox -v -e linters,py39
+   rules:
+     - if: "$CI_MERGE_REQUEST_TITLE =~ /^Draft:/"
+     - if: "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH"
+       when: never
+     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+       when: never
 
 test-integration:
-  stage: integration_testing
-  # use miniconda3 docker image, for simple access to various python versions with tox-conda
-  image: continuumio/miniconda3
-  script:
-    - source /opt/conda/bin/activate
-    - python -V
-    - pip install tox tox-conda
-    - tox -v -e integration
-  rules:
-    - if: "$INTEGRATION"
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+   stage: integration_testing
+   # use miniconda3 docker image, for simple access to various python versions with tox-conda
+   image: continuumio/miniconda3
+   script:
+     - source /opt/conda/bin/activate
+     - python -V
+     - pip install tox tox-conda
+     - tox -v -e integration
+   rules:
+     - if: "$INTEGRATION"
+     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
 
 build-win-exec:
   stage: distribution
@@ -114,9 +113,9 @@ build-linux-exec:
     paths: [eumdac-linux]
   # when: manual # This setting turns a job into a manual one
   rules:
-    - if: "$INTEGRATION"
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+     - if: "$INTEGRATION"
+     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+     - if: '$CI_PIPELINE_SOURCE == "schedule"'
 
 build-mac-binary:
   stage: distribution
@@ -124,34 +123,60 @@ build-mac-binary:
     - macos
   script:
     - echo "Manual Job to create a MacOS executable of EUMDAC"
-    - export PATH=/Users/gitlab-robot/Library/Python/3.8/bin:$PATH
-    - echo $PATH
-    # Installation of the missing dependencies and verification of the version of all relevant dependencies
-    - python3 --version
-    - pip3 --version
-    - pip3 install pyinstaller
-    - pyinstaller --version
-    # Install EUMDAC
-    - pip3 install .
     # Create the EUMDAC x86_64 executable
+    - echo "Building Intel x86_64 binary"
+    - conda activate eumdac.build.x64
+    - pip install .
     - pyinstaller bin/eumdac --add-data "eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli --target-architecture=x86_64
-    # Rename the executable from 'eumdac.cli' to 'eumdac'
     - mkdir dist/x86_64/
     - mv dist/eumdac.cli dist/x86_64/eumdac
     - rm -r build *.spec
     # Create the EUMDAC arm64 executable
+    - echo "Building ARM binary"
+    - conda activate eumdac.build.arm64
+    - pip install .
     - pyinstaller bin/eumdac --add-data "eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli --target-architecture=arm64
-    # Rename the executable from 'eumdac.cli' to 'eumdac'
     - mkdir dist/arm64/
     - mv dist/eumdac.cli dist/arm64/eumdac
   artifacts:
-    name: "eumdac-macos-x86_64"
+    name: "eumdac-macos"
     paths: [dist/x86_64/eumdac, dist/arm64/eumdac]
-  # when: manual
   rules:
     - if: "$INTEGRATION"
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
+
+test-mac-binary:
+  stage: binary_testing
+  tags:
+    - macos
+  dependencies:
+    - "build-mac-binary"
+  variables:
+    DEBUG: "False"
+  script:
+    - ls
+    - conda info --envs
+    - conda init
+    - conda activate EUMDAC-bintest
+    - python --version
+    - pip --version
+    - pip install pytest
+    - pytest --version
+    - git clone https://$EUMDAC_TESTING_READ_ONLY_USERNAME:$EUMDAC_TESTING_READ_ONLY_TOKEN@gitlab.eumetsat.int/dso/dso_test_scripts/eumdac-testing.git
+    - cp dist/arm64/eumdac eumdac-testing/cli-testing/eumdac_OPE
+    - cd eumdac-testing/cli-testing/
+    # - git checkout $EUMDAC_TESTING_BRANCH
+    - export ENV_VARIABLE=OPE ; export consumer_key_OPE=$MAC_KEY ; export consumer_secret_OPE=$MAC_SECRET ; pytest eumdac_cli_tests.py -v -s -rA --junitxml=test-mac-binary-report.xml
+  rules:
+    - if: "$INTEGRATION"
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+  artifacts:
+    when: always
+    paths: [eumdac-testing/cli-testing/test-mac-binary-report.xml]
+    reports:
+      junit: eumdac-testing/cli-testing/test-mac-binary-report.xml
 
 test-linux-binary:
   stage: binary_testing
@@ -159,6 +184,8 @@ test-linux-binary:
     - linux
   dependencies:
     - "build-linux-exec"
+  variables:
+    DEBUG: "False"
   script:
     - ls
     - conda activate eumdac_binary_test
@@ -168,17 +195,101 @@ test-linux-binary:
     - pytest --version
     - git clone https://$EUMDAC_TESTING_READ_ONLY_USERNAME:$EUMDAC_TESTING_READ_ONLY_TOKEN@gitlab.eumetsat.int/dso/dso_test_scripts/eumdac-testing.git
     - cp eumdac-linux eumdac-testing/cli-testing/eumdac_OPE
-    - mv eumdac-linux eumdac
+    # TODO: what is this achieving? disabling for now
+    - echo "mv eumdac-linux eumdac"
+    # TODO: where are we?
+    - pwd
     - cd eumdac-testing/cli-testing/
-    - git checkout $EUMDAC_TESTING_BRANCH
-    - export ENV_VARIABLE=OPE ; export consumer_key_OPE=$CONSUMER_KEY ; export consumer_secret_OPE=$CONSUMER_SECRET ; pytest eumdac_cli_tests.py -v
+    # pwd
+    # - git checkout $EUMDAC_TESTING_BRANCH
+    - export ENV_VARIABLE=OPE ; export consumer_key_OPE=$LINUX_KEY ; export consumer_secret_OPE=$LINUX_SECRET ; pytest eumdac_cli_tests.py -v --junitxml=test-linux-binary-report.xml
+  rules:
+     - if: "$INTEGRATION"
+     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+     - if: '$CI_PIPELINE_SOURCE == "schedule"'
+  # when: manual
+  artifacts:
+    when: always
+    paths: [eumdac-testing/cli-testing/test-linux-binary-report.xml]
+    reports:
+      junit: eumdac-testing/cli-testing/test-linux-binary-report.xml
+
+test-win10-binary:
+  stage: binary_testing
+  tags:
+    - Windows
+  dependencies:
+    - "build-win-exec"
+  variables:
+    DEBUG: "False"
+  script:
+    - ls
+    - conda info --envs
+    - conda activate EUMDAC-bintest
+    - python --version
+    - pip --version
+    - pip install pytest
+    - pytest --version
+    - git clone https://${EUMDAC_TESTING_READ_ONLY_USERNAME}:${EUMDAC_TESTING_READ_ONLY_TOKEN}@gitlab.eumetsat.int/dso/dso_test_scripts/eumdac-testing.git
+    - cp eumdac.exe eumdac-testing/cli-testing/eumdac.exe
+    - cd eumdac-testing/cli-testing/
+    # - git checkout $EUMDAC_TESTING_BRANCH
+    - git config --system core.longpaths true
+    - $Env:ENV_VARIABLE = "OPE"
+    - $Env:ENV_OS = "Windows"
+    - $Env:consumer_key_OPE = "$W10_KEY"
+    - $Env:consumer_secret_OPE = "$W10_SECRET"
+    - $Env:ENV_VARIABLE
+    - dir
+    - pytest eumdac_cli_tests.py -v -s -rA --junitxml=test-win10-binary-report.xml
   rules:
     - if: "$INTEGRATION"
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
+  artifacts:
+    when: always
+    paths: [eumdac-testing/cli-testing/test-win10-binary-report.xml]
+    reports:
+      junit: eumdac-testing/cli-testing/test-win10-binary-report.xml
 
-#  could move the executable back to name eumdac if this test is run automatically
-# when: manual
+test-win11-binary:
+  stage: binary_testing
+  tags:
+    - Windows11
+  dependencies:
+    - "build-win-exec"
+  variables:
+    DEBUG: "False"
+  script:
+    #- whoami
+    - ls
+    - conda info --envs
+    - conda activate EUMDAC-bintest
+    - python --version
+    - pip --version
+    - pip install pytest
+    - pytest --version
+    - git clone https://${EUMDAC_TESTING_READ_ONLY_USERNAME}:${EUMDAC_TESTING_READ_ONLY_TOKEN}@gitlab.eumetsat.int/dso/dso_test_scripts/eumdac-testing.git
+    - cp eumdac.exe eumdac-testing/cli-testing/eumdac.exe
+    - cd eumdac-testing/cli-testing/
+    # - git checkout $EUMDAC_TESTING_BRANCH
+    - git config --system core.longpaths true
+    - $Env:ENV_VARIABLE = "OPE"
+    - $Env:ENV_OS = "Windows"
+    - $Env:consumer_key_OPE = "$W11_KEY"
+    - $Env:consumer_secret_OPE = "$W11_SECRET"
+    - $Env:ENV_VARIABLE
+    - dir
+    - pytest eumdac_cli_tests.py -v -s -rA --junitxml=test-win11-binary-report.xml
+  rules:
+    - if: "$INTEGRATION"
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+  artifacts:
+    when: always
+    paths: [eumdac-testing/cli-testing/test-win11-binary-report.xml]
+    reports:
+      junit: eumdac-testing/cli-testing/test-win11-binary-report.xml
 
 generate-docs:
   stage: documentation
@@ -198,13 +309,13 @@ generate-docs:
       echo "{#
       We want to extend the default template instead of defining everything ourselves.
       #}
-
+    
       {% extends 'default/module.html.jinja2' %}
-
+    
       {#
       We can access system environment variables in the template, for example to pass version information.
       #}
-
+    
       {% block nav_title %}
         {% if logo %}
             {% if logo_link %}<a href="{{ logo_link }}">{% endif %}
@@ -213,12 +324,12 @@ generate-docs:
         {% endif %}
         <div><i>v$version</i><br><br></div>
       {% endblock %}
-
+    
       {% block nav_footer %}
-
+    
       <footer>
       </footer>
-
+    
       {% endblock %}" > template/module.html.jinja2
     - cat template/module.html.jinja2
     - >
@@ -253,41 +364,41 @@ generate-docs:
           opacity: 0.8;
           z-index: 999;
         }
-
+    
         #navtoggle:hover {
           opacity: 1;
         }
-
+    
         #togglestate + div {
           display: none;
         }
-
+    
         #togglestate:checked + div {
           display: inherit;
         }
-
+    
         main, header {
           padding: 2rem 3vw;
         }
-
+    
         header + main {
           margin-top: -3rem;
         }
-
+    
         .git-button {
           display: none !important;
         }
-
+    
         nav input[type="search"] {
           /* don't overflow into menu button */
           max-width: 77%;
         }
-
+    
         nav input[type="search"]:first-child {
           /* align vertically with the hamburger menu */
           margin-top: -6px;
         }
-
+    
         nav input[type="search"]:valid ~ * {
           /* hide rest of the menu when search has contents */
           display: none !important;
@@ -301,14 +412,14 @@ generate-docs:
       - docs/
 
 deploy-docs:
-  stage: documentation
-  tags:
-    - linux
-  needs:
-    - generate-docs
-  script:
-    - cat $EUMDAC_DOCS_DEPLOY
-    - echo
-    - bash $EUMDAC_DOCS_DEPLOY
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
+   stage: documentation
+   tags:
+     - linux
+   needs:
+     - generate-docs
+   script:
+     - cat $EUMDAC_DOCS_DEPLOY
+     - echo
+     - bash $EUMDAC_DOCS_DEPLOY
+   rules:
+     - if: '$CI_COMMIT_BRANCH == "main"'

@@ -1,7 +1,8 @@
 """Module containing the Data Store class and related errors"""
+
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from eumdac.collection import Collection, SearchResults
 from eumdac.errors import EumdacError, eumdac_raise_for_status
@@ -49,9 +50,12 @@ class DataStore:
             headers=eumdac.common.headers,
         )
         eumdac_raise_for_status("Load collections failed", response, DataStoreError)
-        collection_ids = [item["title"] for item in response.json()["links"]]
+        collection_ids_titles = [
+            (item["title"], item["datasetTitle"]) for item in response.json()["links"]
+        ]
         self._collections = {
-            collection_id: Collection(collection_id, self) for collection_id in collection_ids
+            collection_id: Collection(collection_id, self, title)
+            for collection_id, title in collection_ids_titles
         }
 
     @property
@@ -94,6 +98,32 @@ class DataStore:
     def get_product(self, collection_id: str, product_id: str) -> Product:
         """Return the product with the given id, from the provided collection"""
         return Product(collection_id, product_id, self)
+
+    def get_product_from_search_feature(
+        self, collection_id: str, feature: dict[str, Any]
+    ) -> Product:
+        """Return a product built from the provided Data Store search results feature object"""
+        product = Product(collection_id, feature["id"], self)
+        # Full searches yield a longer property page
+        # Brief searches yield a basic property page (sensing and publication time)
+        if len(feature["properties"]) > 4:
+            product._parse_browse_properties(feature["properties"], feature["geometry"])
+
+        return product
+
+    def get_product_from_url(self, product_url: str) -> Product:
+        """Return the product matching the given URL, if any"""
+        try:
+            if product_url.find("api.eumetsat.int/data/download") < 0:
+                raise ValueError(f"{product_url} is not a valid Data Store URL")
+            url_members: list[str] = product_url.split("/")
+            products_index = url_members.index("products")
+            # Fetch collection id and de-sanitize it (%3A -> :)
+            collection_str = url_members[products_index - 1].replace("%3A", ":")
+            product_str = url_members[products_index + 1]
+            return self.get_product(collection_str, product_str)
+        except Exception as e:
+            raise DataStoreError(f"Could not parse product url {product_url}: {e}") from e
 
     def opensearch(self, query: str) -> SearchResults:
         """Perform an OpenSearch query, returning a SearchResults object with the results.

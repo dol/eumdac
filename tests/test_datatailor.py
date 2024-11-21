@@ -2,6 +2,9 @@ import unittest
 import time
 from unittest import mock
 
+from requests.exceptions import HTTPError
+
+from eumdac.errors import EumdacError
 from eumdac.token import AccessToken
 from eumdac.datatailor import DataTailor
 from eumdac.customisation import Customisation
@@ -10,13 +13,14 @@ from eumdac.tailor_models import Chain, Filter, RegionOfInterest, Quicklook
 from .base import DataServiceTestCase, INTEGRATION_TESTING
 
 
+# @pytest.mark.skip("Temporarily skipping")
 class TestDataTailor(DataServiceTestCase):
     def setUp(self):
         super().setUp()
         self.token = AccessToken(self.credentials)
         self.datatailor = DataTailor(self.token)
 
-    @unittest.skipIf(INTEGRATION_TESTING, "Check against changing values!")
+    @unittest.skipIf(INTEGRATION_TESTING, "Tested in unit testing phase")
     def test_property_customisations(self):
         token_url = self.token.urls.get("token", "token")
         self.requests_mock.add(
@@ -187,3 +191,27 @@ class TestDataTailor(DataServiceTestCase):
         # delete (using string)
         self.datatailor.quicklooks.delete(quicklook.id)
         self.requests_mock.assert_call_count(url + f"/{quicklook.id}", 4)
+
+    @classmethod
+    def prepare_integration_test(cls):
+        prepare_test_datatailor(cls.credentials)
+
+
+def prepare_test_datatailor(credentials):
+    """delete any resource that will be created during the test"""
+    token = AccessToken(credentials)
+    datatailor = DataTailor(token)
+    crud_resources = [
+        (datatailor.chains, "hrseviri_native_to_netcdf4"),
+        (datatailor.filters, "hrseviri_water_vapour"),
+        (datatailor.rois, "deutschland"),
+        (datatailor.quicklooks, "hrseviri_wv_jpeg"),
+    ]
+    for api, resource_id in crud_resources:
+        try:
+            api.delete(resource_id)
+        except:
+            # Resources may or may not be there and DTWS won't send 40X error codes
+            # when deleting not-found resources, so the fastest way is to try
+            # deleting and ignore errors
+            pass

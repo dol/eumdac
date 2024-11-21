@@ -1,6 +1,8 @@
 """Module providing the JobIdentifier, a helper class for consistent identification and logging of activities."""
+
+import uuid
 from threading import Lock
-from typing import Any, Dict
+from typing import Any, Dict, Tuple
 
 from eumdac.errors import EumdacError
 
@@ -13,22 +15,25 @@ class JobIdentifier:
         self.current_count = 0
         self.total_jobs = total_jobs
         self._lock = Lock()
-        self.registered_objects: Dict[Any, int] = {}
+        self.registered_objects: Dict[Any, Tuple[int, str]] = {}
 
     def register(self, obj: Any) -> None:
         """Register a new job from `obj`."""
         if obj in self.registered_objects:
             raise JobIdError(f"Object '{obj}' already registered.")
-        self.registered_objects[obj] = self._make_new_job_id()
+        self.registered_objects[obj] = (self._make_new_job_id(), str(uuid.uuid4()))
 
-    def job_id_str(self, obj: Any) -> str:
-        """Return a str that identifies the job for `obj`, if any."""
+    def job_id_tuple(self, obj: Any) -> Tuple[int, str]:
+        """Return a tuple that identifies the job for `obj`, if any."""
         try:
-            return f"Job {self.registered_objects[obj]}:"
-        except KeyError as exc:
+            return self.registered_objects[obj]
+        except KeyError:
             raise JobIdError(
                 f"No Job ID for '{obj}'. Available ones: {list(self.registered_objects.keys())}"
             )
+
+    def job_id_str(self, obj: Any) -> str:
+        return f"Job {self.job_id_tuple(obj)[0]}"
 
     def _make_new_job_id(self) -> int:
         """Reserve a new job id, if the total has not been reached."""

@@ -7,7 +7,6 @@ import gzip
 import zlib
 import urllib
 from base64 import b64encode
-from distutils.util import strtobool
 
 import responses
 from responses import matchers
@@ -19,7 +18,7 @@ CONSUMER_SECRET = os.getenv("CONSUMER_SECRET")
 
 # different modes
 # INTEGRATION_TESTING -> Targets real OPE endpoints + record all calls
-INTEGRATION_TESTING = strtobool(os.getenv("INTEGRATION_TESTING", "0"))
+INTEGRATION_TESTING = os.getenv("INTEGRATION_TESTING")
 if INTEGRATION_TESTING and not (CONSUMER_KEY and CONSUMER_SECRET):
     raise RuntimeError("Integration testing requires credentials!")
 
@@ -59,6 +58,8 @@ class ReplayResponse(responses.Response):
 class ReplayResponsesTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        if INTEGRATION_TESTING:
+            cls.prepare_integration_test()
         cls.recordpath = "{0}/data/{1}.{2}.pickle.gz".format(
             os.path.dirname(__file__), cls.__module__.split(".")[-1], cls.__name__
         )
@@ -108,6 +109,11 @@ class ReplayResponsesTestCase(unittest.TestCase):
             content = response.content
             response.raw = io.BytesIO(content)
         return response
+
+    @classmethod
+    def prepare_integration_test(cls):
+        """This method can be used to check preconditions for integration tests"""
+        pass
 
 
 class DataServiceTestCase(ReplayResponsesTestCase):

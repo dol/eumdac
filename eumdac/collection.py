@@ -1,4 +1,5 @@
 """Module containing the Data Store Collection related classes."""
+
 from __future__ import annotations
 
 import json
@@ -67,6 +68,9 @@ class SearchResults:
 
         self.collection = collection
         self.query = query  # type: ignore[assignment]
+        # Use bigger pages for brief searches
+        if self.query["set"] == "brief":
+            self._items_per_page = 500
 
     def __contains__(self, product: Product) -> bool:
         """Return true if 'product' is among the search results.
@@ -87,7 +91,9 @@ class SearchResults:
         page_json = self._load_page(params)
         self._total_results = int(page_json["totalResults"])
         yield from self._yield_products(page_json)
-        for start_index in range(self._items_per_page, self._total_results, self._items_per_page):
+        for start_index in range(
+            self._items_per_page, min(self._total_results, 10000), self._items_per_page
+        ):
             params["si"] = start_index
             page_json = self._load_page(params)
             yield from self._yield_products(page_json)
@@ -173,8 +179,9 @@ class SearchResults:
         """Return all products."""
         collection_id = str(self.collection)
         for feature in page_json["features"]:
-            product_id = feature["id"]
-            product = self.collection.datastore.get_product(collection_id, product_id)
+            product = self.collection.datastore.get_product_from_search_feature(
+                collection_id, feature
+            )
             yield product
 
     def _get_request_params(self) -> MutableMapping[str, Any]:
@@ -215,6 +222,7 @@ class Collection:
     """
 
     _id: str
+    _title: Optional[str]
     datastore: DataStore
     _geometry: Optional[Mapping[str, Any]] = None
     _properties: Optional[Mapping[str, Any]] = None
@@ -223,7 +231,9 @@ class Collection:
     # We use this regex to substitue them with a normal space.
     _whitespaces: Pattern[str] = re.compile(r"\s+")
 
-    def __init__(self, collection_id: str, datastore: DataStore) -> None:
+    def __init__(
+        self, collection_id: str, datastore: DataStore, title: Optional[str] = None
+    ) -> None:
         """Init the collection.
 
         Arguments
@@ -232,10 +242,13 @@ class Collection:
             Id of the collection in Data Store.
         - `datastore`: *DataStore*
             Reference to Data Store.
+        - `title`: *str, optional, internal*
+            Collection title, used by DataStore when listing collections
         """
 
         self._id = collection_id
         self.datastore = datastore
+        self._title = self._whitespaces.sub(" ", title) if title else None
 
     def __str__(self) -> str:
         return self._id
@@ -285,8 +298,11 @@ class Collection:
     @property
     def title(self) -> str:
         """Collection title."""
-        self._ensure_properties()
-        return str(self._properties["title"])  # type: ignore[index]
+        if self._title:
+            return self._title
+        else:
+            self._ensure_properties()
+            return str(self._properties["title"])  # type: ignore[index]
 
     @property
     def metadata(self) -> Mapping[str, Any]:

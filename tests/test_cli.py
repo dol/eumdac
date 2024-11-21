@@ -361,7 +361,7 @@ class TestCommandLineInterface(unittest.TestCase):
         ]
         self.cli(command_line)
         print(mock_collection.call_count)
-        mock_collection.search.assert_called_with(bbox="2.0,10.0,10.0,52.0")
+        mock_collection.search.assert_called_with(bbox="2.0,10.0,10.0,52.0", set="brief")
 
     @patch("eumdac.cli.load_credentials")
     def test_local_tailor_set(self, mock_load_credentials):
