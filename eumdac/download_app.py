@@ -394,7 +394,7 @@ class DownloadChunkFunc(EumdacFutureFunc):
                 log(logging.DEBUG, f"{job_id} Downloading {output} [full-file]")
             if self.aborted:
                 raise KeyboardInterrupt()
-            modified_referer = f"EUMDAC.CLI JobID: {job_id[1]}"
+            modified_referer = f"{eumdac.common.headers['referer']} JobID: {job_id[1]}"
             with product.open(
                 entry=entry,
                 chunk=chunk_range,
