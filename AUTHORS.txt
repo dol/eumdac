@@ -6,11 +6,12 @@ Carlos Horn
 Ben Loveday
 Niklas Jordan
 Paulo Carmo
-Christopher Saloman
 Matthias Schwarz
 Eoin O'Neill
 Pramit Ghosh
+Yigit Öner Altintas
 Luisa Araujo
+Christopher Saloman - EUMETSAT
 Joaquin Rodriguez-Guerra - EUMETSAT
 Rafa de la Hoz - EUMETSAT
 
