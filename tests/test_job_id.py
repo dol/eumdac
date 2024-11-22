@@ -31,15 +31,16 @@ def test_total_jobs_exceed():
     )
 
 
-def test_job_id_str():
+def test_job_id_tuple():
     uut = JobIdentifier(1)
     uut.register("a")
-    assert uut.job_id_str("a") == "Job 1:"
+    out = uut.job_id_tuple("a")
+    assert out[0] == 1
 
 
 def test_request_non_existent_object():
     uut = JobIdentifier(1)
     uut.register("a")
     with pytest.raises(JobIdError) as exc_info:
-        uut.job_id_str("b")
+        uut.job_id_tuple("b")
     assert str(exc_info.value) == "No Job ID for 'b'. Available ones: ['a']"

@@ -1,4 +1,5 @@
 """Lockfile implementation mindful of OS specifics."""
+
 import sys
 
 from contextlib import contextmanager

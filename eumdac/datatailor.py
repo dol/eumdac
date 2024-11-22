@@ -1,4 +1,5 @@
 """Module containing the Data Tailor class and related errors"""
+
 from __future__ import annotations
 
 import json

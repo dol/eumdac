@@ -31,9 +31,12 @@ class FakeProduct:
         """Return the id as str representation"""
         return str(self._id)
 
-    def open(self, entry):
+    def open(self, entry=None, chunk=None, custom_headers=None):
         """Return a fake stream as the contents of the product."""
-        return fake_stream(self._id)
+        if entry:
+            return FakeStream(f"{self._id}-{entry}")
+
+        return FakeStream(self._id)
 
     @property
     def md5(self):
@@ -44,22 +47,26 @@ class FakeProduct:
             return hashlib.md5(f.read()).hexdigest()
 
 
-@contextmanager
-def fake_stream(name):
-    """Fake IO stream for testing."""
+class FakeStream:
+    def __init__(self, name):
+        self.decode_content = True
+        self.name = name
+        self.content = io.BytesIO(b"Content")
 
-    ret = io.BytesIO(b"Content")
-    ret.name = name
+    def getheader(self, header):
+        if header == "Content-Length":
+            # Return a fixed length (7) for 'Content-Length' header.
+            return 7
+        return None
 
-    def getheader(header):
-        """Return length 7 for a fake header."""
-        # getheader(Content-Length) returns
-        # length of "Content, 7 bytes
-        return 7
+    def read(self, num=None):
+        return self.content.read(num)
 
-    ret.getheader = getheader
-    ret.decode_content = True
-    yield ret
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        pass
 
 
 class FakeCollection:
