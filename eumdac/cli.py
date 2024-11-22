@@ -1485,10 +1485,8 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     """eumdac CLI entrypoint"""
     init_logger("INFO")
 
-    # Change referer and User-Agent to mark CLI usage and parallel prototype
+    # Change referer to mark CLI usage
     eumdac.common.headers["referer"] = "EUMDAC.CLI"
-    common_user_agent = eumdac.common.headers["User-Agent"]
-    eumdac.common.headers["User-Agent"] = f"{common_user_agent}-parallel-prototype"
 
     # append piped args
     if not sys.stdin.isatty():
