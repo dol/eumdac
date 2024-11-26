@@ -126,7 +126,7 @@ build-linux-exec:
      - if: '$CI_PIPELINE_SOURCE == "schedule"'
 
 build-val-linux-binary:
-  extends: build-linux-binary
+  extends: build-linux-exec
   variables: 
     TARGET_ENV: "VAL"
   artifacts:
