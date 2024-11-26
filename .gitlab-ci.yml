@@ -100,13 +100,21 @@ build-linux-exec:
     - pip --version
     - pip install pyinstaller
     - pyinstaller --version
+    # Handle VAL version
+    - > 
+      if [[ "$TARGET_ENV" == "VAL" ]]; then
+        BINARY_NAME="veumdac"
+        sed -i "s/api.eumetsat/vapi.eumetsat/g" eumdac/endpoints.ini
+      else
+        BINARY_NAME="eumdac-linux"
+      fi
     # Install EUMDAC
     - pip install .
     # Create the EUMDAC executable
     - pyinstaller bin/eumdac --add-data "eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli
     # Rename the executable from 'eumdac.cli' to 'eumdac'
     - mv eumdac eumdac.folder
-    - mv dist/eumdac.cli eumdac-linux
+    - mv dist/eumdac.cli $BINARY_NAME
     - ls
   artifacts:
     name: "eumdac-linux"
@@ -116,6 +124,14 @@ build-linux-exec:
      - if: "$INTEGRATION"
      - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
      - if: '$CI_PIPELINE_SOURCE == "schedule"'
+
+build-val-linux-binary:
+  extends: build-linux-binary
+  variables: 
+    TARGET_ENV: "VAL"
+  artifacts:
+    name: "veumdac-linux"
+    paths: [veumdac]
 
 build-mac-binary:
   stage: distribution
