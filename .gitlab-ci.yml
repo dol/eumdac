@@ -132,6 +132,7 @@ build-val-linux-binary:
   artifacts:
     name: "veumdac-linux"
     paths: [veumdac]
+  when: manual
 
 build-mac-binary:
   stage: distribution
