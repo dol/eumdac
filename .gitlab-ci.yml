@@ -124,6 +124,8 @@ build-linux-exec:
      - if: "$INTEGRATION"
      - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
      - if: '$CI_PIPELINE_SOURCE == "schedule"'
+     - if: $CI_COMMIT_BRANCH
+       when: manual
 
 build-val-linux-binary:
   extends: build-linux-exec
@@ -132,7 +134,6 @@ build-val-linux-binary:
   artifacts:
     name: "veumdac-linux"
     paths: [veumdac]
-  when: manual
 
 build-mac-binary:
   stage: distribution
