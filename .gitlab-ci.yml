@@ -71,24 +71,39 @@ build-win-exec:
     - conda info --envs
     - python --version
     - pyinstaller --version
+    # Handle VAL version
+    - >
+      if ($TARGET_ENV -eq "VAL") {
+        $BINARY_NAME = "veumdac.exe"
+        (Get-Content .\eumdac\endpoints.ini).Replace('api.eumetsat.int', 'vapi.eumetsat.int') | Set-Content .\eumdac\endpoints.ini
+        (Get-Content .\eumdac\config.py).Replace('"credentials"', '"vcredentials"') | Set-Content .\eumdac\config.py
+      } else {
+        $BINARY_NAME = "eumdac.exe"
+      }
     - pip install .
     - pip install pillow
     - cd win
     - python update-version.py
     - cd ..
     - pyinstaller win\eumdac-win --add-data "eumdac\endpoints.ini;eumdac" --onefile --name eumdac --version-file=win\eumdac-win-version.py --icon win\eumdac-logo.png
-    - copy .\dist\eumdac.exe .
-
+    - copy .\dist\eumdac.exe $BINARY_NAME
   artifacts:
     name: "eumdac-win"
     paths: [eumdac.exe]
-
-  # when: manual # This setting turns a job into a manual one
   rules:
     - if: "$INTEGRATION"
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
     - if: $CI_COMMIT_BRANCH
+
+build-val-win-exec:
+  extends: build-win-exec
+  stage: val_distribution
+  variables: 
+    TARGET_ENV: "VAL"
+  artifacts:
+    name: "veumdac-win"
+    paths: [veumdac.exe]
 
 build-linux-exec:
   stage: distribution
