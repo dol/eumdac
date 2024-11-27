@@ -1,10 +1,12 @@
 stages:
+  - val_distribution
+  - distribution
   - documentation
   - unit_testing
   - integration_testing
-  - distribution
+  # - distribution
   - binary_testing
-  - val_distribution
+  # - val_distribution
 
 test-long:
    stage: unit_testing
@@ -160,13 +162,22 @@ build-mac-binary:
     - macos
   script:
     - echo "Manual Job to create a MacOS executable of EUMDAC"
+    # Handle VAL version
+    - > 
+      if [[ "$TARGET_ENV" == "VAL" ]]; then
+        BINARY_NAME="veumdac"
+        sed -i "s/api.eumetsat/vapi.eumetsat/g" eumdac/endpoints.ini
+        sed -i 's/"credentials"/"vcredentials"/g' eumdac/config.py
+      else
+        BINARY_NAME="eumdac"
+      fi
     # Create the EUMDAC x86_64 executable
     - echo "Building Intel x86_64 binary"
     - conda activate eumdac.build.x64
     - pip install .
     - pyinstaller bin/eumdac --add-data "eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli --target-architecture=x86_64
     - mkdir dist/x86_64/
-    - mv dist/eumdac.cli dist/x86_64/eumdac
+    - mv dist/eumdac.cli dist/x86_64/$BINARY_NAME
     - rm -r build *.spec
     # Create the EUMDAC arm64 executable
     - echo "Building ARM binary"
@@ -174,7 +185,7 @@ build-mac-binary:
     - pip install .
     - pyinstaller bin/eumdac --add-data "eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli --target-architecture=arm64
     - mkdir dist/arm64/
-    - mv dist/eumdac.cli dist/arm64/eumdac
+    - mv dist/eumdac.cli dist/arm64/$BINARY_NAME
   artifacts:
     name: "eumdac-macos"
     paths: [dist/x86_64/eumdac, dist/arm64/eumdac]
@@ -183,6 +194,15 @@ build-mac-binary:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
     - if: $CI_COMMIT_BRANCH
+
+build-val-mac-binary:
+  extends: build-mac-binary
+  stage: val_distribution
+  variables: 
+    TARGET_ENV: "VAL"
+  artifacts:
+    name: "veumdac-macos"
+    paths: [dist/x86_64/veumdac, dist/arm64/veumdac]
 
 test-mac-binary:
   stage: binary_testing
