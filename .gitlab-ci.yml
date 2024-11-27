@@ -1,9 +1,10 @@
 stages:
-  - distribution
   - documentation
   - unit_testing
   - integration_testing
+  - distribution
   - binary_testing
+  - val_distribution
 
 test-long:
    stage: unit_testing
@@ -128,8 +129,9 @@ build-linux-exec:
      - if: $CI_COMMIT_BRANCH
        when: manual
 
-build-val-linux-binary:
+build-val-linux-exec:
   extends: build-linux-exec
+  stage: val_distribution
   variables: 
     TARGET_ENV: "VAL"
   artifacts:
