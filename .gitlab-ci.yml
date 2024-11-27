@@ -88,6 +88,7 @@ build-win-exec:
     - if: "$INTEGRATION"
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    - if: $CI_COMMIT_BRANCH
 
 build-linux-exec:
   stage: distribution
@@ -128,7 +129,6 @@ build-linux-exec:
      - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
      - if: '$CI_PIPELINE_SOURCE == "schedule"'
      - if: $CI_COMMIT_BRANCH
-       when: manual
 
 build-val-linux-exec:
   extends: build-linux-exec
@@ -167,6 +167,7 @@ build-mac-binary:
     - if: "$INTEGRATION"
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    - if: $CI_COMMIT_BRANCH
 
 test-mac-binary:
   stage: binary_testing
