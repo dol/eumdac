@@ -166,8 +166,8 @@ build-mac-binary:
     - > 
       if [[ "$TARGET_ENV" == "VAL" ]]; then
         BINARY_NAME="veumdac"
-        sed -i "s/api.eumetsat/vapi.eumetsat/g" eumdac/endpoints.ini
-        sed -i 's/"credentials"/"vcredentials"/g' eumdac/config.py
+        sed -ie "s/api.eumetsat/vapi.eumetsat/g" eumdac/endpoints.ini
+        sed -ie 's/"credentials"/"vcredentials"/g' eumdac/config.py
       else
         BINARY_NAME="eumdac"
       fi
