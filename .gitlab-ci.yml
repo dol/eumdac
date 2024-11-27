@@ -45,6 +45,7 @@ test-short:
 
 test-integration:
    stage: integration_testing
+   retry: 1
    # use miniconda3 docker image, for simple access to various python versions with tox-conda
    image: continuumio/miniconda3
    script:
@@ -169,6 +170,7 @@ build-mac-binary:
 
 test-mac-binary:
   stage: binary_testing
+  retry: 1
   tags:
     - macos
   dependencies:
@@ -201,6 +203,7 @@ test-mac-binary:
 
 test-linux-binary:
   stage: binary_testing
+  retry: 1
   tags:
     - linux
   dependencies:
@@ -237,6 +240,7 @@ test-linux-binary:
 
 test-win10-binary:
   stage: binary_testing
+  retry: 1
   tags:
     - Windows
   dependencies:
@@ -275,6 +279,7 @@ test-win10-binary:
 
 test-win11-binary:
   stage: binary_testing
+  retry: 1
   tags:
     - Windows11
   dependencies:
