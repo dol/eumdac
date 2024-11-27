@@ -105,6 +105,7 @@ build-linux-exec:
       if [[ "$TARGET_ENV" == "VAL" ]]; then
         BINARY_NAME="veumdac"
         sed -i "s/api.eumetsat/vapi.eumetsat/g" eumdac/endpoints.ini
+        sed -i 's/"credentials"/"vcredentials"/g' eumdac/config.py
       else
         BINARY_NAME="eumdac-linux"
       fi
