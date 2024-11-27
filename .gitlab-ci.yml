@@ -176,7 +176,7 @@ build-mac-binary:
     - conda activate eumdac.build.x64
     - pip install .
     - pyinstaller bin/eumdac --add-data "eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli --target-architecture=x86_64
-    - mkdir dist/x86_64/
+    - mkdir -p dist/x86_64/
     - mv dist/eumdac.cli dist/x86_64/$BINARY_NAME
     - rm -r build *.spec
     # Create the EUMDAC arm64 executable
@@ -184,7 +184,7 @@ build-mac-binary:
     - conda activate eumdac.build.arm64
     - pip install .
     - pyinstaller bin/eumdac --add-data "eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli --target-architecture=arm64
-    - mkdir dist/arm64/
+    - mkdir -p dist/arm64/
     - mv dist/eumdac.cli dist/arm64/$BINARY_NAME
   artifacts:
     name: "eumdac-macos"
