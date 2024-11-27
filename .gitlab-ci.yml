@@ -1,12 +1,10 @@
 stages:
-  - val_distribution
-  - distribution
   - documentation
   - unit_testing
   - integration_testing
-  # - distribution
+  - distribution
+  - val_distribution
   - binary_testing
-  # - val_distribution
 
 test-long:
    stage: unit_testing
