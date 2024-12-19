@@ -1,9 +1,10 @@
-"""module that is used for logging in eumdac"""
+"""Module used for logging in eumdac CLI."""
+
 import logging
 import platform
 import sys
 from pathlib import Path
-from typing import Callable, Iterable, Tuple
+from typing import Callable, Iterable, Tuple, Any, Optional
 
 
 def gen_table_printer(
@@ -73,29 +74,56 @@ class TraceFilter(logging.Filter):
         return True
 
 
-logger = logging.getLogger(__package__)
+class ProgressBarHandler(logging.StreamHandler):  # type:ignore
+    def __init__(self) -> None:
+        super().__init__(sys.stdout)
+
+    def emit(self, record: logging.LogRecord) -> None:
+        message = f"{record.msg}\r"
+        self.stream.write(message)
+        self.stream.flush()
 
 
-def init_logger(level: str = "INFO") -> None:
-    """
-    initialize global logger
-    note: this is not threadsafe
-    """
+class EumdacLogger(logging.Logger):
+    LOGLEVEL_PROGRESS = logging.INFO + 1
+
+    def __init__(self, name: str, level: int = logging.NOTSET):
+        super().__init__(name, level)
+        self._progress_handler: Optional[ProgressBarHandler] = None
+
+    def set_progress_handler(self, handler: ProgressBarHandler) -> None:
+        self._progress_handler = handler
+
+    def progress(self, msg: str, *args: Any, **kwargs: Any) -> None:
+        self.log(EumdacLogger.LOGLEVEL_PROGRESS, msg, *args, **kwargs)
+
+
+logging.setLoggerClass(EumdacLogger)
+logger = logging.getLogger(__package__)  # type:ignore
+
+
+def init_logger(level: str = "INFO", progress_bars: bool = False) -> None:
     loglevels = {
+        "VERBOSE": logging.DEBUG,  # VERBOSE is DEBUG but less technical
         "DEBUG": logging.DEBUG,
         "INFO": logging.INFO,
+        "PROGRESS": EumdacLogger.LOGLEVEL_PROGRESS,
         "WARNING": logging.WARNING,
         "ERROR": logging.ERROR,
         "CRITICAL": logging.CRITICAL,
     }
 
     global logger
-
-    logger = logging.getLogger(__package__)
+    logging.setLoggerClass(EumdacLogger)
+    logger = logging.getLogger(__package__)  # type:ignore
     logger.handlers.clear()
     stdout_handler = logging.StreamHandler(sys.stdout)
     stdout_handler.addFilter(LevelFilter(["INFO"]))
     stdout_handler.addFilter(TraceFilter())
+
+    progress_handler: ProgressBarHandler = ProgressBarHandler()
+    progress_handler.addFilter(LevelFilter(["PROGRESS"]))
+    logging.addLevelName(EumdacLogger.LOGLEVEL_PROGRESS, "PROGRESS")
 
     stderr_handler = logging.StreamHandler(sys.stderr)
     stderr_handler.addFilter(
@@ -112,6 +140,7 @@ def init_logger(level: str = "INFO") -> None:
 
     colorize = sys.stderr.isatty() and not platform.system() == "Windows"
 
+    # Avoid having the custom format in VERBOSE
     if level in ["DEBUG"]:
         formatter = CustomFormatter(
             "%(asctime)s | %(threadName)s | " "%(func_trace)-40s - %(levelname)-8s - %(message)s",
@@ -121,7 +150,11 @@ def init_logger(level: str = "INFO") -> None:
         formatter = CustomFormatter("%(message)s", color=colorize)
 
     stdout_handler.setFormatter(formatter)
+    progress_handler.setFormatter(formatter)
     stderr_handler.setFormatter(formatter)
     logger.addHandler(stdout_handler)
     logger.addHandler(stderr_handler)
+    if progress_bars and sys.stdout.isatty():
+        logger.addHandler(progress_handler)
+        logger.set_progress_handler(progress_handler)  # type:ignore
     logger.setLevel(loglevels[level])

@@ -5,6 +5,14 @@
     "version": "0.2.0",
     "configurations": [
         {
+            "name": "Python Debugger: Current File",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${file}",
+            "console": "internalConsole",
+            "cwd": "${workspaceFolder}"
+        },
+        {
             "name": "Run CLI",
             "type": "python",
             "request": "launch",
@@ -12,8 +20,11 @@
             "console": "internalConsole",
             "args": [
                 "tailor",
-                "--download", "9048bf66", "asdasdas",
-                "--output-dir", "data"
+                "--download",
+                "9048bf66",
+                "asdasdas",
+                "--output-dir",
+                "data"
             ],
             "justMyCode": true
         },
@@ -25,7 +36,7 @@
             "console": "internalConsole",
             "args": [
                 "--set-credentials",
-                "cred1", 
+                "cred1",
                 "cred2"
             ],
             "justMyCode": true
@@ -37,9 +48,62 @@
             "program": "bin/eumdac",
             "console": "internalConsole",
             "args": [
-                "download", "-c", "EO:EUM:DAT:MSG:HRSEVIRI", "--time-range", "2022-05-01", "2022-05-01T05", "-o", "temp/dod/dsa"
+                "download",
+                "-c",
+                "EO:EUM:DAT:MSG:HRSEVIRI",
+                "--time-range",
+                "2022-05-01",
+                "2022-05-01T05",
+                "-o",
+                "temp/dod/dsa"
             ],
             "justMyCode": true
+        },
+        {
+            "name": "Tailor",
+            "type": "python",
+            "request": "launch",
+            "program": "bin/eumdac",
+            "externalConsole": true,
+            "args": [
+                "download",
+                "-c",
+                "EO:EUM:DAT:METOP:IASIL1C-ALL",
+                "-s",
+                "2023-01-01T00:00:00",
+                "-e",
+                "2023-01-01T23:59:00",
+                "--bbox",
+                "-10",
+                "29",
+                "42",
+                "55",
+                "--limit",
+                "16",
+                "--tailor",
+                "product: IASIL1, format: netcdf4_satellite",
+                "-o",
+                "IASI_MED/nc/2023/01"
+            ],
+            "justMyCode": false
+        },
+        {
+            "name": "Download",
+            "type": "python",
+            "request": "launch",
+            "program": "bin/eumdac",
+            "externalConsole": true,
+            "args": [
+                "download",
+                "-c",
+                "EO:EUM:DAT:MSG:MSG15-RSS",
+                "-s",
+                "2023-04-18T12:00",
+                "-y",
+                "-o",
+                "IASI_MED/nc/2023/01"
+            ],
+            "justMyCode": false
         }
     ]
 }

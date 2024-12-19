@@ -1,9 +1,9 @@
 import pytest
-from eumdac.job_id import JobIdentifactor, JobIdError
+from eumdac.job_id import JobIdentifier, JobIdError
 
 
 def test_register():
-    uut = JobIdentifactor(3)
+    uut = JobIdentifier(3)
 
     uut.register("a")
     assert 1 == len(uut.registered_objects)
@@ -14,7 +14,7 @@ def test_register():
 
 
 def test_register_raise_register_same_object_twice():
-    uut = JobIdentifactor(3)
+    uut = JobIdentifier(3)
     uut.register("a")
     with pytest.raises(JobIdError) as exc_info:
         uut.register("a")
@@ -22,7 +22,7 @@ def test_register_raise_register_same_object_twice():
 
 
 def test_total_jobs_exceed():
-    uut = JobIdentifactor(1)
+    uut = JobIdentifier(1)
     uut.register("a")
     with pytest.raises(JobIdError) as exc_info:
         uut.register("b")
@@ -31,15 +31,16 @@ def test_total_jobs_exceed():
     )
 
 
-def test_job_id_str():
-    uut = JobIdentifactor(1)
+def test_job_id_tuple():
+    uut = JobIdentifier(1)
     uut.register("a")
-    assert uut.job_id_str("a") == "Job 1:"
+    out = uut.job_id_tuple("a")
+    assert out[0] == 1
 
 
 def test_request_non_existent_object():
-    uut = JobIdentifactor(1)
+    uut = JobIdentifier(1)
     uut.register("a")
     with pytest.raises(JobIdError) as exc_info:
-        uut.job_id_str("b")
+        uut.job_id_tuple("b")
     assert str(exc_info.value) == "No Job ID for 'b'. Available ones: ['a']"

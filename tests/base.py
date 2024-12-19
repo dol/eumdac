@@ -7,10 +7,10 @@ import gzip
 import zlib
 import urllib
 from base64 import b64encode
-from distutils.util import strtobool
 
 import responses
 from responses import matchers
+from contextlib import contextmanager
 
 
 CONSUMER_KEY = os.getenv("CONSUMER_KEY")
@@ -18,7 +18,7 @@ CONSUMER_SECRET = os.getenv("CONSUMER_SECRET")
 
 # different modes
 # INTEGRATION_TESTING -> Targets real OPE endpoints + record all calls
-INTEGRATION_TESTING = strtobool(os.getenv("INTEGRATION_TESTING", "0"))
+INTEGRATION_TESTING = os.getenv("INTEGRATION_TESTING")
 if INTEGRATION_TESTING and not (CONSUMER_KEY and CONSUMER_SECRET):
     raise RuntimeError("Integration testing requires credentials!")
 
@@ -58,6 +58,8 @@ class ReplayResponse(responses.Response):
 class ReplayResponsesTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        if INTEGRATION_TESTING:
+            cls.prepare_integration_test()
         cls.recordpath = "{0}/data/{1}.{2}.pickle.gz".format(
             os.path.dirname(__file__), cls.__module__.split(".")[-1], cls.__name__
         )
@@ -108,6 +110,11 @@ class ReplayResponsesTestCase(unittest.TestCase):
             response.raw = io.BytesIO(content)
         return response
 
+    @classmethod
+    def prepare_integration_test(cls):
+        """This method can be used to check preconditions for integration tests"""
+        pass
+
 
 class DataServiceTestCase(ReplayResponsesTestCase):
     credentials = (
@@ -133,6 +140,10 @@ class FakeProduct:
         self._id = id or "product"
         self.collection = collection or FakeCollection()
 
+    @property
+    def md5(self):
+        return None
+
 
 class FakeCollection:
     def __init__(self, id=None):
@@ -143,7 +154,7 @@ class FakeCustomisation:
     def __init__(self, states_to_return, cid=None):
         self.states_to_return = iter(states_to_return)
         self.logfile = f"Fake Log: {states_to_return}"
-        self._id = cid or "foo"
+        self._id = cid or "test"
         self.deleted = False
 
     @property
@@ -165,10 +176,29 @@ class FakeCustomisation:
 
             raise CustomisationError("double deletion")
 
+    @contextmanager
+    def stream_output_iter_content(self, output, chunks=0):
+        yield [bytes("test", "utf-8")]
+
 
 class FakeTailor:
+    def __init__(self):
+        self.user_info = {
+            "username": "test",
+        }
+        self.quota = {
+            "data": {
+                "test": {
+                    "space_usage_percentage": 95,
+                }
+            }
+        }
+
     def get_customisation(self, id):
         return FakeCustomisation(["QUEUED", "RUNNING", "DONE"], cid=id)
+
+    def new_customisation(self, product, chain):
+        return FakeCustomisation(["QUEUED", "RUNNING", "DONE"], cid=None)
 
 
 class FakeStore:

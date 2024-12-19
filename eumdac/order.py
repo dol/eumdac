@@ -1,4 +1,5 @@
-"""module that enables order management in eumdac"""
+"""Module that enables order management in eumdac CLI."""
+
 import os
 import re
 import threading
@@ -13,6 +14,7 @@ import yaml
 from eumdac.config import get_config_dir
 from eumdac.datatailor import DataTailor
 from eumdac.errors import EumdacError
+from eumdac.lockfile import open_locked
 from eumdac.logging import gen_table_printer
 from eumdac.product import Product
 from eumdac.tailor_models import Chain
@@ -25,9 +27,12 @@ class ProductInfo:
 
 
 class Order:
-    def __init__(self, order_file: Optional[Path] = None):
-        self._order_file = order_file or new_order_filename()
+    def __init__(self, order_file: Optional[Path] = None, order_dir: Optional[Path] = None):
+        if order_dir is None:
+            order_dir = get_default_order_dir()
+        self._order_file = order_file or new_order_filename(order_dir)
         self._lock = threading.Lock()
+        self._update_lock = threading.Lock()
 
     def initialize(
         self,
@@ -36,24 +41,26 @@ class Order:
         output_dir: Path,
         file_pattern: Optional[Iterable[str]],
         query: Optional[Dict[str, str]],
+        dirs: bool = False,
         onedir: bool = False,
+        no_warning_logs: bool = True,
     ) -> None:
         self._chain = chain
-        self._products = products
         self._output_dir = output_dir
         self._file_patterns = file_pattern
+        self._no_warning_logs = no_warning_logs
 
         order_info: Dict[str, Any] = {
             "file_patterns": file_pattern,
             "output_dir": str(output_dir.resolve()),
             "query": query,
+            "dirs": dirs,
             "onedir": onedir,
         }
 
         if chain:
             order_info["type"] = "tailor"
             order_info["chain"] = chain.asdict()
-            order_info["max_workers"] = 3
             order_info["products_to_process"] = {
                 p._id: {
                     "col_id": p.collection._id,
@@ -188,23 +195,16 @@ class Order:
         product_id: str,
         status: Optional[str] = None,
         download_states: Optional[Dict[str, str]] = None,
-        max_workers: Optional[int] = 3,
     ) -> None:
-        with self.dict_from_file() as order:
-            if max_workers:
-                order["max_workers"] = max_workers
-            if status:
-                order["products_to_process"][product_id]["server_state"] = status
-            if download_states:
-                order["products_to_process"][product_id]["download_states"] = download_states
-            if customisation_id:
-                order["products_to_process"][product_id]["customisation"] = customisation_id
-        self._locked_serialize(order)
-
-    def set_num_workers(self, number: int) -> None:
-        with self.dict_from_file() as order_d:
-            order_d["max_workers"] = number
-        self._locked_serialize(order_d)
+        with self._update_lock:
+            with self.dict_from_file() as order:
+                if status:
+                    order["products_to_process"][product_id]["server_state"] = status
+                if download_states:
+                    order["products_to_process"][product_id]["download_states"] = download_states
+                if customisation_id:
+                    order["products_to_process"][product_id]["customisation"] = customisation_id
+            self._locked_serialize(order)
 
     def reset_states(self) -> None:
         with self.dict_from_file() as order:
@@ -261,7 +261,7 @@ def _compute_state(p_dict: Dict[str, Any]) -> str:
     return "DONE"
 
 
-def get_order_dir() -> Path:
+def get_default_order_dir() -> Path:
     order_dir = get_config_dir() / "orders"
     order_dir.mkdir(exist_ok=True, parents=True)
     return order_dir
@@ -274,47 +274,55 @@ def highest_number_in_order_filenames(file_paths: Iterable[Path]) -> int:
 
 
 def highest_prefix_in_order_filenames(file_paths: Iterable[Path]) -> str:
-    return max([fpath.stem.split("#")[0] for fpath in file_paths])
+    fpaths = [f for f in file_paths if "#" in f.stem]
+    return max([fpath.stem.split("#")[0] for fpath in fpaths])
 
 
-def all_order_filenames(prefix: str = "") -> Iterable[Path]:
-    order_dir = get_order_dir()
-    glob = f"*.yml"
+def all_order_filenames(
+    order_dir: Path,
+    prefix: str = "",
+) -> Iterable[Path]:
+    glob = "*.yml"
     if len(prefix) > 0:
         glob = f"{prefix}#*.yml"
     return sorted(order_dir.glob(glob), key=_dt_from_order_filename)
 
 
 def _dt_from_order_filename(fn: Path) -> datetime:
-    date, number = fn.stem.split("#")
-    return datetime.fromisoformat(date) + timedelta(milliseconds=int(number))
+    try:
+        date, number = fn.stem.split("#")
+        return datetime.fromisoformat(date) + timedelta(milliseconds=int(number))
+    except:
+        return datetime.fromtimestamp(fn.stat().st_ctime)
 
 
-def latest_order_file() -> Path:
-    filepaths = all_order_filenames()
+def latest_order_file(order_dir: Path) -> Path:
+    filepaths = all_order_filenames(order_dir)
     prefix = highest_prefix_in_order_filenames(filepaths)
-    filepaths = all_order_filenames(prefix)
+    filepaths = all_order_filenames(order_dir, prefix)
     number = highest_number_in_order_filenames(filepaths)
-    return get_order_dir() / Path(f"{prefix}#{number:04d}.yml")
+    return order_dir / Path(f"{prefix}#{number:04d}.yml")
 
 
-def new_order_filename() -> Path:
-    order_prefix = f"{datetime.now().strftime('%Y-%m-%d')}"
+def new_order_filename(order_dir: Path) -> Path:
+    with open_locked(order_dir / "lock") as lf:
+        order_prefix = f"{datetime.now().strftime('%Y-%m-%d')}"
 
-    all_filenames = list(all_order_filenames(order_prefix))
+        all_filenames = list(all_order_filenames(order_dir, order_prefix))
 
-    if len(all_filenames) < 1:
-        return get_order_dir() / Path(f"{order_prefix}#{1:04d}.yml")
+        order_fn = order_dir / Path(f"{order_prefix}#{1:04d}.yml")
+        if any(all_filenames):
+            highest_existing_number = highest_number_in_order_filenames(all_filenames)
 
-    highest_existing_number = highest_number_in_order_filenames(all_filenames)
+            order_fn = order_dir / Path(f"{order_prefix}#{int(highest_existing_number)+1:04d}.yml")
+        order_fn.touch(exist_ok=False)
+        return order_fn
 
-    return get_order_dir() / Path(f"{order_prefix}#{int(highest_existing_number)+1:04d}.yml")
 
-
-def resolve_order(order_name: str) -> Order:
+def resolve_order(order_dir: Path, order_name: str) -> Order:
     if order_name == "latest":
-        filenames = list(all_order_filenames())
+        filenames = list(all_order_filenames(order_dir))
         if len(filenames) == 0:
-            raise EumdacError("No order files found. Cannot use 'latest'")
-        return Order(latest_order_file())
-    return Order(get_order_dir() / Path(f"{order_name}.yml"))
+            raise EumdacError("No order files found.")
+        return Order(latest_order_file(order_dir))
+    return Order(order_dir / Path(f"{order_name}.yml"))

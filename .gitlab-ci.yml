@@ -1,64 +1,68 @@
 stages:
+  - documentation
   - unit_testing
   - integration_testing
   - distribution
+  - val_distribution
+  - binary_testing
 
 test-long:
-  stage: unit_testing
-  # use miniconda3 docker image, for simple access to various python versions with tox-conda
-  image: continuumio/miniconda3
-  script:
-    - source /opt/conda/bin/activate
-    - python -V
-    - pip install tox tox-conda
-    - tox --recreate
-  artifacts:
-    reports:
-      coverage_report:
-        coverage_format: cobertura
-        path: coverage.xml
-
-
-  rules:
-    - if: '$CI_MERGE_REQUEST_TITLE =~ /^Draft:/'
-      when: never
-    - if: '$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH'
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'
-    - if: '$CI_PIPELINE_SOURCE == $CI_PIPELINE_SOURCE'
+   stage: unit_testing
+   # use miniconda3 docker image, for simple access to various python versions with tox-conda
+   image: continuumio/miniconda3
+   script:
+     - source /opt/conda/bin/activate
+     - python -V
+     - pip install tox tox-conda
+     - tox -v --recreate
+   artifacts:
+     reports:
+       coverage_report:
+         coverage_format: cobertura
+         path: coverage.xml
+   rules:
+     - if: "$CI_MERGE_REQUEST_TITLE =~ /^Draft:/"
+       when: never
+     - if: "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH"
+     - if: '$CI_PIPELINE_SOURCE == "schedule"'
+     - if: "$CI_PIPELINE_SOURCE == $CI_PIPELINE_SOURCE"
 
 test-short:
-  stage: unit_testing
-  # use miniconda3 docker image, for simple access to various python versions with tox-conda
-  image: continuumio/miniconda3
-  script:
-    - source /opt/conda/bin/activate
-    - python -V
-    - pip install tox tox-conda
-    - tox -e linters,py39
-  rules:
-    - if: '$CI_MERGE_REQUEST_TITLE =~ /^Draft:/'
-    - if: '$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH'
-      when: never
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+   stage: unit_testing
+   # use miniconda3 docker image, for simple access to various python versions with tox-conda
+   image: continuumio/miniconda3
+   script:
+     - source /opt/conda/bin/activate
+     - python -V
+     - pip install tox tox-conda
+     - tox -v -e linters,py39
+   rules:
+     - if: "$CI_MERGE_REQUEST_TITLE =~ /^Draft:/"
+     - if: "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH"
+       when: never
+     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+       when: never
 
 test-integration:
-  stage: integration_testing
-  # use miniconda3 docker image, for simple access to various python versions with tox-conda
-  image: continuumio/miniconda3
-  script:
-    - source /opt/conda/bin/activate
-    - python -V
-    - pip install tox tox-conda
-    - tox -e integration
-  rules:
-    - if: '$INTEGRATION'
+   stage: integration_testing
+   retry: 1
+   # use miniconda3 docker image, for simple access to various python versions with tox-conda
+   image: continuumio/miniconda3
+   script:
+     - source /opt/conda/bin/activate
+     - python -V
+     - pip install tox tox-conda
+     - tox -v -e integration
+   rules:
+     - if: "$INTEGRATION"
+     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
 
 build-win-exec:
   stage: distribution
   # This Job must be executed by a Windows Gitlab Runner, and that explains the 'Windows' tag below.
   tags:
     - Windows
-  
+
   script:
     - Get-Host
     - conda --version
@@ -67,15 +71,39 @@ build-win-exec:
     - conda info --envs
     - python --version
     - pyinstaller --version
+    # Handle VAL version
+    - >
+      if ($TARGET_ENV -eq "VAL") {
+        $BINARY_NAME = "veumdac.exe"
+        (Get-Content .\eumdac\endpoints.ini).Replace('api.eumetsat.int', 'vapi.eumetsat.int') | Set-Content .\eumdac\endpoints.ini
+        (Get-Content .\eumdac\config.py).Replace('"credentials"', '"vcredentials"') | Set-Content .\eumdac\config.py
+      } else {
+        $BINARY_NAME = "eumdac.exe"
+      }
     - pip install .
-    - pyinstaller bin\eumdac --add-data "eumdac\endpoints.ini;eumdac" --onefile
-    - copy .\dist\eumdac.exe .
-  
+    - pip install pillow
+    - cd win
+    - python update-version.py
+    - cd ..
+    - pyinstaller win\eumdac-win --add-data "eumdac\endpoints.ini;eumdac" --onefile --name eumdac --version-file=win\eumdac-win-version.py --icon win\eumdac-logo.png
+    - copy .\dist\eumdac.exe $BINARY_NAME
   artifacts:
     name: "eumdac-win"
-    paths: [ eumdac.exe ]
+    paths: [eumdac.exe]
+  rules:
+    - if: "$INTEGRATION"
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    - if: $CI_COMMIT_BRANCH
 
-  when: manual # This setting turns a job into a manual one
+build-val-win-exec:
+  extends: build-win-exec
+  stage: val_distribution
+  variables: 
+    TARGET_ENV: "VAL"
+  artifacts:
+    name: "veumdac-win"
+    paths: [veumdac.exe]
 
 build-linux-exec:
   stage: distribution
@@ -90,17 +118,41 @@ build-linux-exec:
     - pip --version
     - pip install pyinstaller
     - pyinstaller --version
+    # Handle VAL version
+    - > 
+      if [[ "$TARGET_ENV" == "VAL" ]]; then
+        BINARY_NAME="veumdac"
+        sed -i "s/api.eumetsat/vapi.eumetsat/g" eumdac/endpoints.ini
+        sed -i 's/"credentials"/"vcredentials"/g' eumdac/config.py
+      else
+        BINARY_NAME="eumdac-linux"
+      fi
     # Install EUMDAC
     - pip install .
     # Create the EUMDAC executable
     - pyinstaller bin/eumdac --add-data "eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli
     # Rename the executable from 'eumdac.cli' to 'eumdac'
     - mv eumdac eumdac.folder
-    - mv dist/eumdac.cli eumdac
+    - mv dist/eumdac.cli $BINARY_NAME
+    - ls
   artifacts:
     name: "eumdac-linux"
-    paths: [ eumdac ]
-  when: manual # This setting turns a job into a manual one
+    paths: [eumdac-linux]
+  # when: manual # This setting turns a job into a manual one
+  rules:
+     - if: "$INTEGRATION"
+     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+     - if: '$CI_PIPELINE_SOURCE == "schedule"'
+     - if: $CI_COMMIT_BRANCH
+
+build-val-linux-exec:
+  extends: build-linux-exec
+  stage: val_distribution
+  variables: 
+    TARGET_ENV: "VAL"
+  artifacts:
+    name: "veumdac-linux"
+    paths: [veumdac]
 
 build-mac-binary:
   stage: distribution
@@ -108,25 +160,326 @@ build-mac-binary:
     - macos
   script:
     - echo "Manual Job to create a MacOS executable of EUMDAC"
-    # Installation of the missing dependencies and verification of the version of all relevant dependencies
-    - python3 --version
-    - pip3 --version
-    - pip3 install pyinstaller
-    - pyinstaller --version
-    # Install EUMDAC
-    - pip3 install .
+    # Handle VAL version
+    - > 
+      if [[ "$TARGET_ENV" == "VAL" ]]; then
+        BINARY_NAME="veumdac"
+        sed -ie "s/api.eumetsat/vapi.eumetsat/g" eumdac/endpoints.ini
+        sed -ie 's/"credentials"/"vcredentials"/g' eumdac/config.py
+      else
+        BINARY_NAME="eumdac"
+      fi
     # Create the EUMDAC x86_64 executable
+    - echo "Building Intel x86_64 binary"
+    - conda activate eumdac.build.x64
+    - pip install .
     - pyinstaller bin/eumdac --add-data "eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli --target-architecture=x86_64
-    # Rename the executable from 'eumdac.cli' to 'eumdac'
-    - mkdir dist/x86_64/
-    - mv dist/eumdac.cli dist/x86_64/eumdac
+    - mkdir -p dist/x86_64/
+    - mv dist/eumdac.cli dist/x86_64/$BINARY_NAME
     - rm -r build *.spec
     # Create the EUMDAC arm64 executable
+    - echo "Building ARM binary"
+    - conda activate eumdac.build.arm64
+    - pip install .
     - pyinstaller bin/eumdac --add-data "eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli --target-architecture=arm64
-    # Rename the executable from 'eumdac.cli' to 'eumdac'
-    - mkdir dist/arm64/
-    - mv dist/eumdac.cli dist/arm64/eumdac
+    - mkdir -p dist/arm64/
+    - mv dist/eumdac.cli dist/arm64/$BINARY_NAME
   artifacts:
-    name: "eumdac-macos-x86_64"
-    paths: [ dist/x86_64/eumdac, dist/arm64/eumdac ]
-  when: manual
+    name: "eumdac-macos"
+    paths: [dist/x86_64/eumdac, dist/arm64/eumdac]
+  rules:
+    - if: "$INTEGRATION"
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    - if: $CI_COMMIT_BRANCH
+
+build-val-mac-binary:
+  extends: build-mac-binary
+  stage: val_distribution
+  variables: 
+    TARGET_ENV: "VAL"
+  artifacts:
+    name: "veumdac-macos"
+    paths: [dist/x86_64/veumdac, dist/arm64/veumdac]
+
+test-mac-binary:
+  stage: binary_testing
+  retry: 1
+  tags:
+    - macos
+  dependencies:
+    - "build-mac-binary"
+  variables:
+    DEBUG: "False"
+  script:
+    - ls
+    - conda info --envs
+    - conda init
+    - conda activate EUMDAC-bintest
+    - python --version
+    - pip --version
+    - pip install pytest
+    - pytest --version
+    - git clone https://$EUMDAC_TESTING_READ_ONLY_USERNAME:$EUMDAC_TESTING_READ_ONLY_TOKEN@gitlab.eumetsat.int/dso/dso_test_scripts/eumdac-testing.git
+    - cp dist/arm64/eumdac eumdac-testing/cli-testing/eumdac_OPE
+    - cd eumdac-testing/cli-testing/
+    # - git checkout $EUMDAC_TESTING_BRANCH
+    - export ENV_VARIABLE=OPE ; export consumer_key_OPE=$MAC_KEY ; export consumer_secret_OPE=$MAC_SECRET ; pytest eumdac_cli_tests.py -v -s -rA --junitxml=test-mac-binary-report.xml
+  rules:
+    - if: "$INTEGRATION"
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+  artifacts:
+    when: always
+    paths: [eumdac-testing/cli-testing/test-mac-binary-report.xml]
+    reports:
+      junit: eumdac-testing/cli-testing/test-mac-binary-report.xml
+
+test-linux-binary:
+  stage: binary_testing
+  retry: 1
+  tags:
+    - linux
+  dependencies:
+    - "build-linux-exec"
+  variables:
+    DEBUG: "False"
+  script:
+    - ls
+    - conda activate eumdac_binary_test
+    - python --version
+    - pip --version
+    - pip install pytest
+    - pytest --version
+    - git clone https://$EUMDAC_TESTING_READ_ONLY_USERNAME:$EUMDAC_TESTING_READ_ONLY_TOKEN@gitlab.eumetsat.int/dso/dso_test_scripts/eumdac-testing.git
+    - cp eumdac-linux eumdac-testing/cli-testing/eumdac_OPE
+    # TODO: what is this achieving? disabling for now
+    - echo "mv eumdac-linux eumdac"
+    # TODO: where are we?
+    - pwd
+    - cd eumdac-testing/cli-testing/
+    # pwd
+    # - git checkout $EUMDAC_TESTING_BRANCH
+    - export ENV_VARIABLE=OPE ; export consumer_key_OPE=$LINUX_KEY ; export consumer_secret_OPE=$LINUX_SECRET ; pytest eumdac_cli_tests.py -v --junitxml=test-linux-binary-report.xml
+  rules:
+     - if: "$INTEGRATION"
+     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+     - if: '$CI_PIPELINE_SOURCE == "schedule"'
+  # when: manual
+  artifacts:
+    when: always
+    paths: [eumdac-testing/cli-testing/test-linux-binary-report.xml]
+    reports:
+      junit: eumdac-testing/cli-testing/test-linux-binary-report.xml
+
+test-win10-binary:
+  stage: binary_testing
+  retry: 1
+  tags:
+    - Windows
+  dependencies:
+    - "build-win-exec"
+  variables:
+    DEBUG: "False"
+  script:
+    - ls
+    - conda info --envs
+    - conda activate EUMDAC-bintest
+    - python --version
+    - pip --version
+    - pip install pytest
+    - pytest --version
+    - git clone https://${EUMDAC_TESTING_READ_ONLY_USERNAME}:${EUMDAC_TESTING_READ_ONLY_TOKEN}@gitlab.eumetsat.int/dso/dso_test_scripts/eumdac-testing.git
+    - cp eumdac.exe eumdac-testing/cli-testing/eumdac.exe
+    - cd eumdac-testing/cli-testing/
+    # - git checkout $EUMDAC_TESTING_BRANCH
+    - git config --system core.longpaths true
+    - $Env:ENV_VARIABLE = "OPE"
+    - $Env:ENV_OS = "Windows"
+    - $Env:consumer_key_OPE = "$W10_KEY"
+    - $Env:consumer_secret_OPE = "$W10_SECRET"
+    - $Env:ENV_VARIABLE
+    - dir
+    - pytest eumdac_cli_tests.py -v -s -rA --junitxml=test-win10-binary-report.xml
+  rules:
+    - if: "$INTEGRATION"
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+  artifacts:
+    when: always
+    paths: [eumdac-testing/cli-testing/test-win10-binary-report.xml]
+    reports:
+      junit: eumdac-testing/cli-testing/test-win10-binary-report.xml
+
+test-win11-binary:
+  stage: binary_testing
+  retry: 1
+  tags:
+    - Windows11
+  dependencies:
+    - "build-win-exec"
+  variables:
+    DEBUG: "False"
+  script:
+    #- whoami
+    - ls
+    - conda info --envs
+    - conda activate EUMDAC-bintest
+    - python --version
+    - pip --version
+    - pip install pytest
+    - pytest --version
+    - git clone https://${EUMDAC_TESTING_READ_ONLY_USERNAME}:${EUMDAC_TESTING_READ_ONLY_TOKEN}@gitlab.eumetsat.int/dso/dso_test_scripts/eumdac-testing.git
+    - cp eumdac.exe eumdac-testing/cli-testing/eumdac.exe
+    - cd eumdac-testing/cli-testing/
+    # - git checkout $EUMDAC_TESTING_BRANCH
+    - git config --system core.longpaths true
+    - $Env:ENV_VARIABLE = "OPE"
+    - $Env:ENV_OS = "Windows"
+    - $Env:consumer_key_OPE = "$W11_KEY"
+    - $Env:consumer_secret_OPE = "$W11_SECRET"
+    - $Env:ENV_VARIABLE
+    - dir
+    - pytest eumdac_cli_tests.py -v -s -rA --junitxml=test-win11-binary-report.xml
+  rules:
+    - if: "$INTEGRATION"
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+  artifacts:
+    when: always
+    paths: [eumdac-testing/cli-testing/test-win11-binary-report.xml]
+    reports:
+      junit: eumdac-testing/cli-testing/test-win11-binary-report.xml
+
+generate-docs:
+  stage: documentation
+  # use miniconda3 docker image, for simple access to various python versions with tox-conda
+  image: continuumio/miniconda3
+  dependencies: []
+  script:
+    - source /opt/conda/bin/activate
+    - python -V
+    - pip install pdoc PyYAML
+    - pdoc --version
+    - mkdir template
+    - echo "Extracting EUMDAC version"
+    - version=$(cat eumdac/__version__.py | grep '__version__ = ' | cut -d'"' -f 2)
+    - echo "v$version"
+    - >
+      echo "{#
+      We want to extend the default template instead of defining everything ourselves.
+      #}
+    
+      {% extends 'default/module.html.jinja2' %}
+    
+      {#
+      We can access system environment variables in the template, for example to pass version information.
+      #}
+    
+      {% block nav_title %}
+        {% if logo %}
+            {% if logo_link %}<a href="{{ logo_link }}">{% endif %}
+            <img src="{{ logo }}" class="logo" alt="project logo"/>
+            {% if logo_link %}</a>{% endif %}
+        {% endif %}
+        <div><i>v$version</i><br><br></div>
+      {% endblock %}
+    
+      {% block nav_footer %}
+    
+      <footer>
+      </footer>
+    
+      {% endblock %}" > template/module.html.jinja2
+    - cat template/module.html.jinja2
+    - >
+      echo ".pdoc {
+        font-family: Roboto, Helvetica Neue, sans-serif;
+      }
+      nav.pdoc {
+        background-color: #00205B;
+        color: #FFF;
+      }
+      nav.pdoc a, nav.pdoc a:hover {
+        color: #FFF;
+      }
+        nav.pdoc .module-list-button {
+        display: inline-flex;
+        align-items: center;
+        color: #FFF;
+        border-color: #5B7F95;
+        margin-bottom: 1rem;
+      }
+      @media (max-width: 769px) {
+        #navtoggle {
+          cursor: pointer;
+          position: absolute;
+          width: 50px;
+          height: 40px;
+          top: 1rem;
+          right: 1rem;
+          border-color: #5B7F95;
+          color: #5B7F95;
+          display: flex;
+          opacity: 0.8;
+          z-index: 999;
+        }
+    
+        #navtoggle:hover {
+          opacity: 1;
+        }
+    
+        #togglestate + div {
+          display: none;
+        }
+    
+        #togglestate:checked + div {
+          display: inherit;
+        }
+    
+        main, header {
+          padding: 2rem 3vw;
+        }
+    
+        header + main {
+          margin-top: -3rem;
+        }
+    
+        .git-button {
+          display: none !important;
+        }
+    
+        nav input[type="search"] {
+          /* don't overflow into menu button */
+          max-width: 77%;
+        }
+    
+        nav input[type="search"]:first-child {
+          /* align vertically with the hamburger menu */
+          margin-top: -6px;
+        }
+    
+        nav input[type="search"]:valid ~ * {
+          /* hide rest of the menu when search has contents */
+          display: none !important;
+        }
+      }" > template/custom.css
+    - cat template/custom.css
+    - mkdir -p "docs/v$version"
+    - pdoc -o "./docs/v$version" -t ./template/ --logo /docs/eumdac/eumdac-logo-text.png eumdac
+  artifacts:
+    paths:
+      - docs/
+
+deploy-docs:
+   stage: documentation
+   tags:
+     - linux
+   needs:
+     - generate-docs
+   script:
+     - cat $EUMDAC_DOCS_DEPLOY
+     - echo
+     - bash $EUMDAC_DOCS_DEPLOY
+   rules:
+     - if: '$CI_COMMIT_BRANCH == "main"'

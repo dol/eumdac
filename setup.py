@@ -17,6 +17,10 @@ setup(
     author=about["__author__"],
     author_email=about["__author_email__"],
     url=about["__url__"],
+    project_urls={
+        "User guide": about["__documentation__"],
+        "API reference": about["__api_documentation__"],
+    },
     license=about["__license__"],
     classifiers=[
         "Development Status :: 5 - Production/Stable",
@@ -31,16 +35,16 @@ setup(
         "Operating System :: OS Independent",
     ],
     packages=["eumdac"],
-    package_data={"eumdac": ["endpoints.ini"]},
+    package_data={"eumdac": ["endpoints.ini", "py.typed"]},
     python_requires=">=3.7",
-    install_requires=["requests>=2.5.0", "pyyaml"],
+    install_requires=["requests>=2.5.0", "pyyaml", "urllib3"],
     extras_require={
         "test": [
             "mypy",
             "pytest",
             "pytest-cov",
             "responses",
-            "types-requests",
+            "types-requests<2.32.0.20240905",
             "types-setuptools",
         ]
     },
