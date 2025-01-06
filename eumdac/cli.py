@@ -1264,9 +1264,9 @@ def tailor_resources_chains(args: argparse.Namespace) -> None:
     datatailor = get_datatailor(args)
     # Save chain
     if args.save and (args.delete==None):
-        chain_to_save = parse_arguments_chain(args.save, datatailor)
-        logger.info(f"Saving chain: {chain_to_save.id}")
+        logger.info("Saving chain")
         try:
+            chain_to_save = parse_arguments_chain(args.save, datatailor)
             datatailor.chains.create(model=chain_to_save)
             logger.info("Chain successfully saved")
         except Exception as e:
@@ -1275,9 +1275,9 @@ def tailor_resources_chains(args: argparse.Namespace) -> None:
                 logger.info(e)
     # Delete chain
     elif args.delete and (args.save==None):
-        chain_id_to_delete = args.delete
-        logger.info(f"Deleting chain: {chain_id_to_delete}")
+        logger.info("Deleting chain")
         try:
+            chain_id_to_delete = args.delete
             datatailor.chains.delete(model=chain_id_to_delete)
             logger.info("Chain successfully deleted")
         except Exception as e:
