@@ -1262,16 +1262,43 @@ def tailor_quota(args: argparse.Namespace) -> None:
 def tailor_resources_chains(args: argparse.Namespace) -> None:
     """eumdac tailor resources chains entrypoint"""
     datatailor = get_datatailor(args)
-    # Show customisation chains 
-    chains_info = datatailor.chains.search()
-    for chain_i in chains_info:
-        print(chain_i)
-        print("")
+    # Save chain
+    if args.save and (args.delete==None):
+        chain_to_save = parse_arguments_chain(args.save, datatailor)
+        logger.info(f"Saving chain: {chain_to_save.id}")
+        try:
+            datatailor.chains.create(model=chain_to_save)
+            logger.info("Chain successfully saved")
+        except Exception as e:
+            logger.info("Unable to save chain")
+            if args.verbose:
+                logger.info(e)
+    # Delete chain
+    elif args.delete and (args.save==None):
+        chain_id_to_delete = args.delete
+        logger.info(f"Deleting chain: {chain_id_to_delete}")
+        try:
+            datatailor.chains.delete(model=chain_id_to_delete)
+            logger.info("Chain successfully deleted")
+        except Exception as e:
+            logger.info("Unable to delete chain")
+            if args.verbose:
+                logger.info(e)
+    # Show chains if no args are passed
+    else:
+        chains_info = datatailor.chains.search()
+        logger.info("Available chains: \n")
+        for chain_i in chains_info:
+            logger.info(f"{chain_i.id}")
+            if args.verbose:
+                logger.info(f"{vars(chain_i)} \n")
+        
 
 
 def tailor_resources_filters(args: argparse.Namespace) -> None:
     """eumdac tailor resources filters entrypoint"""
     datatailor = get_datatailor(args)
+    #...
     # Show customisation filters 
     filters_info = datatailor.filters.search()
     for filter_i in filters_info:
@@ -1999,7 +2026,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     tailor_resources_parser = tailor_subparsers.add_parser(
         "resources", 
         aliases=["res"],
-        description="Show customisation resources, i.e chains, filters, rois and quicklooks",
+        description="Available customisation resources, i.e chains, filters, rois and quicklooks",
         help="customisation resources", 
         parents=[common_parser, tailor_common_parser]
     )
@@ -2012,7 +2039,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     tailor_resources_chains_parser = resources_subparsers.add_parser(
         "chains", 
-        description="Show customisation chains",
+        description="Show IDs of customisation chains. Use verbosity for more details",
         help="customisation chains", 
         parents=[common_parser]
     )
@@ -2028,7 +2055,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     tailor_resources_filters_parser = resources_subparsers.add_parser(
         "filters", 
-        description="Show customisation filters",
+        description="Show IDs of customisation filters. Use verbosity for more details",
         help="customisation filters", 
         parents=[common_parser]
     )
@@ -2044,7 +2071,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     tailor_resources_rois_parser = resources_subparsers.add_parser(
         "rois", 
-        description="Show customisation ROIs",
+        description="Show IDs of customisation ROIs. Use verbosity for more details",
         help="customisation ROIs", 
         parents=[common_parser]
     )
@@ -2060,7 +2087,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     tailor_resources_quicklooks_parser = resources_subparsers.add_parser(
         "quicklooks", 
-        description="Show customisation quicklooks",
+        description="Show IDs of customisation quicklooks. Use verbosity for more details",
         help="customisation quicklooks", 
         parents=[common_parser]
     )
