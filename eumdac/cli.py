@@ -1259,34 +1259,47 @@ def tailor_quota(args: argparse.Namespace) -> None:
         logger.info(f"Output usage: {round(quota_info['output_dir_size'], 1)} Mb")
         logger.info(f"Jobs: {quota_info['nr_customisations']}")
 
-def tailor_chains(args: argparse.Namespace) -> None:
-    """eumdac tailor chains entrypoint"""
+def tailor_resources_chains(args: argparse.Namespace) -> None:
+    """eumdac tailor resources chains entrypoint"""
     datatailor = get_datatailor(args)
-    chains = datatailor.chains.search()
-    for chain in chains:
-        logger.info(chain)
+    # Show customisation chains 
+    chains_info = datatailor.chains.search()
+    for chain_i in chains_info:
+        print(chain_i)
+        print("")
 
-def tailor_rois(args: argparse.Namespace) -> None:
-    """eumdac tailor rois entrypoint"""
+
+def tailor_resources_filters(args: argparse.Namespace) -> None:
+    """eumdac tailor resources filters entrypoint"""
     datatailor = get_datatailor(args)
-    rois = datatailor.rois.search()
-    for roi in rois:
-        logger.info(roi)
+    # Show customisation filters 
+    filters_info = datatailor.filters.search()
+    for filter_i in filters_info:
+        print(filter_i)
+        print("")
 
-def tailor_filters(args: argparse.Namespace) -> None:
-    """eumdac tailor filters entrypoint"""
+
+def tailor_resources_rois(args: argparse.Namespace) -> None:
+    """eumdac tailor resources rois entrypoint"""
     datatailor = get_datatailor(args)
-    filters = datatailor.filters.search()
-    for filter in filters:
-        logger.info(filter)
+    # Show customisation rois
+    rois_info = datatailor.rois.search()
+    for roi_i in rois_info:
+        print(roi_i)
+        print("")
 
-def tailor_quicklooks(args: argparse.Namespace) -> None:
-    """eumdac tailor quicklook entrypoint"""
+
+def tailor_resources_quicklooks(args: argparse.Namespace) -> None:
+    """eumdac tailor resources quicklooks entrypoint"""
     datatailor = get_datatailor(args)
-    quicklooks = datatailor.quicklooks.search()
-    for quicklook in quicklooks:
-        logger.info(quicklook)
+    # Show customisation quicklooks
+    quicklooks_info = datatailor.quicklooks.search()
+    for quicklook_i in quicklooks_info:
+        print(quicklook_i)
+        print("")
 
+
+  
 def tailor_delete_jobs(args: argparse.Namespace) -> None:
     """eumdac tailor delete entrypoint"""
     datatailor = get_datatailor(args)
@@ -1983,25 +1996,83 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     tailor_quota_parser.set_defaults(func=tailor_quota)
 
-    tailor_chains_parser = tailor_subparsers.add_parser(
-        "chains", help="Get the chains of user", parents=[common_parser]
+    tailor_resources_parser = tailor_subparsers.add_parser(
+        "resources", 
+        aliases=["res"],
+        description="Show customisation resources, i.e chains, filters, rois and quicklooks",
+        help="customisation resources", 
+        parents=[common_parser, tailor_common_parser]
     )
-    tailor_chains_parser.set_defaults(func=tailor_chains)
 
-    tailor_rois_parser = tailor_subparsers.add_parser(
-        "rois", help="Get the rois of user", parents=[common_parser]
-    )
-    tailor_rois_parser.set_defaults(func=tailor_rois)
+    resources_subparsers = tailor_resources_parser.add_subparsers(
+        dest="resources_command", 
+        required=True,
+        metavar="{chains, filters, rois, quicklooks}"
+        )
 
-    tailor_filters_parser = tailor_subparsers.add_parser(
-        "filters", help="Get the filters of user", parents=[common_parser]
+    tailor_resources_chains_parser = resources_subparsers.add_parser(
+        "chains", 
+        description="Show customisation chains",
+        help="customisation chains", 
+        parents=[common_parser]
     )
-    tailor_filters_parser.set_defaults(func=tailor_filters)
+    tailor_resources_chains_parser.add_argument(
+        "--save",
+        help="save the defined chain"
+    )
+    tailor_resources_chains_parser.add_argument(
+        "--delete",
+        help="delete a chain by ID"
+    )
+    tailor_resources_chains_parser.set_defaults(func=tailor_resources_chains)
 
-    tailor_quicklooks_parser = tailor_subparsers.add_parser(
-        "quicklooks", help="Get the quicklooks of user", parents=[common_parser]
+    tailor_resources_filters_parser = resources_subparsers.add_parser(
+        "filters", 
+        description="Show customisation filters",
+        help="customisation filters", 
+        parents=[common_parser]
     )
-    tailor_quicklooks_parser.set_defaults(func=tailor_quicklooks)
+    tailor_resources_filters_parser.add_argument(
+        "--save",
+        help="save the defined filter"
+    )
+    tailor_resources_filters_parser.add_argument(
+        "--delete",
+        help="delete a filter by ID"
+    )
+    tailor_resources_filters_parser.set_defaults(func=tailor_resources_filters)
+
+    tailor_resources_rois_parser = resources_subparsers.add_parser(
+        "rois", 
+        description="Show customisation ROIs",
+        help="customisation ROIs", 
+        parents=[common_parser]
+    )
+    tailor_resources_rois_parser.add_argument(
+        "--save",
+        help="save the defined ROI"
+    )
+    tailor_resources_rois_parser.add_argument(
+        "--delete",
+        help="delete a ROI by ID"
+    )
+    tailor_resources_rois_parser.set_defaults(func=tailor_resources_rois)
+
+    tailor_resources_quicklooks_parser = resources_subparsers.add_parser(
+        "quicklooks", 
+        description="Show customisation quicklooks",
+        help="customisation quicklooks", 
+        parents=[common_parser]
+    )
+    tailor_resources_quicklooks_parser.add_argument(
+        "--save",
+        help="save the defined quicklook"
+    )
+    tailor_resources_quicklooks_parser.add_argument(
+        "--delete",
+        help="delete a quicklook by ID"
+    )
+    tailor_resources_quicklooks_parser.set_defaults(func=tailor_resources_quicklooks)
 
     tailor_delete_parser = tailor_subparsers.add_parser(
         "delete",
