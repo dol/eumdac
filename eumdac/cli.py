@@ -1259,11 +1259,12 @@ def tailor_quota(args: argparse.Namespace) -> None:
         logger.info(f"Output usage: {round(quota_info['output_dir_size'], 1)} Mb")
         logger.info(f"Jobs: {quota_info['nr_customisations']}")
 
+
 def tailor_resources_chains(args: argparse.Namespace) -> None:
     """eumdac tailor resources chains entrypoint"""
     datatailor = get_datatailor(args)
     # Save chain
-    if args.save and (args.delete==None):
+    if args.save and (args.update==None) and (args.delete==None):
         logger.info("Saving chain")
         try:
             chain_to_save = parse_arguments_chain(args.save, datatailor)
@@ -1273,8 +1274,19 @@ def tailor_resources_chains(args: argparse.Namespace) -> None:
             logger.info("Unable to save chain")
             if args.verbose:
                 logger.info(e)
+    # Update chain
+    elif args.update and (args.save==None) and (args.delete==None):
+        logger.info("Updating chain")
+        try:
+            chain_to_update = parse_arguments_chain(args.update, datatailor)
+            datatailor.chains.update(model=chain_to_update)
+            logger.info("Chain successfully updated")
+        except Exception as e:
+            logger.info("Unable to update chain")
+            if args.verbose:
+                logger.info(e)
     # Delete chain
-    elif args.delete and (args.save==None):
+    elif args.delete and (args.save==None) and (args.update==None):
         logger.info("Deleting chain")
         try:
             chain_id_to_delete = args.delete
@@ -1293,8 +1305,7 @@ def tailor_resources_chains(args: argparse.Namespace) -> None:
             if args.verbose:
                 logger.info(f"{vars(chain_i)} \n")
         
-
-
+        
 def tailor_resources_filters(args: argparse.Namespace) -> None:
     """eumdac tailor resources filters entrypoint"""
     datatailor = get_datatailor(args)
@@ -2045,7 +2056,11 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     tailor_resources_chains_parser.add_argument(
         "--save",
-        help="save the defined chain"
+        help="save a defined chain"
+    )
+    tailor_resources_chains_parser.add_argument(
+        "--update",
+        help="update an existing chain"
     )
     tailor_resources_chains_parser.add_argument(
         "--delete",
@@ -2061,7 +2076,11 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     tailor_resources_filters_parser.add_argument(
         "--save",
-        help="save the defined filter"
+        help="save a defined filter"
+    )
+    tailor_resources_filters_parser.add_argument(
+        "--update",
+        help="update an existing filter"
     )
     tailor_resources_filters_parser.add_argument(
         "--delete",
@@ -2077,7 +2096,11 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     tailor_resources_rois_parser.add_argument(
         "--save",
-        help="save the defined ROI"
+        help="save a defined ROI"
+    )
+    tailor_resources_rois_parser.add_argument(
+        "--update",
+        help="update an existing ROI"
     )
     tailor_resources_rois_parser.add_argument(
         "--delete",
@@ -2093,7 +2116,11 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     tailor_resources_quicklooks_parser.add_argument(
         "--save",
-        help="save the defined quicklook"
+        help="save a defined quicklook"
+    )
+    tailor_resources_quicklooks_parser.add_argument(
+        "--update",
+        help="update an existing quicklook"
     )
     tailor_resources_quicklooks_parser.add_argument(
         "--delete",
