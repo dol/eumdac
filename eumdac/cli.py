@@ -1309,35 +1309,69 @@ def tailor_resources_chains(args: argparse.Namespace) -> None:
 def tailor_resources_filters(args: argparse.Namespace) -> None:
     """eumdac tailor resources filters entrypoint"""
     datatailor = get_datatailor(args)
-    #...
-    # Show customisation filters 
-    filters_info = datatailor.filters.search()
-    for filter_i in filters_info:
-        print(filter_i)
-        print("")
+    # Save filter
+    if False:
+        pass
+    # Update filter
+    elif False:
+        pass
+    # Delete filter
+    elif False:
+        pass
+    # Show filters if no args are passed
+    else:
+        filters_info = datatailor.filters.search()
+        logger.info("Available filters: \n")
+        for filter_i in filters_info:
+            logger.info(f"{filter_i.id}")
+            if args.verbose:
+                logger.info(f"{vars(filter_i)} \n")
 
 
 def tailor_resources_rois(args: argparse.Namespace) -> None:
     """eumdac tailor resources rois entrypoint"""
     datatailor = get_datatailor(args)
-    # Show customisation rois
-    rois_info = datatailor.rois.search()
-    for roi_i in rois_info:
-        print(roi_i)
-        print("")
+    # Save ROI
+    if False:
+        pass
+    # Update ROI
+    elif False:
+        pass
+    # Delete ROI
+    elif False:
+        pass
+    # Show ROIs if no args are passed
+    else:
+        rois_info = datatailor.rois.search()
+        logger.info("Available ROIs: \n")
+        for roi_i in rois_info:
+            logger.info(f"{roi_i.id}")
+            if args.verbose:
+                logger.info(f"{vars(roi_i)} \n")
 
 
 def tailor_resources_quicklooks(args: argparse.Namespace) -> None:
     """eumdac tailor resources quicklooks entrypoint"""
     datatailor = get_datatailor(args)
-    # Show customisation quicklooks
-    quicklooks_info = datatailor.quicklooks.search()
-    for quicklook_i in quicklooks_info:
-        print(quicklook_i)
-        print("")
+    # Save quicklook
+    if False:
+        pass
+    # Update quicklook
+    elif False:
+        pass
+    # Delete quicklook
+    elif False:
+        pass
+    # Show quicklooks if no args are passed
+    else:
+        quicklooks_info = datatailor.quicklooks.search()
+        logger.info("Available quicklooks: \n")
+        for quicklook_i in quicklooks_info:
+            logger.info(f"{quicklook_i.id}")
+            if args.verbose:
+                logger.info(f"{vars(quicklook_i)} \n")
 
 
-  
 def tailor_delete_jobs(args: argparse.Namespace) -> None:
     """eumdac tailor delete entrypoint"""
     datatailor = get_datatailor(args)
