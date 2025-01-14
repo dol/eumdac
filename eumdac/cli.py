@@ -2071,8 +2071,8 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     tailor_resources_parser = tailor_subparsers.add_parser(
         "resources", 
         aliases=["res"],
-        description="Available customisation resources, i.e chains, filters, rois and quicklooks",
-        help="customisation resources", 
+        description="Manage customisation resources, i.e chains, filters, rois and quicklooks",
+        help="manage customisation resources", 
         parents=[common_parser, tailor_common_parser]
     )
 
@@ -2084,8 +2084,8 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     tailor_resources_chains_parser = resources_subparsers.add_parser(
         "chains", 
-        description="Show IDs of customisation chains. Use verbosity for more details",
-        help="customisation chains", 
+        description="Show and manage IDs of customisation chains. Use verbosity for more details",
+        help="show and manage chains", 
         parents=[common_parser]
     )
     tailor_resources_chains_parser.add_argument(
@@ -2104,8 +2104,8 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     tailor_resources_filters_parser = resources_subparsers.add_parser(
         "filters", 
-        description="Show IDs of customisation filters. Use verbosity for more details",
-        help="customisation filters", 
+        description="Show and manage IDs of customisation filters. Use verbosity for more details",
+        help="show and manage filters", 
         parents=[common_parser]
     )
     tailor_resources_filters_parser.add_argument(
@@ -2124,8 +2124,8 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     tailor_resources_rois_parser = resources_subparsers.add_parser(
         "rois", 
-        description="Show IDs of customisation ROIs. Use verbosity for more details",
-        help="customisation ROIs", 
+        description="Show and manage IDs of customisation ROIs. Use verbosity for more details",
+        help="show and manage ROIs", 
         parents=[common_parser]
     )
     tailor_resources_rois_parser.add_argument(
@@ -2144,8 +2144,8 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     tailor_resources_quicklooks_parser = resources_subparsers.add_parser(
         "quicklooks", 
-        description="Show IDs of customisation quicklooks. Use verbosity for more details",
-        help="customisation quicklooks", 
+        description="Show and manage IDs of customisation quicklooks. Use verbosity for more details",
+        help="show and manage quicklooks", 
         parents=[common_parser]
     )
     tailor_resources_quicklooks_parser.add_argument(
