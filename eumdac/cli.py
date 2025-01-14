@@ -1283,9 +1283,10 @@ def tailor_resources_chains(args: argparse.Namespace) -> None:
             datatailor.chains.create(model=chain_to_save)
             logger.info("Chain successfully saved")
         except Exception as e:
-            logger.info("Unable to save chain")
-            if args.verbose:
-                logger.info(e)
+            if "already exists" in str(e):
+                logger.error(f"A chain with ID '{chain_to_save.id}' already exists. Use '--update' to save anyway")
+            else:
+                logger.error(e)
     # Update chain
     elif args.update and (args.save==None) and (args.delete==None):
         logger.info("Updating chain")
@@ -1294,9 +1295,7 @@ def tailor_resources_chains(args: argparse.Namespace) -> None:
             datatailor.chains.update(model=chain_to_update)
             logger.info("Chain successfully updated")
         except Exception as e:
-            logger.info("Unable to update chain")
-            if args.verbose:
-                logger.info(e)
+            logger.error(e)
     # Delete chain
     elif args.delete and (args.save==None) and (args.update==None):
         logger.info("Deleting chain")
@@ -1305,9 +1304,7 @@ def tailor_resources_chains(args: argparse.Namespace) -> None:
             datatailor.chains.delete(model=chain_id_to_delete)
             logger.info("Chain successfully deleted")
         except Exception as e:
-            logger.info("Unable to delete chain")
-            if args.verbose:
-                logger.info(e)
+            logger.error(e)
     # Show chains if no args are passed
     else:
         chains_info = datatailor.chains.search()
