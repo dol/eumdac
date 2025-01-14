@@ -61,7 +61,19 @@ if TYPE_CHECKING:  # pragma: no cover
     else:
         from collections.abc import Iterable, Sequence
 
+def json_clean_unwrap(json_dic: dict) -> dict:
+    if isinstance(json_dic, dict):
+        return {key: json_clean_unwrap(value) for key, value in json_dic.items() if value is not None}
+    elif isinstance(json_dic, eumdac.tailor_models.Filter) or isinstance(json_dic, eumdac.tailor_models.Quicklook):
+        return {key: json_clean_unwrap(value) for key, value in vars(json_dic).items() if value is not None}
+    else:
+        return json_dic
 
+
+def json_to_yaml(json_dic: dict) -> str:
+    return yaml.dump(json_dic, default_flow_style=True, sort_keys=False, width=float('inf'))
+    
+    
 def parse_size(size_str: str) -> int:
     size_str = size_str.upper()
     units = {"B": 1, "KB": 1024, "MB": 1024**2, "GB": 1024**3, "TB": 1024**4}
@@ -1303,7 +1315,9 @@ def tailor_resources_chains(args: argparse.Namespace) -> None:
         for chain_i in chains_info:
             logger.info(f"{chain_i.id}")
             if args.verbose:
-                logger.info(f"{vars(chain_i)} \n")
+                chain_json = json_clean_unwrap(vars(chain_i))
+                chain_yaml = json_to_yaml(chain_json)
+                logger.info(f"{chain_yaml}")
         
         
 def tailor_resources_filters(args: argparse.Namespace) -> None:
@@ -1325,7 +1339,9 @@ def tailor_resources_filters(args: argparse.Namespace) -> None:
         for filter_i in filters_info:
             logger.info(f"{filter_i.id}")
             if args.verbose:
-                logger.info(f"{vars(filter_i)} \n")
+                filter_json = json_clean_unwrap(vars(filter_i))
+                filter_yaml = json_to_yaml(filter_json)
+                logger.info(f"{filter_yaml}")
 
 
 def tailor_resources_rois(args: argparse.Namespace) -> None:
@@ -1347,7 +1363,9 @@ def tailor_resources_rois(args: argparse.Namespace) -> None:
         for roi_i in rois_info:
             logger.info(f"{roi_i.id}")
             if args.verbose:
-                logger.info(f"{vars(roi_i)} \n")
+                roi_json = json_clean_unwrap(vars(roi_i))
+                roi_yaml = json_to_yaml(roi_json)
+                logger.info(f"{roi_yaml}")
 
 
 def tailor_resources_quicklooks(args: argparse.Namespace) -> None:
@@ -1369,7 +1387,9 @@ def tailor_resources_quicklooks(args: argparse.Namespace) -> None:
         for quicklook_i in quicklooks_info:
             logger.info(f"{quicklook_i.id}")
             if args.verbose:
-                logger.info(f"{vars(quicklook_i)} \n")
+                quicklook_json = json_clean_unwrap(vars(quicklook_i))
+                quicklook_yaml = json_to_yaml(quicklook_json)
+                logger.info(f"{quicklook_yaml}")
 
 
 def tailor_delete_jobs(args: argparse.Namespace) -> None:
