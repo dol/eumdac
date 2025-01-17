@@ -2152,19 +2152,25 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="show and manage filters", 
         parents=[common_parser]
     )
-    tailor_resources_filters_parser.add_argument(
+    tailor_resources_filters_exlusive_g = tailor_resources_filters_parser.add_mutually_exclusive_group()
+
+    tailor_resources_filters_exlusive_g.add_argument(
+        "--id",
+        help="show details of specific filter ID"
+    )
+    tailor_resources_filters_exlusive_g.add_argument(
         "--save",
         help="save a defined filter"
     )
-    tailor_resources_filters_parser.add_argument(
+    tailor_resources_filters_exlusive_g.add_argument(
         "--update",
         help="update an existing filter"
     )
-    tailor_resources_filters_parser.add_argument(
+    tailor_resources_filters_exlusive_g.add_argument(
         "--delete",
         help="delete a filter by ID"
     )
-    tailor_resources_filters_parser.set_defaults(func=tailor_resources_filters)
+    tailor_resources_filters_exlusive_g.set_defaults(func=tailor_resources_filters)
 
     tailor_resources_rois_parser = resources_subparsers.add_parser(
         "rois", 
@@ -2172,19 +2178,25 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="show and manage ROIs", 
         parents=[common_parser]
     )
-    tailor_resources_rois_parser.add_argument(
+    tailor_resources_rois_exlusive_g = tailor_resources_rois_parser.add_mutually_exclusive_group()
+
+    tailor_resources_rois_exlusive_g.add_argument(
+        "--id",
+        help="show details of specific ROI ID"
+    )
+    tailor_resources_rois_exlusive_g.add_argument(
         "--save",
         help="save a defined ROI"
     )
-    tailor_resources_rois_parser.add_argument(
+    tailor_resources_rois_exlusive_g.add_argument(
         "--update",
         help="update an existing ROI"
     )
-    tailor_resources_rois_parser.add_argument(
+    tailor_resources_rois_exlusive_g.add_argument(
         "--delete",
         help="delete a ROI by ID"
     )
-    tailor_resources_rois_parser.set_defaults(func=tailor_resources_rois)
+    tailor_resources_rois_exlusive_g.set_defaults(func=tailor_resources_rois)
 
     tailor_resources_quicklooks_parser = resources_subparsers.add_parser(
         "quicklooks", 
@@ -2192,19 +2204,25 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="show and manage quicklooks", 
         parents=[common_parser]
     )
-    tailor_resources_quicklooks_parser.add_argument(
+    tailor_resources_quicklooks_exlusive_g = tailor_resources_quicklooks_parser.add_mutually_exclusive_group()
+
+    tailor_resources_quicklooks_exlusive_g.add_argument(
+        "--id",
+        help="show details of specific quicklook ID"
+    )
+    tailor_resources_quicklooks_exlusive_g.add_argument(
         "--save",
         help="save a defined quicklook"
     )
-    tailor_resources_quicklooks_parser.add_argument(
+    tailor_resources_quicklooks_exlusive_g.add_argument(
         "--update",
         help="update an existing quicklook"
     )
-    tailor_resources_quicklooks_parser.add_argument(
+    tailor_resources_quicklooks_exlusive_g.add_argument(
         "--delete",
         help="delete a quicklook by ID"
     )
-    tailor_resources_quicklooks_parser.set_defaults(func=tailor_resources_quicklooks)
+    tailor_resources_quicklooks_exlusive_g.set_defaults(func=tailor_resources_quicklooks)
 
     tailor_delete_parser = tailor_subparsers.add_parser(
         "delete",
