@@ -1276,7 +1276,7 @@ def tailor_resources_chains(args: argparse.Namespace) -> None:
     """eumdac tailor resources chains entrypoint"""
     datatailor = get_datatailor(args)
     # Save chain
-    if args.save and (args.update==None) and (args.delete==None):
+    if args.save:
         logger.info("Saving chain")
         try:
             chain_to_save = parse_arguments_chain(args.save, datatailor)
@@ -1288,7 +1288,7 @@ def tailor_resources_chains(args: argparse.Namespace) -> None:
             else:
                 logger.error(e)
     # Update chain
-    elif args.update and (args.save==None) and (args.delete==None):
+    elif args.update:
         logger.info("Updating chain")
         try:
             chain_to_update = parse_arguments_chain(args.update, datatailor)
@@ -1297,7 +1297,7 @@ def tailor_resources_chains(args: argparse.Namespace) -> None:
         except Exception as e:
             logger.error(e)
     # Delete chain
-    elif args.delete and (args.save==None) and (args.update==None):
+    elif args.delete:
         logger.info("Deleting chain")
         try:
             chain_id_to_delete = args.delete
@@ -1305,7 +1305,19 @@ def tailor_resources_chains(args: argparse.Namespace) -> None:
             logger.info("Chain successfully deleted")
         except Exception as e:
             logger.error(e)
-    # Show chains if no args are passed
+    # Show specific chain
+    elif args.id:
+        logger.info("Available chains: \n")
+        try:
+            chain_id_to_show = args.id
+            chain_info = datatailor.chains.read(model_id=chain_id_to_show)
+            logger.info(f"{chain_info.id}")
+            chain_json = json_clean_unwrap(vars(chain_info))
+            chain_yaml = json_to_yaml(chain_json)
+            logger.info(f"{chain_yaml}")
+        except Exception as e:
+            logger.error(e)
+    # Show all chains if no args are passed
     else:
         chains_info = datatailor.chains.search()
         logger.info("Available chains: \n")
@@ -1329,7 +1341,10 @@ def tailor_resources_filters(args: argparse.Namespace) -> None:
     # Delete filter
     elif False:
         pass
-    # Show filters if no args are passed
+    # Show specific filter
+    elif False:
+        pass
+    # Show all filters if no args are passed
     else:
         filters_info = datatailor.filters.search()
         logger.info("Available filters: \n")
@@ -1351,6 +1366,9 @@ def tailor_resources_rois(args: argparse.Namespace) -> None:
     elif False:
         pass
     # Delete ROI
+    elif False:
+        pass
+    # Show specific ROI
     elif False:
         pass
     # Show ROIs if no args are passed
@@ -1375,6 +1393,9 @@ def tailor_resources_quicklooks(args: argparse.Namespace) -> None:
     elif False:
         pass
     # Delete quicklook
+    elif False:
+        pass
+    # Show specific quicklook
     elif False:
         pass
     # Show quicklooks if no args are passed
@@ -2105,19 +2126,25 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="show and manage chains", 
         parents=[common_parser]
     )
-    tailor_resources_chains_parser.add_argument(
+    tailor_resources_chains_exlusive_g = tailor_resources_chains_parser.add_mutually_exclusive_group()
+
+    tailor_resources_chains_exlusive_g.add_argument(
+        "--id",
+        help="show details of specific chain ID"
+    )
+    tailor_resources_chains_exlusive_g.add_argument(
         "--save",
         help="save a defined chain"
     )
-    tailor_resources_chains_parser.add_argument(
+    tailor_resources_chains_exlusive_g.add_argument(
         "--update",
         help="update an existing chain"
     )
-    tailor_resources_chains_parser.add_argument(
+    tailor_resources_chains_exlusive_g.add_argument(
         "--delete",
         help="delete a chain by ID"
     )
-    tailor_resources_chains_parser.set_defaults(func=tailor_resources_chains)
+    tailor_resources_chains_exlusive_g.set_defaults(func=tailor_resources_chains)
 
     tailor_resources_filters_parser = resources_subparsers.add_parser(
         "filters", 
