@@ -50,7 +50,7 @@ from eumdac.logging import gen_table_printer, init_logger, logger
 from eumdac.order import Order, all_order_filenames, get_default_order_dir, resolve_order
 from eumdac.product import Product, ProductError
 from eumdac.tailor_app import TailorApp
-from eumdac.tailor_models import Chain
+from eumdac.tailor_models import Chain, Filter, RegionOfInterest, Quicklook
 from eumdac.token import AccessToken, AnonymousAccessToken
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -1353,17 +1353,46 @@ def tailor_resources_filters(args: argparse.Namespace) -> None:
     """eumdac tailor resources filters entrypoint"""
     datatailor = get_datatailor(args)
     # Save filter
-    if False:
-        pass
+    if args.save:
+        logger.info("Saving filter")
+        try:
+            filter_to_save = parse_arguments_resources(args.save, datatailor, resource="ftr")
+            datatailor.filters.create(model=filter_to_save)
+            logger.info("Filter successfully saved")
+        except Exception as e:
+            if "already exists" in str(e):
+                logger.error(f"A filter with ID '{filter_to_save.id}' already exists. Use '--update' to save anyway")
+            else:
+                logger.error(e)
     # Update filter
-    elif False:
-        pass
+    elif args.update:
+        logger.info("Updating filter")
+        try:
+            filter_to_update = parse_arguments_resources(args.update, datatailor, resource="ftr")
+            datatailor.filters.update(model=filter_to_update)
+            logger.info("Filter successfully updated")
+        except Exception as e:
+            logger.error(e)
     # Delete filter
-    elif False:
-        pass
+    elif args.delete:
+        logger.info("Deleting filter")
+        try:
+            filter_id_to_delete = args.delete
+            datatailor.filters.delete(model=filter_id_to_delete)
+            logger.info("Filter successfully deleted")
+        except Exception as e:
+            logger.error(e)
     # Show specific filter
-    elif False:
-        pass
+    elif args.id:
+        logger.info("Available filters: \n")
+        try:
+            filter_info = datatailor.filters.read(model_id=args.id)
+            logger.info(f"{filter_info.id}")
+            filter_json = json_clean_unwrap(vars(filter_info))
+            filter_yaml = json_to_yaml(filter_json)
+            logger.info(f"{filter_yaml}")
+        except Exception as e:
+            logger.error(e)
     # Show all filters if no args are passed
     else:
         filters_info = datatailor.filters.search()
