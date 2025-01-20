@@ -1440,7 +1440,7 @@ def tailor_resources_rois(args: argparse.Namespace) -> None:
             logger.error(e)
     # Show specific ROI
     elif args.id:
-        logger.info("Available rois: \n")
+        logger.info("Available ROIs: \n")
         try:
             roi_info = datatailor.rois.read(model_id=args.id)
             logger.info(f"{roi_info.id}")
@@ -1465,17 +1465,46 @@ def tailor_resources_quicklooks(args: argparse.Namespace) -> None:
     """eumdac tailor resources quicklooks entrypoint"""
     datatailor = get_datatailor(args)
     # Save quicklook
-    if False:
-        pass
+    if args.save:
+        logger.info("Saving quicklook")
+        try:
+            quicklook_to_save = parse_arguments_resources(args.save, datatailor, resource="qlk")
+            datatailor.quicklooks.create(model=quicklook_to_save)
+            logger.info("Quicklook successfully saved")
+        except Exception as e:
+            if "already exists" in str(e):
+                logger.error(f"A quicklook with ID '{quicklook_to_save.id}' already exists. Use '--update' to save anyway")
+            else:
+                logger.error(e)
     # Update quicklook
-    elif False:
-        pass
+    elif args.update:
+        logger.info("Updating quicklook")
+        try:
+            quicklook_to_update = parse_arguments_resources(args.update, datatailor, resource="qlk")
+            datatailor.quicklooks.update(model=quicklook_to_update)
+            logger.info("Quicklook successfully updated")
+        except Exception as e:
+            logger.error(e)
     # Delete quicklook
-    elif False:
-        pass
+    elif args.delete:
+        logger.info("Deleting quicklook")
+        try:
+            quicklook_id_to_delete = args.delete
+            datatailor.quicklooks.delete(model=quicklook_id_to_delete)
+            logger.info("Quicklook successfully deleted")
+        except Exception as e:
+            logger.error(e)
     # Show specific quicklook
-    elif False:
-        pass
+    elif args.id:
+        logger.info("Available quicklooks: \n")
+        try:
+            quicklook_info = datatailor.quicklooks.read(model_id=args.id)
+            logger.info(f"{quicklook_info.id}")
+            quicklook_json = json_clean_unwrap(vars(quicklook_info))
+            quicklook_yaml = json_to_yaml(quicklook_json)
+            logger.info(f"{quicklook_yaml}")
+        except Exception as e:
+            logger.error(e)
     # Show quicklooks if no args are passed
     else:
         quicklooks_info = datatailor.quicklooks.search()
