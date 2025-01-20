@@ -86,24 +86,31 @@ class SearchResults:
                 return True
         return False
 
-    def get_for_range(self, range_results, params):
+    def get_for_range(
+        self, range_results: range, params: MutableMapping["str", Any]
+    ) -> Generator[Product, None, None]:
         for start_index in range_results:
             params["si"] = start_index
             page_json = self._load_page(params)
             yield from self._yield_products(page_json)
             # check if the start index is 10000 - the items per page, and is less than the expected
             # results
-            if start_index == 10000 - self._items_per_page and start_index < self._total_results:
-                last_product = page_json["features"][0]
+            if start_index == 10000 - self._items_per_page and self._total_results > 10000:
+                last_product = page_json["features"][-1]
+                params["si"] = 0
                 # check if sort is ascending by sensing start time
                 if "sort" in params and params["sort"] == "start,time,1":
                     # get date from last product on page
-                    date = last_product["properties"]["date"].split(".")[0]
+                    date = last_product["properties"]["date"].split("/")[1]
                     # set dt start to the start date of the last product on the page
                     params["dtstart"] = date
                     # load first page and yield results
                     page_json = self._load_page(params)
                     self._total_results = int(page_json["totalResults"])
+                    # check if last product of previous page matches first product of new resutl
+                    # pop from list if it does.
+                    if page_json["features"][0]["id"] == last_product["id"]:
+                        page_json["features"].pop(0)
                     yield from self._yield_products(page_json)
                     # create range to get more than the first page of the new query
                     range_results = range(
@@ -133,6 +140,10 @@ class SearchResults:
                     # same call as above
                     page_json = self._load_page(params)
                     self._total_results = int(page_json["totalResults"])
+                    # check if last product of previous page matches first product of new resutl
+                    # pop from list if it does.
+                    if page_json["features"][0]["id"] == last_product["id"]:
+                        page_json["features"].pop(0)
                     yield from self._yield_products(page_json)
                     range_results = range(
                         self._items_per_page, min(self._total_results, 10000), self._items_per_page
@@ -162,6 +173,10 @@ class SearchResults:
                     # same as above
                     page_json = self._load_page(params)
                     self._total_results = int(page_json["totalResults"])
+                    # check if last product of previous page matches first product of new resutl
+                    # pop from list if it does.
+                    if page_json["features"][0]["id"] == last_product["id"]:
+                        page_json["features"].pop(0)
                     yield from self._yield_products(page_json)
                     range_results = range(
                         self._items_per_page, min(self._total_results, 10000), self._items_per_page
@@ -170,12 +185,16 @@ class SearchResults:
                 # otherwise we assume that the sort is descending by sensing start time
                 else:
                     # get start date of last product on page
-                    date = last_product["properties"]["date"].split(".")[0]
+                    date = last_product["properties"]["date"].split("/")[0]
                     # set dtend to be the start date of the last product on the page
                     params["dtend"] = date
                     # same as above
                     page_json = self._load_page(params)
                     self._total_results = int(page_json["totalResults"])
+                    # check if last product of previous page matches first product of new resutl
+                    # pop from list if it does.
+                    if page_json["features"][0]["id"] == last_product["id"]:
+                        page_json["features"].pop(0)
                     yield from self._yield_products(page_json)
                     range_results = range(
                         self._items_per_page, min(self._total_results, 10000), self._items_per_page
