@@ -1409,17 +1409,46 @@ def tailor_resources_rois(args: argparse.Namespace) -> None:
     """eumdac tailor resources rois entrypoint"""
     datatailor = get_datatailor(args)
     # Save ROI
-    if False:
-        pass
+    if args.save:
+        logger.info("Saving ROI")
+        try:
+            roi_to_save = parse_arguments_resources(args.save, datatailor, resource="roi")
+            datatailor.rois.create(model=roi_to_save)
+            logger.info("ROI successfully saved")
+        except Exception as e:
+            if "already exists" in str(e):
+                logger.error(f"A ROI with ID '{roi_to_save.id}' already exists. Use '--update' to save anyway")
+            else:
+                logger.error(e)
     # Update ROI
-    elif False:
-        pass
+    elif args.update:
+        logger.info("Updating ROI")
+        try:
+            roi_to_update = parse_arguments_resources(args.update, datatailor, resource="roi")
+            datatailor.rois.update(model=roi_to_update)
+            logger.info("ROI successfully updated")
+        except Exception as e:
+            logger.error(e)
     # Delete ROI
-    elif False:
-        pass
+    elif args.delete:
+        logger.info("Deleting ROI")
+        try:
+            roi_id_to_delete = args.delete
+            datatailor.rois.delete(model=roi_id_to_delete)
+            logger.info("ROI successfully deleted")
+        except Exception as e:
+            logger.error(e)
     # Show specific ROI
-    elif False:
-        pass
+    elif args.id:
+        logger.info("Available rois: \n")
+        try:
+            roi_info = datatailor.rois.read(model_id=args.id)
+            logger.info(f"{roi_info.id}")
+            roi_json = json_clean_unwrap(vars(roi_info))
+            roi_yaml = json_to_yaml(roi_json)
+            logger.info(f"{roi_yaml}")
+        except Exception as e:
+            logger.error(e)
     # Show ROIs if no args are passed
     else:
         rois_info = datatailor.rois.search()
