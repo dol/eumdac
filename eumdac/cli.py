@@ -807,7 +807,7 @@ def download(args: argparse.Namespace) -> None:
 
     if args.chain:
         datatailor = get_datatailor(args, datastore.token)
-        chain = parse_arguments_chain(args.chain, datatailor)
+        chain = parse_arguments_resources(args.chain, datatailor, resource="chn")
         order.initialize(
             chain,
             products,
@@ -904,27 +904,48 @@ def download_cart(args: argparse.Namespace) -> None:
         raise EumdacError("Downloads didn't finish successfully")
 
 
-def parse_arguments_chain(args_chain: str, datatailor: Any) -> Chain:
-    chain_config = args_chain
-    if chain_config.endswith(".yml") or chain_config.endswith(".yaml"):
-        with open(chain_config, "r") as file:
+def parse_arguments_resources(args_res: str, datatailor: Any, resource: str):
+    res_config = args_res
+    if res_config.endswith(".yml") or res_config.endswith(".yaml"):
+        with open(res_config, "r") as file:
             try:
-                return Chain(**yaml.safe_load(file))
+                if resource == "ftr":
+                    return Filter(**yaml.safe_load(file))
+                elif resource == "roi":
+                    return RegionOfInterest(**yaml.safe_load(file))
+                elif resource == "qlk":
+                    return Quicklook(**yaml.safe_load(file))  
+                else:
+                    return Chain(**yaml.safe_load(file))
             except:
                 logger.error("YAML file is corrupted. Please, check the YAML syntax.")
                 sys.exit()
     else:
-        chain_config = chain_config.strip()
-        if chain_config.find(" ") < 0:
-            # Assume chain name is being provided
-            chain_name = chain_config
-            logger.info(f"Using chain name: {chain_name}")
-            return datatailor.chains.read(chain_name)
+        res_config = res_config.strip()
+        if res_config.find(" ") < 0:
+            # Assume resource name is being provided
+            res_name = res_config
+            logger.info(f"Using resource name: {res_name}")
+            if resource == "ftr":
+                return datatailor.filters.read(res_name)
+            elif resource == "roi":
+                return datatailor.rois.read(res_name)
+            elif resource == "qlk":
+                return datatailor.quicklooks.read(res_name) 
+            else:
+                return datatailor.chains.read(res_name)
         else:
-            if not chain_config.startswith("{"):
-                chain_config = "{" + chain_config + "}"
+            if not res_config.startswith("{"):
+                res_config = "{" + res_config + "}"
             try:
-                return Chain(**yaml.safe_load(chain_config))
+                if resource == "ftr":
+                    return Filter(**yaml.safe_load(res_config))
+                elif resource == "roi":
+                    return RegionOfInterest(**yaml.safe_load(res_config))
+                elif resource == "qlk":
+                    return Quicklook(**yaml.safe_load(res_config))
+                else:
+                    return Chain(**yaml.safe_load(res_config))
             except:
                 logger.error("YAML string is corrupted. Please, check the YAML syntax.")
                 sys.exit()
@@ -1170,7 +1191,7 @@ def tailor_post_job(args: argparse.Namespace) -> None:
     if not args.collection or not args.product or not args.chain:
         raise ValueError("Please provide collection ID, product ID and a chain file!")
 
-    chain = parse_arguments_chain(args.chain, datatailor)
+    chain = parse_arguments_resources(args.chain, datatailor, resource="chn")
     products = [datastore.get_product(collection_id, product_id) for product_id in product_ids]
     try:
         customisation = datatailor.new_customisations(products, chain=chain)
@@ -1279,7 +1300,7 @@ def tailor_resources_chains(args: argparse.Namespace) -> None:
     if args.save:
         logger.info("Saving chain")
         try:
-            chain_to_save = parse_arguments_chain(args.save, datatailor)
+            chain_to_save = parse_arguments_resources(args.save, datatailor, resource="chn")
             datatailor.chains.create(model=chain_to_save)
             logger.info("Chain successfully saved")
         except Exception as e:
@@ -1291,7 +1312,7 @@ def tailor_resources_chains(args: argparse.Namespace) -> None:
     elif args.update:
         logger.info("Updating chain")
         try:
-            chain_to_update = parse_arguments_chain(args.update, datatailor)
+            chain_to_update = parse_arguments_resources(args.update, datatailor, resource="chn")
             datatailor.chains.update(model=chain_to_update)
             logger.info("Chain successfully updated")
         except Exception as e:
@@ -1309,8 +1330,7 @@ def tailor_resources_chains(args: argparse.Namespace) -> None:
     elif args.id:
         logger.info("Available chains: \n")
         try:
-            chain_id_to_show = args.id
-            chain_info = datatailor.chains.read(model_id=chain_id_to_show)
+            chain_info = datatailor.chains.read(model_id=args.id)
             logger.info(f"{chain_info.id}")
             chain_json = json_clean_unwrap(vars(chain_info))
             chain_yaml = json_to_yaml(chain_json)
