@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime
 from functools import total_ordering
 from typing import TYPE_CHECKING
 from xml.etree import ElementTree
@@ -85,18 +86,109 @@ class SearchResults:
                 return True
         return False
 
-    def __iter__(self) -> Generator[Product, None, None]:
-        """Iterate the found products, querying the next page if needed."""
-        params = self._get_request_params()
-        page_json = self._load_page(params)
-        self._total_results = int(page_json["totalResults"])
-        yield from self._yield_products(page_json)
-        for start_index in range(
-            self._items_per_page, min(self._total_results, 10000), self._items_per_page
-        ):
+    def get_for_range(self, range_results, params):
+        for start_index in range_results:
             params["si"] = start_index
             page_json = self._load_page(params)
             yield from self._yield_products(page_json)
+            #check if the start index is 10000 - the items per page, and is less than the expected
+            # results
+            if start_index == 10000 - self._items_per_page and start_index < self._total_results:
+                last_product = page_json['features'][0]
+                # check if sort is ascending by sensing start time
+                if 'sort' in params and params['sort'] == 'start,time,1':
+                    #get date from last product on page
+                    date = last_product['properties']['date'].split('.')[0]
+                    #set dt start to the start date of the last product on the page
+                    params['dtstart'] = date
+                    #load first page and yield results
+                    page_json = self._load_page(params)
+                    self._total_results = int(page_json["totalResults"])
+                    yield from self._yield_products(page_json)
+                    #create range to get more than the first page of the new query
+                    range_results = range(self._items_per_page, min(self._total_results, 10000), self._items_per_page)
+                    #recursively call self to continue to get products
+                    yield from self.get_for_range(range_results, params)
+                #check if sort is by publication date descending
+                elif 'sort' in params and params['sort'] == 'publicationDate,,0':
+                    #get updated time of last product on page
+                    date = last_product['properties']['updated']
+                    #check if the publication is set in the params with a beggining and end
+                    if 'publication' in params and ',' in params['publication']:
+                        publication_string = params['publication']
+                        #Change end publication date to be last products updated date
+                        publication_string = publication_string.split(',')[0] + f',{date}]'
+                        params['publication'] = publication_string
+                    #check if publication is present but only the first date
+                    elif 'publication' in params and params['publication'][0] == '[':
+                        #append last products updated time to be the new end date
+                        publication_string = params['publication'] + f',{date}]'
+                        params['publication'] = publication_string
+                    #otherwise change publication param to be the updated time of last product
+                    else:
+                        publication_string = f'{date}]'
+                        params['publication'] = publication_string
+                    #same call as above
+                    page_json = self._load_page(params)
+                    self._total_results = int(page_json["totalResults"])
+                    yield from self._yield_products(page_json)
+                    range_results = range(self._items_per_page, min(self._total_results, 10000), self._items_per_page)
+                    yield from self.get_for_range(range_results, params)
+                #check if the sort is by publication date descending
+                elif 'sort' in params and params['sort'] == 'publicationDate,,1':
+                    #get update date of last product on page
+                    date = date = last_product['properties']['updated']
+                    #check if publication is set with beginning and end
+                    if 'publication' in params and ',' in params['publication']:
+                        publication_string = params['publication']
+                        #get end part of the publication param
+                        publication_string = publication_string.split(',')[1]
+                        #prepend update date of last product on page to publication string
+                        publication_string = f'[{date},' + publication_string
+                        params['publication'] = publication_string
+                    #check if only the end of the publication date is present
+                    elif 'publication' in params and params['publication'][-1] == ']':
+                        #prepend date of last product to existing publication date
+                        publication_string = f'[{date}' + ',' + params['publication']
+                        params['publication'] = publication_string
+                    #otherwise set publication param to be update time of last product on page
+                    else:
+                        publication_string = f'[{date}'
+                        params['publication'] = publication_string
+                    #same as above
+                    page_json = self._load_page(params)
+                    self._total_results = int(page_json["totalResults"])
+                    yield from self._yield_products(page_json)
+                    range_results = range(self._items_per_page, min(self._total_results, 10000), self._items_per_page)
+                    yield from self.get_for_range(range_results, params)
+                #otherwise we assume that the sort is descending by sensing start time
+                else:
+                    #get start date of last product on page
+                    date = last_product['properties']['date'].split('.')[0]
+                    #set dtend to be the start date of the last product on the page
+                    params['dtend'] = date
+                    #same as above
+                    page_json = self._load_page(params)
+                    self._total_results = int(page_json["totalResults"])
+                    yield from self._yield_products(page_json)
+                    range_results = range(self._items_per_page, min(self._total_results, 10000), self._items_per_page)
+                    yield from self.get_for_range(range_results, params)
+
+    def __iter__(self) -> Generator[Product, None, None]:
+        """Iterate the found products, querying the next page if needed."""
+        params = self._get_request_params()
+        #work around for bug, found that certain products are missed when dtend is not set
+        #to ensure consistent data forcing dtend to be set if users do not set an end
+        if 'dtend' not in params:
+            params['dtend'] = datetime.now().replace(microsecond=0).isoformat()
+        page_json = self._load_page(params)
+        self._total_results = int(page_json["totalResults"])
+        yield from self._yield_products(page_json)
+        range_results = range(
+            self._items_per_page, min(self._total_results, 10000), self._items_per_page
+        )
+        yield from self.get_for_range(range_results, params)
+
 
     def __len__(self) -> int:
         """Return total results."""
