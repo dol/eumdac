@@ -58,7 +58,7 @@ class SearchResults:
 
     collection: Collection
     _query: MutableMapping[str, Optional[str]]
-    _total_results: Optional[int] = None
+    _total_results: int = -1
     _items_per_page: int = 100
 
     def __init__(self, collection: Collection, query: Mapping[str, Any]) -> None:
@@ -86,6 +86,48 @@ class SearchResults:
                 return True
         return False
 
+    def get_first_page_handle_dupes(
+        self, params: MutableMapping["str", Any], date: str
+    ) -> Generator[Product, None, None]:
+        page_json = self._load_page(params)
+        self._total_results = int(page_json["totalResults"])
+        # check if last product of previous page matches first product of new resutl
+        # pop from list if it does.
+        query_dtstart_string = date.replace("Z", "")
+        query_start_time_format = (
+            "%Y-%m-%dT%H:%M:%S.%f" if "." in query_dtstart_string else "%Y-%m-%dT%H:%M:%S"
+        )
+        query_date_time = datetime.strptime(query_dtstart_string, query_start_time_format)
+        for i, item in enumerate(page_json["features"]):
+            product_updated_string = item["properties"]["updated"].replace("Z", "")
+            product_updated_time_format = (
+                "%Y-%m-%dT%H:%M:%S.%f" if "." in product_updated_string else "%Y-%m-%dT%H:%M:%S"
+            )
+            product_updated_datetime = datetime.strptime(
+                product_updated_string, product_updated_time_format
+            )
+            product_dtstart_string = item["properties"]["date"].split("/")[0].replace("Z", "")
+            product_dt_time_format = (
+                "%Y-%m-%dT%H:%M:%S.%f" if "." in product_dtstart_string else "%Y-%m-%dT%H:%M:%S"
+            )
+            product_dtstart_datetime = datetime.strptime(
+                product_dtstart_string, product_dt_time_format
+            )
+            if "sort" in params and params["sort"] == "start,time,1":
+                if product_dtstart_datetime <= query_date_time:
+                    page_json["features"].pop(i)
+            elif "sort" in params and params["sort"] == "publicationDate,,1":
+                if product_updated_datetime <= query_date_time:
+                    page_json["features"].pop(i)
+            elif "sort" in params and params["sort"] == "publicationDate,,0":
+                if product_updated_datetime >= query_date_time:
+                    page_json["features"].pop(i)
+            else:
+                if product_dtstart_datetime >= query_date_time:
+                    page_json["features"].pop(i)
+
+        yield from self._yield_products(page_json)
+
     def get_for_range(
         self, range_results: range, params: MutableMapping["str", Any]
     ) -> Generator[Product, None, None]:
@@ -105,13 +147,7 @@ class SearchResults:
                     # set dt start to the start date of the last product on the page
                     params["dtstart"] = date
                     # load first page and yield results
-                    page_json = self._load_page(params)
-                    self._total_results = int(page_json["totalResults"])
-                    # check if last product of previous page matches first product of new resutl
-                    # pop from list if it does.
-                    if page_json["features"][0]["id"] == last_product["id"]:
-                        page_json["features"].pop(0)
-                    yield from self._yield_products(page_json)
+                    yield from self.get_first_page_handle_dupes(params, date)
                     # create range to get more than the first page of the new query
                     range_results = range(
                         self._items_per_page, min(self._total_results, 10000), self._items_per_page
@@ -152,7 +188,7 @@ class SearchResults:
                 # check if the sort is by publication date descending
                 elif "sort" in params and params["sort"] == "publicationDate,,1":
                     # get update date of last product on page
-                    date = date = last_product["properties"]["updated"]
+                    date = last_product["properties"]["updated"]
                     # check if publication is set with beginning and end
                     if "publication" in params and "," in params["publication"]:
                         publication_string = params["publication"]
@@ -171,13 +207,7 @@ class SearchResults:
                         publication_string = f"[{date}"
                         params["publication"] = publication_string
                     # same as above
-                    page_json = self._load_page(params)
-                    self._total_results = int(page_json["totalResults"])
-                    # check if last product of previous page matches first product of new resutl
-                    # pop from list if it does.
-                    if page_json["features"][0]["id"] == last_product["id"]:
-                        page_json["features"].pop(0)
-                    yield from self._yield_products(page_json)
+                    yield from self.get_first_page_handle_dupes(params, date)
                     range_results = range(
                         self._items_per_page, min(self._total_results, 10000), self._items_per_page
                     )
@@ -189,13 +219,7 @@ class SearchResults:
                     # set dtend to be the start date of the last product on the page
                     params["dtend"] = date
                     # same as above
-                    page_json = self._load_page(params)
-                    self._total_results = int(page_json["totalResults"])
-                    # check if last product of previous page matches first product of new resutl
-                    # pop from list if it does.
-                    if page_json["features"][0]["id"] == last_product["id"]:
-                        page_json["features"].pop(0)
-                    yield from self._yield_products(page_json)
+                    yield from self.get_first_page_handle_dupes(params, date)
                     range_results = range(
                         self._items_per_page, min(self._total_results, 10000), self._items_per_page
                     )
@@ -227,7 +251,7 @@ class SearchResults:
     @property
     def total_results(self) -> int:
         """Number of total results in the search."""
-        if self._total_results is None:
+        if self._total_results is -1:
             params = self._get_request_params()
             params["c"] = 0
             page_json = self._load_page(params)
