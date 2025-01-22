@@ -60,6 +60,14 @@ class SearchResults:
     _query: MutableMapping[str, Optional[str]]
     _total_results: int = -1
     _items_per_page: int = 100
+    _extract_sensing_time: Pattern[str] = re.compile(
+        r"(?P<start>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?)?"
+        r"\d*Z?[\\/]+"
+        r"(?P<end>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?)?"
+    )
+    _extract_ingestion_time: Pattern[str] = re.compile(
+        r"(?P<updated>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?)?"
+    )
 
     def __init__(self, collection: Collection, query: Mapping[str, Any]) -> None:
         """Init the SearchResults for searching 'collection' based on 'query'.
@@ -93,20 +101,28 @@ class SearchResults:
         self._total_results = int(page_json["totalResults"])
         # check if last product of previous page matches first product of new resutl
         # pop from list if it does.
-        query_dtstart_string = date.replace("Z", "")
+        query_dtstart_string = date
         query_start_time_format = (
             "%Y-%m-%dT%H:%M:%S.%f" if "." in query_dtstart_string else "%Y-%m-%dT%H:%M:%S"
         )
         query_date_time = datetime.strptime(query_dtstart_string, query_start_time_format)
-        for i, item in enumerate(page_json["features"]):
-            product_updated_string = item["properties"]["updated"].replace("Z", "")
+        items_to_remove = []
+        for item in page_json["features"]:
+            ingestion_time = self._extract_ingestion_time.search(  # type: ignore[union-attr]
+                item["properties"]["updated"]  # type: ignore[index]
+            ).groupdict()
+            product_updated_string = ingestion_time["updated"]
             product_updated_time_format = (
                 "%Y-%m-%dT%H:%M:%S.%f" if "." in product_updated_string else "%Y-%m-%dT%H:%M:%S"
             )
+            # doesnt work if updated time has more than 5 digits of microseconds
             product_updated_datetime = datetime.strptime(
                 product_updated_string, product_updated_time_format
             )
-            product_dtstart_string = item["properties"]["date"].split("/")[0].replace("Z", "")
+            sensing_time = self._extract_sensing_time.search(  # type: ignore[union-attr]
+                item["properties"]["date"]  # type: ignore[index]
+            ).groupdict()
+            product_dtstart_string = sensing_time["start"]
             product_dt_time_format = (
                 "%Y-%m-%dT%H:%M:%S.%f" if "." in product_dtstart_string else "%Y-%m-%dT%H:%M:%S"
             )
@@ -115,16 +131,19 @@ class SearchResults:
             )
             if "sort" in params and params["sort"] == "start,time,1":
                 if product_dtstart_datetime <= query_date_time:
-                    page_json["features"].pop(i)
+                    items_to_remove.append(item)
             elif "sort" in params and params["sort"] == "publicationDate,,1":
                 if product_updated_datetime <= query_date_time:
-                    page_json["features"].pop(i)
+                    items_to_remove.append(item)
             elif "sort" in params and params["sort"] == "publicationDate,,0":
                 if product_updated_datetime >= query_date_time:
-                    page_json["features"].pop(i)
+                    items_to_remove.append(item)
             else:
                 if product_dtstart_datetime >= query_date_time:
-                    page_json["features"].pop(i)
+                    items_to_remove.append(item)
+
+        for item in items_to_remove:
+            page_json["features"].remove(item)
 
         yield from self._yield_products(page_json)
 
@@ -143,7 +162,10 @@ class SearchResults:
                 # check if sort is ascending by sensing start time
                 if "sort" in params and params["sort"] == "start,time,1":
                     # get date from last product on page
-                    date = last_product["properties"]["date"].split("/")[1]
+                    sensing_time = self._extract_sensing_time.search(  # type: ignore[union-attr]
+                        last_product["properties"]["date"]  # type: ignore[index]
+                    ).groupdict()
+                    date = sensing_time["start"]
                     # set dt start to the start date of the last product on the page
                     params["dtstart"] = date
                     # load first page and yield results
@@ -157,7 +179,10 @@ class SearchResults:
                 # check if sort is by publication date descending
                 elif "sort" in params and params["sort"] == "publicationDate,,0":
                     # get updated time of last product on page
-                    date = last_product["properties"]["updated"]
+                    ingestion_time = self._extract_ingestion_time.search(  # type: ignore[union-attr]
+                        last_product["properties"]["updated"]  # type: ignore[index]
+                    ).groupdict()
+                    date = ingestion_time["updated"]
                     # check if the publication is set in the params with a beggining and end
                     if "publication" in params and "," in params["publication"]:
                         publication_string = params["publication"]
@@ -188,7 +213,10 @@ class SearchResults:
                 # check if the sort is by publication date descending
                 elif "sort" in params and params["sort"] == "publicationDate,,1":
                     # get update date of last product on page
-                    date = last_product["properties"]["updated"]
+                    ingestion_time = self._extract_ingestion_time.search(  # type: ignore[union-attr]
+                        last_product["properties"]["updated"]  # type: ignore[index]
+                    ).groupdict()
+                    date = ingestion_time["updated"]
                     # check if publication is set with beginning and end
                     if "publication" in params and "," in params["publication"]:
                         publication_string = params["publication"]
@@ -215,9 +243,12 @@ class SearchResults:
                 # otherwise we assume that the sort is descending by sensing start time
                 else:
                     # get start date of last product on page
-                    date = last_product["properties"]["date"].split("/")[0]
+                    sensing_time = self._extract_sensing_time.search(  # type: ignore[union-attr]
+                        last_product["properties"]["date"]  # type: ignore[index]
+                    ).groupdict()
+                    date = sensing_time["start"]
                     # set dtend to be the start date of the last product on the page
-                    params["dtend"] = date
+                    params["dtend"] = sensing_time["end"]
                     # same as above
                     yield from self.get_first_page_handle_dupes(params, date)
                     range_results = range(
@@ -251,7 +282,7 @@ class SearchResults:
     @property
     def total_results(self) -> int:
         """Number of total results in the search."""
-        if self._total_results is -1:
+        if self._total_results == -1:
             params = self._get_request_params()
             params["c"] = 0
             page_json = self._load_page(params)
