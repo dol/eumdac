@@ -807,7 +807,7 @@ def download(args: argparse.Namespace) -> None:
 
     if args.chain:
         datatailor = get_datatailor(args, datastore.token)
-        chain = parse_arguments_resources(args.chain, datatailor, resource="chn")
+        chain = parse_arguments_resources(args.chain, datatailor, resource="chains")
         order.initialize(
             chain,
             products,
@@ -909,13 +909,13 @@ def parse_arguments_resources(args_res: str, datatailor: Any, resource: str):
     if res_config.endswith(".yml") or res_config.endswith(".yaml"):
         with open(res_config, "r") as file:
             try:
-                if resource == "filter":
+                if resource == "filters":
                     return Filter(**yaml.safe_load(file))
-                elif resource == "roi":
+                elif resource == "rois":
                     return RegionOfInterest(**yaml.safe_load(file))
-                elif resource == "quicklook":
+                elif resource == "quicklooks":
                     return Quicklook(**yaml.safe_load(file))  
-                else:
+                else: # chains
                     return Chain(**yaml.safe_load(file))
             except:
                 logger.error("YAML file is corrupted. Please, check the YAML syntax.")
@@ -926,25 +926,25 @@ def parse_arguments_resources(args_res: str, datatailor: Any, resource: str):
             # Assume resource name is being provided
             res_name = res_config
             logger.info(f"Using resource name: {res_name}")
-            if resource == "filter":
+            if resource == "filters":
                 return datatailor.filters.read(res_name)
-            elif resource == "roi":
+            elif resource == "rois":
                 return datatailor.rois.read(res_name)
-            elif resource == "quicklook":
+            elif resource == "quicklooks":
                 return datatailor.quicklooks.read(res_name) 
-            else:
+            else: # chains
                 return datatailor.chains.read(res_name)
         else:
             if not res_config.startswith("{"):
                 res_config = "{" + res_config + "}"
             try:
-                if resource == "filter":
+                if resource == "filters":
                     return Filter(**yaml.safe_load(res_config))
-                elif resource == "roi":
+                elif resource == "rois":
                     return RegionOfInterest(**yaml.safe_load(res_config))
-                elif resource == "quicklook":
+                elif resource == "quicklooks":
                     return Quicklook(**yaml.safe_load(res_config))
-                else:
+                else: # chains
                     return Chain(**yaml.safe_load(res_config))
             except:
                 logger.error("YAML string is corrupted. Please, check the YAML syntax.")
@@ -1191,7 +1191,7 @@ def tailor_post_job(args: argparse.Namespace) -> None:
     if not args.collection or not args.product or not args.chain:
         raise ValueError("Please provide collection ID, product ID and a chain file!")
 
-    chain = parse_arguments_resources(args.chain, datatailor, resource="chn")
+    chain = parse_arguments_resources(args.chain, datatailor, resource="chains")
     products = [datastore.get_product(collection_id, product_id) for product_id in product_ids]
     try:
         customisation = datatailor.new_customisations(products, chain=chain)
@@ -1293,228 +1293,96 @@ def tailor_quota(args: argparse.Namespace) -> None:
         logger.info(f"Jobs: {quota_info['nr_customisations']}")
 
 
-def tailor_resources_chains(args: argparse.Namespace) -> None:
-    """eumdac tailor resources chains entrypoint"""
+def tailor_resources(args: argparse.Namespace) -> None:
+    """eumdac tailor resources entrypoint"""
+    resource = args.resources_command
     datatailor = get_datatailor(args)
-    # Save chain
+    # Save
     if args.save:
-        logger.info("Saving chain")
+        logger.info(f"Saving {resource[:-1]}")
         try:
-            chain_to_save = parse_arguments_resources(args.save, datatailor, resource="chn")
-            datatailor.chains.create(model=chain_to_save)
-            logger.info("Chain successfully saved")
+            resource_to_save = parse_arguments_resources(args.save, datatailor, resource=resource)
+            if resource == "filters":
+                datatailor.filters.create(model=resource_to_save)
+            elif resource == "rois":
+                datatailor.rois.create(model=resource_to_save)
+            elif resource == "quicklooks":
+                datatailor.quicklooks.create(model=resource_to_save)
+            else: # chains
+                datatailor.chains.create(model=resource_to_save)
+            logger.info(f"Resource {resource[:-1]} successfully saved")
         except Exception as e:
             if "already exists" in str(e):
-                logger.error(f"A chain with ID '{chain_to_save.id}' already exists. Use '--update' to save anyway")
+                logger.error(f"A {resource[:-1]} with ID '{resource_to_save.id}' already exists. Use '--update' to save anyway")
             else:
                 logger.error(e)
-    # Update chain
+    # Update
     elif args.update:
-        logger.info("Updating chain")
+        logger.info(f"Updating {resource[:-1]}")
         try:
-            chain_to_update = parse_arguments_resources(args.update, datatailor, resource="chn")
-            datatailor.chains.update(model=chain_to_update)
-            logger.info("Chain successfully updated")
+            resource_to_update = parse_arguments_resources(args.update, datatailor, resource=resource)
+            if resource == "filters":
+                datatailor.filters.update(model=resource_to_update)
+            elif resource == "rois":
+                datatailor.rois.update(model=resource_to_update)
+            elif resource == "quicklooks":
+                datatailor.quicklooks.update(model=resource_to_update)
+            else: # chains
+                datatailor.chains.update(model=resource_to_update)
+            logger.info(f"Resource {resource[:-1]} successfully updated")
         except Exception as e:
             logger.error(e)
-    # Delete chain
+    # Delete
     elif args.delete:
-        logger.info("Deleting chain")
+        logger.info(f"Deleting {resource[:-1]}")
         try:
-            chain_id_to_delete = args.delete
-            datatailor.chains.delete(model=chain_id_to_delete)
-            logger.info("Chain successfully deleted")
+            resource_id_to_delete = args.delete
+            if resource == "filters":
+                datatailor.filters.delete(model=resource_id_to_delete)
+            elif resource == "rois":
+                datatailor.rois.delete(model=resource_id_to_delete)
+            elif resource == "quicklooks":
+                datatailor.quicklooks.delete(model=resource_id_to_delete)
+            else: # chains
+                datatailor.chains.delete(model=resource_id_to_delete)
+            logger.info(f"Resource {resource[:-1]} successfully deleted")
         except Exception as e:
             logger.error(e)
-    # Show specific chain
+    # Show specific
     elif args.id:
-        logger.info("Available chains: \n")
+        logger.info(f"Available {resource[:-1]}: \n")
         try:
-            chain_info = datatailor.chains.read(model_id=args.id)
-            logger.info(f"{chain_info.id}")
-            chain_json = json_clean_unwrap(vars(chain_info))
-            chain_yaml = json_to_yaml(chain_json)
-            logger.info(f"{chain_yaml}")
+            if resource == "filters":
+                resource_info = datatailor.filters.read(model_id=args.id)
+            elif resource == "rois":
+                resource_info = datatailor.rois.read(model_id=args.id)
+            elif resource == "quicklooks":
+                resource_info = datatailor.quicklooks.read(model_id=args.id)
+            else: # chains
+                resource_info = datatailor.chains.read(model_id=args.id)
+            logger.info(f"{resource_info.id}")
+            resource_json = json_clean_unwrap(vars(resource_info))
+            resource_yaml = json_to_yaml(resource_json)
+            logger.info(f"{resource_yaml}")
         except Exception as e:
             logger.error(e)
-    # Show all chains if no args are passed
+    # Show all if no args are passed
     else:
-        chains_info = datatailor.chains.search()
-        logger.info("Available chains: \n")
-        for chain_i in chains_info:
-            logger.info(f"{chain_i.id}")
+        if resource == "filters":
+            resource_info = datatailor.filters.search()
+        elif resource == "rois":
+            resource_info = datatailor.rois.search()
+        elif resource == "quicklooks":
+            resource_info = datatailor.quicklooks.search()
+        else: # chains
+            resource_info = datatailor.chains.search()
+        logger.info(f"Available {resource}: \n")
+        for resource_i in resource_info:
+            logger.info(f"{resource_i.id}")
             if args.verbose:
-                chain_json = json_clean_unwrap(vars(chain_i))
-                chain_yaml = json_to_yaml(chain_json)
-                logger.info(f"{chain_yaml}")
-        
-        
-def tailor_resources_filters(args: argparse.Namespace) -> None:
-    """eumdac tailor resources filters entrypoint"""
-    datatailor = get_datatailor(args)
-    # Save filter
-    if args.save:
-        logger.info("Saving filter")
-        try:
-            filter_to_save = parse_arguments_resources(args.save, datatailor, resource="filter")
-            datatailor.filters.create(model=filter_to_save)
-            logger.info("Filter successfully saved")
-        except Exception as e:
-            if "already exists" in str(e):
-                logger.error(f"A filter with ID '{filter_to_save.id}' already exists. Use '--update' to save anyway")
-            else:
-                logger.error(e)
-    # Update filter
-    elif args.update:
-        logger.info("Updating filter")
-        try:
-            filter_to_update = parse_arguments_resources(args.update, datatailor, resource="filter")
-            datatailor.filters.update(model=filter_to_update)
-            logger.info("Filter successfully updated")
-        except Exception as e:
-            logger.error(e)
-    # Delete filter
-    elif args.delete:
-        logger.info("Deleting filter")
-        try:
-            filter_id_to_delete = args.delete
-            datatailor.filters.delete(model=filter_id_to_delete)
-            logger.info("Filter successfully deleted")
-        except Exception as e:
-            logger.error(e)
-    # Show specific filter
-    elif args.id:
-        logger.info("Available filters: \n")
-        try:
-            filter_info = datatailor.filters.read(model_id=args.id)
-            logger.info(f"{filter_info.id}")
-            filter_json = json_clean_unwrap(vars(filter_info))
-            filter_yaml = json_to_yaml(filter_json)
-            logger.info(f"{filter_yaml}")
-        except Exception as e:
-            logger.error(e)
-    # Show all filters if no args are passed
-    else:
-        filters_info = datatailor.filters.search()
-        logger.info("Available filters: \n")
-        for filter_i in filters_info:
-            logger.info(f"{filter_i.id}")
-            if args.verbose:
-                filter_json = json_clean_unwrap(vars(filter_i))
-                filter_yaml = json_to_yaml(filter_json)
-                logger.info(f"{filter_yaml}")
-
-
-def tailor_resources_rois(args: argparse.Namespace) -> None:
-    """eumdac tailor resources rois entrypoint"""
-    datatailor = get_datatailor(args)
-    # Save ROI
-    if args.save:
-        logger.info("Saving ROI")
-        try:
-            roi_to_save = parse_arguments_resources(args.save, datatailor, resource="roi")
-            datatailor.rois.create(model=roi_to_save)
-            logger.info("ROI successfully saved")
-        except Exception as e:
-            if "already exists" in str(e):
-                logger.error(f"A ROI with ID '{roi_to_save.id}' already exists. Use '--update' to save anyway")
-            else:
-                logger.error(e)
-    # Update ROI
-    elif args.update:
-        logger.info("Updating ROI")
-        try:
-            roi_to_update = parse_arguments_resources(args.update, datatailor, resource="roi")
-            datatailor.rois.update(model=roi_to_update)
-            logger.info("ROI successfully updated")
-        except Exception as e:
-            logger.error(e)
-    # Delete ROI
-    elif args.delete:
-        logger.info("Deleting ROI")
-        try:
-            roi_id_to_delete = args.delete
-            datatailor.rois.delete(model=roi_id_to_delete)
-            logger.info("ROI successfully deleted")
-        except Exception as e:
-            logger.error(e)
-    # Show specific ROI
-    elif args.id:
-        logger.info("Available ROIs: \n")
-        try:
-            roi_info = datatailor.rois.read(model_id=args.id)
-            logger.info(f"{roi_info.id}")
-            roi_json = json_clean_unwrap(vars(roi_info))
-            roi_yaml = json_to_yaml(roi_json)
-            logger.info(f"{roi_yaml}")
-        except Exception as e:
-            logger.error(e)
-    # Show ROIs if no args are passed
-    else:
-        rois_info = datatailor.rois.search()
-        logger.info("Available ROIs: \n")
-        for roi_i in rois_info:
-            logger.info(f"{roi_i.id}")
-            if args.verbose:
-                roi_json = json_clean_unwrap(vars(roi_i))
-                roi_yaml = json_to_yaml(roi_json)
-                logger.info(f"{roi_yaml}")
-
-
-def tailor_resources_quicklooks(args: argparse.Namespace) -> None:
-    """eumdac tailor resources quicklooks entrypoint"""
-    datatailor = get_datatailor(args)
-    # Save quicklook
-    if args.save:
-        logger.info("Saving quicklook")
-        try:
-            quicklook_to_save = parse_arguments_resources(args.save, datatailor, resource="quicklook")
-            datatailor.quicklooks.create(model=quicklook_to_save)
-            logger.info("Quicklook successfully saved")
-        except Exception as e:
-            if "already exists" in str(e):
-                logger.error(f"A quicklook with ID '{quicklook_to_save.id}' already exists. Use '--update' to save anyway")
-            else:
-                logger.error(e)
-    # Update quicklook
-    elif args.update:
-        logger.info("Updating quicklook")
-        try:
-            quicklook_to_update = parse_arguments_resources(args.update, datatailor, resource="quicklook")
-            datatailor.quicklooks.update(model=quicklook_to_update)
-            logger.info("Quicklook successfully updated")
-        except Exception as e:
-            logger.error(e)
-    # Delete quicklook
-    elif args.delete:
-        logger.info("Deleting quicklook")
-        try:
-            quicklook_id_to_delete = args.delete
-            datatailor.quicklooks.delete(model=quicklook_id_to_delete)
-            logger.info("Quicklook successfully deleted")
-        except Exception as e:
-            logger.error(e)
-    # Show specific quicklook
-    elif args.id:
-        logger.info("Available quicklooks: \n")
-        try:
-            quicklook_info = datatailor.quicklooks.read(model_id=args.id)
-            logger.info(f"{quicklook_info.id}")
-            quicklook_json = json_clean_unwrap(vars(quicklook_info))
-            quicklook_yaml = json_to_yaml(quicklook_json)
-            logger.info(f"{quicklook_yaml}")
-        except Exception as e:
-            logger.error(e)
-    # Show quicklooks if no args are passed
-    else:
-        quicklooks_info = datatailor.quicklooks.search()
-        logger.info("Available quicklooks: \n")
-        for quicklook_i in quicklooks_info:
-            logger.info(f"{quicklook_i.id}")
-            if args.verbose:
-                quicklook_json = json_clean_unwrap(vars(quicklook_i))
-                quicklook_yaml = json_to_yaml(quicklook_json)
-                logger.info(f"{quicklook_yaml}")
+                resource_json = json_clean_unwrap(vars(resource_i))
+                resource_yaml = json_to_yaml(resource_json)
+                logger.info(f"{resource_yaml}")
 
 
 def tailor_delete_jobs(args: argparse.Namespace) -> None:
@@ -2251,7 +2119,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--delete",
         help="delete a chain by ID"
     )
-    tailor_resources_chains_exlusive_g.set_defaults(func=tailor_resources_chains)
+    tailor_resources_chains_exlusive_g.set_defaults(func=tailor_resources)
 
     tailor_resources_filters_parser = resources_subparsers.add_parser(
         "filters", 
@@ -2277,7 +2145,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--delete",
         help="delete a filter by ID"
     )
-    tailor_resources_filters_exlusive_g.set_defaults(func=tailor_resources_filters)
+    tailor_resources_filters_exlusive_g.set_defaults(func=tailor_resources)
 
     tailor_resources_rois_parser = resources_subparsers.add_parser(
         "rois", 
@@ -2303,7 +2171,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--delete",
         help="delete a ROI by ID"
     )
-    tailor_resources_rois_exlusive_g.set_defaults(func=tailor_resources_rois)
+    tailor_resources_rois_exlusive_g.set_defaults(func=tailor_resources)
 
     tailor_resources_quicklooks_parser = resources_subparsers.add_parser(
         "quicklooks", 
@@ -2329,7 +2197,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--delete",
         help="delete a quicklook by ID"
     )
-    tailor_resources_quicklooks_exlusive_g.set_defaults(func=tailor_resources_quicklooks)
+    tailor_resources_quicklooks_exlusive_g.set_defaults(func=tailor_resources)
 
     tailor_delete_parser = tailor_subparsers.add_parser(
         "delete",
