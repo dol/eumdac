@@ -909,11 +909,11 @@ def parse_arguments_resources(args_res: str, datatailor: Any, resource: str):
     if res_config.endswith(".yml") or res_config.endswith(".yaml"):
         with open(res_config, "r") as file:
             try:
-                if resource == "ftr":
+                if resource == "filter":
                     return Filter(**yaml.safe_load(file))
                 elif resource == "roi":
                     return RegionOfInterest(**yaml.safe_load(file))
-                elif resource == "qlk":
+                elif resource == "quicklook":
                     return Quicklook(**yaml.safe_load(file))  
                 else:
                     return Chain(**yaml.safe_load(file))
@@ -926,11 +926,11 @@ def parse_arguments_resources(args_res: str, datatailor: Any, resource: str):
             # Assume resource name is being provided
             res_name = res_config
             logger.info(f"Using resource name: {res_name}")
-            if resource == "ftr":
+            if resource == "filter":
                 return datatailor.filters.read(res_name)
             elif resource == "roi":
                 return datatailor.rois.read(res_name)
-            elif resource == "qlk":
+            elif resource == "quicklook":
                 return datatailor.quicklooks.read(res_name) 
             else:
                 return datatailor.chains.read(res_name)
@@ -938,11 +938,11 @@ def parse_arguments_resources(args_res: str, datatailor: Any, resource: str):
             if not res_config.startswith("{"):
                 res_config = "{" + res_config + "}"
             try:
-                if resource == "ftr":
+                if resource == "filter":
                     return Filter(**yaml.safe_load(res_config))
                 elif resource == "roi":
                     return RegionOfInterest(**yaml.safe_load(res_config))
-                elif resource == "qlk":
+                elif resource == "quicklook":
                     return Quicklook(**yaml.safe_load(res_config))
                 else:
                     return Chain(**yaml.safe_load(res_config))
@@ -1356,7 +1356,7 @@ def tailor_resources_filters(args: argparse.Namespace) -> None:
     if args.save:
         logger.info("Saving filter")
         try:
-            filter_to_save = parse_arguments_resources(args.save, datatailor, resource="ftr")
+            filter_to_save = parse_arguments_resources(args.save, datatailor, resource="filter")
             datatailor.filters.create(model=filter_to_save)
             logger.info("Filter successfully saved")
         except Exception as e:
@@ -1368,7 +1368,7 @@ def tailor_resources_filters(args: argparse.Namespace) -> None:
     elif args.update:
         logger.info("Updating filter")
         try:
-            filter_to_update = parse_arguments_resources(args.update, datatailor, resource="ftr")
+            filter_to_update = parse_arguments_resources(args.update, datatailor, resource="filter")
             datatailor.filters.update(model=filter_to_update)
             logger.info("Filter successfully updated")
         except Exception as e:
@@ -1468,7 +1468,7 @@ def tailor_resources_quicklooks(args: argparse.Namespace) -> None:
     if args.save:
         logger.info("Saving quicklook")
         try:
-            quicklook_to_save = parse_arguments_resources(args.save, datatailor, resource="qlk")
+            quicklook_to_save = parse_arguments_resources(args.save, datatailor, resource="quicklook")
             datatailor.quicklooks.create(model=quicklook_to_save)
             logger.info("Quicklook successfully saved")
         except Exception as e:
@@ -1480,7 +1480,7 @@ def tailor_resources_quicklooks(args: argparse.Namespace) -> None:
     elif args.update:
         logger.info("Updating quicklook")
         try:
-            quicklook_to_update = parse_arguments_resources(args.update, datatailor, resource="qlk")
+            quicklook_to_update = parse_arguments_resources(args.update, datatailor, resource="quicklook")
             datatailor.quicklooks.update(model=quicklook_to_update)
             logger.info("Quicklook successfully updated")
         except Exception as e:
