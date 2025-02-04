@@ -64,7 +64,7 @@ if TYPE_CHECKING:  # pragma: no cover
 def json_clean_unwrap(json_dic: dict) -> dict:
     if isinstance(json_dic, dict):
         return {key: json_clean_unwrap(value) for key, value in json_dic.items() if value is not None}
-    elif isinstance(json_dic, eumdac.tailor_models.Filter) or isinstance(json_dic, eumdac.tailor_models.Quicklook):
+    elif isinstance(json_dic, (eumdac.tailor_models.Filter, eumdac.tailor_models.Quicklook, eumdac.tailor_models.RegionOfInterest)):
         return {key: json_clean_unwrap(value) for key, value in vars(json_dic).items() if value is not None}
     else:
         return json_dic
