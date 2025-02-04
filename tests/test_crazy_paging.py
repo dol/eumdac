@@ -78,7 +78,6 @@ def yield_products_side_effect(page_json):
 
 
 class TestCrazyPaging(unittest.TestCase):
-
     def setUp(self):
         self.called_args = []
 
@@ -181,7 +180,6 @@ class TestCrazyPaging(unittest.TestCase):
             "eumdac.collection.SearchResults._yield_products",
             new=mock.Mock(side_effect=yield_products_side_effect),
         ) as mock_yield:
-
             query = {"pi": "collection", "sort": "start,time,1", "set": "brief"}
 
             search_options = {
@@ -228,7 +226,6 @@ class TestCrazyPaging(unittest.TestCase):
             "eumdac.collection.SearchResults._yield_products",
             new=mock.Mock(side_effect=yield_products_side_effect),
         ) as mock_yield:
-
             query = {"pi": "collection", "sort": "start,time,0", "set": "brief"}
 
             search_options = {
