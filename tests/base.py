@@ -146,9 +146,9 @@ class FakeProduct:
 
 
 class FakeCollection:
-    def __init__(self, id=None):
+    def __init__(self, id=None, search_options=None):
         self._id = id or "collection"
-
+        self.search_options = search_options
 
 class FakeCustomisation:
     def __init__(self, states_to_return, cid=None):

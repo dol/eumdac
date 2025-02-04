@@ -198,14 +198,10 @@ class SearchResults:
                     else:
                         publication_string = f"{date}]"
                         params["publication"] = publication_string
-                    # same call as above
-                    page_json = self._load_page(params)
-                    self._total_results = int(page_json["totalResults"])
                     # check if last product of previous page matches first product of new resutl
                     # pop from list if it does.
-                    if page_json["features"][0]["id"] == last_product["id"]:
-                        page_json["features"].pop(0)
-                    yield from self._yield_products(page_json)
+                    yield from self.get_first_page_handle_dupes(params, date)
+                    
                     range_results = range(
                         self._items_per_page, min(self._total_results, 10000), self._items_per_page
                     )
