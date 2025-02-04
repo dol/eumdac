@@ -148,7 +148,6 @@ def yield_products_side_effect(page_json):
 
 
 class TestCrazyPaging(unittest.TestCase):
-
     # this test is to test the crazy paging implementation on collection.Searchresults. with a sort of sensing start descending
     # ensuring we get the expected 37 products (one product per page). in total there are 38 pages with one product being thrown out
     # to test the duplicate product
