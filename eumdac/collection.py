@@ -201,7 +201,7 @@ class SearchResults:
                     # check if last product of previous page matches first product of new resutl
                     # pop from list if it does.
                     yield from self.get_first_page_handle_dupes(params, date)
-                    
+
                     range_results = range(
                         self._items_per_page, min(self._total_results, 10000), self._items_per_page
                     )

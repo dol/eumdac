@@ -150,6 +150,7 @@ class FakeCollection:
         self._id = id or "collection"
         self.search_options = search_options
 
+
 class FakeCustomisation:
     def __init__(self, states_to_return, cid=None):
         self.states_to_return = iter(states_to_return)
