@@ -617,7 +617,7 @@ def download(args: argparse.Namespace) -> None:
         collection = str(products.collection)
     else:
         # Search using CLI parameters or product
-        if not args.collection or len(args.collection) > 1:
+        if not args.collection:
             raise ValueError("Please provide a (single) collection.")
 
         if args.product:
