@@ -1,13 +1,17 @@
+import io
+import unittest
+import copy
+from unittest import mock
+from unittest.mock import patch
 from datetime import datetime
 
 from eumdac.token import AccessToken
 from eumdac.datastore import DataStore
 from eumdac.collection import Collection, CollectionError, SearchResults
-import unittest
-from unittest import mock
-from unittest.mock import patch
-from tests.base import FakeCollection, FakeProduct
-import copy
+from eumdac.cli import cli
+from eumdac.product import Product
+from .base import INTEGRATION_TESTING, DataServiceTestCase, FakeCollection, FakeProduct
+from eumdac.logging import init_logger
 
 
 # the following side effects are used to determine which fake page result we want to return,
@@ -292,7 +296,6 @@ class TestCrazyPaging(unittest.TestCase):
             count = 0
             for product in search_results_instance:
                 count += 1
-
             # we are returning one fake product per page, so with an arbitray total results size of 19000 we expect to have 38 products
             # within the result, however we handle duplicates that comes from overlapping ranges when we move to the next search after 10k
             # to accomodate this and enure that we are testing this method and removing a product we adjust the product in the search after 10k
@@ -408,3 +411,90 @@ class TestCrazyPaging(unittest.TestCase):
             ]
             self.assertEqual(20, len(first_10k))
             self.assertEqual(18, len(second_10k))
+
+
+class TestCollectionCrazyPaging(DataServiceTestCase):
+    collection_id = "EO:EUM:DAT:MSG:HRSEVIRI"
+
+    def setUp(self):
+        super().setUp()
+        self.token = AccessToken(self.credentials)
+        self.datastore = DataStore(token=self.token)
+        self.collection = Collection(self.collection_id, self.datastore)
+
+    @unittest.skipIf(not INTEGRATION_TESTING, "only test when integration testing")
+    def test_large_search(self):
+        products = self.collection.search(
+            dtstart=datetime(2022, 1, 1, 0, 0, 0), dtend=datetime(2022, 5, 31, 0, 0, 0), set="brief"
+        )
+        count = 0
+        list_of_prods = []
+        # grab number of calls before we do the paging, this accounts for getting the token and collection
+        n_calls_before = len(self.requests_mock.calls)
+        # known issue with implementation next search in crazy paging overwrites total results of the search meaning len(products) will return the length of the last result rather
+        # than the actual total number
+        for product in products:
+            count += 1
+            list_of_prods.append(str(product))
+        # get number of calls after we get pages of products
+        n_calls_after = len(self.requests_mock.calls)
+        # remove number of calls done before paging to ensure that we get the right amount of calls with crazy paging
+        calls_for_products_count = n_calls_after - n_calls_before
+        calls_for_products = self.requests_mock.calls[n_calls_before:]
+        first_10k = [
+            call
+            for call in calls_for_products
+            if call.request.params["dtend"] != "2022-02-15T19:42:43.198"
+        ]
+        second_10k = [
+            call
+            for call in calls_for_products
+            if call.request.params["dtend"] == "2022-02-15T19:42:43.198"
+        ]
+        self.assertEqual(calls_for_products_count, 29)
+        self.assertEqual(len(first_10k), 20)
+        self.assertEqual(len(second_10k), 9)
+        self.assertGreater(count, 10000)
+        self.assertEqual(len(list_of_prods), len(set(list_of_prods)))
+
+
+class TestCliCrazyPaging(DataServiceTestCase):
+    collection_id = "EO:EUM:DAT:MSG:HRSEVIRI"
+
+    def setUp(self):
+        super().setUp()
+        self.cli = cli
+        # consumer_key, consumer_secret = self.credentials
+        # command_line = ["set-credentials", consumer_key, consumer_secret]
+        # self.cli(command_line)
+
+    @unittest.skipIf(not INTEGRATION_TESTING, "only test when integration testing")
+    def test_large_search_cli(self):
+        command_line = [
+            "search",
+            "-q",
+            "pi=EO:EUM:DAT:MSG:HRSEVIRI&dtstart=2022-01-01T00:00:00Z&dtend=2022-05-31T00:00:00Z&set=brief",
+        ]
+        n_calls_before = len(self.requests_mock.calls)
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            self.cli(command_line)
+            list_of_prods = mock_stdout.getvalue().splitlines()
+        # remove first two calls used to get the token and the collection
+        calls_for_products = self.requests_mock.calls[2:]
+        first_10k = [
+            call
+            for call in calls_for_products
+            if call.request.params["dtend"] != "2022-02-15T19:42:43.198"
+        ]
+        second_10k = [
+            call
+            for call in calls_for_products
+            if call.request.params["dtend"] == "2022-02-15T19:42:43.198"
+        ]
+        n_calls_after = len(self.requests_mock.calls)
+        calls_for_products_count = n_calls_after - 2
+        self.assertEqual(calls_for_products_count, 29)
+        self.assertEqual(len(first_10k), 20)
+        self.assertEqual(len(second_10k), 9)
+        self.assertGreater(len(list_of_prods), 10000)
+        self.assertEqual(len(list_of_prods), len(set(list_of_prods)))

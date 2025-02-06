@@ -352,35 +352,6 @@ def get_cli_parameter(option: str) -> str:
         return ""
 
 
-class ProductIterables:
-    """Helper class to manage the length of one or more SearchResults which are iterators"""
-
-    def __init__(
-        self,
-        query_results: list[SearchResults],
-        limit: Optional[int],
-        search_query: Dict[str, str],
-    ) -> None:
-        self.query_results = query_results
-        self.search_query = search_query
-        self.limit = limit
-
-    def __len__(self) -> int:
-        result_lengths = sum(len(pq) for pq in self.query_results)
-        if self.limit:
-            return min(self.limit, result_lengths)
-        return result_lengths
-
-    def __iter__(self) -> Iterator[Product]:
-        chained_it = itertools.chain(*self.query_results)
-        if self.limit:
-            return itertools.islice(chained_it, self.limit)
-        return chained_it
-
-    def __contains__(self, item: object) -> bool:
-        raise NotImplementedError()
-
-
 def _get_args_search_params(args: argparse.Namespace) -> list[str]:
     search_params_in_args = []
     vargs = vars(args)
@@ -414,12 +385,10 @@ def _get_query_paging_params(query: str) -> list[str]:
     ]
 
 
-def _search(args: argparse.Namespace) -> Tuple[Collection[Product], int, str]:
+def _search(args: argparse.Namespace) -> Collection[Product]:
     """given search query arguments will return the list of matching products"""
     datastore = get_datastore(args, anonymous_allowed=True)
-    query_results = []
     products: Collection[Product]
-    num_products: int
 
     if args.query:
         extra_search_params = _get_args_search_params(args)
@@ -434,10 +403,8 @@ def _search(args: argparse.Namespace) -> Tuple[Collection[Product], int, str]:
             )
         search_results = datastore.opensearch(args.query[0])
         collection_id = str(search_results.collection)
-        query_results.append(search_results)
-        products = ProductIterables(query_results, args.limit, search_results.query)
+        products = search_results
         # Check the number of products to execute the search
-        num_products = len(products)
     else:
         # See https://docs.opengeospatial.org/is/13-026r9/13-026r9.html#20 for the mathematical notation expected by the publication filter
         if args.publication_after and args.publication_before:
@@ -491,21 +458,12 @@ def _search(args: argparse.Namespace) -> Tuple[Collection[Product], int, str]:
         # Use the set=brief parameter to get results faster
         query["set"] = "brief"
 
-        products = []
-        num_products = 0
-        for collection_id in args.collection:
-            try:
-                collection = datastore.get_collection(collection_id)
-                query_results.append(collection.search(**query))
-                products = ProductIterables(query_results, args.limit, query)
-                # Check the number of products to execute the search
-                num_products = len(products)
-            except Exception as err:
-                logger.debug(f"Search failed, checking if collection id {collection_id} is valid")
-                datastore.check_collection_id(collection_id)
-                raise
+        collection = datastore.get_collection(args.collection)
+        search_results = collection.search(**query)
+        products = search_results
+        # Check the number of products to execute the search
 
-    return products, num_products, collection_id
+    return products
 
 
 def _parse_timerange(args: argparse.Namespace) -> Tuple[datetime, datetime]:
@@ -545,23 +503,20 @@ def _parse_timerange(args: argparse.Namespace) -> Tuple[datetime, datetime]:
 
 def search(args: argparse.Namespace) -> None:
     """eumdac search entrypoint"""
-    breakpoint()
-    products_query, products_count, _ = _search(args)
+    products_query = _search(args)
 
     limit = args.limit
     products = itertools.islice(products_query, limit)
-    if products_count < 1:
-        logger.error(f"No products were found for the given search parameters")
-        return
-    #if products_count > limit:
-        # show a warning through stderr only when more than 10000
-        # products would be shown and limit keyword is not used.
-        #logger.warning(f"By default, only 10000 of {products_count} products are displayed.")
-        #logger.warning("Please use --limit to increase the number of products if necessary.")
-    #if products_count > 10000:
-        #logger.error(
-            #"Notice: EUMETSATs DataStore APIs allow a maximum of 10.000 items in a single request. If more than 10.000 items are needed, please split your requests."
-        #)
+
+    # if products_count > limit:
+    # show a warning through stderr only when more than 10000
+    # products would be shown and limit keyword is not used.
+    # logger.warning(f"By default, only 10000 of {products_count} products are displayed.")
+    # logger.warning("Please use --limit to increase the number of products if necessary.")
+    # if products_count > 10000:
+    # logger.error(
+    # "Notice: EUMETSATs DataStore APIs allow a maximum of 10.000 items in a single request. If more than 10.000 items are needed, please split your requests."
+    # )
 
     if args.daily_window:
         daily_window_start: datetime = parse_time_str(args.daily_window[0])
@@ -575,12 +530,17 @@ def search(args: argparse.Namespace) -> None:
         )
 
     CRLF = "\r\n"
+    products_count = 0
     for product in products:
+        products_count += 1
         if not args.daily_window or (
             product.sensing_end.time() >= daily_window_start.time()
             and product.sensing_start.time() <= daily_window_end.time()
         ):
             logger.info(str(product).replace(CRLF, "-"))
+    if products_count < 1:
+        logger.error(f"No products were found for the given search parameters")
+        return
 
 
 class AngrySigIntHandler:
@@ -1635,7 +1595,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         nargs=1,
         help='opensearch query string, e.g. "pi=EO:EUM:DAT:MSG:HRSEVIRI&dtstart=2023-06-21T12:27:42Z&dtend=2023-06-22T12:27:42Z"',
     )
-    query_group.add_argument("-c", "--collection", nargs="+", help="collection id")
+    query_group.add_argument("-c", "--collection", help="collection id")
 
     search_argument_parser.add_argument(
         "-s",
