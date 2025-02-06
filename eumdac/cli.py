@@ -385,10 +385,10 @@ def _get_query_paging_params(query: str) -> list[str]:
     ]
 
 
-def _search(args: argparse.Namespace) -> Collection[Product]:
+def _search(args: argparse.Namespace) -> SearchResults:
     """given search query arguments will return the list of matching products"""
     datastore = get_datastore(args, anonymous_allowed=True)
-    products: Collection[Product]
+    products: SearchResults
 
     if args.query:
         extra_search_params = _get_args_search_params(args)
@@ -524,9 +524,6 @@ def search(args: argparse.Namespace) -> None:
             raise ValueError(
                 f"The daily window start time must be earlier than the end time. Please review the provided window: {datetime.strftime(daily_window_start, '%H:%M:%S')} - {datetime.strftime(daily_window_end, '%H:%M:%S')}"
             )
-        logger.warning(
-            f"The search found {products_count} products, but only those within the daily time window are returned: {datetime.strftime(daily_window_start, '%H:%M:%S')} - {datetime.strftime(daily_window_end, '%H:%M:%S')}"
-        )
 
     CRLF = "\r\n"
     products_count = 0
