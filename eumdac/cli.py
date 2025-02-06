@@ -615,7 +615,7 @@ def download(args: argparse.Namespace) -> None:
 
     if args.query:
         # Search using a query
-        products, products_count, collection = _search(args)
+        products = _search(args)
     else:
         # Search using CLI parameters or product
         if not args.collection or len(args.collection) > 1:
@@ -658,6 +658,7 @@ def download(args: argparse.Namespace) -> None:
         collection = args.collection[0]
 
         if args.product:
+            products_count = 0
             products = []
             for pid in args.product:
                 pid = pid.strip()
@@ -665,7 +666,7 @@ def download(args: argparse.Namespace) -> None:
                     products.append(datastore.get_product(collection, pid))
             products_count = len(products)
         else:
-            products, products_count, _ = _search(args)
+            products = _search(args)
 
     if args.integrity:
         if args.download_coverage:
