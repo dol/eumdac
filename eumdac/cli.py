@@ -402,7 +402,6 @@ def _search(args: argparse.Namespace) -> Collection[Product]:
                 f"The following opensearch terms have been ignored: {', '.join(paging_params)}"
             )
         search_results = datastore.opensearch(args.query[0])
-        collection_id = str(search_results.collection)
         products = search_results
         # Check the number of products to execute the search
     else:
@@ -612,10 +611,13 @@ def download(args: argparse.Namespace) -> None:
     datastore = get_datastore(args)
     products: Collection[Product]
     collection: str
+    products_count: int
 
     if args.query:
         # Search using a query
         products = _search(args)
+        products_count = len(products)
+        collection = str(products.collection)
     else:
         # Search using CLI parameters or product
         if not args.collection or len(args.collection) > 1:
@@ -658,7 +660,7 @@ def download(args: argparse.Namespace) -> None:
         collection = args.collection[0]
 
         if args.product:
-            products_count = 0
+
             products = []
             for pid in args.product:
                 pid = pid.strip()
@@ -667,6 +669,7 @@ def download(args: argparse.Namespace) -> None:
             products_count = len(products)
         else:
             products = _search(args)
+            products_count = len(products)
 
     if args.integrity:
         if args.download_coverage:
