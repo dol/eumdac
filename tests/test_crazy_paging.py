@@ -17,6 +17,8 @@ from .base import INTEGRATION_TESTING, DataServiceTestCase, FakeCollection, Fake
 from eumdac.logging import init_logger
 
 http_methods = ["GET", "HEAD", "POST", "PUT", "DELETE", "CONNECT", "OPTIONS", "TRACE", "PATCH"]
+
+
 # the following side effects are used to determine which fake page result we want to return,
 # since we dont actually care about real results these are used to simulate the response when load_page is called
 def load_page_side_effect(params, called_args, load_page_result_one, load_page_result_two):
@@ -418,17 +420,18 @@ class TestCrazyPaging(unittest.TestCase):
 
 class TestCollectionCrazyPaging(unittest.TestCase):
     collection_id = "EO:EUM:DAT:MSG:HRSEVIRI"
+
     @classmethod
     def setUpClass(cls):
         cls.requests_mock = responses.RequestsMock()
-    
+
     @staticmethod
     def _record_streaming_response_body(response):
         if not response.raw.closed:
             content = response.content
             response.raw = io.BytesIO(content)
         return response
-    
+
     def setUp(self):
         self.credentials = (os.getenv("CONSUMER_KEY"), os.getenv("CONSUMER_SECRET"))
         self.token = AccessToken(self.credentials)
@@ -442,7 +445,6 @@ class TestCollectionCrazyPaging(unittest.TestCase):
         self.addCleanup(self.requests_mock.reset)
         self.requests_mock.start()
         self.addCleanup(self.requests_mock.stop)
-
 
     @unittest.skipIf(not INTEGRATION_TESTING, "only test when integration testing")
     def test_large_search(self):
@@ -482,19 +484,19 @@ class TestCollectionCrazyPaging(unittest.TestCase):
 
 class TestCliCrazyPaging(unittest.TestCase):
     collection_id = "EO:EUM:DAT:MSG:HRSEVIRI"
+
     @classmethod
     def setUpClass(cls):
         cls.requests_mock = responses.RequestsMock()
-    
+
     @staticmethod
     def _record_streaming_response_body(response):
         if not response.raw.closed:
             content = response.content
             response.raw = io.BytesIO(content)
         return response
-    
+
     def setUp(self):
-        #super().setUp()
         self.cli = cli
         url = re.compile(".*")
         for method in http_methods:
