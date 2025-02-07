@@ -4,7 +4,10 @@ import copy
 from unittest import mock
 from unittest.mock import patch
 from datetime import datetime
-
+import os
+import re
+import responses
+from responses import matchers
 from eumdac.token import AccessToken
 from eumdac.datastore import DataStore
 from eumdac.collection import Collection, CollectionError, SearchResults
@@ -13,7 +16,7 @@ from eumdac.product import Product
 from .base import INTEGRATION_TESTING, DataServiceTestCase, FakeCollection, FakeProduct
 from eumdac.logging import init_logger
 
-
+http_methods = ["GET", "HEAD", "POST", "PUT", "DELETE", "CONNECT", "OPTIONS", "TRACE", "PATCH"]
 # the following side effects are used to determine which fake page result we want to return,
 # since we dont actually care about real results these are used to simulate the response when load_page is called
 def load_page_side_effect(params, called_args, load_page_result_one, load_page_result_two):
@@ -413,14 +416,33 @@ class TestCrazyPaging(unittest.TestCase):
             self.assertEqual(18, len(second_10k))
 
 
-class TestCollectionCrazyPaging(DataServiceTestCase):
+class TestCollectionCrazyPaging(unittest.TestCase):
     collection_id = "EO:EUM:DAT:MSG:HRSEVIRI"
-
+    @classmethod
+    def setUpClass(cls):
+        cls.requests_mock = responses.RequestsMock()
+    
+    @staticmethod
+    def _record_streaming_response_body(response):
+        if not response.raw.closed:
+            content = response.content
+            response.raw = io.BytesIO(content)
+        return response
+    
     def setUp(self):
-        super().setUp()
+        self.credentials = (os.getenv("CONSUMER_KEY"), os.getenv("CONSUMER_SECRET"))
         self.token = AccessToken(self.credentials)
         self.datastore = DataStore(token=self.token)
         self.collection = Collection(self.collection_id, self.datastore)
+        url = re.compile(".*")
+        for method in http_methods:
+            self.requests_mock.add(responses.PassthroughResponse(method, url))
+        self.requests_mock.assert_all_requests_are_fired = False
+        self.requests_mock.response_callback = self._record_streaming_response_body
+        self.addCleanup(self.requests_mock.reset)
+        self.requests_mock.start()
+        self.addCleanup(self.requests_mock.stop)
+
 
     @unittest.skipIf(not INTEGRATION_TESTING, "only test when integration testing")
     def test_large_search(self):
@@ -458,15 +480,30 @@ class TestCollectionCrazyPaging(DataServiceTestCase):
         self.assertEqual(len(list_of_prods), len(set(list_of_prods)))
 
 
-class TestCliCrazyPaging(DataServiceTestCase):
+class TestCliCrazyPaging(unittest.TestCase):
     collection_id = "EO:EUM:DAT:MSG:HRSEVIRI"
-
+    @classmethod
+    def setUpClass(cls):
+        cls.requests_mock = responses.RequestsMock()
+    
+    @staticmethod
+    def _record_streaming_response_body(response):
+        if not response.raw.closed:
+            content = response.content
+            response.raw = io.BytesIO(content)
+        return response
+    
     def setUp(self):
-        super().setUp()
+        #super().setUp()
         self.cli = cli
-        # consumer_key, consumer_secret = self.credentials
-        # command_line = ["set-credentials", consumer_key, consumer_secret]
-        # self.cli(command_line)
+        url = re.compile(".*")
+        for method in http_methods:
+            self.requests_mock.add(responses.PassthroughResponse(method, url))
+        self.requests_mock.assert_all_requests_are_fired = False
+        self.requests_mock.response_callback = self._record_streaming_response_body
+        self.addCleanup(self.requests_mock.reset)
+        self.requests_mock.start()
+        self.addCleanup(self.requests_mock.stop)
 
     @unittest.skipIf(not INTEGRATION_TESTING, "only test when integration testing")
     def test_large_search_cli(self):
