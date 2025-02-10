@@ -2105,19 +2105,23 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     tailor_resources_chains_exlusive_g.add_argument(
         "--id",
-        help="show details of specific chain ID"
+        help="show details of specific chain",
+        metavar="Chain ID"
     )
     tailor_resources_chains_exlusive_g.add_argument(
         "--save",
-        help="save a defined chain"
+        help="save a new chain",
+        metavar="<Chain>"
     )
     tailor_resources_chains_exlusive_g.add_argument(
         "--update",
-        help="update an existing chain"
+        help="update an existing chain",
+        metavar="<Chain>"
     )
     tailor_resources_chains_exlusive_g.add_argument(
         "--delete",
-        help="delete a chain by ID"
+        help="delete a chain by ID",
+        metavar="Chain ID"
     )
     tailor_resources_chains_exlusive_g.set_defaults(func=tailor_resources)
 
@@ -2131,19 +2135,23 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     tailor_resources_filters_exlusive_g.add_argument(
         "--id",
-        help="show details of specific filter ID"
+        help="show details of specific filter",
+        metavar="Filter ID"
     )
     tailor_resources_filters_exlusive_g.add_argument(
         "--save",
-        help="save a defined filter"
+        help="save a new filter",
+        metavar="<Filter>"
     )
     tailor_resources_filters_exlusive_g.add_argument(
         "--update",
-        help="update an existing filter"
+        help="update an existing filter",
+        metavar="<Filter>"
     )
     tailor_resources_filters_exlusive_g.add_argument(
         "--delete",
-        help="delete a filter by ID"
+        help="delete a filter by ID",
+        metavar="Filter ID"
     )
     tailor_resources_filters_exlusive_g.set_defaults(func=tailor_resources)
 
@@ -2157,19 +2165,23 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     tailor_resources_rois_exlusive_g.add_argument(
         "--id",
-        help="show details of specific ROI ID"
+        help="show details of specific ROI",
+        metavar="ROI ID"
     )
     tailor_resources_rois_exlusive_g.add_argument(
         "--save",
-        help="save a defined ROI"
+        help="save a new ROI",
+        metavar="N S W E"
     )
     tailor_resources_rois_exlusive_g.add_argument(
         "--update",
-        help="update an existing ROI"
+        help="update an existing ROI",
+        metavar="N S W E"
     )
     tailor_resources_rois_exlusive_g.add_argument(
         "--delete",
-        help="delete a ROI by ID"
+        help="delete a ROI by ID",
+        metavar="ROI ID"
     )
     tailor_resources_rois_exlusive_g.set_defaults(func=tailor_resources)
 
@@ -2183,19 +2195,23 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     tailor_resources_quicklooks_exlusive_g.add_argument(
         "--id",
-        help="show details of specific quicklook ID"
+        help="show details of specific quicklook",
+        metavar="Quicklook ID"
     )
     tailor_resources_quicklooks_exlusive_g.add_argument(
         "--save",
-        help="save a defined quicklook"
+        help="save a new quicklook",
+        metavar="<Quicklook>"
     )
     tailor_resources_quicklooks_exlusive_g.add_argument(
         "--update",
-        help="update an existing quicklook"
+        help="update an existing quicklook",
+        metavar="<Quicklook>"
     )
     tailor_resources_quicklooks_exlusive_g.add_argument(
         "--delete",
-        help="delete a quicklook by ID"
+        help="delete a quicklook by ID",
+        metavar="Quicklook ID"
     )
     tailor_resources_quicklooks_exlusive_g.set_defaults(func=tailor_resources)
 
