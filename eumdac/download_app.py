@@ -198,7 +198,7 @@ class DownloadApp:
             for entry in entries:
                 job_id = self.job_identificator.job_id_tuple(product)
                 try:
-                    with product.open(entry=entry) as fsrc:
+                    with product.open(entry=entry, chunk=(0, 1)) as fsrc:
                         fsrc_name = fsrc.name
                         content_size = _get_content_size(fsrc)
                 except eumdac.product.ProductError as e:
@@ -416,7 +416,10 @@ class DownloadChunkFunc(EumdacFutureFunc):
 def _get_content_size(fsrc: IO[bytes]) -> Optional[int]:
     if not hasattr(fsrc, "getheader"):
         return None
-    content_size_header = fsrc.getheader("Content-Length")
+    if fsrc.getheader("Content-Range"):
+        content_size_header = fsrc.getheader("Content-Range").split("/")[1]
+    else:
+        content_size_header = fsrc.getheader("Content-Length")
     if not content_size_header:
         return None
     return int(content_size_header)
