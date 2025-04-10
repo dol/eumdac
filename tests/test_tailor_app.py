@@ -6,7 +6,7 @@ from eumdac.tailor_app import (
     InvalidStateTransitionError,
     DownloadRunFutureFunc,
     StateQueryFutureFunc,
-    FatalEumdacError,
+    FatalTailorError,
     ExceedingNumberOfCustomisationsEumdacError,
     TailorApp,
 )
@@ -92,7 +92,7 @@ timeout_transitions = [
 
 @pytest.mark.parametrize("transitions", timeout_transitions)
 def test_timeout_raised(transitions):
-    with pytest.raises(FatalEumdacError):
+    with pytest.raises(FatalTailorError):
 
         def mock_add_func(product):
             return FakeCustomisation(transitions)
@@ -168,7 +168,7 @@ def test_concurrent_download_fail_400(description):
     def mock_add_func(product):
         raise EumdacError("Test", description)
 
-    with pytest.raises(FatalEumdacError):
+    with pytest.raises(FatalTailorError):
         WaitForDoneCustomisationFutureFunc(
             customization_add_func=mock_add_func,
             order=MockOrder(),
@@ -233,7 +233,7 @@ def test_wait_for_done_fail(log):
     def mock_add_func(product):
         return FakeFailCustomisation(logfile=log)
 
-    with pytest.raises(FatalEumdacError):
+    with pytest.raises(FatalTailorError):
         WaitForDoneCustomisationFutureFunc(
             order=MockOrder(),
             customization_add_func=mock_add_func,
@@ -290,7 +290,7 @@ def test_check_fatal_error_response(tailor_order, status_code, message, descript
     extra_info = {"description": description, "status": status_code}
 
     err = EumdacError(message, extra_info)
-    with pytest.raises(FatalEumdacError):
+    with pytest.raises(FatalTailorError):
         check_error_response(err)
 
 
