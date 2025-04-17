@@ -269,17 +269,6 @@ def get_default_order_dir() -> Path:
     return order_dir
 
 
-def highest_number_in_order_filenames(file_paths: Iterable[Path]) -> int:
-    number_pattern = re.compile(r".*#([\d]+).yml")
-    order_numbers = [int(number_pattern.findall(fname.name)[0]) for fname in file_paths]
-    return max(order_numbers)
-
-
-def highest_prefix_in_order_filenames(file_paths: Iterable[Path]) -> str:
-    fpaths = [f for f in file_paths if "#" in f.stem]
-    return max([fpath.stem.split("#")[0] for fpath in fpaths])
-
-
 def all_order_filenames(
     order_dir: Path,
     prefix: str = "",
@@ -292,33 +281,22 @@ def all_order_filenames(
 
 def _dt_from_order_filename(fn: Path) -> datetime:
     try:
-        date, number = fn.stem.split("#")
-        return datetime.fromisoformat(date) + timedelta(milliseconds=int(number))
-    except:
+        return datetime.strptime(fn.stem, "%Y-%m-%d#%H%M%S.%f")
+    except Exception as e:
         return datetime.fromtimestamp(fn.stat().st_ctime)
 
 
 def latest_order_file(order_dir: Path) -> Path:
     filepaths = all_order_filenames(order_dir)
-    prefix = highest_prefix_in_order_filenames(filepaths)
-    filepaths = all_order_filenames(order_dir, prefix)
-    number = highest_number_in_order_filenames(filepaths)
-    return order_dir / Path(f"{prefix}#{number:04d}.yml")
+    return filepaths[-1]
 
 
 def new_order_filename(order_dir: Path) -> Path:
-    with open_locked(order_dir / "lock") as lf:
-        order_prefix = f"{datetime.now().strftime('%Y-%m-%d')}"
-
-        all_filenames = list(all_order_filenames(order_dir, order_prefix))
-
-        order_fn = order_dir / Path(f"{order_prefix}#{1:04d}.yml")
-        if any(all_filenames):
-            highest_existing_number = highest_number_in_order_filenames(all_filenames)
-
-            order_fn = order_dir / Path(f"{order_prefix}#{int(highest_existing_number)+1:04d}.yml")
-        order_fn.touch(exist_ok=False)
-        return order_fn
+    now = datetime.now()
+    order_prefix = f"{datetime.now().strftime('%Y-%m-%d')}"
+    order_fn = order_dir / Path(f"{order_prefix}#{now.strftime('%H%M%S.%f')}.yml")
+    order_fn.touch(exist_ok=False)
+    return order_fn
 
 
 def resolve_order(order_dir: Path, order_name: str) -> Order:

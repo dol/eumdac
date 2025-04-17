@@ -7,9 +7,6 @@ from eumdac.tailor_models import Chain
 from eumdac.order import (
     Order,
     new_order_filename,
-    latest_order_file,
-    all_order_filenames,
-    highest_number_in_order_filenames,
     resolve_order,
     get_default_order_dir,
 )
