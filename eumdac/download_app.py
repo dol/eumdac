@@ -1,4 +1,4 @@
-"""module containing the DownloadApp which will be used when using 
+"""module containing the DownloadApp which will be used when using
 eumdac download **without** the --tailor argument."""
 
 import concurrent

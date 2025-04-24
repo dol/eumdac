@@ -1,4 +1,4 @@
-"""module containing the TailorApp which will be used when using 
+"""module containing the TailorApp which will be used when using
 eumdac download **with** the --tailor argument."""
 
 from __future__ import annotations
@@ -109,9 +109,9 @@ class TailorApp:
 
         while customisation_futures:
             done_concurrent_futures: List[concurrent.futures.Future[Any]] = []
-            not_done_concurrent_futures: List[
-                concurrent.futures.Future[Any]
-            ] = customisation_futures
+            not_done_concurrent_futures: List[concurrent.futures.Future[Any]] = (
+                customisation_futures
+            )
             try:
                 (
                     done_concurrent_futures,

@@ -61,19 +61,33 @@ if TYPE_CHECKING:  # pragma: no cover
     else:
         from collections.abc import Iterable, Sequence
 
+
 def json_clean_unwrap(json_dic: dict[str, Any]) -> dict[str, Any]:
     if isinstance(json_dic, dict):
-        return {key: json_clean_unwrap(value) for key, value in json_dic.items() if value is not None}
-    elif isinstance(json_dic, (eumdac.tailor_models.Filter, eumdac.tailor_models.Quicklook, eumdac.tailor_models.RegionOfInterest)):
-        return {key: json_clean_unwrap(value) for key, value in vars(json_dic).items() if value is not None}
+        return {
+            key: json_clean_unwrap(value) for key, value in json_dic.items() if value is not None
+        }
+    elif isinstance(
+        json_dic,
+        (
+            eumdac.tailor_models.Filter,
+            eumdac.tailor_models.Quicklook,
+            eumdac.tailor_models.RegionOfInterest,
+        ),
+    ):
+        return {
+            key: json_clean_unwrap(value)
+            for key, value in vars(json_dic).items()
+            if value is not None
+        }
     else:
         return json_dic
 
 
 def json_to_yaml(json_dic: dict[str, Any]) -> str:
-    return yaml.dump(json_dic, default_flow_style=True, sort_keys=False, width=float('inf'))
-    
-    
+    return yaml.dump(json_dic, default_flow_style=True, sort_keys=False, width=float("inf"))
+
+
 def parse_size(size_str: str) -> int:
     size_str = size_str.upper()
     units = {"B": 1, "KB": 1024, "MB": 1024**2, "GB": 1024**3, "TB": 1024**4}
@@ -914,8 +928,8 @@ def parse_arguments_resources(args_res: str, datatailor: Any, resource: str) -> 
                 elif resource == "rois":
                     return RegionOfInterest(**yaml.safe_load(file))
                 elif resource == "quicklooks":
-                    return Quicklook(**yaml.safe_load(file))  
-                else: # chains
+                    return Quicklook(**yaml.safe_load(file))
+                else:  # chains
                     return Chain(**yaml.safe_load(file))
             except:
                 logger.error("YAML file is corrupted. Please, check the YAML syntax.")
@@ -931,8 +945,8 @@ def parse_arguments_resources(args_res: str, datatailor: Any, resource: str) -> 
             elif resource == "rois":
                 return datatailor.rois.read(res_name)
             elif resource == "quicklooks":
-                return datatailor.quicklooks.read(res_name) 
-            else: # chains
+                return datatailor.quicklooks.read(res_name)
+            else:  # chains
                 return datatailor.chains.read(res_name)
         else:
             if not res_config.startswith("{"):
@@ -944,7 +958,7 @@ def parse_arguments_resources(args_res: str, datatailor: Any, resource: str) -> 
                     return RegionOfInterest(**yaml.safe_load(res_config))
                 elif resource == "quicklooks":
                     return Quicklook(**yaml.safe_load(res_config))
-                else: # chains
+                else:  # chains
                     return Chain(**yaml.safe_load(res_config))
             except:
                 logger.error("YAML string is corrupted. Please, check the YAML syntax.")
@@ -1308,26 +1322,30 @@ def tailor_resources(args: argparse.Namespace) -> None:
                 datatailor.rois.create(model=resource_to_save)
             elif resource == "quicklooks":
                 datatailor.quicklooks.create(model=resource_to_save)
-            else: # chains
+            else:  # chains
                 datatailor.chains.create(model=resource_to_save)
             logger.info(f"Resource {resource[:-1]} successfully saved")
         except Exception as e:
             if "already exists" in str(e):
-                logger.error(f"A {resource[:-1]} with ID '{resource_to_save.id}' already exists. Use '--update' to save anyway")
+                logger.error(
+                    f"A {resource[:-1]} with ID '{resource_to_save.id}' already exists. Use '--update' to save anyway"
+                )
             else:
                 logger.error(e)
     # Update
     elif args.update:
         logger.info(f"Updating {resource[:-1]}")
         try:
-            resource_to_update = parse_arguments_resources(args.update, datatailor, resource=resource)
+            resource_to_update = parse_arguments_resources(
+                args.update, datatailor, resource=resource
+            )
             if resource == "filters":
                 datatailor.filters.update(model=resource_to_update)
             elif resource == "rois":
                 datatailor.rois.update(model=resource_to_update)
             elif resource == "quicklooks":
                 datatailor.quicklooks.update(model=resource_to_update)
-            else: # chains
+            else:  # chains
                 datatailor.chains.update(model=resource_to_update)
             logger.info(f"Resource {resource[:-1]} successfully updated")
         except Exception as e:
@@ -1343,7 +1361,7 @@ def tailor_resources(args: argparse.Namespace) -> None:
                 datatailor.rois.delete(model=resource_id_to_delete)
             elif resource == "quicklooks":
                 datatailor.quicklooks.delete(model=resource_id_to_delete)
-            else: # chains
+            else:  # chains
                 datatailor.chains.delete(model=resource_id_to_delete)
             logger.info(f"Resource {resource[:-1]} successfully deleted")
         except Exception as e:
@@ -1358,7 +1376,7 @@ def tailor_resources(args: argparse.Namespace) -> None:
                 resource_info = datatailor.rois.read(model_id=args.id)
             elif resource == "quicklooks":
                 resource_info = datatailor.quicklooks.read(model_id=args.id)
-            else: # chains
+            else:  # chains
                 resource_info = datatailor.chains.read(model_id=args.id)
             logger.info(f"{resource_info.id}")
             resource_json = json_clean_unwrap(vars(resource_info))
@@ -1374,7 +1392,7 @@ def tailor_resources(args: argparse.Namespace) -> None:
             resource_info = datatailor.rois.search()
         elif resource == "quicklooks":
             resource_info = datatailor.quicklooks.search()
-        else: # chains
+        else:  # chains
             resource_info = datatailor.chains.search()
         logger.info(f"Available {resource}: \n")
         for resource_i in resource_info:
@@ -2082,136 +2100,108 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     tailor_quota_parser.set_defaults(func=tailor_quota)
 
     tailor_resources_parser = tailor_subparsers.add_parser(
-        "resources", 
+        "resources",
         aliases=["res"],
         description="Manage customisation resources, i.e chains, filters, rois and quicklooks",
-        help="manage customisation resources", 
-        parents=[common_parser, tailor_common_parser]
+        help="manage customisation resources",
+        parents=[common_parser, tailor_common_parser],
     )
 
     resources_subparsers = tailor_resources_parser.add_subparsers(
-        dest="resources_command", 
-        required=True,
-        metavar="{chains, filters, rois, quicklooks}"
-        )
+        dest="resources_command", required=True, metavar="{chains, filters, rois, quicklooks}"
+    )
 
     tailor_resources_chains_parser = resources_subparsers.add_parser(
-        "chains", 
+        "chains",
         description="Show and manage IDs of customisation chains. Use verbosity for more details",
-        help="show and manage chains", 
-        parents=[common_parser]
+        help="show and manage chains",
+        parents=[common_parser],
     )
-    tailor_resources_chains_exlusive_g = tailor_resources_chains_parser.add_mutually_exclusive_group()
+    tailor_resources_chains_exlusive_g = (
+        tailor_resources_chains_parser.add_mutually_exclusive_group()
+    )
 
     tailor_resources_chains_exlusive_g.add_argument(
-        "--id",
-        help="show details of specific chain",
-        metavar="Chain ID"
+        "--id", help="show details of specific chain", metavar="Chain ID"
     )
     tailor_resources_chains_exlusive_g.add_argument(
-        "--save",
-        help="save a new chain",
-        metavar="<Chain>"
+        "--save", help="save a new chain", metavar="<Chain>"
     )
     tailor_resources_chains_exlusive_g.add_argument(
-        "--update",
-        help="update an existing chain",
-        metavar="<Chain>"
+        "--update", help="update an existing chain", metavar="<Chain>"
     )
     tailor_resources_chains_exlusive_g.add_argument(
-        "--delete",
-        help="delete a chain by ID",
-        metavar="Chain ID"
+        "--delete", help="delete a chain by ID", metavar="Chain ID"
     )
     tailor_resources_chains_exlusive_g.set_defaults(func=tailor_resources)
 
     tailor_resources_filters_parser = resources_subparsers.add_parser(
-        "filters", 
+        "filters",
         description="Show and manage IDs of customisation filters. Use verbosity for more details",
-        help="show and manage filters", 
-        parents=[common_parser]
+        help="show and manage filters",
+        parents=[common_parser],
     )
-    tailor_resources_filters_exlusive_g = tailor_resources_filters_parser.add_mutually_exclusive_group()
+    tailor_resources_filters_exlusive_g = (
+        tailor_resources_filters_parser.add_mutually_exclusive_group()
+    )
 
     tailor_resources_filters_exlusive_g.add_argument(
-        "--id",
-        help="show details of specific filter",
-        metavar="Filter ID"
+        "--id", help="show details of specific filter", metavar="Filter ID"
     )
     tailor_resources_filters_exlusive_g.add_argument(
-        "--save",
-        help="save a new filter",
-        metavar="<Filter>"
+        "--save", help="save a new filter", metavar="<Filter>"
     )
     tailor_resources_filters_exlusive_g.add_argument(
-        "--update",
-        help="update an existing filter",
-        metavar="<Filter>"
+        "--update", help="update an existing filter", metavar="<Filter>"
     )
     tailor_resources_filters_exlusive_g.add_argument(
-        "--delete",
-        help="delete a filter by ID",
-        metavar="Filter ID"
+        "--delete", help="delete a filter by ID", metavar="Filter ID"
     )
     tailor_resources_filters_exlusive_g.set_defaults(func=tailor_resources)
 
     tailor_resources_rois_parser = resources_subparsers.add_parser(
-        "rois", 
+        "rois",
         description="Show and manage IDs of customisation ROIs. Use verbosity for more details",
-        help="show and manage ROIs", 
-        parents=[common_parser]
+        help="show and manage ROIs",
+        parents=[common_parser],
     )
     tailor_resources_rois_exlusive_g = tailor_resources_rois_parser.add_mutually_exclusive_group()
 
     tailor_resources_rois_exlusive_g.add_argument(
-        "--id",
-        help="show details of specific ROI",
-        metavar="ROI ID"
+        "--id", help="show details of specific ROI", metavar="ROI ID"
     )
     tailor_resources_rois_exlusive_g.add_argument(
-        "--save",
-        help="save a new ROI",
-        metavar="N S W E"
+        "--save", help="save a new ROI", metavar="N S W E"
     )
     tailor_resources_rois_exlusive_g.add_argument(
-        "--update",
-        help="update an existing ROI",
-        metavar="N S W E"
+        "--update", help="update an existing ROI", metavar="N S W E"
     )
     tailor_resources_rois_exlusive_g.add_argument(
-        "--delete",
-        help="delete a ROI by ID",
-        metavar="ROI ID"
+        "--delete", help="delete a ROI by ID", metavar="ROI ID"
     )
     tailor_resources_rois_exlusive_g.set_defaults(func=tailor_resources)
 
     tailor_resources_quicklooks_parser = resources_subparsers.add_parser(
-        "quicklooks", 
+        "quicklooks",
         description="Show and manage IDs of customisation quicklooks. Use verbosity for more details",
-        help="show and manage quicklooks", 
-        parents=[common_parser]
+        help="show and manage quicklooks",
+        parents=[common_parser],
     )
-    tailor_resources_quicklooks_exlusive_g = tailor_resources_quicklooks_parser.add_mutually_exclusive_group()
+    tailor_resources_quicklooks_exlusive_g = (
+        tailor_resources_quicklooks_parser.add_mutually_exclusive_group()
+    )
 
     tailor_resources_quicklooks_exlusive_g.add_argument(
-        "--id",
-        help="show details of specific quicklook",
-        metavar="Quicklook ID"
+        "--id", help="show details of specific quicklook", metavar="Quicklook ID"
     )
     tailor_resources_quicklooks_exlusive_g.add_argument(
-        "--save",
-        help="save a new quicklook",
-        metavar="<Quicklook>"
+        "--save", help="save a new quicklook", metavar="<Quicklook>"
     )
     tailor_resources_quicklooks_exlusive_g.add_argument(
-        "--update",
-        help="update an existing quicklook",
-        metavar="<Quicklook>"
+        "--update", help="update an existing quicklook", metavar="<Quicklook>"
     )
     tailor_resources_quicklooks_exlusive_g.add_argument(
-        "--delete",
-        help="delete a quicklook by ID",
-        metavar="Quicklook ID"
+        "--delete", help="delete a quicklook by ID", metavar="Quicklook ID"
     )
     tailor_resources_quicklooks_exlusive_g.set_defaults(func=tailor_resources)
 
