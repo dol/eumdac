@@ -61,7 +61,7 @@ if TYPE_CHECKING:  # pragma: no cover
     else:
         from collections.abc import Iterable, Sequence
 
-def json_clean_unwrap(json_dic: dict) -> dict:
+def json_clean_unwrap(json_dic: dict[str, any]) -> dict[str, any]:
     if isinstance(json_dic, dict):
         return {key: json_clean_unwrap(value) for key, value in json_dic.items() if value is not None}
     elif isinstance(json_dic, (eumdac.tailor_models.Filter, eumdac.tailor_models.Quicklook, eumdac.tailor_models.RegionOfInterest)):
@@ -70,7 +70,7 @@ def json_clean_unwrap(json_dic: dict) -> dict:
         return json_dic
 
 
-def json_to_yaml(json_dic: dict) -> str:
+def json_to_yaml(json_dic: dict[str, any]) -> str:
     return yaml.dump(json_dic, default_flow_style=True, sort_keys=False, width=float('inf'))
     
     
