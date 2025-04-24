@@ -904,7 +904,7 @@ def download_cart(args: argparse.Namespace) -> None:
         raise EumdacError("Downloads didn't finish successfully")
 
 
-def parse_arguments_resources(args_res: str, datatailor: Any, resource: str):
+def parse_arguments_resources(args_res: str, datatailor: Any, resource: str) -> Any:
     res_config = args_res
     if res_config.endswith(".yml") or res_config.endswith(".yaml"):
         with open(res_config, "r") as file:
