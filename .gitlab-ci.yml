@@ -210,7 +210,7 @@ test-mac-binary:
   dependencies:
     - "build-mac-binary"
   variables:
-    DEBUG: "False"
+    DEBUG: "True"
   script:
     - ls
     - conda info --envs
@@ -225,7 +225,7 @@ test-mac-binary:
     - cd eumdac-testing/cli-testing/
     # - git checkout $EUMDAC_TESTING_BRANCH
     - git checkout dev-3.1.0
-    - export ENV_VARIABLE=OPE ; export consumer_key_OPE=$MAC_KEY ; export consumer_secret_OPE=$MAC_SECRET ; DEBUG=True pytest eumdac_cli_tests.py -v -s -rA --junitxml=test-mac-binary-report.xml
+    - export ENV_VARIABLE=OPE ; export consumer_key_OPE=$MAC_KEY ; export consumer_secret_OPE=$MAC_SECRET ; pytest eumdac_cli_tests.py -v -s -rA --junitxml=test-mac-binary-report.xml
   rules:
     - if: "$INTEGRATION"
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -244,7 +244,7 @@ test-linux-binary:
   dependencies:
     - "build-linux-exec"
   variables:
-    DEBUG: "False"
+    DEBUG: "True"
   script:
     - ls
     - conda activate eumdac_binary_test
@@ -262,7 +262,7 @@ test-linux-binary:
     # pwd
     # - git checkout $EUMDAC_TESTING_BRANCH
     - git checkout dev-3.1.0
-    - export ENV_VARIABLE=OPE ; export consumer_key_OPE=$LINUX_KEY ; export consumer_secret_OPE=$LINUX_SECRET ; DEBUG=True pytest eumdac_cli_tests.py -v -s --junitxml=test-linux-binary-report.xml
+    - export ENV_VARIABLE=OPE ; export consumer_key_OPE=$LINUX_KEY ; export consumer_secret_OPE=$LINUX_SECRET ; pytest eumdac_cli_tests.py -v -s --junitxml=test-linux-binary-report.xml
   rules:
      - if: "$INTEGRATION"
      - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -282,7 +282,7 @@ test-win10-binary:
   dependencies:
     - "build-win-exec"
   variables:
-    DEBUG: "False"
+    DEBUG: "True"
   script:
     - ls
     - conda info --envs
@@ -303,7 +303,7 @@ test-win10-binary:
     - $Env:consumer_secret_OPE = "$W10_SECRET"
     - $Env:ENV_VARIABLE
     - dir
-    - DEBUG=True pytest eumdac_cli_tests.py -v -s -rA --junitxml=test-win10-binary-report.xml
+    - pytest eumdac_cli_tests.py -v -s -rA --junitxml=test-win10-binary-report.xml
   rules:
     - if: "$INTEGRATION"
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -322,7 +322,7 @@ test-win11-binary:
   dependencies:
     - "build-win-exec"
   variables:
-    DEBUG: "False"
+    DEBUG: "True"
   script:
     #- whoami
     - ls
@@ -344,7 +344,7 @@ test-win11-binary:
     - $Env:consumer_secret_OPE = "$W11_SECRET"
     - $Env:ENV_VARIABLE
     - dir
-    - DEBUG=True pytest eumdac_cli_tests.py -v -s -rA --junitxml=test-win11-binary-report.xml
+    - pytest eumdac_cli_tests.py -v -s -rA --junitxml=test-win11-binary-report.xml
   rules:
     - if: "$INTEGRATION"
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
