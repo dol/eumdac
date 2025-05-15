@@ -632,8 +632,8 @@ def safe_run(
     failed_order = True
     try:
         success = app.run()
-        if not keep_order and app.order.status() == "DONE":
-            failed_order = False
+        failed_order = not success
+        if not keep_order and success:
             logger.info(f"Removing successfully finished order {app.order}")
             app.order.delete()
         return success
@@ -660,10 +660,8 @@ def safe_run(
             logger.warning(
                 "The order file for the failed order has been moved to the failed orders directory."
             )
-            logger.warning(
-                f"In order to retry it, please move it back from {get_default_order_failed_dir()/str(app.order)} to {get_default_order_dir()/str(app.order)}."
-            )
-            logger.warning(f"And start it with:\n\t$ eumdac order restart {app.order}")
+            logger.warning(f"Run the following command to try again:")
+            logger.warning(f"\t$ eumdac order restart --failed {app.order}")
 
 
 def download(args: argparse.Namespace) -> None:
