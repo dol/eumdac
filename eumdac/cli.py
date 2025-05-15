@@ -47,7 +47,15 @@ from eumdac.local_tailor import (
     remove_local_tailor,
 )
 from eumdac.logging import gen_table_printer, init_logger, logger
-from eumdac.order import Order, all_order_filenames, get_default_order_archive_dir, get_default_order_dir, resolve_order, get_default_order_failed_dir, generate_order_name
+from eumdac.order import (
+    Order,
+    all_order_filenames,
+    get_default_order_archive_dir,
+    get_default_order_dir,
+    resolve_order,
+    get_default_order_failed_dir,
+    generate_order_name,
+)
 from eumdac.product import Product, ProductError
 from eumdac.tailor_app import TailorApp
 from eumdac.tailor_models import Chain
@@ -649,8 +657,12 @@ def safe_run(
         # Failed orders get moved to the failed orders directory
         if failed_order:
             app.order.move_to_failed()
-            logger.warning("The order file for the failed order has been moved to the failed orders directory.")
-            logger.warning(f"In order to retry it, please move it back from {get_default_order_failed_dir()/str(app.order)} to {get_default_order_dir()/str(app.order)}.")
+            logger.warning(
+                "The order file for the failed order has been moved to the failed orders directory."
+            )
+            logger.warning(
+                f"In order to retry it, please move it back from {get_default_order_failed_dir()/str(app.order)} to {get_default_order_dir()/str(app.order)}."
+            )
             logger.warning(f"And start it with:\n\t$ eumdac order restart {app.order}")
 
 
@@ -937,7 +949,7 @@ def order(args: argparse.Namespace) -> None:
         table_printer = gen_table_printer(
             logger.info,
             [
-                ("Order ID", len(generate_order_name()) - 4), # remove .yml extension
+                ("Order ID", len(generate_order_name()) - 4),  # remove .yml extension
                 ("Created on", 10),
                 ("Products", 8),
                 ("Tailor", 6),
@@ -971,7 +983,9 @@ def order(args: argparse.Namespace) -> None:
         logger.info(f"Moving orders older than 1 month to the archive in {archive_dir}")
         moved_files = 0
         for filename in filenames:
-            if datetime.strptime(filename.stem.split("#")[0], "%Y-%m-%d") < (datetime.now() - timedelta(weeks=4)):
+            if datetime.strptime(filename.stem.split("#")[0], "%Y-%m-%d") < (
+                datetime.now() - timedelta(weeks=4)
+            ):
                 shutil.move(filename, archive_dir / filename.name)
                 moved_files += 1
         logger.info(f"Moved {moved_files} order files to {archive_dir}")
@@ -980,16 +994,16 @@ def order(args: argparse.Namespace) -> None:
     order_name = args.order_id
     # Pretty print the order name
     printable_order_name = ""
-    if not order_name == "latest":    
+    if not order_name == "latest":
         printable_order_name = f" {order_name}"
     if args.failed:
         printable_order_name = f"failed order{printable_order_name}"
     else:
         printable_order_name = f"order{printable_order_name}"
-    
+
     if order_name == "latest":
         printable_order_name = f"latest {printable_order_name}"
-    
+
     order = resolve_order(orders_dir, order_name)
 
     if args.order_command == "status":
@@ -2123,9 +2137,13 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="list orders",
         parents=[common_parser],
     )
-    order_parsers["list"].add_argument("-f", "--failed", help="show only failed orders", action="store_true")
+    order_parsers["list"].add_argument(
+        "-f", "--failed", help="show only failed orders", action="store_true"
+    )
     order_parsers["list"].set_defaults(func=order)
-    housekeep_parser = order_subparsers.add_parser("housekeep", description="Perform housekeeping of the orders directory")
+    housekeep_parser = order_subparsers.add_parser(
+        "housekeep", description="Perform housekeeping of the orders directory"
+    )
     housekeep_parser.set_defaults(func=order)
     for action in ["status", "resume", "restart", "delete"]:
         subparser = order_subparsers.add_parser(
@@ -2167,7 +2185,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         subparser.add_argument(
             "order_id", help="order id", metavar="ID", nargs="?", default="latest"
         )
-        subparser.add_argument("-f", "--failed", help="show only failed orders", action="store_true")
+        subparser.add_argument(
+            "-f", "--failed", help="show only failed orders", action="store_true"
+        )
         if action == "delete":
             subparser.add_argument("--all", help="delete all orders", action="store_true")
         subparser.set_defaults(func=order)

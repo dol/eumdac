@@ -112,7 +112,7 @@ class Order:
         os.remove(self._order_file)
 
     def move_to_failed(self) -> None:
-        shutil.move(self._order_file, get_default_order_failed_dir()/self._order_file.name)
+        shutil.move(self._order_file, get_default_order_failed_dir() / self._order_file.name)
 
     def collections(self) -> List[str]:
         ret = []
@@ -279,7 +279,7 @@ def get_default_order_failed_dir() -> Path:
     return failed_dir
 
 
-def get_default_order_archive_dir():
+def get_default_order_archive_dir() -> Path:
     archive_dir = get_default_order_dir() / "archive"
     archive_dir.mkdir(exist_ok=True, parents=True)
     return archive_dir
@@ -288,7 +288,7 @@ def get_default_order_archive_dir():
 def all_order_filenames(
     order_dir: Path,
     prefix: str = "",
-) -> Iterable[Path]:
+) -> list[Path]:
     glob = "*.yml"
     if len(prefix) > 0:
         glob = f"{prefix}#*.yml"
@@ -312,7 +312,7 @@ def generate_order_name() -> str:
     order_prefix = f"{datetime.now().strftime('%Y-%m-%d')}"
     salt = generate_random_string(2)
     return f"{order_prefix}#{now.strftime('%H%M%S.%f')}_{salt}.yml"
-    
+
 
 def new_order_filename(order_dir: Path) -> Path:
     order_fn = order_dir / Path(generate_order_name())
