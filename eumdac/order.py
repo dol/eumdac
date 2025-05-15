@@ -1,11 +1,13 @@
 """Module that enables order management in eumdac CLI."""
 
 import os
-import re
+import random
+import shutil
+import string
 import threading
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from typing import *
 
@@ -14,7 +16,6 @@ import yaml
 from eumdac.config import get_config_dir
 from eumdac.datatailor import DataTailor
 from eumdac.errors import EumdacError
-from eumdac.lockfile import open_locked
 from eumdac.logging import gen_table_printer
 from eumdac.product import Product
 from eumdac.tailor_models import Chain
@@ -109,6 +110,9 @@ class Order:
 
     def delete(self) -> None:
         os.remove(self._order_file)
+
+    def move_to_failed(self) -> None:
+        shutil.move(self._order_file, get_default_order_failed_dir()/self._order_file.name)
 
     def collections(self) -> List[str]:
         ret = []
@@ -269,6 +273,18 @@ def get_default_order_dir() -> Path:
     return order_dir
 
 
+def get_default_order_failed_dir() -> Path:
+    failed_dir = get_default_order_dir() / "failed"
+    failed_dir.mkdir(exist_ok=True, parents=True)
+    return failed_dir
+
+
+def get_default_order_archive_dir():
+    archive_dir = get_default_order_dir() / "archive"
+    archive_dir.mkdir(exist_ok=True, parents=True)
+    return archive_dir
+
+
 def all_order_filenames(
     order_dir: Path,
     prefix: str = "",
@@ -291,10 +307,15 @@ def latest_order_file(order_dir: Path) -> Path:
     return filepaths[-1]
 
 
-def new_order_filename(order_dir: Path) -> Path:
+def generate_order_name() -> str:
     now = datetime.now()
     order_prefix = f"{datetime.now().strftime('%Y-%m-%d')}"
-    order_fn = order_dir / Path(f"{order_prefix}#{now.strftime('%H%M%S.%f')}.yml")
+    salt = generate_random_string(2)
+    return f"{order_prefix}#{now.strftime('%H%M%S.%f')}_{salt}.yml"
+    
+
+def new_order_filename(order_dir: Path) -> Path:
+    order_fn = order_dir / Path(generate_order_name())
     order_fn.touch(exist_ok=False)
     return order_fn
 
@@ -306,3 +327,11 @@ def resolve_order(order_dir: Path, order_name: str) -> Order:
             raise EumdacError("No order files found.")
         return Order(latest_order_file(order_dir))
     return Order(order_dir / Path(f"{order_name}.yml"))
+
+
+def generate_random_string(length: int = 12) -> str:
+    # Define the character set: lowercase, uppercase, and digits
+    characters = string.ascii_lowercase + string.ascii_uppercase + string.digits
+    # Randomly select characters from the character set
+    random_string = "".join(random.choice(characters) for _ in range(length))
+    return random_string
