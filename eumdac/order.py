@@ -288,7 +288,7 @@ def get_default_order_archive_dir() -> Path:
 def all_order_filenames(
     order_dir: Path,
     prefix: str = "",
-) -> list[Path]:
+) -> List[Path]:
     glob = "*.yml"
     if len(prefix) > 0:
         glob = f"{prefix}#*.yml"
