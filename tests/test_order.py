@@ -186,8 +186,3 @@ def test_order_filehandling(tmp_path):
 
     o = resolve_order(order_dir, "latest")
     assert o._order_file == order._order_file
-
-    if order_filename1.exists():
-        order_filename1.unlink()
-    if order_filename2.exists():
-        order_filename2.unlink()

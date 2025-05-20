@@ -2,6 +2,7 @@
 
 import os
 import random
+import re
 import shutil
 import string
 import threading
@@ -292,7 +293,15 @@ def all_order_filenames(
     glob = "*.yml"
     if len(prefix) > 0:
         glob = f"{prefix}#*.yml"
-    return sorted(order_dir.glob(glob), key=lambda fn: datetime.fromtimestamp(fn.stat().st_ctime))
+    return sorted(order_dir.glob(glob), key=creation_time_of_order)
+
+
+def creation_time_of_order(order_fn: Path)-> datetime:
+    timeformat = r"(\d{4}-\d{2}-\d{2}#\d{6}\.\d{6})"
+    m = re.match(timeformat, order_fn.name)
+    if m is None:
+        return datetime.fromtimestamp(order_fn.stat().st_ctime)
+    return datetime.strptime(m.group(0), "%Y-%m-%d#%H%M%S.%f")
 
 
 def latest_order_file(order_dir: Path) -> Path:
