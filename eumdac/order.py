@@ -296,7 +296,7 @@ def all_order_filenames(
     return sorted(order_dir.glob(glob), key=creation_time_of_order)
 
 
-def creation_time_of_order(order_fn: Path)-> datetime:
+def creation_time_of_order(order_fn: Path) -> datetime:
     timeformat = r"(\d{4}-\d{2}-\d{2}#\d{6}\.\d{6})"
     m = re.match(timeformat, order_fn.name)
     if m is None:
