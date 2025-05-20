@@ -292,14 +292,7 @@ def all_order_filenames(
     glob = "*.yml"
     if len(prefix) > 0:
         glob = f"{prefix}#*.yml"
-    return sorted(order_dir.glob(glob), key=_dt_from_order_filename)
-
-
-def _dt_from_order_filename(fn: Path) -> datetime:
-    try:
-        return datetime.strptime(fn.stem, "%Y-%m-%d#%H%M%S.%f")
-    except Exception as e:
-        return datetime.fromtimestamp(fn.stat().st_ctime)
+    return sorted(order_dir.glob(glob), key=lambda fn: datetime.fromtimestamp(fn.stat().st_ctime))
 
 
 def latest_order_file(order_dir: Path) -> Path:
