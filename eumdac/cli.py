@@ -939,8 +939,9 @@ def parse_arguments_chain(args_chain: str, datatailor: Any) -> Chain:
 def order(args: argparse.Namespace) -> None:
     """eumdac order entrypoint"""
     orders_dir = get_default_order_dir()
-    if args.failed:
+    if args.order_command != "housekeep" and args.failed:
         orders_dir = get_default_order_failed_dir()
+
     if args.order_command == "list":
         filenames = list(all_order_filenames(orders_dir))
         logger.info(f"Found {len(filenames)} order(s):")
@@ -973,16 +974,15 @@ def order(args: argparse.Namespace) -> None:
             except (EumdacError, KeyError, yaml.scanner.ScannerError):
                 logger.error(f"{filename.stem}  is corrupted.")
         return
-
-    if args.order_command == "housekeep":
+    elif args.order_command == "housekeep":
         filenames = list(all_order_filenames(orders_dir))
         archive_dir = get_default_order_archive_dir()
         logger.info(f"Housekeeping {len(filenames)} orders.")
-        logger.info(f"Moving orders older than 1 month to the archive in {archive_dir}")
+        logger.info(f"Moving orders older than 1 week to the archive in {archive_dir}")
         moved_files = 0
         for filename in filenames:
             if datetime.strptime(filename.stem.split("#")[0], "%Y-%m-%d") < (
-                datetime.now() - timedelta(weeks=4)
+                datetime.now() - timedelta(weeks=1)
             ):
                 shutil.move(filename, archive_dir / filename.name)
                 moved_files += 1

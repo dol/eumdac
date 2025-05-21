@@ -269,19 +269,19 @@ def _compute_state(p_dict: Dict[str, Any]) -> str:
 
 
 def get_default_order_dir() -> Path:
-    order_dir = get_config_dir() / "orders"
+    order_dir = get_config_dir() / "orders" / "active"
     order_dir.mkdir(exist_ok=True, parents=True)
     return order_dir
 
 
 def get_default_order_failed_dir() -> Path:
-    failed_dir = get_default_order_dir() / "failed"
+    failed_dir = get_config_dir() / "orders" / "failed"
     failed_dir.mkdir(exist_ok=True, parents=True)
     return failed_dir
 
 
 def get_default_order_archive_dir() -> Path:
-    archive_dir = get_default_order_dir() / "archive"
+    archive_dir = get_config_dir() / "orders" / "archived"
     archive_dir.mkdir(exist_ok=True, parents=True)
     return archive_dir
 
