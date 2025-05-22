@@ -1311,18 +1311,18 @@ def tailor_resources(args: argparse.Namespace) -> None:
     """eumdac tailor resources entrypoint"""
     resource = args.resources_command
     datatailor = get_datatailor(args)
-    
+
     # Get the appropriate resource manager based on resource type
     resource_managers = {
         "filters": datatailor.filters,
         "rois": datatailor.rois,
         "quicklooks": datatailor.quicklooks,
-        "chains": datatailor.chains
+        "chains": datatailor.chains,
     }
-    
+
     resource_manager = resource_managers[resource]
     resource_singular = resource[:-1]  # Remove 's' to get singular form
-    
+
     # Save
     if args.save:
         logger.info(f"Saving {resource_singular}")
