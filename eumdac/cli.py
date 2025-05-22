@@ -1311,73 +1311,57 @@ def tailor_resources(args: argparse.Namespace) -> None:
     """eumdac tailor resources entrypoint"""
     resource = args.resources_command
     datatailor = get_datatailor(args)
+    
+    # Get the appropriate resource manager based on resource type
+    resource_managers = {
+        "filters": datatailor.filters,
+        "rois": datatailor.rois,
+        "quicklooks": datatailor.quicklooks,
+        "chains": datatailor.chains
+    }
+    
+    resource_manager = resource_managers[resource]
+    resource_singular = resource[:-1]  # Remove 's' to get singular form
+    
     # Save
     if args.save:
-        logger.info(f"Saving {resource[:-1]}")
+        logger.info(f"Saving {resource_singular}")
         try:
             resource_to_save = parse_arguments_resources(args.save, datatailor, resource=resource)
-            if resource == "filters":
-                datatailor.filters.create(model=resource_to_save)
-            elif resource == "rois":
-                datatailor.rois.create(model=resource_to_save)
-            elif resource == "quicklooks":
-                datatailor.quicklooks.create(model=resource_to_save)
-            else:  # chains
-                datatailor.chains.create(model=resource_to_save)
-            logger.info(f"Resource {resource[:-1]} successfully saved")
+            resource_manager.create(model=resource_to_save)
+            logger.info(f"Resource {resource_singular} successfully saved")
         except Exception as e:
             if "already exists" in str(e):
                 logger.error(
-                    f"A {resource[:-1]} with ID '{resource_to_save.id}' already exists. Use '--update' to save anyway"
+                    f"A {resource_singular} with ID '{resource_to_save.id}' already exists. Use '--update' to save anyway"
                 )
             else:
                 logger.error(e)
     # Update
     elif args.update:
-        logger.info(f"Updating {resource[:-1]}")
+        logger.info(f"Updating {resource_singular}")
         try:
             resource_to_update = parse_arguments_resources(
                 args.update, datatailor, resource=resource
             )
-            if resource == "filters":
-                datatailor.filters.update(model=resource_to_update)
-            elif resource == "rois":
-                datatailor.rois.update(model=resource_to_update)
-            elif resource == "quicklooks":
-                datatailor.quicklooks.update(model=resource_to_update)
-            else:  # chains
-                datatailor.chains.update(model=resource_to_update)
-            logger.info(f"Resource {resource[:-1]} successfully updated")
+            resource_manager.update(model=resource_to_update)
+            logger.info(f"Resource {resource_singular} successfully updated")
         except Exception as e:
             logger.error(e)
     # Delete
     elif args.delete:
-        logger.info(f"Deleting {resource[:-1]}")
+        logger.info(f"Deleting {resource_singular}")
         try:
             resource_id_to_delete = args.delete
-            if resource == "filters":
-                datatailor.filters.delete(model=resource_id_to_delete)
-            elif resource == "rois":
-                datatailor.rois.delete(model=resource_id_to_delete)
-            elif resource == "quicklooks":
-                datatailor.quicklooks.delete(model=resource_id_to_delete)
-            else:  # chains
-                datatailor.chains.delete(model=resource_id_to_delete)
-            logger.info(f"Resource {resource[:-1]} successfully deleted")
+            resource_manager.delete(model=resource_id_to_delete)
+            logger.info(f"Resource {resource_singular} successfully deleted")
         except Exception as e:
             logger.error(e)
     # Show specific
     elif args.id:
-        logger.info(f"Available {resource[:-1]}: \n")
+        logger.info(f"Available {resource_singular}: \n")
         try:
-            if resource == "filters":
-                resource_info = datatailor.filters.read(model_id=args.id)
-            elif resource == "rois":
-                resource_info = datatailor.rois.read(model_id=args.id)
-            elif resource == "quicklooks":
-                resource_info = datatailor.quicklooks.read(model_id=args.id)
-            else:  # chains
-                resource_info = datatailor.chains.read(model_id=args.id)
+            resource_info = resource_manager.read(model_id=args.id)
             logger.info(f"{resource_info.id}")
             resource_json = json_clean_unwrap(vars(resource_info))
             resource_yaml = json_to_yaml(resource_json)
@@ -1386,14 +1370,7 @@ def tailor_resources(args: argparse.Namespace) -> None:
             logger.error(e)
     # Show all if no args are passed
     else:
-        if resource == "filters":
-            resource_info = datatailor.filters.search()
-        elif resource == "rois":
-            resource_info = datatailor.rois.search()
-        elif resource == "quicklooks":
-            resource_info = datatailor.quicklooks.search()
-        else:  # chains
-            resource_info = datatailor.chains.search()
+        resource_info = resource_manager.search()
         logger.info(f"Available {resource}: \n")
         for resource_i in resource_info:
             logger.info(f"{resource_i.id}")
