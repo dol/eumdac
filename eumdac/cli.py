@@ -945,6 +945,14 @@ def order(args: argparse.Namespace) -> None:
     if args.order_command == "list":
         filenames = list(all_order_filenames(orders_dir))
         logger.info(f"Found {len(filenames)} order(s):")
+        # Reverse the list if needed
+        if args.reverse:
+            filenames.reverse()
+        full_filenames_length = -1
+        # Show only the first 10 orders unless verbose mode is on
+        if len(filenames) > 10 and not args.verbose:
+            full_filenames_length = len(filenames)
+            filenames = filenames[:10]
         table_printer = gen_table_printer(
             logger.info,
             [
@@ -973,6 +981,9 @@ def order(args: argparse.Namespace) -> None:
                     )
             except (EumdacError, KeyError, yaml.scanner.ScannerError):
                 logger.error(f"{filename.stem}  is corrupted.")
+        # Notify about the reduced list being shown
+        if full_filenames_length > 0:
+            logger.info(f"Showing only the first 10 out of {full_filenames_length}, use -v to show all of them")
         return
     elif args.order_command == "housekeep":
         filenames = list(all_order_filenames(orders_dir))
@@ -2137,6 +2148,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     order_parsers["list"].add_argument(
         "-f", "--failed", help="show only failed orders", action="store_true"
+    )
+    order_parsers["list"].add_argument(
+        "-r", "--reverse", help="show older orders first", action="store_true"
     )
     order_parsers["list"].set_defaults(func=order)
     housekeep_parser = order_subparsers.add_parser(

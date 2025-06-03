@@ -293,7 +293,7 @@ def all_order_filenames(
     glob = "*.yml"
     if len(prefix) > 0:
         glob = f"{prefix}#*.yml"
-    return sorted(order_dir.glob(glob), key=creation_time_of_order, reverse=True)
+    return sorted(order_dir.glob(glob), key=creation_time_of_order)
 
 
 def creation_time_of_order(order_fn: Path) -> datetime:
