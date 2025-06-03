@@ -983,7 +983,9 @@ def order(args: argparse.Namespace) -> None:
                 logger.error(f"{filename.stem}  is corrupted.")
         # Notify about the reduced list being shown
         if full_filenames_length > 0:
-            logger.info(f"Showing only the first 10 out of {full_filenames_length}, use -v to show all of them")
+            logger.info(
+                f"Showing only the first 10 out of {full_filenames_length}, use -v to show all of them"
+            )
         return
     elif args.order_command == "housekeep":
         filenames = list(all_order_filenames(orders_dir))
