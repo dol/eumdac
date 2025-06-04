@@ -984,7 +984,7 @@ def order(args: argparse.Namespace) -> None:
         # Notify about the reduced list being shown
         if full_filenames_length > 0:
             logger.info(
-                f"Showing only the first 10 out of {full_filenames_length}, use -v to show all of them"
+                f"Showing only the {'last' if args.reverse else 'first'} 10 out of {full_filenames_length} orders, use -v to show all of them"
             )
         return
     elif args.order_command == "housekeep":
@@ -1000,6 +1000,11 @@ def order(args: argparse.Namespace) -> None:
                 shutil.move(filename, archive_dir / filename.name)
                 moved_files += 1
         logger.info(f"Moved {moved_files} order files to {archive_dir}")
+        archived_orders = len(all_order_filenames(archive_dir))
+        if archived_orders > 100:
+            logger.info(
+                f"There are {archived_orders} in {archive_dir}. Consider deleting files manually."
+            )
         return
 
     order_name = args.order_id
