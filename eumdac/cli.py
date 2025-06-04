@@ -1370,7 +1370,7 @@ def tailor_resources(args: argparse.Namespace) -> None:
                 breakline = ""
             resource_json = json_clean_unwrap(vars(resource_info))
             resource_yaml = json_to_yaml(resource_json)
-            logger.info(f"{resource_yaml}"+breakline)
+            logger.info(f"{resource_yaml}" + breakline)
         except Exception as e:
             logger.error(e)
     # Show all if no args are passed
@@ -1387,7 +1387,7 @@ def tailor_resources(args: argparse.Namespace) -> None:
                     breakline = ""
                 resource_json = json_clean_unwrap(vars(resource_i))
                 resource_yaml = json_to_yaml(resource_json)
-                logger.info(f"{resource_yaml}"+breakline)
+                logger.info(f"{resource_yaml}" + breakline)
             else:
                 logger.info(f"{resource_i.id}")
 
@@ -1687,9 +1687,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="show additional debugging info and traces for errors",
         action="store_true",
     )
-    common_parser.add_argument(
-        "--raw", help="show output without formatting", action="store_true"
-    )
+    common_parser.add_argument("--raw", help="show output without formatting", action="store_true")
 
     subparsers = parser.add_subparsers(dest="command")
 
