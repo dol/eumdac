@@ -1359,7 +1359,7 @@ def tailor_resources(args: argparse.Namespace) -> None:
             logger.error(e)
     # Show specific
     elif args.id:
-        if not args.raw: 
+        if not args.raw:
             logger.info(f"Available {resource_singular}:\n")
         try:
             resource_info = resource_manager.read(model_id=args.id)
