@@ -85,7 +85,7 @@ def json_clean_unwrap(json_dic: dict[str, Any]) -> dict[str, Any]:
 
 
 def json_to_yaml(json_dic: dict[str, Any]) -> str:
-    return yaml.dump(json_dic, default_flow_style=True, sort_keys=False, width=float("inf"))
+    return yaml.dump(json_dic, default_flow_style=True, sort_keys=False, width=999)[:-1]
 
 
 def parse_size(size_str: str) -> int:
@@ -1359,25 +1359,37 @@ def tailor_resources(args: argparse.Namespace) -> None:
             logger.error(e)
     # Show specific
     elif args.id:
-        logger.info(f"Available {resource_singular}: \n")
+        if not args.raw: 
+            logger.info(f"Available {resource_singular}:\n")
         try:
             resource_info = resource_manager.read(model_id=args.id)
-            logger.info(f"{resource_info.id}")
+            if not args.raw:
+                logger.info(f"{resource_info.id}")
+                breakline = "\n"
+            else:
+                breakline = ""
             resource_json = json_clean_unwrap(vars(resource_info))
             resource_yaml = json_to_yaml(resource_json)
-            logger.info(f"{resource_yaml}")
+            logger.info(f"{resource_yaml}"+breakline)
         except Exception as e:
             logger.error(e)
     # Show all if no args are passed
     else:
         resource_info = resource_manager.search()
-        logger.info(f"Available {resource}: \n")
+        if not args.raw:
+            logger.info(f"Available {resource}:\n")
         for resource_i in resource_info:
-            logger.info(f"{resource_i.id}")
             if args.verbose:
+                if not args.raw:
+                    logger.info(f"{resource_i.id}")
+                    breakline = "\n"
+                else:
+                    breakline = ""
                 resource_json = json_clean_unwrap(vars(resource_i))
                 resource_yaml = json_to_yaml(resource_json)
-                logger.info(f"{resource_yaml}")
+                logger.info(f"{resource_yaml}"+breakline)
+            else:
+                logger.info(f"{resource_i.id}")
 
 
 def tailor_delete_jobs(args: argparse.Namespace) -> None:
@@ -1674,6 +1686,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--debug",
         help="show additional debugging info and traces for errors",
         action="store_true",
+    )
+    common_parser.add_argument(
+        "--raw", help="show output without formatting", action="store_true"
     )
 
     subparsers = parser.add_subparsers(dest="command")
