@@ -5,6 +5,7 @@ import concurrent
 import datetime
 import fnmatch
 import logging
+import re
 import shutil
 import sys
 import tempfile
@@ -468,13 +469,14 @@ def _compute_output_path(
     entry: Optional[str],
     output_dir: Path,
 ) -> Path:
+    fsrc_name = _win_safe_name(fsrc_name)
     output = output_dir / fsrc_name
     if dirs or (entry and not onedir):
         # when the dirs or entry flags are used
         # a subdirectory is created
         # to avoid overwriting common files
         # unless the onedir flag has been provided
-        output_subdir = output_dir / f"{product}"
+        output_subdir = output_dir / f"{_win_safe_name(str(product))}"
         output_subdir.mkdir(exist_ok=True)
         output = output_subdir / fsrc_name
     return output
@@ -517,8 +519,24 @@ def _already_present(
 
 
 def _print_product(product: Product, output: Path) -> str:
-    return str(product) if output.name.find(str(product)) > -1 else str(f"{product}/{output.name}")
+    """Formats the product name for human reading"""
+    product_name = _win_safe_name(str(product))
+    return (
+        product_name
+        if _win_safe_name(output.name).find(product_name) > -1
+        else str(f"{product_name}/{_win_safe_name(output.name)}")
+    )
 
 
 def _print_job_id_info(job_id: Tuple[int, str]) -> str:
+    """Formats the Job Id for human reading"""
     return f"Job {job_id[0]}:"
+
+
+def _win_safe_name(name: str) -> str:
+    """Returs the given string as a Windows-safe filename only when running in Windows"""
+    if sys.platform.startswith("win"):
+        # Make the filename safe for Windows
+        return re.sub(r"[/\\?%*:|\"<>\x7F\x00-\x1F]", "_", name)
+    else:
+        return name
