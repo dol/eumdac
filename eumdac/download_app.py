@@ -534,7 +534,7 @@ def _print_job_id_info(job_id: Tuple[int, str]) -> str:
 
 
 def _win_safe_name(name: str) -> str:
-    """Returs the given string as a Windows-safe filename only when running in Windows"""
+    """Returns the given string as a Windows-safe filename only when running in Windows"""
     if sys.platform.startswith("win"):
         # Make the filename safe for Windows
         return re.sub(r"[/\\?%*:|\"<>\x7F\x00-\x1F]", "_", name)
