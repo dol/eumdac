@@ -939,14 +939,24 @@ def parse_arguments_chain(args_chain: str, datatailor: Any) -> Chain:
 def order(args: argparse.Namespace) -> None:
     """eumdac order entrypoint"""
     orders_dir = get_default_order_dir()
-    if args.order_command != "housekeep" and args.failed:
-        orders_dir = get_default_order_failed_dir()
+    if args.order_command != "housekeep":
+        if args.failed and args.archived:
+            logger.error("Please provide only one of the following flags: --failed, --archived")
+            return
+        if args.failed:
+            orders_dir = get_default_order_failed_dir()
+        elif args.archived:
+            orders_dir = get_default_order_archive_dir()
 
     if args.order_command == "list":
         filenames = list(all_order_filenames(orders_dir))
-        logger.info(f"Found {len(filenames)} order(s):")
+        orders_label = " archived " if args.archived else (" failed " if args.failed else " ")
+        logger.info(f"Found {len(filenames)}{orders_label}order(s):")
         # Reverse the list if needed
-        if args.reverse:
+        # Note: all_order_filenames returns the list in asc order
+        #       but the user expects newer orders first
+        #       so the list is reversed when user wants reverse order
+        if not args.reverse:
             filenames.reverse()
         full_filenames_length = -1
         # Show only the first 10 orders unless verbose mode is on
@@ -1014,6 +1024,8 @@ def order(args: argparse.Namespace) -> None:
         printable_order_name = f" {order_name}"
     if args.failed:
         printable_order_name = f"failed order{printable_order_name}"
+    elif args.archived:
+        printable_order_name = f"archived order{printable_order_name}"
     else:
         printable_order_name = f"order{printable_order_name}"
 
@@ -2157,6 +2169,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "-f", "--failed", help="show only failed orders", action="store_true"
     )
     order_parsers["list"].add_argument(
+        "-a", "--archived", help="delete archived orders", action="store_true"
+    )
+    order_parsers["list"].add_argument(
         "-r", "--reverse", help="show older orders first", action="store_true"
     )
     order_parsers["list"].set_defaults(func=order)
@@ -2206,6 +2221,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         )
         subparser.add_argument(
             "-f", "--failed", help="show only failed orders", action="store_true"
+        )
+        subparser.add_argument(
+            "-a", "--archived", help="delete archived orders", action="store_true"
         )
         if action == "delete":
             subparser.add_argument("--all", help="delete all orders", action="store_true")
