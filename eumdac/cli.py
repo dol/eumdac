@@ -1010,10 +1010,16 @@ def order(args: argparse.Namespace) -> None:
                 shutil.move(filename, archive_dir / filename.name)
                 moved_files += 1
         logger.info(f"Moved {moved_files} order files to {archive_dir}")
+        failed_dir = get_default_order_failed_dir()
+        failed_orders = len(all_order_filenames(failed_dir))
+        if failed_orders > 10:
+            logger.warning(
+                f"There are {failed_orders} in {failed_dir}. Consider deleting them running:\n\teumdac order delete --failed."
+            )
         archived_orders = len(all_order_filenames(archive_dir))
         if archived_orders > 100:
-            logger.info(
-                f"There are {archived_orders} in {archive_dir}. Consider deleting files manually."
+            logger.warning(
+                f"There are {archived_orders} in {archive_dir}. Consider deleting them running:\n\teumdac order delete --archived."
             )
         return
 
@@ -2176,7 +2182,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     order_parsers["list"].set_defaults(func=order)
     housekeep_parser = order_subparsers.add_parser(
-        "housekeep", description="Perform housekeeping of the orders directory"
+        "housekeep", description="Perform housekeeping of the order directories"
     )
     housekeep_parser.set_defaults(func=order)
     for action in ["status", "resume", "restart", "delete"]:
