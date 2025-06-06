@@ -5,6 +5,8 @@ import concurrent
 import datetime
 import fnmatch
 import logging
+import os
+import random
 import re
 import shutil
 import sys
@@ -373,47 +375,6 @@ class ReassembleChunkFunc(EumdacFutureFunc):
         return success
 
 
-class DownloadChunkFunc(EumdacFutureFunc):
-    def __call__(
-        self,
-        job_id: str,
-        product: Product,
-        entry: Optional[str],
-        output: Path,
-        chunk_range: Optional[Tuple[int, int]],
-    ) -> None:
-        output.parent.mkdir(exist_ok=True, parents=True)
-
-        with output.open("wb") as outf:
-            if chunk_range is not None:
-                bytes_to_read = chunk_range[1] - chunk_range[0]
-                log(
-                    logging.DEBUG,
-                    f"{job_id} Downloading {bytes_to_read} bytes of {output} [chunk-based]",
-                )
-            else:
-                log(logging.DEBUG, f"{job_id} Downloading {output} [full-file]")
-            if self.aborted:
-                raise KeyboardInterrupt()
-            modified_referer = f"{eumdac.common.headers['referer']} JobID: {job_id[1]}"
-            with product.open(
-                entry=entry,
-                chunk=chunk_range,
-                custom_headers={
-                    "referer": modified_referer,
-                },
-            ) as fsrc:
-                while True:
-                    if self.aborted:
-                        raise KeyboardInterrupt()
-                    chunk = fsrc.read(1024 * 1024)  # type: ignore
-                    _download_speed_tracker.update(1024 * 1024)
-                    if not chunk:
-                        break
-                    outf.write(chunk)
-        log(logging.DEBUG, f"{job_id} Download {output} finished")
-
-
 def _get_content_size(fsrc: IO[bytes]) -> Optional[int]:
     if not hasattr(fsrc, "getheader"):
         return None
@@ -424,6 +385,72 @@ def _get_content_size(fsrc: IO[bytes]) -> Optional[int]:
     if not content_size_header:
         return None
     return int(content_size_header)
+
+
+class DownloadChunkFunc(EumdacFutureFunc):
+    def __call__(
+        self,
+        job_id: str,
+        product: Product,
+        entry: Optional[str],
+        output: Path,
+        chunk_range: Optional[Tuple[int, int]],
+    ) -> None:
+        output.parent.mkdir(exist_ok=True, parents=True)
+        
+        if chunk_range is not None:
+            bytes_to_read = chunk_range[1] - chunk_range[0]
+            log(
+                logging.DEBUG,
+                f"{job_id} Downloading {bytes_to_read} bytes of {output} [chunk-based]",
+            )
+        else:
+            bytes_to_read = -1
+            log(logging.DEBUG, f"{job_id} Downloading {output} [full-file]")
+
+        max_download_attempts = 3
+        download_attempts = 0
+        done = False    
+        while not done:
+            download_attempts += 1
+            with output.open("wb") as outf:
+                if self.aborted:
+                    raise KeyboardInterrupt()
+                modified_referer = f"{eumdac.common.headers['referer']} JobID: {job_id[1]}"
+                with product.open(
+                    entry=entry,
+                    chunk=chunk_range,
+                    custom_headers={
+                        "referer": modified_referer,
+                    },
+                ) as fsrc:
+                    if bytes_to_read == -1:
+                        bytes_to_read = _get_content_size(fsrc)
+                    while True:
+                        if self.aborted:
+                            raise KeyboardInterrupt()
+                        chunk = fsrc.read(1024 * 1024)  # type: ignore
+                        _download_speed_tracker.update(1024 * 1024)
+                        if not chunk:
+                            break
+                        if random.random() > 0.5 or download_attempts > max_download_attempts:
+                            outf.write(chunk)
+                        else:
+                            pass
+                            # logger.warning("Skipping chunk just because")
+            
+            # Check downloaded size
+            if (output.stat().st_size != bytes_to_read):
+                if download_attempts > max_download_attempts:
+                    # TODO: fix chunk_range not available for full files
+                    log(logging.ERROR, f"{job_id} Download for chunk {chunk_range} failed.")
+                    done = True
+                else:
+                    # TODO: fix chunk_range not available for full files + st_size returns 0?
+                    log(logging.WARNING, f"{job_id} Size mismatch for chunk {chunk_range} (bytes transferred/expected): {output.stat().st_size}/{bytes_to_read}. Trying again... ({download_attempts}/{max_download_attempts})")
+            else:
+                log(logging.DEBUG, f"{job_id} Download {output} finished")
+                done = True
 
 
 def _check_chunks(chunks: Mapping[Path, Tuple[int, int]], job_id: Optional[str] = "") -> bool:
