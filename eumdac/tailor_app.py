@@ -67,7 +67,7 @@ class TailorApp:
     def run(self) -> bool:
         try:
             return self.resume()
-        except FatalEumdacError as fee:
+        except FatalTailorError as fee:
             logger.error(f"Fatal error during execution: {fee}")
             self.order.remote_delete_failed(self.datatailor)
 
@@ -138,16 +138,10 @@ class TailorApp:
                 except GracefulAbortError as graceful_abort_error:
                     logger.debug(f"External abort for {done_future}: {graceful_abort_error}")
                     continue
-                except FatalEumdacError as fatal_eumdac_error:
+                except FatalTailorError as fatal_eumdac_error:
                     for future in customisation_futures:
                         future.cancel()
                     self.server_state_monitor_executor.pool_shutdown()
-                    if fatal_eumdac_error.extra_info:
-                        logger.error(
-                            f"Fatal error: {fatal_eumdac_error} - {fatal_eumdac_error.extra_info['title']}: {fatal_eumdac_error.extra_info['description']}"
-                        )
-                    else:
-                        logger.error(f"Fatal error: {fatal_eumdac_error}")
                     raise
                 except CustomisationTimeoutError as te:
                     logger.error(f"{completed_customistation} timed out: {te}")
@@ -353,7 +347,7 @@ def check_invalid_state_transition_changelog(error: FailedStateTransitionError) 
         for line in error.find_lines(severity):
             if any(f in line for f in filters):
                 desc = {"status": 200, "title": severity, "description": line}
-                raise FatalEumdacError(EumdacError(line, desc))
+                raise FatalTailorError(EumdacError(line, desc))
 
 
 class StateQueryFutureFunc(EumdacFutureFunc):
@@ -511,7 +505,7 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
                         retries += 1
                         timeouts += 1
                         if timeouts >= self.max_timeouts:
-                            raise FatalEumdacError(
+                            raise FatalTailorError(
                                 EumdacError(f"{self.job_id}: {customisation._id} timed out")
                             )
                 break
@@ -542,8 +536,8 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
             finally:
                 self.state_timer.cancel()
                 if retries >= self.max_retries:
-                    raise FatalEumdacError(
-                        EumdacError(f"{self.job_id}: {customisation._id} is inactive")
+                    raise FatalTailorError(
+                        EumdacError(f"{self.job_id}: All attempts failed for {product}")
                     )
 
         return customisation, product
@@ -661,11 +655,14 @@ class GracefulAbortError(EumdacError):
     """Error related to abort conditions when creating customisations"""
 
 
-class FatalEumdacError(EumdacError):
+class FatalTailorError(EumdacError):
     """Unrecoverable Error"""
 
     def __init__(self, eumdac_error: EumdacError):
-        super().__init__(eumdac_error.args[0], eumdac_error.extra_info)
+        msg = "Unrecoverable Data Tailor error"
+        if not eumdac_error.extra_info:
+            msg += f" - {str(eumdac_error)}"
+        super().__init__(msg, eumdac_error.extra_info)
 
 
 class ExceedingNumberOfCustomisationsEumdacError(EumdacError):
@@ -696,7 +693,7 @@ def check_error_response(error: Exception) -> None:
                 fatal_response in error.extra_info["description"]
                 for fatal_response in fatal_error_responses[error.extra_info["status"]]
             ):
-                raise FatalEumdacError(error)
+                raise FatalTailorError(error)
 
         if (
             error.extra_info

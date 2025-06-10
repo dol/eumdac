@@ -5,6 +5,7 @@ import concurrent
 import datetime
 import fnmatch
 import logging
+import re
 import shutil
 import sys
 import tempfile
@@ -198,7 +199,7 @@ class DownloadApp:
             for entry in entries:
                 job_id = self.job_identificator.job_id_tuple(product)
                 try:
-                    with product.open(entry=entry) as fsrc:
+                    with product.open(entry=entry, chunk=(0, 1)) as fsrc:
                         fsrc_name = fsrc.name
                         content_size = _get_content_size(fsrc)
                 except eumdac.product.ProductError as e:
@@ -416,7 +417,10 @@ class DownloadChunkFunc(EumdacFutureFunc):
 def _get_content_size(fsrc: IO[bytes]) -> Optional[int]:
     if not hasattr(fsrc, "getheader"):
         return None
-    content_size_header = fsrc.getheader("Content-Length")
+    if fsrc.getheader("Content-Range"):
+        content_size_header = fsrc.getheader("Content-Range").split("/")[1]
+    else:
+        content_size_header = fsrc.getheader("Content-Length")
     if not content_size_header:
         return None
     return int(content_size_header)
@@ -465,13 +469,14 @@ def _compute_output_path(
     entry: Optional[str],
     output_dir: Path,
 ) -> Path:
+    fsrc_name = _win_safe_name(fsrc_name)
     output = output_dir / fsrc_name
     if dirs or (entry and not onedir):
         # when the dirs or entry flags are used
         # a subdirectory is created
         # to avoid overwriting common files
         # unless the onedir flag has been provided
-        output_subdir = output_dir / f"{product}"
+        output_subdir = output_dir / f"{_win_safe_name(str(product))}"
         output_subdir.mkdir(exist_ok=True)
         output = output_subdir / fsrc_name
     return output
@@ -514,8 +519,24 @@ def _already_present(
 
 
 def _print_product(product: Product, output: Path) -> str:
-    return str(product) if output.name.find(str(product)) > -1 else str(f"{product}/{output.name}")
+    """Formats the product name for human reading"""
+    product_name = _win_safe_name(str(product))
+    return (
+        product_name
+        if _win_safe_name(output.name).find(product_name) > -1
+        else str(f"{product_name}/{_win_safe_name(output.name)}")
+    )
 
 
 def _print_job_id_info(job_id: Tuple[int, str]) -> str:
+    """Formats the Job Id for human reading"""
     return f"Job {job_id[0]}:"
+
+
+def _win_safe_name(name: str) -> str:
+    """Returns the given string as a Windows-safe filename only when running in Windows"""
+    if sys.platform.startswith("win"):
+        # Make the filename safe for Windows
+        return re.sub(r"[/\\?%*:|\"<>\x7F\x00-\x1F]", "_", name)
+    else:
+        return name
