@@ -5,8 +5,6 @@ import concurrent
 import datetime
 import fnmatch
 import logging
-import os
-import random
 import re
 import shutil
 import sys
@@ -276,10 +274,10 @@ def get_download_funcs(
 
             chunk_dict = _divide_into_chunks(tempdir, content_size, chunk_size)
 
-            log(
-                logging.INFO,
-                f"{_print_job_id_info(job_id)} Preparing download of {_print_product(product, output)}, splitting in {len(chunk_dict)} chunks.",
-            )
+            log_str = f"{_print_job_id_info(job_id)} Preparing download of {_print_product(product, output)}"
+            if len(chunk_dict) > 1:
+                log_str = f"{log_str}, splitting in {len(chunk_dict)} chunks."
+            log(logging.INFO, log_str)
 
             download_funcs = []
             chunk_range: Optional[Tuple[int, int]]
@@ -397,17 +395,22 @@ class DownloadChunkFunc(EumdacFutureFunc):
         chunk_range: Optional[Tuple[int, int]],
     ) -> None:
         output.parent.mkdir(exist_ok=True, parents=True)
-        
+        download_object_str = ""
+        job_id_debug_label = job_id
+        job_id = _print_job_id_info(job_id)
+        if chunk_range:
+            job_id = f"{job_id} {output.name.replace('.', ' #')}"
         if chunk_range is not None:
             bytes_to_read = chunk_range[1] - chunk_range[0]
+            download_object_str = f"chunk {chunk_range}"
             log(
                 logging.DEBUG,
-                f"{job_id} Downloading {bytes_to_read} bytes of {output} [chunk-based]",
+                f"{job_id_debug_label} Downloading {bytes_to_read} bytes of {output} [chunk-based]",
             )
         else:
             bytes_to_read = -1
-            log(logging.DEBUG, f"{job_id} Downloading {output} [full-file]")
-
+            download_object_str = "product"
+            log(logging.DEBUG, f"{job_id_debug_label} Downloading {output} [full-file]")
         max_download_attempts = 3
         download_attempts = 0
         done = False    
@@ -433,23 +436,21 @@ class DownloadChunkFunc(EumdacFutureFunc):
                         _download_speed_tracker.update(1024 * 1024)
                         if not chunk:
                             break
-                        if random.random() > 0.5 or download_attempts > max_download_attempts:
-                            outf.write(chunk)
-                        else:
-                            pass
-                            # logger.warning("Skipping chunk just because")
+                        outf.write(chunk)
             
             # Check downloaded size
-            if (output.stat().st_size != bytes_to_read):
+            downloaded_bytes = output.stat().st_size
+            if (downloaded_bytes != bytes_to_read):
                 if download_attempts > max_download_attempts:
-                    # TODO: fix chunk_range not available for full files
-                    log(logging.ERROR, f"{job_id} Download for chunk {chunk_range} failed.")
+                    log(logging.ERROR, f"{job_id} Download {download_object_str} failed.")
                     done = True
                 else:
-                    # TODO: fix chunk_range not available for full files + st_size returns 0?
-                    log(logging.WARNING, f"{job_id} Size mismatch for chunk {chunk_range} (bytes transferred/expected): {output.stat().st_size}/{bytes_to_read}. Trying again... ({download_attempts}/{max_download_attempts})")
+                    log(logging.WARNING, f"{job_id} Size mismatch for {download_object_str} (bytes transferred/expected): {downloaded_bytes}/{bytes_to_read}. Trying again... (attempt {download_attempts}/{max_download_attempts})")
+                    if not chunk_range:
+                        # Reset target bytes to fetch from the next server response
+                        bytes_to_read = -1
             else:
-                log(logging.DEBUG, f"{job_id} Download {output} finished")
+                log(logging.DEBUG, f"{job_id_debug_label} Download {output} finished")
                 done = True
 
 
