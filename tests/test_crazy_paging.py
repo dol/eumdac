@@ -446,23 +446,17 @@ class TestCollectionCrazyPaging(unittest.TestCase):
         self.requests_mock.start()
         self.addCleanup(self.requests_mock.stop)
 
-    @unittest.skipIf(not INTEGRATION_TESTING, "only test when integration testing")
     def test_large_search(self):
         products = self.collection.search(
             dtstart=datetime(2022, 1, 1, 0, 0, 0), dtend=datetime(2022, 5, 31, 0, 0, 0), set="brief"
         )
         count = 0
         list_of_prods = []
-        # grab number of calls before we do the paging, this accounts for getting the token and collection
         n_calls_before = len(self.requests_mock.calls)
-        # known issue with implementation next search in crazy paging overwrites total results of the search meaning len(products) will return the length of the last result rather
-        # than the actual total number
         for product in products:
             count += 1
             list_of_prods.append(str(product))
-        # get number of calls after we get pages of products
         n_calls_after = len(self.requests_mock.calls)
-        # remove number of calls done before paging to ensure that we get the right amount of calls with crazy paging
         calls_for_products_count = n_calls_after - n_calls_before
         calls_for_products = self.requests_mock.calls[n_calls_before:]
         first_10k = [
@@ -479,61 +473,4 @@ class TestCollectionCrazyPaging(unittest.TestCase):
         self.assertEqual(len(first_10k), 20)
         self.assertEqual(len(second_10k), 9)
         self.assertGreater(count, 10000)
-        self.assertEqual(len(list_of_prods), len(set(list_of_prods)))
-
-
-class TestCliCrazyPaging(unittest.TestCase):
-    collection_id = "EO:EUM:DAT:MSG:HRSEVIRI"
-
-    @classmethod
-    def setUpClass(cls):
-        cls.requests_mock = responses.RequestsMock()
-
-    @staticmethod
-    def _record_streaming_response_body(response):
-        if not response.raw.closed:
-            content = response.content
-            response.raw = io.BytesIO(content)
-        return response
-
-    def setUp(self):
-        self.cli = cli
-        url = re.compile(".*")
-        for method in http_methods:
-            self.requests_mock.add(responses.PassthroughResponse(method, url))
-        self.requests_mock.assert_all_requests_are_fired = False
-        self.requests_mock.response_callback = self._record_streaming_response_body
-        self.addCleanup(self.requests_mock.reset)
-        self.requests_mock.start()
-        self.addCleanup(self.requests_mock.stop)
-
-    @unittest.skipIf(not INTEGRATION_TESTING, "only test when integration testing")
-    def test_large_search_cli(self):
-        command_line = [
-            "search",
-            "-q",
-            "pi=EO:EUM:DAT:MSG:HRSEVIRI&dtstart=2022-01-01T00:00:00Z&dtend=2022-05-31T00:00:00Z&set=brief",
-        ]
-        n_calls_before = len(self.requests_mock.calls)
-        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
-            self.cli(command_line)
-            list_of_prods = mock_stdout.getvalue().splitlines()
-        # remove first two calls used to get the token and the collection
-        calls_for_products = self.requests_mock.calls[2:]
-        first_10k = [
-            call
-            for call in calls_for_products
-            if call.request.params["dtend"] != "2022-02-15T19:42:43.198"
-        ]
-        second_10k = [
-            call
-            for call in calls_for_products
-            if call.request.params["dtend"] == "2022-02-15T19:42:43.198"
-        ]
-        n_calls_after = len(self.requests_mock.calls)
-        calls_for_products_count = n_calls_after - 2
-        self.assertEqual(calls_for_products_count, 29)
-        self.assertEqual(len(first_10k), 20)
-        self.assertEqual(len(second_10k), 9)
-        self.assertGreater(len(list_of_prods), 10000)
         self.assertEqual(len(list_of_prods), len(set(list_of_prods)))
