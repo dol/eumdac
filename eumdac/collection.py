@@ -6,14 +6,14 @@ import json
 import re
 from datetime import datetime
 from functools import total_ordering
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Dict, Optional
 from xml.etree import ElementTree
 
 import requests
 
 if TYPE_CHECKING:  # pragma: no cover
     import sys
-    from typing import Any, Optional
+    from typing import Any
 
     if sys.version_info < (3, 9):
         from typing import Generator, Mapping, MutableMapping, Pattern
@@ -150,107 +150,80 @@ class SearchResults:
     def get_for_range(
         self, range_results: range, params: MutableMapping["str", Any]
     ) -> Generator[Product, None, None]:
+        """
+        Retrieves products for a given range of results with pagination handling.
+        """
         for start_index in range_results:
             params["si"] = start_index
             page_json = self._load_page(params)
             yield from self._yield_products(page_json)
-            # check if the start index is 10000 - the items per page, and is less than the expected
-            # results
-            if start_index == 10000 - self._items_per_page and self._total_results > 10000:
-                last_product = page_json["features"][-1]
-                params["si"] = 0
-                # check if sort is ascending by sensing start time
-                if "sort" in params and params["sort"] == "start,time,1":
-                    # get date from last product on page
-                    sensing_time = self._extract_sensing_time.search(  # type: ignore[union-attr]
-                        last_product["properties"]["date"]  # type: ignore[index]
-                    ).groupdict()
-                    date = sensing_time["start"]
-                    # set dt start to the start date of the last product on the page
-                    params["dtstart"] = date
-                    # load first page and yield results
-                    yield from self.get_first_page_handle_dupes(params, date)
-                    # create range to get more than the first page of the new query
-                    range_results = range(
-                        self._items_per_page, min(self._total_results, 10000), self._items_per_page
-                    )
-                    # recursively call self to continue to get products
-                    yield from self.get_for_range(range_results, params)
-                # check if sort is by publication date descending
-                elif "sort" in params and params["sort"] == "publicationDate,,0":
-                    # get updated time of last product on page
-                    ingestion_time = self._extract_ingestion_time.search(  # type: ignore[union-attr]
-                        last_product["properties"]["updated"]  # type: ignore[index]
-                    ).groupdict()
-                    date = ingestion_time["updated"]
-                    # check if the publication is set in the params with a beggining and end
-                    if "publication" in params and "," in params["publication"]:
-                        publication_string = params["publication"]
-                        # Change end publication date to be last products updated date
-                        publication_string = publication_string.split(",")[0] + f",{date}]"
-                        params["publication"] = publication_string
-                    # check if publication is present but only the first date
-                    elif "publication" in params and params["publication"][0] == "[":
-                        # append last products updated time to be the new end date
-                        publication_string = params["publication"] + f",{date}]"
-                        params["publication"] = publication_string
-                    # otherwise change publication param to be the updated time of last product
-                    else:
-                        publication_string = f"{date}]"
-                        params["publication"] = publication_string
-                    # check if last product of previous page matches first product of new resutl
-                    # pop from list if it does.
-                    yield from self.get_first_page_handle_dupes(params, date)
 
-                    range_results = range(
-                        self._items_per_page, min(self._total_results, 10000), self._items_per_page
-                    )
-                    yield from self.get_for_range(range_results, params)
-                # check if the sort is by publication date descending
-                elif "sort" in params and params["sort"] == "publicationDate,,1":
-                    # get update date of last product on page
-                    ingestion_time = self._extract_ingestion_time.search(  # type: ignore[union-attr]
-                        last_product["properties"]["updated"]  # type: ignore[index]
-                    ).groupdict()
-                    date = ingestion_time["updated"]
-                    # check if publication is set with beginning and end
-                    if "publication" in params and "," in params["publication"]:
-                        publication_string = params["publication"]
-                        # get end part of the publication param
-                        publication_string = publication_string.split(",")[1]
-                        # prepend update date of last product on page to publication string
-                        publication_string = f"[{date}," + publication_string
-                        params["publication"] = publication_string
-                    # check if only the end of the publication date is present
-                    elif "publication" in params and params["publication"][-1] == "]":
-                        # prepend date of last product to existing publication date
-                        publication_string = f"[{date}" + "," + params["publication"]
-                        params["publication"] = publication_string
-                    # otherwise set publication param to be update time of last product on page
-                    else:
-                        publication_string = f"[{date}"
-                        params["publication"] = publication_string
-                    # same as above
-                    yield from self.get_first_page_handle_dupes(params, date)
-                    range_results = range(
-                        self._items_per_page, min(self._total_results, 10000), self._items_per_page
-                    )
-                    yield from self.get_for_range(range_results, params)
-                # otherwise we assume that the sort is descending by sensing start time
-                else:
-                    # get start date of last product on page
-                    sensing_time = self._extract_sensing_time.search(  # type: ignore[union-attr]
-                        last_product["properties"]["date"]  # type: ignore[index]
-                    ).groupdict()
+            # Skip pagination handling if not needed
+            if not (start_index == 10000 - self._items_per_page and self._total_results > 10000):
+                continue
+
+            last_product = page_json["features"][-1]
+            params["si"] = 0
+
+            # Handle different sorting scenarios
+            sort_type = params.get("sort", "")
+
+            if sort_type == "start,time,1":
+                sensing_time = self._get_sensing_time(last_product)
+                if sensing_time:
                     date = sensing_time["start"]
-                    # set dtend to be the start date of the last product on the page
+                    params["dtstart"] = date
+            elif sort_type == "publicationDate,,0":
+                ingestion_time = self._get_ingestion_time(last_product)
+                if ingestion_time:
+                    date = ingestion_time["updated"]
+                    if "publication" in params:
+                        if "," in params["publication"]:
+                            params["publication"] = f"{params['publication'].split(',')[0]},{date}]"
+                        elif params["publication"][0] == "[":
+                            params["publication"] = f"{params['publication']},{date}]"
+                        else:
+                            params["publication"] = f"{date}]"
+                    else:
+                        params["publication"] = f"{date}]"
+            elif sort_type == "publicationDate,,1":
+                ingestion_time = self._get_ingestion_time(last_product)
+                if ingestion_time:
+                    date = ingestion_time["updated"]
+                    if "publication" in params:
+                        if "," in params["publication"]:
+                            end_part = params["publication"].split(",")[1]
+                            params["publication"] = f"[{date},{end_part}"
+                        elif params["publication"][-1] == "]":
+                            params["publication"] = f"[{date},{params['publication']}"
+                        else:
+                            params["publication"] = f"[{date}"
+                    else:
+                        params["publication"] = f"[{date}"
+            else:  # Default: descending by sensing start time
+                sensing_time = self._get_sensing_time(last_product)
+                if sensing_time:
+                    date = sensing_time["start"]
                     params["dtend"] = sensing_time["end"]
-                    # same as above
-                    yield from self.get_first_page_handle_dupes(params, date)
-                    range_results = range(
-                        self._items_per_page, min(self._total_results, 10000), self._items_per_page
-                    )
-                    yield from self.get_for_range(range_results, params)
+
+            # Get remaining results with duplicate handling
+            yield from self.get_first_page_handle_dupes(params, date)
+            new_range = range(
+                self._items_per_page, min(self._total_results, 10000), self._items_per_page
+            )
+            yield from self.get_for_range(new_range, params)
+
+    def _get_sensing_time(self, product: Dict[str, Any]) -> Optional[Dict[str, str]]:
+        match = self._extract_sensing_time.search(product["properties"]["date"])
+        if match:
+            return match.groupdict()
+        return None
+
+    def _get_ingestion_time(self, product: Dict[str, Any]) -> Optional[Dict[str, str]]:
+        match = self._extract_ingestion_time.search(product["properties"]["updated"])
+        if match:
+            return match.groupdict()
+        return None
 
     def __iter__(self) -> Generator[Product, None, None]:
         """Iterate the found products, querying the next page if needed."""
