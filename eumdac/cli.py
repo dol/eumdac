@@ -86,7 +86,7 @@ def json_clean_unwrap(json_dic: dict[str, Any]) -> dict[str, Any]:
 
 
 def json_to_yaml(json_dic: dict[str, Any]) -> str:
-    return yaml.dump(json_dic, default_flow_style=True, sort_keys=False, width=999)[:-1]
+    return yaml.dump(json_dic, default_flow_style=True, sort_keys=False, width=999)[1:-2]
 
 
 def parse_size(size_str: str) -> int:
