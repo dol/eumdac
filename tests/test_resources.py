@@ -66,5 +66,5 @@ def test_json_to_yaml():
         "roi": {"NSWE": [42, 36, -9, -7]},
     }
     output = json_to_yaml(chain_dic)
-    expected = "{id: test_chain, product: HRSEVIRI, format: geotiff, name: Test Chain, roi: {NSWE: [42, 36, -9, -7]}}"
+    expected = "id: test_chain, product: HRSEVIRI, format: geotiff, name: Test Chain, roi: {NSWE: [42, 36, -9, -7]}"
     assert output == expected
