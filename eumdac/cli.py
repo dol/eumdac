@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Any
 
 import requests
 import yaml
+import json
 from requests.exceptions import HTTPError
 
 import eumdac
@@ -933,6 +934,20 @@ def parse_arguments_resources(args_res: str, datatailor: Any, resource: str) -> 
                     return Chain(**yaml.safe_load(file))
             except:
                 logger.error("YAML file is corrupted. Please, check the YAML syntax.")
+                sys.exit()
+    elif res_config.endswith(".json"):
+        with open(res_config, "r") as file:
+            try:
+                if resource == "filters":
+                    return Filter(**json.load(file))
+                elif resource == "rois":
+                    return RegionOfInterest(**json.load(file))
+                elif resource == "quicklooks":
+                    return Quicklook(**json.load(file))
+                else:  # chains
+                    return Chain(**json.load(file))
+            except:
+                logger.error("JSON file is corrupted. Please, check the JSON syntax.")
                 sys.exit()
     else:
         res_config = res_config.strip()
