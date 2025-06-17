@@ -657,7 +657,6 @@ def download(args: argparse.Namespace) -> None:
         collection = args.collection[0]
 
         if args.product:
-
             products = []
             for pid in args.product:
                 pid = pid.strip()
