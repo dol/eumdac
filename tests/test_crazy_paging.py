@@ -476,6 +476,7 @@ class TestCollectionCrazyPaging(unittest.TestCase):
         self.assertGreater(count, 10000)
         self.assertEqual(len(list_of_prods), len(set(list_of_prods)))
 
+
 class TestCliCrazyPaging(unittest.TestCase):
     collection_id = "EO:EUM:DAT:MSG:HRSEVIRI"
 
@@ -531,4 +532,3 @@ class TestCliCrazyPaging(unittest.TestCase):
         self.assertEqual(len(second_10k), 9)
         self.assertGreater(len(list_of_prods), 10000)
         self.assertEqual(len(list_of_prods), len(set(list_of_prods)))
-
