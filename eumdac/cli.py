@@ -17,7 +17,7 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 import time
-from typing import TYPE_CHECKING, Union
+from typing import TYPE_CHECKING
 
 import requests
 import yaml
@@ -31,7 +31,7 @@ from eumdac.cli_mtg_helpers import (
     is_collection_valid_for_coverage,
     pretty_print_entry,
 )
-from eumdac.collection import SearchResults, Product
+from eumdac.collection import SearchResults
 from eumdac.config import get_config_dir, get_credentials_path
 from eumdac.download_app import DownloadApp
 from eumdac.errors import EumdacError
@@ -606,7 +606,7 @@ def safe_run(
 def download(args: argparse.Namespace) -> None:
     """eumdac download entrypoint"""
     datastore = get_datastore(args)
-    products: Union[SearchResults, list[Product]]
+    products: Collection[Product]
     collection: str
     products_count: int
 
