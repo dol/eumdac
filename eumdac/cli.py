@@ -606,7 +606,7 @@ def safe_run(
 def download(args: argparse.Namespace) -> None:
     """eumdac download entrypoint"""
     datastore = get_datastore(args)
-    products: Collection[Product]
+    products: Union[SearchResults, Collection[Product]]
     collection: str
     products_count: int
 
@@ -614,7 +614,7 @@ def download(args: argparse.Namespace) -> None:
         # Search using a query
         products = _search(args)
         products_count = len(products)
-        collection = str(products.collection)
+        collection = str([products.collection])
     else:
         # Search using CLI parameters or product
         if not args.collection:
