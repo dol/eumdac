@@ -606,7 +606,7 @@ def safe_run(
 def download(args: argparse.Namespace) -> None:
     """eumdac download entrypoint"""
     datastore = get_datastore(args)
-    products: Collection[Product]
+    products: SearchResults
     collection: str
     products_count: int
 
