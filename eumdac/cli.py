@@ -677,7 +677,9 @@ def download(args: argparse.Namespace) -> None:
 
     # Apply --limit argument if provided
     if args.limit and not args.product and products_count > args.limit:
-        logger.info(f"Processing {args.limit} out of the total {products_count} products due to --limit parameter.")
+        logger.info(
+            f"Processing {args.limit} out of the total {products_count} products due to --limit parameter."
+        )
         products = itertools.islice(products, args.limit)  # type: ignore
         products_count = args.limit
     # Apply 10000 limit if no limit was provided
