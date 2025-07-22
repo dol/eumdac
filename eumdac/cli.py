@@ -61,6 +61,10 @@ if TYPE_CHECKING:  # pragma: no cover
     else:
         from collections.abc import Iterable, Sequence
 
+if not sys.platform.startswith("win"):
+    # stop program on SIGPIPE to avoid e.g. eumdac describe | head to fail
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+
 
 def parse_size(size_str: str) -> int:
     size_str = size_str.upper()
