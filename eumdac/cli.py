@@ -507,16 +507,6 @@ def search(args: argparse.Namespace) -> None:
     limit = args.limit
     products = itertools.islice(products_query, limit)
 
-    # if products_count > limit:
-    # show a warning through stderr only when more than 10000
-    # products would be shown and limit keyword is not used.
-    # logger.warning(f"By default, only 10000 of {products_count} products are displayed.")
-    # logger.warning("Please use --limit to increase the number of products if necessary.")
-    # if products_count > 10000:
-    # logger.error(
-    # "Notice: EUMETSATs DataStore APIs allow a maximum of 10.000 items in a single request. If more than 10.000 items are needed, please split your requests."
-    # )
-
     if args.daily_window:
         daily_window_start: datetime = parse_time_str(args.daily_window[0])
         daily_window_end: datetime = parse_time_str(args.daily_window[1])
