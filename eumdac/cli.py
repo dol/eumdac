@@ -515,18 +515,22 @@ def search(args: argparse.Namespace) -> None:
                 f"The daily window start time must be earlier than the end time. Please review the provided window: {datetime.strftime(daily_window_start, '%H:%M:%S')} - {datetime.strftime(daily_window_end, '%H:%M:%S')}"
             )
 
-    CRLF = "\r\n"
-    products_count = 0
-    for product in products:
-        products_count += 1
-        if not args.daily_window or (
-            product.sensing_end.time() >= daily_window_start.time()
-            and product.sensing_start.time() <= daily_window_end.time()
-        ):
-            logger.info(str(product).replace(CRLF, "-"))
-    if products_count < 1:
-        logger.error(f"No products were found for the given search parameters")
-        return
+    def is_product_within_daily_window(product, daily_window_start, daily_window_end):
+        return (
+            product.sensing_end.time() >= daily_window_start.time() and
+            product.sensing_start.time() <= daily_window_end.time()
+        )
+
+    filtered_products = [
+        product for product in products
+        if not args.daily_window or is_product_within_daily_window(product, daily_window_start, daily_window_end)
+    ]
+
+    for product in filtered_products:
+        logger.info(str(product).replace("\r\n", "-"))
+
+    if len(filtered_products) == 0:
+        logger.error("No products were found for the given search parameters")
 
 
 class AngrySigIntHandler:
