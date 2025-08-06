@@ -559,7 +559,6 @@ class TestCliCrazyPaging(unittest.TestCase):
         with patch(
             "eumdac.cli.get_datastore", side_effect=mock_get_datastore
         ) as mock_get_datastore, patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
-
             # Execute the CLI command
             self.cli(command_line)
 

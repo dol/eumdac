@@ -517,13 +517,15 @@ def search(args: argparse.Namespace) -> None:
 
     def is_product_within_daily_window(product, daily_window_start, daily_window_end):
         return (
-            product.sensing_end.time() >= daily_window_start.time() and
-            product.sensing_start.time() <= daily_window_end.time()
+            product.sensing_end.time() >= daily_window_start.time()
+            and product.sensing_start.time() <= daily_window_end.time()
         )
 
     filtered_products = [
-        product for product in products
-        if not args.daily_window or is_product_within_daily_window(product, daily_window_start, daily_window_end)
+        product
+        for product in products
+        if not args.daily_window
+        or is_product_within_daily_window(product, daily_window_start, daily_window_end)
     ]
 
     for product in filtered_products:
