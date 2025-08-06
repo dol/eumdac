@@ -508,84 +508,87 @@ class TestCliCrazyPaging(unittest.TestCase):
         for i in range(15000):  # Create over 10,000 products
             fake_product = FakeProduct(f"Product-{i}")
             products.append(fake_product)
-        
+
         command_line = [
             "search",
             "-q",
             "pi=EO:EUM:DAT:MSG:HRSEVIRI&dtstart=2022-01-01T00:00:00Z&dtend=2022-05-31T00:00:00Z&set=brief",
         ]
-        
+
         # Setup the mock tracking for API calls
         call_tracker = {"count": 0, "calls": []}
-        
+
         # Create mock calls that will contain the dtend parameter
         first_10k_calls = []
         for i in range(20):  # Create 20 calls for first batch
             first_10k_calls.append({"params": {"dtend": "2022-05-31T00:00:00Z", "si": i * 500}})
-            
+
         second_10k_calls = []
         for i in range(9):  # Create 9 calls for second batch
             second_10k_calls.append({"params": {"dtend": "2022-02-15T19:42:43.198", "si": i * 500}})
-            
+
         mock_calls = first_10k_calls + second_10k_calls
-        
+
         # Mock DataStore creation and opensearch call
         def mock_get_datastore(*args, **kwargs):
             mock_ds = mock.MagicMock()
-            
+
             # Create a search results mock that will count calls properly
             def mock_opensearch(query):
                 results = mock.MagicMock(spec=SearchResults)
-                
+
                 # Implement iteration to yield all products and count API calls
                 def mock_iter(self):
                     # Each time we're iterating, increment call count to simulate API calls
                     for i in range(29):  # 29 total API calls expected
                         call_tracker["count"] += 1
                         call_tracker["calls"].append(mock_calls[i])
-                    
+
                     # Yield all products
                     for p in products:
                         yield p
-                
+
                 # Add iteration method to the mock
                 type(results).__iter__ = mock_iter
                 return results
-                
+
             mock_ds.opensearch = mock_opensearch
             return mock_ds
-        
+
         # Execute the test with proper mocks
-        with patch("eumdac.cli.get_datastore", side_effect=mock_get_datastore) as mock_get_datastore, \
-             patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
-            
+        with patch(
+            "eumdac.cli.get_datastore", side_effect=mock_get_datastore
+        ) as mock_get_datastore, patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+
             # Execute the CLI command
             self.cli(command_line)
-            
+
             # Get output lines
             list_of_prods = mock_stdout.getvalue().splitlines()
-        
+
         # Get API calls made
         calls_for_products = call_tracker["calls"]
         calls_for_products_count = call_tracker["count"]
-        
+
         # Separate calls into first and second batch based on dtend parameter
         first_10k = [
-            call for call in calls_for_products 
+            call
+            for call in calls_for_products
             if call["params"]["dtend"] != "2022-02-15T19:42:43.198"
         ]
         second_10k = [
-            call for call in calls_for_products
+            call
+            for call in calls_for_products
             if call["params"]["dtend"] == "2022-02-15T19:42:43.198"
         ]
-        
+
         # Verify the API calls match expectations
         self.assertEqual(calls_for_products_count, 29)
         self.assertEqual(len(first_10k), 20)
         self.assertEqual(len(second_10k), 9)
-        
+
         # Verify we got more than 10,000 products
         self.assertGreater(len(list_of_prods), 10000)
-        
+
         # Verify all products are unique
         self.assertEqual(len(list_of_prods), len(set(list_of_prods)))
