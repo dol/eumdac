@@ -474,6 +474,7 @@ generate-docs:
   artifacts:
     paths:
       - docs/
+  when: manual
 
 deploy-docs:
    stage: documentation

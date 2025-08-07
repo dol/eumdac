@@ -178,7 +178,9 @@ class Order:
                 if customisation_id:
                     try:
                         customisation = datatailor.get_customisation(customisation_id)
-                        customisation.delete()
+                        # Check the status of the job before deleting (it may already be deleted)
+                        if customisation.status in ["FAILED", "KILLED"]:
+                            customisation.delete()
                     except EumdacError:
                         continue
 
