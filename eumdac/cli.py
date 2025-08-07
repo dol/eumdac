@@ -650,7 +650,7 @@ def download(args: argparse.Namespace) -> None:
                     "Parameter for filtering using timeliness ignored as specific product ID was given."
                 )
 
-        collection = args.collection[0]
+        collection = args.collection
 
         if args.product:
             products = []
