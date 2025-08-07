@@ -682,14 +682,6 @@ def download(args: argparse.Namespace) -> None:
         )
         products = itertools.islice(products, args.limit)  # type: ignore
         products_count = args.limit
-    # Apply 10000 limit if no limit was provided
-    elif not args.product and products_count > 10000:
-        logger.info(f"Processing 10000 out of the total {products_count} products.")
-        products = itertools.islice(products, 10000)  # type: ignore
-        products_count = 10000
-        logger.error(
-            "Notice: EUMETSATs DataStore APIs allow a maximum of 10.000 items in a single request. If more than 10.000 items are needed, please split your requests."
-        )
     else:
         plural = "" if products_count == 1 else "s"
         logger.info(f"Processing {products_count} product{plural}.")
