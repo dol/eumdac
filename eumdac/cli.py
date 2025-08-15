@@ -389,10 +389,11 @@ def _get_query_paging_params(query: str) -> list[str]:
     ]
 
 
-def _search(args: argparse.Namespace) -> SearchResults:
+def _search(args: argparse.Namespace) -> Tuple[SearchResults, int]:
     """given search query arguments will return the list of matching products"""
     datastore = get_datastore(args, anonymous_allowed=True)
     products: SearchResults
+    num_products: int
 
     if args.query:
         extra_search_params = _get_args_search_params(args)
@@ -407,7 +408,8 @@ def _search(args: argparse.Namespace) -> SearchResults:
             )
         search_results = datastore.opensearch(args.query[0])
         products = search_results
-        # Check the number of products to execute the search
+        # Check the number of products
+        num_products = len(products)
     else:
         # See https://docs.opengeospatial.org/is/13-026r9/13-026r9.html#20 for the mathematical notation expected by the publication filter
         if args.publication_after and args.publication_before:
@@ -464,9 +466,10 @@ def _search(args: argparse.Namespace) -> SearchResults:
         collection = datastore.get_collection(args.collection)
         search_results = collection.search(**query)
         products = search_results
-        # Check the number of products to execute the search
+        # Check the number of products
+        num_products = len(products)
 
-    return products
+    return products, num_products
 
 
 def _parse_timerange(args: argparse.Namespace) -> Tuple[datetime, datetime]:
@@ -506,7 +509,7 @@ def _parse_timerange(args: argparse.Namespace) -> Tuple[datetime, datetime]:
 
 def search(args: argparse.Namespace) -> None:
     """eumdac search entrypoint"""
-    products_query = _search(args)
+    products_query, products_count = _search(args)
 
     limit = args.limit
     products = itertools.islice(products_query, limit)
@@ -518,6 +521,9 @@ def search(args: argparse.Namespace) -> None:
             raise ValueError(
                 f"The daily window start time must be earlier than the end time. Please review the provided window: {datetime.strftime(daily_window_start, '%H:%M:%S')} - {datetime.strftime(daily_window_end, '%H:%M:%S')}"
             )
+        logger.warning(
+            f"The search found {products_count} products, but only those within the daily time window are returned: {datetime.strftime(daily_window_start, '%H:%M:%S')} - {datetime.strftime(daily_window_end, '%H:%M:%S')}"
+        )
 
     def is_product_within_daily_window(product, daily_window_start, daily_window_end):
         return (
@@ -612,8 +618,7 @@ def download(args: argparse.Namespace) -> None:
 
     if args.query:
         # Search using a query
-        products = _search(args)
-        products_count = len(products)
+        products, products_count = _search(args)
         collection = str([products.collection])
     else:
         # Search using CLI parameters or product
@@ -664,8 +669,7 @@ def download(args: argparse.Namespace) -> None:
                     products.append(datastore.get_product(collection, pid))
             products_count = len(products)
         else:
-            products = _search(args)
-            products_count = len(products)
+            products, products_count = _search(args)
 
     if args.integrity:
         if args.download_coverage:
