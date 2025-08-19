@@ -51,6 +51,9 @@ class Product:
     _id: str
     datastore: DataStore
     collection: Collection
+    _sensing_start: datetime = None
+    _sensing_end: datetime = None
+    _publication_time: datetime = None
     _browse_properties: Optional[Mapping[str, Any]] = None
     _download_properties: Optional[Mapping[str, Any]] = None
     _geometry: Optional[Mapping[str, Any]] = None
@@ -109,6 +112,10 @@ class Product:
             self._geometry = geometry
         # Handle entries
         self._entries = [link["title"] for link in properties["links"]["sip-entries"]]  # type: ignore
+
+    def _parse_date_properties(self, properties: dict[str, str | Any]) -> None:
+        self._parse_sensing_times(properties["date"])
+        self._parse_publication_time(properties["updated"])
 
     def _ensure_properties(self) -> None:
         if self._browse_properties is not None:
@@ -172,35 +179,51 @@ class Product:
         download_properties = response_data["properties"]
         self._download_properties = download_properties
 
-    @property
-    def sensing_start(self) -> datetime:
+    def _ensure_sensing_publication_dates(self):
         """Sensing start date"""
+        if self._sensing_start and self._sensing_end:
+            return
+
         self._ensure_properties()
+        self._parse_sensing_times(self._browse_properties["date"])
+        self._parse_publication_time(self._browse_properties["updated"])
+
+    def _parse_sensing_times(self, times_str: str) -> None:
         try:
             sensing_time = self._extract_sensing_time.search(  # type: ignore[union-attr]
-                self._browse_properties["date"]  # type: ignore[index]
+                times_str
             ).groupdict()
+            # Prepare sensing start
             sensing_start = sensing_time["start"]
             if len(sensing_start) > 19:
                 sensing_start = sensing_start.ljust(26, "0")
-            return datetime.fromisoformat(sensing_start)
-        except Exception as e:
-            raise ProductError(f"Couldn't prodcue sensing start time from received value: {self._browse_properties['date']}") from e  # type: ignore[index]
-
-    @property
-    def sensing_end(self) -> datetime:
-        """Sensing end date"""
-        self._ensure_properties()
-        try:
-            sensing_time = self._extract_sensing_time.search(  # type: ignore[union-attr]
-                self._browse_properties["date"]  # type: ignore[index]
-            ).groupdict()
+            self._sensing_start = datetime.fromisoformat(sensing_start)
+            # Prepare sensing end
             sensing_end = sensing_time["end"]
             if len(sensing_end) > 19:
                 sensing_end = sensing_end.ljust(26, "0")
-            return datetime.fromisoformat(sensing_end)
+            self._sensing_end = datetime.fromisoformat(sensing_end)
         except Exception as e:
-            raise ProductError(f"Couldn't produce sensing end time from received value: {self._browse_properties['date']}") from e  # type: ignore[index]
+            raise ProductError(f"Couldn't parse sensing times from received value: {self._browse_properties['date']}") from e  # type: ignore[index]
+
+    def _parse_publication_time(self, time_str: str) -> None:
+        ingestion_time = self._extract_ingestion_time.search(  # type: ignore[union-attr]
+            time_str
+        ).groupdict()
+        ingestion_time = ingestion_time["updated"]
+        if len(ingestion_time) > 19:
+            ingestion_time = ingestion_time.ljust(26, "0")
+        self._publication_time = datetime.fromisoformat(ingestion_time)
+
+    @property
+    def sensing_start(self) -> datetime:
+        self._ensure_sensing_publication_dates()
+        return self._sensing_start
+
+    @property
+    def sensing_end(self) -> datetime:
+        self._ensure_sensing_publication_dates()
+        return self._sensing_end
 
     @property
     def satellite(self) -> str:
@@ -287,15 +310,8 @@ class Product:
 
     @property
     def ingested(self) -> Optional[datetime]:
-        """Date of publication"""
-        self._ensure_properties()
-        ingestion_time = self._extract_ingestion_time.search(  # type: ignore[union-attr]
-            self._browse_properties["updated"]  # type: ignore[index]
-        ).groupdict()
-        ingestion_time = ingestion_time["updated"]
-        if len(ingestion_time) > 19:
-            ingestion_time = ingestion_time.ljust(26, "0")
-        return datetime.fromisoformat(ingestion_time)
+        self._ensure_sensing_publication_dates()
+        return self._publication_time
 
     @property
     def orbit_type(self) -> str:
