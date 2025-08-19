@@ -204,7 +204,9 @@ class Product:
                 sensing_end = sensing_end.ljust(26, "0")
             self._sensing_end = datetime.fromisoformat(sensing_end)
         except Exception as e:
-            raise ProductError(f"Couldn't parse sensing times from received value: {times_str}") from e
+            raise ProductError(
+                f"Couldn't parse sensing times from received value: {times_str}"
+            ) from e
 
     def _parse_publication_time(self, time_str: str) -> None:
         ingestion_time = self._extract_ingestion_time.search(  # type: ignore[union-attr]
