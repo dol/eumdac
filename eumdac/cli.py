@@ -51,7 +51,7 @@ from eumdac.order import Order, all_order_filenames, get_default_order_dir, reso
 from eumdac.product import Product, ProductError
 from eumdac.tailor_app import TailorApp
 from eumdac.tailor_models import Chain
-from eumdac.token import AccessToken, AnonymousAccessToken
+from eumdac.token import AccessToken, AnonymousAccessToken, URLs
 
 if TYPE_CHECKING:  # pragma: no cover
     from typing import Any, Callable, Collection, Dict, Iterator, Optional, Tuple, Union
@@ -60,6 +60,12 @@ if TYPE_CHECKING:  # pragma: no cover
         from typing import Iterable, Sequence
     else:
         from collections.abc import Iterable, Sequence
+
+if not sys.platform.startswith("win"):
+    # stop program on SIGPIPE to avoid e.g. eumdac describe | head to fail
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+
+key_mgmt_url = URLs().get("token", "key_management")
 
 
 def parse_size(size_str: str) -> int:
@@ -92,10 +98,9 @@ def set_credentials(values: Union[str, Sequence[Any], None]) -> None:
             )
     except HTTPError as e:
         if e.response.status_code == 401:
-            token_url = token.urls.get("token", "token")
             logger.error(
                 "The provided credentials are not valid. "
-                f"Get your personal credentials at {token_url}",
+                f"Get your consumer key and secret at {key_mgmt_url}",
             )
         else:
             report_request_error(e.response)
@@ -172,10 +177,9 @@ def token(args: argparse.Namespace) -> None:
         print(token)
     except HTTPError as e:
         if e.response.status_code == 401:
-            token_url = token.urls.get("token", "token")
             logger.error(
                 "A token could not be generated with your current credentials. "
-                f"Get your credentials from {token_url}",
+                f"Get your consumer key and secret from {key_mgmt_url}",
             )
         report_request_error(e.response)
 
@@ -1561,8 +1565,8 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     # credentials parser
     parser_credentials = subparsers.add_parser(
         "set-credentials",
-        description="Set authentication parameters for the EUMETSAT APIs, see https://api.eumetsat.int/api-key",
-        help=("permanently set consumer key and secret, " "see https://api.eumetsat.int/api-key"),
+        description=f"Set authentication parameters for the EUMETSAT APIs, see {key_mgmt_url}",
+        help=(f"permanently set consumer key and secret, see {key_mgmt_url}"),
         parents=[common_parser],
     )
     parser_credentials.add_argument("ConsumerKey", help="consumer key")
