@@ -531,17 +531,13 @@ def search(args: argparse.Namespace) -> None:
             and product.sensing_start.time() <= daily_window_end.time()
         )
 
-    filtered_products = [
-        product
-        for product in products
-        if not args.daily_window
-        or is_product_within_daily_window(product, daily_window_start, daily_window_end)
-    ]
+    num_filtered_products = 0
+    for product in products:
+        if not args.daily_window or is_product_within_daily_window(product, daily_window_start, daily_window_end):
+            num_filtered_products += 1
+            logger.info(str(product).replace("\r\n", "-"))
 
-    for product in filtered_products:
-        logger.info(str(product).replace("\r\n", "-"))
-
-    if len(filtered_products) == 0:
+    if num_filtered_products == 0:
         logger.error("No products were found for the given search parameters")
 
 
