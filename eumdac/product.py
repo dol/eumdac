@@ -51,9 +51,9 @@ class Product:
     _id: str
     datastore: DataStore
     collection: Collection
-    _sensing_start: datetime = None
-    _sensing_end: datetime = None
-    _publication_time: datetime = None
+    _sensing_start: Optional[datetime] = None
+    _sensing_end: Optional[datetime] = None
+    _publication_time: Optional[datetime] = None
     _browse_properties: Optional[Mapping[str, Any]] = None
     _download_properties: Optional[Mapping[str, Any]] = None
     _geometry: Optional[Mapping[str, Any]] = None
@@ -179,14 +179,14 @@ class Product:
         download_properties = response_data["properties"]
         self._download_properties = download_properties
 
-    def _ensure_sensing_publication_dates(self):
+    def _ensure_sensing_publication_dates(self) -> None:
         """Sensing start date"""
         if self._sensing_start and self._sensing_end:
             return
 
         self._ensure_properties()
-        self._parse_sensing_times(self._browse_properties["date"])
-        self._parse_publication_time(self._browse_properties["updated"])
+        self._parse_sensing_times(self._browse_properties["date"])  # type: ignore[index]
+        self._parse_publication_time(self._browse_properties["updated"])  # type: ignore[index]
 
     def _parse_sensing_times(self, times_str: str) -> None:
         try:
@@ -204,7 +204,7 @@ class Product:
                 sensing_end = sensing_end.ljust(26, "0")
             self._sensing_end = datetime.fromisoformat(sensing_end)
         except Exception as e:
-            raise ProductError(f"Couldn't parse sensing times from received value: {self._browse_properties['date']}") from e  # type: ignore[index]
+            raise ProductError(f"Couldn't parse sensing times from received value: {times_str}") from e
 
     def _parse_publication_time(self, time_str: str) -> None:
         ingestion_time = self._extract_ingestion_time.search(  # type: ignore[union-attr]
@@ -218,12 +218,12 @@ class Product:
     @property
     def sensing_start(self) -> datetime:
         self._ensure_sensing_publication_dates()
-        return self._sensing_start
+        return self._sensing_start  # type: ignore
 
     @property
     def sensing_end(self) -> datetime:
         self._ensure_sensing_publication_dates()
-        return self._sensing_end
+        return self._sensing_end  # type: ignore
 
     @property
     def satellite(self) -> str:
@@ -311,7 +311,7 @@ class Product:
     @property
     def ingested(self) -> Optional[datetime]:
         self._ensure_sensing_publication_dates()
-        return self._publication_time
+        return self._publication_time  # type: ignore
 
     @property
     def orbit_type(self) -> str:
