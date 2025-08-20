@@ -1479,7 +1479,7 @@ def get_piped_args() -> str:
         return sys.stdin.read()
     except OSError:
         logger.warning(
-            "Received OSError when trying to read stdin."
+            "Received OSError when trying to read stdin. "
             "This is expected when executed with nohup."
         )
         return ""
