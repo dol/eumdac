@@ -56,7 +56,7 @@ class TestProduct(DataServiceTestCase):
         self.assertIsInstance(self.product.acronym, str)
         self.assertIsInstance(self.product.product_type, str)
         self.assertEqual(self.product.product_type, self.product.acronym)
-        self.assertIsNone(self.product.timeliness)
+        self.assertEqual(self.product.timeliness, "NOMINAL")
         self.assertIsInstance(self.product.md5, str)
         self.assertIsInstance(self.product.processingTime, str)
         self.assertIsInstance(self.product.processorVersion, str)
