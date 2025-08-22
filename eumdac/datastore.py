@@ -85,7 +85,7 @@ class DataStore:
         except Exception as err:
             logger.error(f"Could not verify collection id due to {err}")
 
-        if response and (
+        if response is not None and (
             response.status_code == 401
             or response.status_code == 403
             or response.status_code == 404
