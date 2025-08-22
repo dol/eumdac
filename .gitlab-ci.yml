@@ -223,7 +223,8 @@ test-mac-binary:
     - git clone https://$EUMDAC_TESTING_READ_ONLY_USERNAME:$EUMDAC_TESTING_READ_ONLY_TOKEN@gitlab.eumetsat.int/dso/dso_test_scripts/eumdac-testing.git
     - cp dist/arm64/eumdac eumdac-testing/cli-testing/eumdac_OPE
     - cd eumdac-testing/cli-testing/
-    - git checkout dev-3.1.0
+    # - git checkout $EUMDAC_TESTING_BRANCH
+    - git checkout dev-3.1.0-feat-68
     - export ENV_VARIABLE=OPE ; export consumer_key_OPE=$MAC_KEY ; export consumer_secret_OPE=$MAC_SECRET ; pytest eumdac_cli_tests.py -v -s -rA --junitxml=test-mac-binary-report.xml
   rules:
     - if: "$INTEGRATION"
@@ -259,7 +260,8 @@ test-linux-binary:
     - pwd
     - cd eumdac-testing/cli-testing/
     # pwd
-    - git checkout dev-3.1.0
+    # - git checkout $EUMDAC_TESTING_BRANCH
+    - git checkout dev-3.1.0-feat-68
     - export ENV_VARIABLE=OPE ; export consumer_key_OPE=$LINUX_KEY ; export consumer_secret_OPE=$LINUX_SECRET ; pytest eumdac_cli_tests.py -v --junitxml=test-linux-binary-report.xml
   rules:
      - if: "$INTEGRATION"
@@ -292,7 +294,8 @@ test-win10-binary:
     - git clone https://${EUMDAC_TESTING_READ_ONLY_USERNAME}:${EUMDAC_TESTING_READ_ONLY_TOKEN}@gitlab.eumetsat.int/dso/dso_test_scripts/eumdac-testing.git
     - cp eumdac.exe eumdac-testing/cli-testing/eumdac.exe
     - cd eumdac-testing/cli-testing/
-    - git checkout dev-3.1.0
+    # - git checkout $EUMDAC_TESTING_BRANCH
+    - git checkout dev-3.1.0-feat-68
     - git config --system core.longpaths true
     - $Env:ENV_VARIABLE = "OPE"
     - $Env:ENV_OS = "Windows"
@@ -332,7 +335,8 @@ test-win11-binary:
     - git clone https://${EUMDAC_TESTING_READ_ONLY_USERNAME}:${EUMDAC_TESTING_READ_ONLY_TOKEN}@gitlab.eumetsat.int/dso/dso_test_scripts/eumdac-testing.git
     - cp eumdac.exe eumdac-testing/cli-testing/eumdac.exe
     - cd eumdac-testing/cli-testing/
-    - git checkout dev-3.1.0
+    # - git checkout $EUMDAC_TESTING_BRANCH
+    - git checkout dev-3.1.0-feat-68
     - git config --system core.longpaths true
     - $Env:ENV_VARIABLE = "OPE"
     - $Env:ENV_OS = "Windows"
