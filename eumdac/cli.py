@@ -525,7 +525,9 @@ def search(args: argparse.Namespace) -> None:
             f"The search found {products_count} products, but only those within the daily time window are returned: {datetime.strftime(daily_window_start, '%H:%M:%S')} - {datetime.strftime(daily_window_end, '%H:%M:%S')}"
         )
 
-    def is_product_within_daily_window(product, daily_window_start, daily_window_end):
+    def is_product_within_daily_window(
+        product: Product, daily_window_start: datetime, daily_window_end: datetime
+    ) -> bool:
         return (
             product.sensing_end.time() >= daily_window_start.time()
             and product.sensing_start.time() <= daily_window_end.time()
