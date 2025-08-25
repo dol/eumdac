@@ -512,8 +512,11 @@ class Product:
                 response,
                 ProductError,
             )
-            match = self._extract_filename.search(response.headers["Content-Disposition"])
-            filename = match.group(1)  # type: ignore[union-attr]
+            if "Content-Disposition" in response.headers:
+                match = self._extract_filename.search(response.headers["Content-Disposition"])
+                filename = match.group(1)  # type: ignore[union-attr]
+            else:
+                filename = self.metadata["properties"]["identifier"]
             response.raw.name = filename
             response.raw.decode_content = True
             yield response.raw
