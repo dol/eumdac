@@ -4,15 +4,16 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime
 from functools import total_ordering
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Dict, Optional
 from xml.etree import ElementTree
 
 import requests
 
 if TYPE_CHECKING:  # pragma: no cover
     import sys
-    from typing import Any, Optional
+    from typing import Any
 
     if sys.version_info < (3, 9):
         from typing import Generator, Mapping, MutableMapping, Pattern
@@ -57,8 +58,16 @@ class SearchResults:
 
     collection: Collection
     _query: MutableMapping[str, Optional[str]]
-    _total_results: Optional[int] = None
+    _total_results: int = -1
     _items_per_page: int = 100
+    _extract_sensing_time: Pattern[str] = re.compile(
+        r"(?P<start>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?)?"
+        r"\d*Z?[\\/]+"
+        r"(?P<end>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?)?"
+    )
+    _extract_ingestion_time: Pattern[str] = re.compile(
+        r"(?P<updated>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?)?"
+    )
 
     def __init__(self, collection: Collection, query: Mapping[str, Any]) -> None:
         """Init the SearchResults for searching 'collection' based on 'query'.
@@ -85,18 +94,151 @@ class SearchResults:
                 return True
         return False
 
-    def __iter__(self) -> Generator[Product, None, None]:
-        """Iterate the found products, querying the next page if needed."""
-        params = self._get_request_params()
+    def get_first_page_handle_dupes(
+        self, params: MutableMapping["str", Any], date: str
+    ) -> Generator[Product, None, None]:
         page_json = self._load_page(params)
         self._total_results = int(page_json["totalResults"])
+        # check if last product of previous page matches first product of new resutl
+        # pop from list if it does.
+        query_dtstart_string = date
+        query_start_time_format = (
+            "%Y-%m-%dT%H:%M:%S.%f" if "." in query_dtstart_string else "%Y-%m-%dT%H:%M:%S"
+        )
+        query_date_time = datetime.strptime(query_dtstart_string, query_start_time_format)
+        items_to_remove = []
+        for item in page_json["features"]:
+            ingestion_time = self._extract_ingestion_time.search(  # type: ignore[union-attr]
+                item["properties"]["updated"]  # type: ignore[index]
+            ).groupdict()
+            product_updated_string = ingestion_time["updated"]
+            product_updated_time_format = (
+                "%Y-%m-%dT%H:%M:%S.%f" if "." in product_updated_string else "%Y-%m-%dT%H:%M:%S"
+            )
+            # doesnt work if updated time has more than 5 digits of microseconds
+            product_updated_datetime = datetime.strptime(
+                product_updated_string, product_updated_time_format
+            )
+            sensing_time = self._extract_sensing_time.search(  # type: ignore[union-attr]
+                item["properties"]["date"]  # type: ignore[index]
+            ).groupdict()
+            product_dtstart_string = sensing_time["start"]
+            product_dt_time_format = (
+                "%Y-%m-%dT%H:%M:%S.%f" if "." in product_dtstart_string else "%Y-%m-%dT%H:%M:%S"
+            )
+            product_dtstart_datetime = datetime.strptime(
+                product_dtstart_string, product_dt_time_format
+            )
+            if "sort" in params and params["sort"] == "start,time,1":
+                if product_dtstart_datetime <= query_date_time:
+                    items_to_remove.append(item)
+            elif "sort" in params and params["sort"] == "publicationDate,,1":
+                if product_updated_datetime <= query_date_time:
+                    items_to_remove.append(item)
+            elif "sort" in params and params["sort"] == "publicationDate,,0":
+                if product_updated_datetime >= query_date_time:
+                    items_to_remove.append(item)
+            else:
+                if product_dtstart_datetime >= query_date_time:
+                    items_to_remove.append(item)
+
+        for item in items_to_remove:
+            page_json["features"].remove(item)
+
         yield from self._yield_products(page_json)
-        for start_index in range(
-            self._items_per_page, min(self._total_results, 10000), self._items_per_page
-        ):
+
+    def get_for_range(
+        self, range_results: range, params: MutableMapping["str", Any]
+    ) -> Generator[Product, None, None]:
+        """
+        Retrieves products for a given range of results with pagination handling.
+        """
+        for start_index in range_results:
             params["si"] = start_index
             page_json = self._load_page(params)
             yield from self._yield_products(page_json)
+
+            # Skip pagination handling if not needed
+            if not (start_index == 10000 - self._items_per_page and self._total_results > 10000):
+                continue
+
+            last_product = page_json["features"][-1]
+            params["si"] = 0
+
+            # Handle different sorting scenarios
+            sort_type = params.get("sort", "")
+
+            if sort_type == "start,time,1":
+                sensing_time = self._get_sensing_time(last_product)
+                if sensing_time:
+                    date = sensing_time["start"]
+                    params["dtstart"] = date
+            elif sort_type == "publicationDate,,0":
+                ingestion_time = self._get_ingestion_time(last_product)
+                if ingestion_time:
+                    date = ingestion_time["updated"]
+                    if "publication" in params:
+                        if "," in params["publication"]:
+                            params["publication"] = f"{params['publication'].split(',')[0]},{date}]"
+                        elif params["publication"][0] == "[":
+                            params["publication"] = f"{params['publication']},{date}]"
+                        else:
+                            params["publication"] = f"{date}]"
+                    else:
+                        params["publication"] = f"{date}]"
+            elif sort_type == "publicationDate,,1":
+                ingestion_time = self._get_ingestion_time(last_product)
+                if ingestion_time:
+                    date = ingestion_time["updated"]
+                    if "publication" in params:
+                        if "," in params["publication"]:
+                            end_part = params["publication"].split(",")[1]
+                            params["publication"] = f"[{date},{end_part}"
+                        elif params["publication"][-1] == "]":
+                            params["publication"] = f"[{date},{params['publication']}"
+                        else:
+                            params["publication"] = f"[{date}"
+                    else:
+                        params["publication"] = f"[{date}"
+            else:  # Default: descending by sensing start time
+                sensing_time = self._get_sensing_time(last_product)
+                if sensing_time:
+                    date = sensing_time["start"]
+                    params["dtend"] = sensing_time["end"]
+
+            # Get remaining results with duplicate handling
+            yield from self.get_first_page_handle_dupes(params, date)
+            new_range = range(
+                self._items_per_page, min(self._total_results, 10000), self._items_per_page
+            )
+            yield from self.get_for_range(new_range, params)
+
+    def _get_sensing_time(self, product: Dict[str, Any]) -> Optional[Dict[str, str]]:
+        match = self._extract_sensing_time.search(product["properties"]["date"])
+        if match:
+            return match.groupdict()
+        return None
+
+    def _get_ingestion_time(self, product: Dict[str, Any]) -> Optional[Dict[str, str]]:
+        match = self._extract_ingestion_time.search(product["properties"]["updated"])
+        if match:
+            return match.groupdict()
+        return None
+
+    def __iter__(self) -> Generator[Product, None, None]:
+        """Iterate the found products, querying the next page if needed."""
+        params = self._get_request_params()
+        # work around for bug, found that certain products are missed when dtend is not set
+        # to ensure consistent data forcing dtend to be set if users do not set an end
+        if "dtend" not in params:
+            params["dtend"] = datetime.now().replace(microsecond=0).isoformat()
+        page_json = self._load_page(params)
+        self._total_results = int(page_json["totalResults"])
+        yield from self._yield_products(page_json)
+        range_results = range(
+            self._items_per_page, min(self._total_results, 10000), self._items_per_page
+        )
+        yield from self.get_for_range(range_results, params)
 
     def __len__(self) -> int:
         """Return total results."""
@@ -109,7 +251,7 @@ class SearchResults:
     @property
     def total_results(self) -> int:
         """Number of total results in the search."""
-        if self._total_results is None:
+        if self._total_results == -1:
             params = self._get_request_params()
             params["c"] = 0
             page_json = self._load_page(params)
