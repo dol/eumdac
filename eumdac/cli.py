@@ -2147,7 +2147,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     )
     order_parsers["list"].set_defaults(func=order)
     housekeep_parser = order_subparsers.add_parser(
-        "housekeep", description="Perform housekeeping of the order directories"
+        "housekeep",
+        description="Perform housekeeping of the order directories",
+        help="cleanup past orders",
     )
     housekeep_parser.set_defaults(func=order)
     for action in ["status", "resume", "restart", "delete"]:
