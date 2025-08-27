@@ -1374,35 +1374,33 @@ def tailor_resources(args: argparse.Namespace) -> None:
             logger.error(e)
     # Show specific
     elif args.id:
-        if not args.raw:
-            logger.info(f"Available {resource_singular}:\n")
         try:
             resource_info = resource_manager.read(model_id=args.id)
             if not args.raw:
-                logger.info(f"{resource_info.id}")
                 breakline = "\n"
+                logger.info(f"{breakline}{resource_info.id}")
             else:
                 breakline = ""
             resource_json = json_clean_unwrap(vars(resource_info))
             resource_yaml = json_to_yaml(resource_json)
-            logger.info(f"{resource_yaml}" + breakline)
+            logger.info(f"{resource_yaml}")
         except Exception as e:
             logger.error(e)
     # Show all if no args are passed
     else:
         resource_info = resource_manager.search()
         if not args.raw:
-            logger.info(f"Available {resource}:\n")
+            logger.info(f"Available {resource}:")
         for resource_i in resource_info:
             if args.verbose:
                 if not args.raw:
-                    logger.info(f"{resource_i.id}")
                     breakline = "\n"
+                    logger.info(f"{breakline}{resource_i.id}")
                 else:
                     breakline = ""
                 resource_json = json_clean_unwrap(vars(resource_i))
                 resource_yaml = json_to_yaml(resource_json)
-                logger.info(f"{resource_yaml}" + breakline)
+                logger.info(f"{resource_yaml}")
             else:
                 logger.info(f"{resource_i.id}")
 
@@ -1702,7 +1700,6 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="show additional debugging info and traces for errors",
         action="store_true",
     )
-    common_parser.add_argument("--raw", help="show output without formatting", action="store_true")
 
     subparsers = parser.add_subparsers(dest="command")
 
@@ -2035,9 +2032,10 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     tailor_common_parser = argparse.ArgumentParser(add_help=False)
     tailor_common_parser.add_argument(
         "--local-tailor",
-        help="id of the instance to use for customisating the data",
+        help="id of a local instance to use instead of the Data Tailor Web Service",
         metavar="ID",
     )
+    tailor_common_parser.add_argument("--raw", help="show output without formatting", action="store_true")
 
     parser_tailor = subparsers.add_parser(
         "tailor",
@@ -2109,7 +2107,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         aliases=["res"],
         description="Manage customisation resources, i.e chains, filters, rois and quicklooks",
         help="manage customisation resources",
-        parents=[common_parser, tailor_common_parser],
+        parents=[common_parser],
     )
 
     resources_subparsers = tailor_resources_parser.add_subparsers(
@@ -2118,9 +2116,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     tailor_resources_chains_parser = resources_subparsers.add_parser(
         "chains",
-        description="Show and manage IDs of customisation chains. Use verbosity for more details",
+        description="Show and manage customisation chains. Use verbosity (-v) for more details.",
         help="show and manage chains",
-        parents=[common_parser],
+        parents=[common_parser, tailor_common_parser],
     )
     tailor_resources_chains_exlusive_g = (
         tailor_resources_chains_parser.add_mutually_exclusive_group()
@@ -2142,9 +2140,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     tailor_resources_filters_parser = resources_subparsers.add_parser(
         "filters",
-        description="Show and manage IDs of customisation filters. Use verbosity for more details",
+        description="Show and manage customisation filters. User verbosity (-v) for more details.",
         help="show and manage filters",
-        parents=[common_parser],
+        parents=[common_parser, tailor_common_parser],
     )
     tailor_resources_filters_exlusive_g = (
         tailor_resources_filters_parser.add_mutually_exclusive_group()
@@ -2166,9 +2164,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     tailor_resources_rois_parser = resources_subparsers.add_parser(
         "rois",
-        description="Show and manage IDs of customisation ROIs. Use verbosity for more details",
+        description="Show and manage customisation ROIs. User verbosity (-v) for more details.",
         help="show and manage ROIs",
-        parents=[common_parser],
+        parents=[common_parser, tailor_common_parser],
     )
     tailor_resources_rois_exlusive_g = tailor_resources_rois_parser.add_mutually_exclusive_group()
 
@@ -2176,10 +2174,10 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "--id", help="show details of specific ROI", metavar="ROI ID"
     )
     tailor_resources_rois_exlusive_g.add_argument(
-        "--save", help="save a new ROI", metavar="N S W E"
+        "--save", help="save a new ROI", metavar="<ROI>"
     )
     tailor_resources_rois_exlusive_g.add_argument(
-        "--update", help="update an existing ROI", metavar="N S W E"
+        "--update", help="update an existing ROI", metavar="<ROI>"
     )
     tailor_resources_rois_exlusive_g.add_argument(
         "--delete", help="delete a ROI by ID", metavar="ROI ID"
@@ -2188,9 +2186,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     tailor_resources_quicklooks_parser = resources_subparsers.add_parser(
         "quicklooks",
-        description="Show and manage IDs of customisation quicklooks. Use verbosity for more details",
+        description="Show and manage customisation quicklooks. User verbosity (-v) for more details.",
         help="show and manage quicklooks",
-        parents=[common_parser],
+        parents=[common_parser, tailor_common_parser],
     )
     tailor_resources_quicklooks_exlusive_g = (
         tailor_resources_quicklooks_parser.add_mutually_exclusive_group()
