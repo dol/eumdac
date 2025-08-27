@@ -85,7 +85,7 @@ class DataStore:
         except Exception as err:
             logger.error(f"Could not verify collection id due to {err}")
 
-        if response and (
+        if response is not None and (
             response.status_code == 401
             or response.status_code == 403
             or response.status_code == 404
@@ -106,9 +106,11 @@ class DataStore:
         """Return a product built from the provided Data Store search results feature object"""
         product = Product(collection_id, feature["id"], self)
         # Full searches yield a longer property page
-        # Brief searches yield a basic property page (sensing and publication time)
         if len(feature["properties"]) > 4:
             product._parse_browse_properties(feature["properties"], feature["geometry"])
+        # Brief searches yield a basic property page (sensing and publication time)
+        elif len(feature["properties"]) == 4:
+            product._parse_date_properties(feature["properties"])
 
         return product
 

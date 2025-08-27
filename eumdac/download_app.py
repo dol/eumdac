@@ -274,10 +274,10 @@ def get_download_funcs(
 
             chunk_dict = _divide_into_chunks(tempdir, content_size, chunk_size)
 
-            log(
-                logging.INFO,
-                f"{_print_job_id_info(job_id)} Preparing download of {_print_product(product, output)}, splitting in {len(chunk_dict)} chunks.",
-            )
+            log_str = f"{_print_job_id_info(job_id)} Preparing download of {_print_product(product, output)}"
+            if len(chunk_dict) > 1:
+                log_str = f"{log_str}, splitting in {len(chunk_dict)} chunks."
+            log(logging.INFO, log_str)
 
             download_funcs = []
             chunk_range: Optional[Tuple[int, int]]
@@ -373,47 +373,6 @@ class ReassembleChunkFunc(EumdacFutureFunc):
         return success
 
 
-class DownloadChunkFunc(EumdacFutureFunc):
-    def __call__(
-        self,
-        job_id: str,
-        product: Product,
-        entry: Optional[str],
-        output: Path,
-        chunk_range: Optional[Tuple[int, int]],
-    ) -> None:
-        output.parent.mkdir(exist_ok=True, parents=True)
-
-        with output.open("wb") as outf:
-            if chunk_range is not None:
-                bytes_to_read = chunk_range[1] - chunk_range[0]
-                log(
-                    logging.DEBUG,
-                    f"{job_id} Downloading {bytes_to_read} bytes of {output} [chunk-based]",
-                )
-            else:
-                log(logging.DEBUG, f"{job_id} Downloading {output} [full-file]")
-            if self.aborted:
-                raise KeyboardInterrupt()
-            modified_referer = f"{eumdac.common.headers['referer']} JobID: {job_id[1]}"
-            with product.open(
-                entry=entry,
-                chunk=chunk_range,
-                custom_headers={
-                    "referer": modified_referer,
-                },
-            ) as fsrc:
-                while True:
-                    if self.aborted:
-                        raise KeyboardInterrupt()
-                    chunk = fsrc.read(1024 * 1024)  # type: ignore
-                    _download_speed_tracker.update(1024 * 1024)
-                    if not chunk:
-                        break
-                    outf.write(chunk)
-        log(logging.DEBUG, f"{job_id} Download {output} finished")
-
-
 def _get_content_size(fsrc: IO[bytes]) -> Optional[int]:
     if not hasattr(fsrc, "getheader"):
         return None
@@ -424,6 +383,78 @@ def _get_content_size(fsrc: IO[bytes]) -> Optional[int]:
     if not content_size_header:
         return None
     return int(content_size_header)
+
+
+class DownloadChunkFunc(EumdacFutureFunc):
+    def __call__(
+        self,
+        job_id: Tuple[int, str],
+        product: Product,
+        entry: Optional[str],
+        output: Path,
+        chunk_range: Optional[Tuple[int, int]],
+    ) -> None:
+        output.parent.mkdir(exist_ok=True, parents=True)
+        download_object_str = ""
+        job_id_debug_label = str(job_id)
+        job_id_label: str = _print_job_id_info(job_id)
+        if chunk_range:
+            job_id_label = f"{job_id_label} {output.name.replace('.', ' #')}"
+        if chunk_range is not None:
+            bytes_to_read = chunk_range[1] - chunk_range[0]
+            download_object_str = f"chunk {chunk_range}"
+            log(
+                logging.DEBUG,
+                f"{job_id_debug_label} Downloading {bytes_to_read} bytes of {output} [chunk-based]",
+            )
+        else:
+            bytes_to_read = -1
+            download_object_str = "product"
+            log(logging.DEBUG, f"{job_id_debug_label} Downloading {output} [full-file]")
+        max_download_attempts = 3
+        download_attempts = 0
+        done = False
+        while not done:
+            download_attempts += 1
+            with output.open("wb") as outf:
+                if self.aborted:
+                    raise KeyboardInterrupt()
+                modified_referer = f"{eumdac.common.headers['referer']} JobID: {job_id[1]}"
+                with product.open(
+                    entry=entry,
+                    chunk=chunk_range,
+                    custom_headers={
+                        "referer": modified_referer,
+                    },
+                ) as fsrc:
+                    if bytes_to_read == -1:
+                        bytes_to_read = _get_content_size(fsrc)  # type: ignore
+                    while True:
+                        if self.aborted:
+                            raise KeyboardInterrupt()
+                        chunk = fsrc.read(1024 * 1024)  # type: ignore
+                        _download_speed_tracker.update(1024 * 1024)
+                        if not chunk:
+                            break
+                        outf.write(chunk)
+
+            # Check downloaded size
+            downloaded_bytes = output.stat().st_size
+            if downloaded_bytes != bytes_to_read:
+                if download_attempts > max_download_attempts:
+                    log(logging.ERROR, f"{job_id_label} Download {download_object_str} failed.")
+                    done = True
+                else:
+                    log(
+                        logging.WARNING,
+                        f"{job_id_label} Size mismatch for {download_object_str} (bytes transferred/expected): {downloaded_bytes}/{bytes_to_read}. Trying again... (attempt {download_attempts}/{max_download_attempts})",
+                    )
+                    if not chunk_range:
+                        # Reset target bytes to fetch from the next server response
+                        bytes_to_read = -1
+            else:
+                log(logging.DEBUG, f"{job_id_debug_label} Download {output} finished")
+                done = True
 
 
 def _check_chunks(chunks: Mapping[Path, Tuple[int, int]], job_id: Optional[str] = "") -> bool:
