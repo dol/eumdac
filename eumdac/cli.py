@@ -2035,7 +2035,9 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="id of a local instance to use instead of the Data Tailor Web Service",
         metavar="ID",
     )
-    tailor_common_parser.add_argument("--raw", help="show output without formatting", action="store_true")
+    tailor_common_parser.add_argument(
+        "--raw", help="show output without formatting", action="store_true"
+    )
 
     parser_tailor = subparsers.add_parser(
         "tailor",
@@ -2173,9 +2175,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     tailor_resources_rois_exlusive_g.add_argument(
         "--id", help="show details of specific ROI", metavar="ROI ID"
     )
-    tailor_resources_rois_exlusive_g.add_argument(
-        "--save", help="save a new ROI", metavar="<ROI>"
-    )
+    tailor_resources_rois_exlusive_g.add_argument("--save", help="save a new ROI", metavar="<ROI>")
     tailor_resources_rois_exlusive_g.add_argument(
         "--update", help="update an existing ROI", metavar="<ROI>"
     )
