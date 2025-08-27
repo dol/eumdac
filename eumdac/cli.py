@@ -2193,10 +2193,10 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
             "order_id", help="order id", metavar="ID", nargs="?", default="latest"
         )
         subparser.add_argument(
-            "-f", "--failed", help="show only failed orders", action="store_true"
+            "-f", "--failed", help="work with failed orders", action="store_true"
         )
         subparser.add_argument(
-            "-a", "--archived", help="delete archived orders", action="store_true"
+            "-a", "--archived", help="work with archived orders", action="store_true"
         )
         if action == "delete":
             subparser.add_argument("--all", help="delete all orders", action="store_true")
