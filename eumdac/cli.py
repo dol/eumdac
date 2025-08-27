@@ -2140,7 +2140,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         "-f", "--failed", help="show only failed orders", action="store_true"
     )
     order_parsers["list"].add_argument(
-        "-a", "--archived", help="delete archived orders", action="store_true"
+        "-a", "--archived", help="show only archived orders", action="store_true"
     )
     order_parsers["list"].add_argument(
         "-r", "--reverse", help="show older orders first", action="store_true"
