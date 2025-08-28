@@ -1068,6 +1068,10 @@ def order(args: argparse.Namespace) -> None:
 
     order = resolve_order(orders_dir, order_name)
 
+    if not order._order_file.is_file():
+        logger.info(f"Order {order_name} doesn't exist.")
+        sys.exit(1)
+
     if args.order_command == "status":
         logger.info(order.pretty_string(print_products=args.verbose))
         if not args.verbose:
@@ -1104,10 +1108,6 @@ def order(args: argparse.Namespace) -> None:
                 logger.info(f"{printable_order_name.capitalize()} wasn't deleted.")
         else:
             logger.info(f"{printable_order_name.capitalize()} doesn't exist.")
-        sys.exit(1)
-
-    if not order._order_file.is_file():
-        logger.info(f"Order {order_name} doesn't exist.")
         sys.exit(1)
 
     (typ,) = order.get_dict_entries("type")
