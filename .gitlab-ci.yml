@@ -208,7 +208,7 @@ test-mac-binary:
   dependencies:
     - "build-mac-binary"
   variables:
-    DEBUG: "False"
+    DEBUG: "True"
   script:
     - ls
     - conda info --envs
@@ -242,7 +242,7 @@ test-linux-binary:
   dependencies:
     - "build-linux-exec"
   variables:
-    DEBUG: "False"
+    DEBUG: "True"
   script:
     - ls
     - conda activate eumdac_binary_test
@@ -280,7 +280,7 @@ test-win10-binary:
   dependencies:
     - "build-win-exec"
   variables:
-    DEBUG: "False"
+    DEBUG: "True"
   script:
     - ls
     - conda info --envs
@@ -320,7 +320,7 @@ test-win11-binary:
   dependencies:
     - "build-win-exec"
   variables:
-    DEBUG: "False"
+    DEBUG: "True"
   script:
     #- whoami
     - ls

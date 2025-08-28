@@ -17,10 +17,11 @@ import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
 import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import requests
 import yaml
+import json
 from requests.exceptions import HTTPError
 
 import eumdac
@@ -58,7 +59,7 @@ from eumdac.order import (
 )
 from eumdac.product import Product, ProductError
 from eumdac.tailor_app import TailorApp
-from eumdac.tailor_models import Chain
+from eumdac.tailor_models import Chain, Filter, RegionOfInterest, Quicklook
 from eumdac.token import AccessToken, AnonymousAccessToken, URLs
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -69,11 +70,38 @@ if TYPE_CHECKING:  # pragma: no cover
     else:
         from collections.abc import Iterable, Sequence
 
+
 if not sys.platform.startswith("win"):
     # stop program on SIGPIPE to avoid e.g. eumdac describe | head to fail
     signal.signal(signal.SIGPIPE, signal.SIG_DFL)
 
 key_mgmt_url = URLs().get("token", "key_management")
+
+
+def json_clean_unwrap(json_dic: dict[str, Any]) -> dict[str, Any]:
+    if isinstance(json_dic, dict):
+        return {
+            key: json_clean_unwrap(value) for key, value in json_dic.items() if value is not None
+        }
+    elif isinstance(
+        json_dic,
+        (
+            eumdac.tailor_models.Filter,
+            eumdac.tailor_models.Quicklook,
+            eumdac.tailor_models.RegionOfInterest,
+        ),
+    ):
+        return {
+            key: json_clean_unwrap(value)
+            for key, value in vars(json_dic).items()
+            if value is not None
+        }
+    else:
+        return json_dic
+
+
+def json_to_yaml(json_dic: dict[str, Any]) -> str:
+    return yaml.dump(json_dic, default_flow_style=True, sort_keys=False, width=999)[1:-2]
 
 
 def parse_size(size_str: str) -> int:
@@ -778,7 +806,7 @@ def download(args: argparse.Namespace) -> None:
 
     if args.chain:
         datatailor = get_datatailor(args, datastore.token)
-        chain = parse_arguments_chain(args.chain, datatailor)
+        chain = parse_arguments_resources(args.chain, datatailor, resource="chains")
         order.initialize(
             chain,
             products,
@@ -875,27 +903,62 @@ def download_cart(args: argparse.Namespace) -> None:
         raise EumdacError("Downloads didn't finish successfully")
 
 
-def parse_arguments_chain(args_chain: str, datatailor: Any) -> Chain:
-    chain_config = args_chain
-    if chain_config.endswith(".yml") or chain_config.endswith(".yaml"):
-        with open(chain_config, "r") as file:
+def parse_arguments_resources(args_res: str, datatailor: Any, resource: str) -> Any:
+    res_config = args_res
+    if res_config.endswith(".yml") or res_config.endswith(".yaml"):
+        with open(res_config, "r") as file:
             try:
-                return Chain(**yaml.safe_load(file))
+                if resource == "filters":
+                    return Filter(**yaml.safe_load(file))
+                elif resource == "rois":
+                    return RegionOfInterest(**yaml.safe_load(file))
+                elif resource == "quicklooks":
+                    return Quicklook(**yaml.safe_load(file))
+                else:  # chains
+                    return Chain(**yaml.safe_load(file))
             except:
                 logger.error("YAML file is corrupted. Please, check the YAML syntax.")
                 sys.exit()
-    else:
-        chain_config = chain_config.strip()
-        if chain_config.find(" ") < 0:
-            # Assume chain name is being provided
-            chain_name = chain_config
-            logger.info(f"Using chain name: {chain_name}")
-            return datatailor.chains.read(chain_name)
-        else:
-            if not chain_config.startswith("{"):
-                chain_config = "{" + chain_config + "}"
+    elif res_config.endswith(".json"):
+        with open(res_config, "r") as file:
             try:
-                return Chain(**yaml.safe_load(chain_config))
+                if resource == "filters":
+                    return Filter(**json.load(file))
+                elif resource == "rois":
+                    return RegionOfInterest(**json.load(file))
+                elif resource == "quicklooks":
+                    return Quicklook(**json.load(file))
+                else:  # chains
+                    return Chain(**json.load(file))
+            except:
+                logger.error("JSON file is corrupted. Please, check the JSON syntax.")
+                sys.exit()
+    else:
+        res_config = res_config.strip()
+        if res_config.find(" ") < 0:
+            # Assume resource name is being provided
+            res_name = res_config
+            logger.info(f"Using resource name: {res_name}")
+            if resource == "filters":
+                return datatailor.filters.read(res_name)
+            elif resource == "rois":
+                return datatailor.rois.read(res_name)
+            elif resource == "quicklooks":
+                return datatailor.quicklooks.read(res_name)
+            else:  # chains
+                return datatailor.chains.read(res_name)
+        else:
+            if not res_config.startswith("{"):
+                res_config = "{" + res_config + "}"
+            try:
+                if resource == "filters":
+                    return Filter(**yaml.safe_load(res_config))
+                elif resource == "rois":
+                    return RegionOfInterest(**yaml.safe_load(res_config))
+                elif resource == "quicklooks":
+                    return Quicklook(**yaml.safe_load(res_config))
+                else:  # chains
+                    return Chain(**yaml.safe_load(res_config))
             except:
                 logger.error("YAML string is corrupted. Please, check the YAML syntax.")
                 sys.exit()
@@ -1207,7 +1270,7 @@ def tailor_post_job(args: argparse.Namespace) -> None:
     if not args.collection or not args.product or not args.chain:
         raise ValueError("Please provide collection ID, product ID and a chain file!")
 
-    chain = parse_arguments_chain(args.chain, datatailor)
+    chain = parse_arguments_resources(args.chain, datatailor, resource="chains")
     products = [datastore.get_product(collection_id, product_id) for product_id in product_ids]
     try:
         customisation = datatailor.new_customisations(products, chain=chain)
@@ -1307,6 +1370,89 @@ def tailor_quota(args: argparse.Namespace) -> None:
         logger.info(f"Logs space usage: {round(quota_info['log_dir_size'], 3)} Mb")
         logger.info(f"Output usage: {round(quota_info['output_dir_size'], 1)} Mb")
         logger.info(f"Jobs: {quota_info['nr_customisations']}")
+
+
+def tailor_resources(args: argparse.Namespace) -> None:
+    """eumdac tailor resources entrypoint"""
+    resource = args.resources_command
+    datatailor = get_datatailor(args)
+
+    # Get the appropriate resource manager based on resource type
+    resource_managers = {
+        "filters": datatailor.filters,
+        "rois": datatailor.rois,
+        "quicklooks": datatailor.quicklooks,
+        "chains": datatailor.chains,
+    }
+
+    resource_manager = resource_managers[resource]
+    resource_singular = resource[:-1]  # Remove 's' to get singular form
+
+    # Save
+    if args.save:
+        logger.info(f"Saving {resource_singular}")
+        try:
+            resource_to_save = parse_arguments_resources(args.save, datatailor, resource=resource)
+            resource_manager.create(model=resource_to_save)
+            logger.info(f"Resource {resource_singular} successfully saved")
+        except Exception as e:
+            if "already exists" in str(e):
+                logger.error(
+                    f"A {resource_singular} with ID '{resource_to_save.id}' already exists. Use '--update' to save anyway"
+                )
+            else:
+                logger.error(e)
+    # Update
+    elif args.update:
+        logger.info(f"Updating {resource_singular}")
+        try:
+            resource_to_update = parse_arguments_resources(
+                args.update, datatailor, resource=resource
+            )
+            resource_manager.update(model=resource_to_update)
+            logger.info(f"Resource {resource_singular} successfully updated")
+        except Exception as e:
+            logger.error(e)
+    # Delete
+    elif args.delete:
+        logger.info(f"Deleting {resource_singular}")
+        try:
+            resource_id_to_delete = args.delete
+            resource_manager.delete(model=resource_id_to_delete)
+            logger.info(f"Resource {resource_singular} successfully deleted")
+        except Exception as e:
+            logger.error(e)
+    # Show specific
+    elif args.id:
+        try:
+            resource_info = resource_manager.read(model_id=args.id)
+            if not args.raw:
+                breakline = "\n"
+                logger.info(f"{breakline}{resource_info.id}")
+            else:
+                breakline = ""
+            resource_json = json_clean_unwrap(vars(resource_info))
+            resource_yaml = json_to_yaml(resource_json)
+            logger.info(f"{resource_yaml}")
+        except Exception as e:
+            logger.error(e)
+    # Show all if no args are passed
+    else:
+        resource_info = resource_manager.search()
+        if not args.raw:
+            logger.info(f"Available {resource}:")
+        for resource_i in resource_info:
+            if args.verbose:
+                if not args.raw:
+                    breakline = "\n"
+                    logger.info(f"{breakline}{resource_i.id}")
+                else:
+                    breakline = ""
+                resource_json = json_clean_unwrap(vars(resource_i))
+                resource_yaml = json_to_yaml(resource_json)
+                logger.info(f"{resource_yaml}")
+            else:
+                logger.info(f"{resource_i.id}")
 
 
 def tailor_delete_jobs(args: argparse.Namespace) -> None:
@@ -1524,7 +1670,7 @@ def get_piped_args() -> str:
         return sys.stdin.read()
     except OSError:
         logger.warning(
-            "Received OSError when trying to read stdin."
+            "Received OSError when trying to read stdin. "
             "This is expected when executed with nohup."
         )
         return ""
@@ -1936,8 +2082,11 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     tailor_common_parser = argparse.ArgumentParser(add_help=False)
     tailor_common_parser.add_argument(
         "--local-tailor",
-        help="id of the instance to use for customisating the data",
+        help="id of a local instance to use instead of the Data Tailor Web Service",
         metavar="ID",
+    )
+    tailor_common_parser.add_argument(
+        "--raw", help="show output without formatting", action="store_true"
     )
 
     parser_tailor = subparsers.add_parser(
@@ -2004,6 +2153,110 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         parents=[common_parser, tailor_common_parser],
     )
     tailor_quota_parser.set_defaults(func=tailor_quota)
+
+    tailor_resources_parser = tailor_subparsers.add_parser(
+        "resources",
+        aliases=["res"],
+        description="Manage customisation resources, i.e chains, filters, rois and quicklooks",
+        help="manage customisation resources",
+        parents=[common_parser],
+    )
+
+    resources_subparsers = tailor_resources_parser.add_subparsers(
+        dest="resources_command", required=True, metavar="{chains, filters, rois, quicklooks}"
+    )
+
+    tailor_resources_chains_parser = resources_subparsers.add_parser(
+        "chains",
+        description="Show and manage customisation chains. Use verbosity (-v) for more details.",
+        help="show and manage chains",
+        parents=[common_parser, tailor_common_parser],
+    )
+    tailor_resources_chains_exlusive_g = (
+        tailor_resources_chains_parser.add_mutually_exclusive_group()
+    )
+
+    tailor_resources_chains_exlusive_g.add_argument(
+        "--id", help="show details of specific chain", metavar="Chain ID"
+    )
+    tailor_resources_chains_exlusive_g.add_argument(
+        "--save", help="save a new chain", metavar="<Chain>"
+    )
+    tailor_resources_chains_exlusive_g.add_argument(
+        "--update", help="update an existing chain", metavar="<Chain>"
+    )
+    tailor_resources_chains_exlusive_g.add_argument(
+        "--delete", help="delete a chain by ID", metavar="Chain ID"
+    )
+    tailor_resources_chains_exlusive_g.set_defaults(func=tailor_resources)
+
+    tailor_resources_filters_parser = resources_subparsers.add_parser(
+        "filters",
+        description="Show and manage customisation filters. User verbosity (-v) for more details.",
+        help="show and manage filters",
+        parents=[common_parser, tailor_common_parser],
+    )
+    tailor_resources_filters_exlusive_g = (
+        tailor_resources_filters_parser.add_mutually_exclusive_group()
+    )
+
+    tailor_resources_filters_exlusive_g.add_argument(
+        "--id", help="show details of specific filter", metavar="Filter ID"
+    )
+    tailor_resources_filters_exlusive_g.add_argument(
+        "--save", help="save a new filter", metavar="<Filter>"
+    )
+    tailor_resources_filters_exlusive_g.add_argument(
+        "--update", help="update an existing filter", metavar="<Filter>"
+    )
+    tailor_resources_filters_exlusive_g.add_argument(
+        "--delete", help="delete a filter by ID", metavar="Filter ID"
+    )
+    tailor_resources_filters_exlusive_g.set_defaults(func=tailor_resources)
+
+    tailor_resources_rois_parser = resources_subparsers.add_parser(
+        "rois",
+        description="Show and manage customisation ROIs. User verbosity (-v) for more details.",
+        help="show and manage ROIs",
+        parents=[common_parser, tailor_common_parser],
+    )
+    tailor_resources_rois_exlusive_g = tailor_resources_rois_parser.add_mutually_exclusive_group()
+
+    tailor_resources_rois_exlusive_g.add_argument(
+        "--id", help="show details of specific ROI", metavar="ROI ID"
+    )
+    tailor_resources_rois_exlusive_g.add_argument("--save", help="save a new ROI", metavar="<ROI>")
+    tailor_resources_rois_exlusive_g.add_argument(
+        "--update", help="update an existing ROI", metavar="<ROI>"
+    )
+    tailor_resources_rois_exlusive_g.add_argument(
+        "--delete", help="delete a ROI by ID", metavar="ROI ID"
+    )
+    tailor_resources_rois_exlusive_g.set_defaults(func=tailor_resources)
+
+    tailor_resources_quicklooks_parser = resources_subparsers.add_parser(
+        "quicklooks",
+        description="Show and manage customisation quicklooks. User verbosity (-v) for more details.",
+        help="show and manage quicklooks",
+        parents=[common_parser, tailor_common_parser],
+    )
+    tailor_resources_quicklooks_exlusive_g = (
+        tailor_resources_quicklooks_parser.add_mutually_exclusive_group()
+    )
+
+    tailor_resources_quicklooks_exlusive_g.add_argument(
+        "--id", help="show details of specific quicklook", metavar="Quicklook ID"
+    )
+    tailor_resources_quicklooks_exlusive_g.add_argument(
+        "--save", help="save a new quicklook", metavar="<Quicklook>"
+    )
+    tailor_resources_quicklooks_exlusive_g.add_argument(
+        "--update", help="update an existing quicklook", metavar="<Quicklook>"
+    )
+    tailor_resources_quicklooks_exlusive_g.add_argument(
+        "--delete", help="delete a quicklook by ID", metavar="Quicklook ID"
+    )
+    tailor_resources_quicklooks_exlusive_g.set_defaults(func=tailor_resources)
 
     tailor_delete_parser = tailor_subparsers.add_parser(
         "delete",
