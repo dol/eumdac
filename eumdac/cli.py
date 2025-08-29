@@ -14,7 +14,7 @@ import signal
 import stat
 import sys
 import tempfile
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 import time
 from typing import TYPE_CHECKING, Any
@@ -48,7 +48,15 @@ from eumdac.local_tailor import (
     remove_local_tailor,
 )
 from eumdac.logging import gen_table_printer, init_logger, logger
-from eumdac.order import Order, all_order_filenames, get_default_order_dir, resolve_order
+from eumdac.order import (
+    Order,
+    all_order_filenames,
+    get_default_order_archive_dir,
+    get_default_order_dir,
+    resolve_order,
+    get_default_order_failed_dir,
+    generate_order_name,
+)
 from eumdac.product import Product, ProductError
 from eumdac.tailor_app import TailorApp
 from eumdac.tailor_models import Chain, Filter, RegionOfInterest, Quicklook
@@ -612,9 +620,11 @@ def safe_run(
             logger.info(f"   {line}")
 
     logger.info(f"Using order: {app.order}")
+    failed_order = True
     try:
         success = app.run()
-        if not keep_order and app.order.status() == "DONE":
+        failed_order = not success
+        if not keep_order and success:
             logger.info(f"Removing successfully finished order {app.order}")
             app.order.delete()
         return success
@@ -625,16 +635,24 @@ def safe_run(
         app.shutdown()
         logger.info("Resume this order with the following command:")
         logger.info(f"$ eumdac order resume {app.order}")
+        failed_order = False
         raise
     except ProductError:
         if collection:
             app.datastore.check_collection_id(collection)
-            raise
-        else:
-            raise
+        raise
     except Exception as e:
         logger.critical(f"Unexpected exception: {str(e)}")
         raise
+    finally:
+        # Failed orders get moved to the failed orders directory
+        if failed_order:
+            app.order.move_to_failed()
+            logger.warning(
+                "The order file for the failed order has been moved to the failed orders directory."
+            )
+            logger.warning(f"Run the following command to try again:")
+            logger.warning(f"\t$ eumdac order restart --failed {app.order}")
 
 
 def download(args: argparse.Namespace) -> None:
@@ -948,13 +966,35 @@ def parse_arguments_resources(args_res: str, datatailor: Any, resource: str) -> 
 
 def order(args: argparse.Namespace) -> None:
     """eumdac order entrypoint"""
+    orders_dir = get_default_order_dir()
+    if args.order_command != "housekeep":
+        if args.failed and args.archived:
+            logger.error("Please provide only one of the following flags: --failed, --archived")
+            return
+        if args.failed:
+            orders_dir = get_default_order_failed_dir()
+        elif args.archived:
+            orders_dir = get_default_order_archive_dir()
+
     if args.order_command == "list":
-        filenames = list(all_order_filenames(get_default_order_dir()))
-        logger.info(f"Found {len(filenames)} order(s):")
+        filenames = list(all_order_filenames(orders_dir))
+        orders_label = " archived " if args.archived else (" failed " if args.failed else " ")
+        logger.info(f"Found {len(filenames)}{orders_label}order(s):")
+        # Reverse the list if needed
+        # Note: all_order_filenames returns the list in asc order
+        #       but the user expects newer orders first
+        #       so the list is reversed when user wants reverse order
+        if not args.reverse:
+            filenames.reverse()
+        full_filenames_length = -1
+        # Show only the first 10 orders unless verbose mode is on
+        if len(filenames) > 10 and not args.verbose:
+            full_filenames_length = len(filenames)
+            filenames = filenames[:10]
         table_printer = gen_table_printer(
             logger.info,
             [
-                ("Order ID", 15),
+                ("Order ID", len(generate_order_name()) - 4),  # remove .yml extension
                 ("Created on", 10),
                 ("Products", 8),
                 ("Tailor", 6),
@@ -979,10 +1019,58 @@ def order(args: argparse.Namespace) -> None:
                     )
             except (EumdacError, KeyError, yaml.scanner.ScannerError):
                 logger.error(f"{filename.stem}  is corrupted.")
+        # Notify about the reduced list being shown
+        if full_filenames_length > 0:
+            logger.info(
+                f"Showing only the {'last' if args.reverse else 'first'} 10 out of {full_filenames_length} orders, use -v to show all of them"
+            )
+        return
+    elif args.order_command == "housekeep":
+        filenames = list(all_order_filenames(orders_dir))
+        archive_dir = get_default_order_archive_dir()
+        logger.info(f"Housekeeping {len(filenames)} orders.")
+        logger.info(f"Moving orders older than 1 week to the archive in {archive_dir}")
+        moved_files = 0
+        for filename in filenames:
+            if datetime.strptime(filename.stem.split("#")[0], "%Y-%m-%d") < (
+                datetime.now() - timedelta(weeks=1)
+            ):
+                shutil.move(filename, archive_dir / filename.name)
+                moved_files += 1
+        logger.info(f"Moved {moved_files} order files to {archive_dir}")
+        failed_dir = get_default_order_failed_dir()
+        failed_orders = len(all_order_filenames(failed_dir))
+        if failed_orders > 10:
+            logger.warning(
+                f"There are {failed_orders} in {failed_dir}. Consider deleting them running:\n\teumdac order delete --failed."
+            )
+        archived_orders = len(all_order_filenames(archive_dir))
+        if archived_orders > 100:
+            logger.warning(
+                f"There are {archived_orders} in {archive_dir}. Consider deleting them running:\n\teumdac order delete --archived."
+            )
         return
 
     order_name = args.order_id
-    order = resolve_order(get_default_order_dir(), order_name)
+    # Pretty print the order name
+    printable_order_name = ""
+    if not order_name == "latest":
+        printable_order_name = f" {order_name}"
+    if args.failed:
+        printable_order_name = f"failed order{printable_order_name}"
+    elif args.archived:
+        printable_order_name = f"archived order{printable_order_name}"
+    else:
+        printable_order_name = f"order{printable_order_name}"
+
+    if order_name == "latest":
+        printable_order_name = f"latest {printable_order_name}"
+
+    order = resolve_order(orders_dir, order_name)
+
+    if not order._order_file.is_file():
+        logger.info(f"Order {order_name} doesn't exist.")
+        sys.exit(1)
 
     if args.order_command == "status":
         logger.info(order.pretty_string(print_products=args.verbose))
@@ -996,7 +1084,7 @@ def order(args: argparse.Namespace) -> None:
 
     if args.order_command == "delete":
         if args.all:
-            filenames = list(all_order_filenames(get_default_order_dir()))
+            filenames = list(all_order_filenames(orders_dir))
             logger.info(f"Deleting {len(filenames)} order(s):")
             for filename in filenames:
                 try:
@@ -1008,22 +1096,18 @@ def order(args: argparse.Namespace) -> None:
         elif order._order_file.is_file():
             delete = True
             if not args.yes:
-                user_in = input(f"Are you sure to delete order {order_name} (Y/n)?")
+                user_in = input(f"Are you sure you want to delete {printable_order_name}? (Y/n): ")
                 delete = not (user_in.lower() == "n")
             if delete:
                 try:
                     order.delete()
-                    logger.info(f"Order {order_name} successfully deleted.")
+                    logger.info(f"Successfully deleted {printable_order_name}.")
                 except:
-                    logger.warning(f"Order {order_name} can't be deleted.")
+                    logger.warning(f"Could not delete {printable_order_name}.")
             else:
-                logger.info(f"Order {order_name} wasn't deleted.")
+                logger.info(f"{printable_order_name.capitalize()} wasn't deleted.")
         else:
-            logger.info(f"Order {order_name} doesn't exist.")
-        sys.exit(1)
-
-    if not order._order_file.is_file():
-        logger.info(f"Order {order_name} doesn't exist.")
+            logger.info(f"{printable_order_name.capitalize()} doesn't exist.")
         sys.exit(1)
 
     (typ,) = order.get_dict_entries("type")
@@ -2305,7 +2389,22 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         help="list orders",
         parents=[common_parser],
     )
+    order_parsers["list"].add_argument(
+        "-f", "--failed", help="show only failed orders", action="store_true"
+    )
+    order_parsers["list"].add_argument(
+        "-a", "--archived", help="show only archived orders", action="store_true"
+    )
+    order_parsers["list"].add_argument(
+        "-r", "--reverse", help="show older orders first", action="store_true"
+    )
     order_parsers["list"].set_defaults(func=order)
+    housekeep_parser = order_subparsers.add_parser(
+        "housekeep",
+        description="Perform housekeeping of the order directories",
+        help="cleanup past orders",
+    )
+    housekeep_parser.set_defaults(func=order)
     for action in ["status", "resume", "restart", "delete"]:
         subparser = order_subparsers.add_parser(
             action,
@@ -2345,6 +2444,12 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
             )
         subparser.add_argument(
             "order_id", help="order id", metavar="ID", nargs="?", default="latest"
+        )
+        subparser.add_argument(
+            "-f", "--failed", help="work with failed orders", action="store_true"
+        )
+        subparser.add_argument(
+            "-a", "--archived", help="work with archived orders", action="store_true"
         )
         if action == "delete":
             subparser.add_argument("--all", help="delete all orders", action="store_true")

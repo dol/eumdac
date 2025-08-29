@@ -1,11 +1,14 @@
 """Module that enables order management in eumdac CLI."""
 
 import os
+import random
 import re
+import shutil
+import string
 import threading
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from typing import *
 
@@ -14,7 +17,6 @@ import yaml
 from eumdac.config import get_config_dir
 from eumdac.datatailor import DataTailor
 from eumdac.errors import EumdacError
-from eumdac.lockfile import open_locked
 from eumdac.logging import gen_table_printer
 from eumdac.product import Product
 from eumdac.tailor_models import Chain
@@ -109,6 +111,9 @@ class Order:
 
     def delete(self) -> None:
         os.remove(self._order_file)
+
+    def move_to_failed(self) -> None:
+        shutil.move(self._order_file, get_default_order_failed_dir() / self._order_file.name)
 
     def collections(self) -> List[str]:
         ret = []
@@ -264,61 +269,57 @@ def _compute_state(p_dict: Dict[str, Any]) -> str:
 
 
 def get_default_order_dir() -> Path:
-    order_dir = get_config_dir() / "orders"
+    order_dir = get_config_dir() / "orders" / "active"
     order_dir.mkdir(exist_ok=True, parents=True)
     return order_dir
 
 
-def highest_number_in_order_filenames(file_paths: Iterable[Path]) -> int:
-    number_pattern = re.compile(r".*#([\d]+).yml")
-    order_numbers = [int(number_pattern.findall(fname.name)[0]) for fname in file_paths]
-    return max(order_numbers)
+def get_default_order_failed_dir() -> Path:
+    failed_dir = get_config_dir() / "orders" / "failed"
+    failed_dir.mkdir(exist_ok=True, parents=True)
+    return failed_dir
 
 
-def highest_prefix_in_order_filenames(file_paths: Iterable[Path]) -> str:
-    fpaths = [f for f in file_paths if "#" in f.stem]
-    return max([fpath.stem.split("#")[0] for fpath in fpaths])
+def get_default_order_archive_dir() -> Path:
+    archive_dir = get_config_dir() / "orders" / "archived"
+    archive_dir.mkdir(exist_ok=True, parents=True)
+    return archive_dir
 
 
 def all_order_filenames(
     order_dir: Path,
     prefix: str = "",
-) -> Iterable[Path]:
+) -> List[Path]:
     glob = "*.yml"
     if len(prefix) > 0:
         glob = f"{prefix}#*.yml"
-    return sorted(order_dir.glob(glob), key=_dt_from_order_filename)
+    return sorted(order_dir.glob(glob), key=creation_time_of_order)
 
 
-def _dt_from_order_filename(fn: Path) -> datetime:
-    try:
-        date, number = fn.stem.split("#")
-        return datetime.fromisoformat(date) + timedelta(milliseconds=int(number))
-    except:
-        return datetime.fromtimestamp(fn.stat().st_ctime)
+def creation_time_of_order(order_fn: Path) -> datetime:
+    timeformat = r"(\d{4}-\d{2}-\d{2}#\d{6}\.\d{6})"
+    m = re.match(timeformat, order_fn.name)
+    if m is None:
+        return datetime.fromtimestamp(order_fn.stat().st_ctime)
+    return datetime.strptime(m.group(0), "%Y-%m-%d#%H%M%S.%f")
 
 
 def latest_order_file(order_dir: Path) -> Path:
     filepaths = all_order_filenames(order_dir)
-    prefix = highest_prefix_in_order_filenames(filepaths)
-    filepaths = all_order_filenames(order_dir, prefix)
-    number = highest_number_in_order_filenames(filepaths)
-    return order_dir / Path(f"{prefix}#{number:04d}.yml")
+    return filepaths[-1]
+
+
+def generate_order_name() -> str:
+    now = datetime.now()
+    order_prefix = f"{datetime.now().strftime('%Y-%m-%d')}"
+    salt = generate_random_string(2)
+    return f"{order_prefix}#{now.strftime('%H%M%S.%f')}_{salt}.yml"
 
 
 def new_order_filename(order_dir: Path) -> Path:
-    with open_locked(order_dir / "lock") as lf:
-        order_prefix = f"{datetime.now().strftime('%Y-%m-%d')}"
-
-        all_filenames = list(all_order_filenames(order_dir, order_prefix))
-
-        order_fn = order_dir / Path(f"{order_prefix}#{1:04d}.yml")
-        if any(all_filenames):
-            highest_existing_number = highest_number_in_order_filenames(all_filenames)
-
-            order_fn = order_dir / Path(f"{order_prefix}#{int(highest_existing_number)+1:04d}.yml")
-        order_fn.touch(exist_ok=False)
-        return order_fn
+    order_fn = order_dir / Path(generate_order_name())
+    order_fn.touch(exist_ok=False)
+    return order_fn
 
 
 def resolve_order(order_dir: Path, order_name: str) -> Order:
@@ -328,3 +329,11 @@ def resolve_order(order_dir: Path, order_name: str) -> Order:
             raise EumdacError("No order files found.")
         return Order(latest_order_file(order_dir))
     return Order(order_dir / Path(f"{order_name}.yml"))
+
+
+def generate_random_string(length: int = 12) -> str:
+    # Define the character set: lowercase, uppercase, and digits
+    characters = string.ascii_lowercase + string.ascii_uppercase + string.digits
+    # Randomly select characters from the character set
+    random_string = "".join(random.choice(characters) for _ in range(length))
+    return random_string
