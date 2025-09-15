@@ -468,7 +468,7 @@ def _search(args: argparse.Namespace) -> Tuple[SearchResults, int]:
                         "Sorting by sensing time by default, use --sort {sensing, ingestion} to remove this warning."
                     )
 
-            direction = 1
+            direction = 0
             if args.desc:
                 direction = 0
             if args.asc:
