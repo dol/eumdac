@@ -60,6 +60,7 @@ class SearchResults:
     _query: MutableMapping[str, Optional[str]]
     _total_results: int = -1
     _items_per_page: int = 100
+    _max_items_per_search: int = 10000
     _extract_sensing_time: Pattern[str] = re.compile(
         r"(?P<start>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?)?"
         r"\d*Z?[\\/]+"
@@ -80,6 +81,7 @@ class SearchResults:
         # Use bigger pages for brief searches
         if self.query["set"] == "brief":
             self._items_per_page = 500
+        self.yielded_already: set[Any] = set()
 
     def __contains__(self, product: Product) -> bool:
         """Return true if 'product' is among the search results.
@@ -94,59 +96,6 @@ class SearchResults:
                 return True
         return False
 
-    def get_first_page_handle_dupes(
-        self, params: MutableMapping["str", Any], date: str
-    ) -> Generator[Product, None, None]:
-        page_json = self._load_page(params)
-        self._total_results = int(page_json["totalResults"])
-        # check if last product of previous page matches first product of new resutl
-        # pop from list if it does.
-        query_dtstart_string = date
-        query_start_time_format = (
-            "%Y-%m-%dT%H:%M:%S.%f" if "." in query_dtstart_string else "%Y-%m-%dT%H:%M:%S"
-        )
-        query_date_time = datetime.strptime(query_dtstart_string, query_start_time_format)
-        items_to_remove = []
-        for item in page_json["features"]:
-            ingestion_time = self._extract_ingestion_time.search(  # type: ignore[union-attr]
-                item["properties"]["updated"]  # type: ignore[index]
-            ).groupdict()
-            product_updated_string = ingestion_time["updated"]
-            product_updated_time_format = (
-                "%Y-%m-%dT%H:%M:%S.%f" if "." in product_updated_string else "%Y-%m-%dT%H:%M:%S"
-            )
-            # doesnt work if updated time has more than 5 digits of microseconds
-            product_updated_datetime = datetime.strptime(
-                product_updated_string, product_updated_time_format
-            )
-            sensing_time = self._extract_sensing_time.search(  # type: ignore[union-attr]
-                item["properties"]["date"]  # type: ignore[index]
-            ).groupdict()
-            product_dtstart_string = sensing_time["start"]
-            product_dt_time_format = (
-                "%Y-%m-%dT%H:%M:%S.%f" if "." in product_dtstart_string else "%Y-%m-%dT%H:%M:%S"
-            )
-            product_dtstart_datetime = datetime.strptime(
-                product_dtstart_string, product_dt_time_format
-            )
-            if "sort" in params and params["sort"] == "start,time,1":
-                if product_dtstart_datetime <= query_date_time:
-                    items_to_remove.append(item)
-            elif "sort" in params and params["sort"] == "publicationDate,,1":
-                if product_updated_datetime <= query_date_time:
-                    items_to_remove.append(item)
-            elif "sort" in params and params["sort"] == "publicationDate,,0":
-                if product_updated_datetime >= query_date_time:
-                    items_to_remove.append(item)
-            else:
-                if product_dtstart_datetime >= query_date_time:
-                    items_to_remove.append(item)
-
-        for item in items_to_remove:
-            page_json["features"].remove(item)
-
-        yield from self._yield_products(page_json)
-
     def get_for_range(
         self, range_results: range, params: MutableMapping["str", Any]
     ) -> Generator[Product, None, None]:
@@ -156,10 +105,14 @@ class SearchResults:
         for start_index in range_results:
             params["si"] = start_index
             page_json = self._load_page(params)
+            self._total_results = int(page_json["totalResults"])
             yield from self._yield_products(page_json)
 
             # Skip pagination handling if not needed
-            if not (start_index == 10000 - self._items_per_page and self._total_results > 10000):
+            if not (
+                start_index == self._max_items_per_search - self._items_per_page
+                and self._total_results > self._max_items_per_search
+            ):
                 continue
 
             last_product = page_json["features"][-1]
@@ -206,11 +159,15 @@ class SearchResults:
                     date = sensing_time["start"]
                     params["dtend"] = sensing_time["end"]
 
-            # Get remaining results with duplicate handling
-            yield from self.get_first_page_handle_dupes(params, date)
+            # make initial call for next 10k to prevent excess calls
+            page_json = self._load_page(params)
+            self._total_results = int(page_json["totalResults"])
+            yield from self._yield_products(page_json)
+            # build new range based on previous call
             new_range = range(
                 self._items_per_page, min(self._total_results, 10000), self._items_per_page
             )
+            # recursively call get_for_range again
             yield from self.get_for_range(new_range, params)
 
     def _get_sensing_time(self, product: Dict[str, Any]) -> Optional[Dict[str, str]]:
@@ -287,7 +244,7 @@ class SearchResults:
         self._total_results = page_json["totalResults"]
         if self._total_results == 0:
             return None
-        return next(self._yield_products(page_json))
+        return next(self._yield_first_product(page_json))
 
     def update_query(self, **query: Any) -> SearchResults:
         """Perform a new search updating the current params with `query` and return its results. Does not modify this instance."""
@@ -318,6 +275,18 @@ class SearchResults:
         return response.json()
 
     def _yield_products(self, page_json: Mapping[str, Any]) -> Generator[Product, None, None]:
+        """Return all products."""
+        collection_id = str(self.collection)
+        for feature in page_json["features"]:
+            if feature["id"] in self.yielded_already:
+                continue
+            self.yielded_already.add(feature["id"])
+            product = self.collection.datastore.get_product_from_search_feature(
+                collection_id, feature
+            )
+            yield product
+
+    def _yield_first_product(self, page_json: Mapping[str, Any]) -> Generator[Product, None, None]:
         """Return all products."""
         collection_id = str(self.collection)
         for feature in page_json["features"]:
