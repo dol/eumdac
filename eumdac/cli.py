@@ -727,14 +727,11 @@ def download(args: argparse.Namespace) -> None:
 
     # Apply --limit argument if provided
     if args.limit and not args.product and products_count > args.limit:
-        logger.info(
-            f"Processing {args.limit} out of the total {products_count} products due to --limit parameter."
-        )
         products = itertools.islice(products, args.limit)  # type: ignore
         products_count = args.limit
-    else:
-        plural = "" if products_count == 1 else "s"
-        logger.info(f"Processing {products_count} product{plural}.")
+
+    plural = "" if products_count == 1 else "s"
+    logger.info(f"Processing {products_count} product{plural}.")
 
     if args.daily_window:
         daily_window_start: datetime = parse_time_str(args.daily_window[0])
