@@ -83,7 +83,7 @@ class DataStore:
         try:
             response = get(url, auth=self.token.auth, headers=eumdac.common.headers)
         except Exception as err:
-            logger.error(f"Could not verify collection id due to {err}")
+            logger.warning(f"Could not verify collection id due to {err}")
 
         if response is not None and (
             response.status_code == 401

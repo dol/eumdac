@@ -14,11 +14,19 @@ Usage:
 
 import concurrent.futures
 import sys
-from typing import Any, List
+from typing import Any, List, Optional
 from eumdac.logging import logger
 
 
 class EumdacFutureFunc:
+    """EUMDAC-specific future base class wrapping a callable function
+
+    Attributes:
+    -----------
+    - `aborted`: bool
+        Flag for controlling the set of futures in a coordinated way
+    """
+
     def __init__(self) -> None:
         """
         Initialize the EumdacFutureFunc object.
@@ -36,14 +44,18 @@ class EumdacFutureFunc:
 
     def abort(self) -> None:
         """
-        Set the 'aborted' flag to True, indicating that the function has been aborted.
-        This needs to be handled cooperatively in the Subclasses
+        Mark the future as aborted, signaling it needs to stop.
+        This needs to be handled cooperatively in the subclasses.
         """
-        logger.debug(f"{self} abort request received")
+        logger.trace(f"{self} abort request received")
         self.aborted = True
 
 
 class EumdacThreadPoolExecutor(concurrent.futures.ThreadPoolExecutor):
+    """
+    EUMDAC-specific thread pool executor for coordinating futures
+    """
+
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         """
         Initialize the EumdacThreadPoolExecutor object.
@@ -52,15 +64,17 @@ class EumdacThreadPoolExecutor(concurrent.futures.ThreadPoolExecutor):
         - functors (List[EumdacFutureFunc]): List to store EumdacFutureFunc instances.
         """
         self.functors: List[EumdacFutureFunc] = []
+        self.shutdown_requested = False
         super().__init__(*args, **kwargs)
 
     def pool_shutdown(self) -> None:
         """
         Abort all functions in the 'functors' list and ask them to gracefully shut down.
         """
-        logger.debug(f"{self} pool_shutdown issued")
+        self.shutdown_requested = True
+        logger.trace(f"{self} pool_shutdown issued")
         for f in self.functors:
-            logger.debug(f"{self} aborting {f}")
+            logger.trace(f"{self} aborting {f}")
             f.abort()
         if sys.version_info >= (3, 9):
             return super().shutdown(wait=True, cancel_futures=True)
@@ -69,7 +83,7 @@ class EumdacThreadPoolExecutor(concurrent.futures.ThreadPoolExecutor):
 
     def pool_submit(
         self, fn: EumdacFutureFunc, *args: Any, **kwargs: Any
-    ) -> "concurrent.futures.Future[Any]":
+    ) -> "Optional[concurrent.futures.Future[Any]]":
         """
         Submit a function to the thread pool executor and add it to the 'functors' list.
 
@@ -82,4 +96,10 @@ class EumdacThreadPoolExecutor(concurrent.futures.ThreadPoolExecutor):
         - concurrent.futures.Future[Any]: A Future object representing the execution of the submitted function.
         """
         self.functors.append(fn)
+        if self.shutdown_requested:
+            return None
         return super().submit(fn, *args, **kwargs)
+
+
+class FutureAbortedError(Exception):
+    pass

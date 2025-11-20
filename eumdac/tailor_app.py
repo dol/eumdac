@@ -7,6 +7,7 @@ import concurrent
 import fnmatch
 import re
 import shutil
+import signal
 import tempfile
 import threading
 import time
@@ -14,6 +15,7 @@ import typing
 from collections import namedtuple
 from datetime import timedelta
 from pathlib import Path
+from queue import Queue, Empty
 from typing import Any, Callable, Dict, Generator, Iterable, List, Optional, Tuple
 
 from eumdac.config import PERCENTAGE_WARNING
@@ -30,6 +32,7 @@ from eumdac.job_id import JobIdentifier
 from eumdac.logging import logger
 from eumdac.order import Order
 from eumdac.product import Product
+from eumdac.signals import signal_registry
 from eumdac.tailor_models import Chain
 
 
@@ -64,14 +67,23 @@ class TailorApp:
             self.output_dir.mkdir(exist_ok=True, parents=True)
             self.chain = Chain(**order_d["chain"])
 
+        signal_registry.register(signal.SIGINT, self.handle_shutdown)
+
+    def handle_shutdown(self) -> None:
+        self.server_state_monitor_executor.shutdown(wait=False, cancel_futures=True)
+        self.download_executor.shutdown(wait=False, cancel_futures=True)
+
     def run(self) -> bool:
+        success = False
         try:
-            return self.resume()
+            success = self.resume()
         except FatalTailorError as fee:
             logger.error(f"Fatal error during execution: {fee}")
             self.order.remote_delete_failed(self.datatailor)
 
-        return False
+        signal_registry.unregister(signal.SIGINT, self.handle_shutdown)
+
+        return success
 
     def shutdown(self) -> None:
         self.server_state_monitor_executor.pool_shutdown()
@@ -94,18 +106,43 @@ class TailorApp:
 
         num_jobs = len(list(self.order.iter_product_info()))
         job_identificator = JobIdentifier(num_jobs)
+        customisation_blackboard: Queue[Customisation] = Queue()
+
+        def cleanup_customisations() -> None:
+            logger.info(f"Cleaning up customisations")
+            while True:
+                try:
+                    c = customisation_blackboard.get(timeout=0.5)
+                except Empty:
+                    break
+
+                logger.debug(f"Trying to clean up {c}")
+                try:
+                    c.kill()
+                except Exception as e:
+                    # Job may be already over, it's ok if cancelling fails
+                    logger.debug(f"Failed to kill {c}: {e}")
+                    pass
+
+                try:
+                    c.delete()
+                except Exception as e:
+                    logger.debug(f"Clean up {c} failed: {e}")
+
+        signal_registry.register(signal.SIGINT, cleanup_customisations)
 
         for product in products:
-            customisation_futures.append(
-                self.server_state_monitor_executor.pool_submit(
-                    WaitForDoneCustomisationFutureFunc(
-                        customization_add_func,
-                        self.order,
-                        job_identificator,
-                    ),
-                    product,
-                )
+            f = self.server_state_monitor_executor.pool_submit(
+                WaitForDoneCustomisationFutureFunc(
+                    customization_add_func,
+                    self.order,
+                    job_identificator,
+                    customisation_blackboard,
+                ),
+                product,
             )
+            if f is not None:
+                customisation_futures.append(f)
 
         while customisation_futures:
             done_concurrent_futures: List[concurrent.futures.Future[Any]] = []
@@ -121,7 +158,7 @@ class TailorApp:
                     for x in concurrent.futures.wait(
                         customisation_futures,
                         return_when=concurrent.futures.FIRST_COMPLETED,
-                        timeout=None,
+                        timeout=0.1,
                     )
                 ]
                 for future in done_concurrent_futures:
@@ -156,19 +193,24 @@ class TailorApp:
                     continue
 
                 logger.debug(f"{completed_customistation} processed and ready to download.")
-                download_futures.append(
-                    self.download_executor.pool_submit(
-                        DownloadRunFutureFunc(
-                            self.order,
-                            output_dir,
-                            job_identificator.job_id_str(product),
-                        ),
-                        completed_customistation,
-                        product,
-                    )
-                )
 
-        _ = concurrent.futures.wait(download_futures, return_when=concurrent.futures.ALL_COMPLETED)
+                f = self.download_executor.pool_submit(
+                    DownloadRunFutureFunc(
+                        self.order,
+                        output_dir,
+                        job_identificator.job_id_str(product),
+                    ),
+                    completed_customistation,
+                    product,
+                )
+                if f is not None:
+                    download_futures.append(f)
+
+        # Allow interruptions to be processed while futures are running
+        while True:
+            if all([not x.running() for x in download_futures]):
+                break
+            time.sleep(0.1)
 
     def resume(self) -> bool:
         # handle existing customisations
@@ -192,15 +234,15 @@ class TailorApp:
                 logger.warning(f"Could not determine current quota: {e}")
 
         for p_info in self.order.iter_product_info():
-            success_customisation_product_futures.append(
-                self.server_state_monitor_executor.pool_submit(
-                    StateQueryFutureFunc(),
-                    p_info.p_id,
-                    p_info.p_dict,
-                    self.datatailor,
-                    self.datastore,
-                )
+            f = self.server_state_monitor_executor.pool_submit(
+                StateQueryFutureFunc(),
+                p_info.p_id,
+                p_info.p_dict,
+                self.datatailor,
+                self.datastore,
             )
+            if f is not None:
+                success_customisation_product_futures.append(f)
 
         done_success_customisation_product_futures, _ = concurrent.futures.wait(
             success_customisation_product_futures,
@@ -413,6 +455,7 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
         customization_add_func: Callable[[Product], Customisation],
         order: Order,
         job_identificator: JobIdentifier,
+        customisation_blackboard: Queue[Customisation],
         timeout: float = 1800,
         polling_interval: float = 1.0,
         max_retries: int = 10,
@@ -423,6 +466,7 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
         self.customization_add_func = customization_add_func
         self.order = order
         self.job_identificator = job_identificator
+        self.customisation_blackboard = customisation_blackboard
         self.timeout = timeout
         self.polling_interval = polling_interval
         self.max_retries = max_retries
@@ -462,6 +506,7 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
             f"{self.job_id} tracked as {self.job_identificator.registered_objects[product]}"
         )
         customisation = self.try_to_add_customisation(product)
+        self.customisation_blackboard.put(customisation)
         return self.wait_for_success(customisation, product)
 
     def try_to_add_customisation(self, product: Product) -> Optional[Customisation]:
@@ -551,7 +596,7 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
             return
         if self.failed:
             logs = self.get_latest_log(customisation)
-            if not self.order._no_warning_logs:
+            if not getattr(self.order, "_no_warning_logs", None):
                 log_message = logs.split("\n\n")
                 logger.warning(f"{self.job_id}: {log_message[-1]}")
             raise FailedStateTransitionError(

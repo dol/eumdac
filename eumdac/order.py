@@ -113,7 +113,7 @@ class Order:
         os.remove(self._order_file)
 
     def move_to_failed(self) -> None:
-        shutil.move(self._order_file, get_default_order_failed_dir() / self._order_file.name)
+        shutil.move(str(self._order_file), get_default_order_failed_dir() / self._order_file.name)
 
     def collections(self) -> List[str]:
         ret = []

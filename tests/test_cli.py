@@ -86,8 +86,8 @@ class TestCommandLineInterface(unittest.TestCase):
             f"{consumer_key},{consumer_secret}"
         )
 
-    @patch("eumdac.cli.load_credentials")
-    @patch("eumdac.cli.DataStore")
+    @patch("eumdac.cli_helpers.load_credentials")
+    @patch("eumdac.cli_helpers.DataStore")
     def test_describe_list_collections(self, mock_DataStore, mock_load_credentials):
         mock_load_credentials.return_value = self.credentials
         collection = MagicMock(spec=Collection)
@@ -127,8 +127,8 @@ class TestCommandLineInterface(unittest.TestCase):
                 self.cli()
             self.assertRegex(mock_stdout.getvalue(), re.escape(eumdac.__version__))
 
-    @patch("eumdac.cli.load_credentials")
-    @patch("eumdac.cli.DataStore")
+    @patch("eumdac.cli_helpers.load_credentials")
+    @patch("eumdac.cli_helpers.DataStore")
     def test_describe_collection(self, mock_DataStore, mock_load_credentials):
         mock_load_credentials.return_value = self.credentials
         collection = MagicMock(spec=Collection)
@@ -147,15 +147,15 @@ class TestCommandLineInterface(unittest.TestCase):
             out = mock_stdout.getvalue()
             self.assertRegex(out, regex)
 
-    @patch("eumdac.cli.load_credentials")
+    @patch("eumdac.cli_helpers.load_credentials")
     def test_describe_product_without_collection(self, mock_load_credentials):
         mock_load_credentials.return_value = self.credentials
         command_line = ["describe", "-p", "MockProduct", "--debug"]
         with self.assertRaises(ValueError):
             self.cli(command_line)
 
-    @patch("eumdac.cli.load_credentials")
-    @patch("eumdac.cli.DataStore")
+    @patch("eumdac.cli_helpers.load_credentials")
+    @patch("eumdac.cli_helpers.DataStore")
     def test_describe_product(self, mock_DataStore, mock_load_credentials):
         mock_load_credentials.return_value = self.credentials
         product = MagicMock(spec=Product)
@@ -207,8 +207,8 @@ class TestCommandLineInterface(unittest.TestCase):
             for line in expected_lines:
                 self.assertIn(line, mock_stdout.getvalue())
 
-    @patch("eumdac.cli.load_credentials")
-    @patch("eumdac.cli.DataStore")
+    @patch("eumdac.cli_helpers.load_credentials")
+    @patch("eumdac.cli_helpers.DataStore")
     def test_describe_product_flat(self, mock_DataStore, mock_load_credentials):
         mock_load_credentials.return_value = self.credentials
         product = MagicMock(spec=Product)
@@ -259,9 +259,9 @@ class TestCommandLineInterface(unittest.TestCase):
             for line in expected_lines:
                 self.assertIn(line, mock_stdout.getvalue())
 
-    @patch("eumdac.cli.AccessToken")
-    @patch("eumdac.cli.DataStore")
-    @patch("eumdac.cli.load_credentials")
+    @patch("eumdac.cli_helpers.AccessToken")
+    @patch("eumdac.cli_helpers.DataStore")
+    @patch("eumdac.cli_helpers.load_credentials")
     def test_load_credentials(self, mock_load_credentials, mock_DataStore, mock_AccessToken):
         mock_load_credentials.return_value = ("CONSUMER_KEY", "CONSUMER_SECRET")
         mock_DataStore.return_value.collections = []
@@ -270,7 +270,7 @@ class TestCommandLineInterface(unittest.TestCase):
         mock_AccessToken.assert_called_once_with(("CONSUMER_KEY", "CONSUMER_SECRET"))
 
     @patch("pathlib.Path.read_text")
-    @patch("eumdac.cli.DataStore")
+    @patch("eumdac.cli_helpers.DataStore")
     def test_load_credentials_file_not_found(self, mock_DataStore, mock_read_text):
         mock_read_text.side_effect = FileNotFoundError
         command_line = (
@@ -280,9 +280,9 @@ class TestCommandLineInterface(unittest.TestCase):
         with self.assertRaises(EumdacError):
             self.cli(command_line)
 
-    @patch("eumdac.cli.get_credentials_path")
+    @patch("eumdac.cli_helpers.get_credentials_path")
     @patch("eumdac.cli.AccessToken")
-    @patch("eumdac.cli.DataStore")
+    @patch("eumdac.cli_helpers.DataStore")
     def test_load_credentials_corrupted_file(
         self, mock_DataStore, mock_AccessToken, mock_get_credentials_path
     ):
@@ -292,8 +292,8 @@ class TestCommandLineInterface(unittest.TestCase):
         with self.assertRaises(EumdacError):
             self.cli(command_line)
 
-    @patch("eumdac.cli.get_datastore")
-    @patch("eumdac.cli.load_credentials")
+    @patch("eumdac.cli_helpers.get_datastore")
+    @patch("eumdac.cli_helpers.load_credentials")
     def test_search(self, _, mock_get_datastore):
         mock_collection = MagicMock(spec=Collection)
         mock_collection.search.return_value = [
@@ -333,8 +333,8 @@ class TestCommandLineInterface(unittest.TestCase):
             self.cli(command_line)
             self.assertEqual(mock_stdout.getvalue(), expected_output)
 
-    @patch("eumdac.cli.get_datastore")
-    @patch("eumdac.cli.load_credentials")
+    @patch("eumdac.cli_helpers.get_datastore")
+    @patch("eumdac.cli_helpers.load_credentials")
     def test_search_bbox(self, _, mock_get_datastore):
         mock_collection = MagicMock(spec=Collection)
         mock_collection.search.return_value = [
@@ -363,7 +363,7 @@ class TestCommandLineInterface(unittest.TestCase):
         print(mock_collection.call_count)
         mock_collection.search.assert_called_with(bbox="2.0,10.0,10.0,52.0", set="brief")
 
-    @patch("eumdac.cli.load_credentials")
+    @patch("eumdac.cli_helpers.load_credentials")
     def test_local_tailor_set(self, mock_load_credentials):
         mock_load_credentials.return_value = self.credentials
         tailor_url = "http://NON_EXISTANT:40000"
@@ -381,7 +381,7 @@ class TestCommandLineInterface(unittest.TestCase):
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
 
-    @patch("eumdac.cli.load_credentials")
+    @patch("eumdac.cli_helpers.load_credentials")
     def test_local_tailor_instances(self, mock_load_credentials):
         mock_load_credentials.return_value = self.credentials
         tailor_url = "http://NON_EXISTANT:40000"
@@ -407,7 +407,7 @@ class TestCommandLineInterface(unittest.TestCase):
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
 
-    @patch("eumdac.cli.load_credentials")
+    @patch("eumdac.cli_helpers.load_credentials")
     def test_local_tailor_show(self, mock_load_credentials):
         mock_load_credentials.return_value = self.credentials
         tailor_url = "http://NON_EXISTANT:40000"

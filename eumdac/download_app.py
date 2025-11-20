@@ -7,21 +7,27 @@ import fnmatch
 import logging
 import re
 import shutil
+import signal
 import sys
 import tempfile
 import threading
 import time
 from hashlib import md5
 from pathlib import Path
-from typing import IO, Any, Generator, List, Mapping, Optional, Tuple
+from typing import IO, Any, Generator, List, Mapping, Optional, Set, Tuple
 
 import eumdac.common
-from eumdac.futures import EumdacFutureFunc, EumdacThreadPoolExecutor
+import eumdac.product
+from eumdac.futures import (
+    EumdacFutureFunc,
+    EumdacThreadPoolExecutor,
+    FutureAbortedError,
+)
 from eumdac.job_id import JobIdentifier
-from eumdac.logging import logger
+from eumdac.logging import EumdacLogger, logger
 from eumdac.order import Order
 from eumdac.product import Product
-import eumdac.product
+from eumdac.signals import signal_registry
 
 
 def _divide_into_chunks(
@@ -154,7 +160,7 @@ class DownloadApp:
         self.chunk_size = chunk_size
 
     def run(self) -> bool:
-        log(logging.DEBUG, "Starting download(s)")
+        log(EumdacLogger.LOGLEVEL_TRACE, "Starting download(s)")
         return self._run_app()
 
     def shutdown(self) -> None:
@@ -179,6 +185,15 @@ class DownloadApp:
         _download_speed_tracker.start()
 
         reassembling_futures = []
+        tempdirs: Set[Path] = set()
+
+        def remove_tmp_dirs() -> None:
+            for tempdir in tempdirs:
+                if tempdir.exists():
+                    shutil.rmtree(tempdir)
+
+        signal_registry.register(signal.SIGINT, remove_tmp_dirs)
+
         for product in self.order.get_products(self.datastore):
             download_futures = []
             self.job_identificator.register(product)
@@ -231,24 +246,39 @@ class DownloadApp:
                     self.num_download_threads,
                     self.chunk_size,
                 )
+
+                tempdirs.add(list(chunk_dict.keys())[0].parent)
+
                 for func, args in funcs:
-                    download_futures.append(self.download_executor.pool_submit(func, *args))
-                reassembling_futures.append(
-                    self.reassembling_executor.pool_submit(
-                        ReassembleChunkFunc(),
-                        download_futures,
-                        chunk_dict,
-                        product,
-                        output,
-                        self.check_integrity,
-                        job_id,
-                        self.order,
-                    )
+                    f = self.download_executor.pool_submit(func, *args)
+                    if f is not None:
+                        download_futures.append(f)
+                f = self.reassembling_executor.pool_submit(
+                    ReassembleChunkFunc(),
+                    download_futures,
+                    chunk_dict,
+                    product,
+                    output,
+                    self.check_integrity,
+                    job_id,
+                    self.order,
                 )
+                if f is not None:
+                    reassembling_futures.append(f)
 
-        for f in concurrent.futures.as_completed(reassembling_futures):
-            success = success and f.result()
+        try:
+            # Allow interruptions to be processed while futures are running
+            while True:
+                if all([not x.running() for x in reassembling_futures]):
+                    break
+                time.sleep(0.1)
+            # Finally process the outcome of all the completed futures
+            for f in concurrent.futures.as_completed(reassembling_futures):
+                success = success and f.result()
+        except FutureAbortedError:
+            raise
 
+        signal_registry.unregister(signal.SIGINT, remove_tmp_dirs)
         return success
 
 
@@ -261,41 +291,43 @@ def get_download_funcs(
     num_threads: int,
     chunk_size: Optional[int],
 ) -> Tuple[List[Any], Mapping[Path, Optional[Tuple[int, int]]]]:
-    # download chunks
-    with tempfile.TemporaryDirectory(dir=output.parent, suffix=".tmp") as tempdir:
-        chunk_dict: Mapping[Path, Optional[Tuple[int, int]]]
-        if content_size is None:
-            chunk_dict = {Path(tempdir) / "chunk.0": None}
-        else:
-            if chunk_size is None:
-                # At this point we know the content size and can do a chunk based download
-                min_chunk_size = 1024 * 1024 * 100  # 100 MB
-                chunk_size = max(content_size // (num_threads), min_chunk_size)
+    # Choose a tempdir name, but don't create the folder just yet
+    # It will be created once the first download function starts
+    tempdir = tempfile.TemporaryDirectory(dir=output.parent, suffix=".tmp").name
+    chunk_dict: Mapping[Path, Optional[Tuple[int, int]]]
+    if content_size is None:
+        chunk_dict = {Path(tempdir) / "chunk.0": None}
+    else:
+        if chunk_size is None:
+            # At this point we know the content size and can do a chunk based download
+            min_chunk_size = 1024 * 1024 * 100  # 100 MB
+            chunk_size = max(content_size // (num_threads), min_chunk_size)
 
-            chunk_dict = _divide_into_chunks(tempdir, content_size, chunk_size)
+        chunk_dict = _divide_into_chunks(tempdir, content_size, chunk_size)
 
-            log_str = f"{_print_job_id_info(job_id)} Preparing download of {_print_product(product, output)}"
-            if len(chunk_dict) > 1:
-                log_str = f"{log_str}, splitting in {len(chunk_dict)} chunks."
-            log(logging.INFO, log_str)
+        log_str = (
+            f"{_print_job_id_info(job_id)} Preparing download of {_print_product(product, output)}"
+        )
+        if len(chunk_dict) > 1:
+            log_str = f"{log_str}, splitting in {len(chunk_dict)} chunks."
+        log(logging.INFO, log_str)
 
-            download_funcs = []
-            chunk_range: Optional[Tuple[int, int]]
-            for chunk_name, chunk_range in chunk_dict.items():
-                if len(chunk_dict) == 1:
-                    chunk_range = None
-                download_fname = chunk_name
-                download_fname.parent.mkdir(parents=True, exist_ok=True)
-                log(
-                    logging.DEBUG,
-                    f"Scheduling DownloadChunkFunc fo {product}, with range {chunk_range} to {download_fname}",
+        download_funcs = []
+        chunk_range: Optional[Tuple[int, int]]
+        for chunk_name, chunk_range in chunk_dict.items():
+            if len(chunk_dict) == 1:
+                chunk_range = None
+            download_fname = chunk_name
+            log(
+                EumdacLogger.LOGLEVEL_TRACE,
+                f"Scheduling DownloadChunkFunc fo {product}, with range {chunk_range} to {download_fname}",
+            )
+            download_funcs.append(
+                (
+                    DownloadChunkFunc(),
+                    (job_id, product, entry, download_fname, chunk_range),
                 )
-                download_funcs.append(
-                    (
-                        DownloadChunkFunc(),
-                        (job_id, product, entry, download_fname, chunk_range),
-                    )
-                )
+            )
     return download_funcs, chunk_dict
 
 
@@ -315,9 +347,7 @@ class ReassembleChunkFunc(EumdacFutureFunc):
         # wait for all downloads to be completed
         while True:
             if self.aborted:
-                # delete temp dir
-                shutil.rmtree(list(chunk_dict)[0].parent)
-                raise KeyboardInterrupt()
+                raise FutureAbortedError()
             if all(x.done() for x in download_futures):
                 break
             time.sleep(0.1)
@@ -334,9 +364,6 @@ class ReassembleChunkFunc(EumdacFutureFunc):
         else:
             # reassemble the chunks into the outputfile
             _reassemble_from_chunks(chunk_dict, output)
-
-            # delete temp dir
-            shutil.rmtree(list(chunk_dict)[0].parent)
 
             if not check_integrity:
                 success = True
@@ -360,6 +387,10 @@ class ReassembleChunkFunc(EumdacFutureFunc):
                     )
                     success = True
 
+        # delete temp dir
+        tempdir = list(chunk_dict)[0].parent
+        shutil.rmtree(tempdir, ignore_errors=True)
+
         if success:
             order.update(None, product._id, "DONE")
             log(
@@ -368,7 +399,10 @@ class ReassembleChunkFunc(EumdacFutureFunc):
             )
         else:
             order.update(None, product._id, "FAILED")
-            log(logging.ERROR, f"{_print_job_id_info(job_id)} Download failure: {product}")
+            log(
+                logging.ERROR,
+                f"{_print_job_id_info(job_id)} Download failure: {product}",
+            )
 
         return success
 
@@ -394,7 +428,8 @@ class DownloadChunkFunc(EumdacFutureFunc):
         output: Path,
         chunk_range: Optional[Tuple[int, int]],
     ) -> None:
-        output.parent.mkdir(exist_ok=True, parents=True)
+        # Create parent path now that it is needed
+        output.parent.mkdir(parents=True, exist_ok=True)
         download_object_str = ""
         job_id_debug_label = str(job_id)
         job_id_label: str = _print_job_id_info(job_id)
@@ -404,45 +439,74 @@ class DownloadChunkFunc(EumdacFutureFunc):
             bytes_to_read = chunk_range[1] - chunk_range[0]
             download_object_str = f"chunk {chunk_range}"
             log(
-                logging.DEBUG,
+                EumdacLogger.LOGLEVEL_TRACE,
                 f"{job_id_debug_label} Downloading {bytes_to_read} bytes of {output} [chunk-based]",
             )
         else:
             bytes_to_read = -1
             download_object_str = "product"
-            log(logging.DEBUG, f"{job_id_debug_label} Downloading {output} [full-file]")
-        max_download_attempts = 3
+            log(
+                EumdacLogger.LOGLEVEL_TRACE,
+                f"{job_id_debug_label} Downloading {output} [full-file]",
+            )
+        max_download_attempts = eumdac.config.download_app_max_chunk_download_attempts
         download_attempts = 0
         done = False
         while not done:
             download_attempts += 1
+            log(EumdacLogger.LOGLEVEL_TRACE, f"{job_id_label} Attempt {download_attempts}")
             with output.open("wb") as outf:
                 if self.aborted:
-                    raise KeyboardInterrupt()
-                modified_referer = f"{eumdac.common.headers['referer']} JobID: {job_id[1]}"
-                with product.open(
-                    entry=entry,
-                    chunk=chunk_range,
-                    custom_headers={
-                        "referer": modified_referer,
-                    },
-                ) as fsrc:
-                    if bytes_to_read == -1:
-                        bytes_to_read = _get_content_size(fsrc)  # type: ignore
-                    while True:
-                        if self.aborted:
-                            raise KeyboardInterrupt()
-                        chunk = fsrc.read(1024 * 1024)  # type: ignore
-                        _download_speed_tracker.update(1024 * 1024)
-                        if not chunk:
-                            break
-                        outf.write(chunk)
+                    raise FutureAbortedError()
+                try:
+                    modified_referer = f"{eumdac.common.headers['referer']} JobID: {job_id[1]}"
+                    with product.open(
+                        entry=entry,
+                        chunk=chunk_range,
+                        custom_headers={
+                            "referer": modified_referer,
+                        },
+                    ) as fsrc:
+                        log(
+                            EumdacLogger.LOGLEVEL_TRACE,
+                            f"{job_id_label} Target bytes: {bytes_to_read}",
+                        )
+                        if bytes_to_read == -1:
+                            bytes_to_read = _get_content_size(fsrc)  # type: ignore
+                        while True:
+                            if self.aborted:
+                                raise FutureAbortedError()
+                            chunk = fsrc.read(1024 * 1024)  # type: ignore
+                            _download_speed_tracker.update(1024 * 1024)
+                            if not chunk:
+                                break
+                            try:
+                                outf.write(chunk)
+                            except Exception as e:
+                                log(
+                                    logging.ERROR,
+                                    f"{job_id_label} Aborting download of {download_object_str}: {e}",
+                                )
+                                return
+                        log(EumdacLogger.LOGLEVEL_TRACE, f"{job_id_label} Done downloading")
+                except FutureAbortedError:
+                    raise
+                except Exception as e:
+                    log(
+                        logging.WARNING,
+                        f"{job_id_label} Got unexpected exception when downloading, will try to recover: {e}",
+                    )
 
             # Check downloaded size
             downloaded_bytes = output.stat().st_size
+            log(EumdacLogger.LOGLEVEL_TRACE, f"{job_id_label} Downloaded bytes: {downloaded_bytes}")
+            log(EumdacLogger.LOGLEVEL_TRACE, f"{job_id_label} Expected bytes:   {bytes_to_read}")
             if downloaded_bytes != bytes_to_read:
                 if download_attempts > max_download_attempts:
-                    log(logging.ERROR, f"{job_id_label} Download {download_object_str} failed.")
+                    log(
+                        logging.ERROR,
+                        f"{job_id_label} Download of {download_object_str} failed.",
+                    )
                     done = True
                 else:
                     log(
@@ -453,14 +517,19 @@ class DownloadChunkFunc(EumdacFutureFunc):
                         # Reset target bytes to fetch from the next server response
                         bytes_to_read = -1
             else:
-                log(logging.DEBUG, f"{job_id_debug_label} Download {output} finished")
+                log(EumdacLogger.LOGLEVEL_TRACE, f"{job_id_debug_label} Download {output} finished")
                 done = True
+
+        log(EumdacLogger.LOGLEVEL_TRACE, f"{job_id_label} Final size:   {output.stat().st_size}")
 
 
 def _check_chunks(chunks: Mapping[Path, Tuple[int, int]], job_id: Optional[str] = "") -> bool:
     for fname, chunk_range in chunks.items():
         if not fname.exists():
-            log(logging.ERROR, f"{job_id} Error checking chunk {fname}: file does not exist")
+            log(
+                logging.ERROR,
+                f"{job_id} Error checking chunk {fname}: file does not exist",
+            )
             return False
         expected_chunk_size = chunk_range[1] - chunk_range[0]
         if fname.stat().st_size != expected_chunk_size:
@@ -544,7 +613,10 @@ def _already_present(
                     logging.WARN,
                     f"{_print_job_id_info(job_id)} Skipping integrity check: no MD5 metadata found for {output.name}",
                 )
-            log(logging.INFO, f"{_print_job_id_info(job_id)} Skip {output}, file already exists")
+            log(
+                logging.INFO,
+                f"{_print_job_id_info(job_id)} Skip {output}, file already exists",
+            )
             return True
     return False
 

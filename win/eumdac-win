@@ -1,6 +1,12 @@
 #!/bin/python
 """EUMETSAT Data Access Client"""
 
+# Prepare for multiprocessing so sys.argv is cleaned up
+# before any argument parsing occurs in the cli method
+if __name__ == '__main__':
+    import multiprocessing
+    multiprocessing.freeze_support()
+
 import ctypes
 from eumdac.cli import cli
 
