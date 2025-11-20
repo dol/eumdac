@@ -69,17 +69,22 @@ class Product:
     )
 
     def __init__(self, collection_id: str, product_id: str, datastore: DataStore) -> None:
+        """
+        Init the product from Collection id, Product id, and a Data Store reference
+        """
         self._id = product_id
         self.datastore = datastore
         self.collection = self.datastore.get_collection(collection_id)
 
     def __str__(self) -> str:
+        """Return the string representation of the Product id"""
         return str(self._id)
 
     def __repr__(self) -> str:
         return f"{self.__class__}({self.collection._id}, {self._id})"
 
     def __eq__(self, other: Any) -> bool:
+        """Compare products based on Collection and Product id"""
         return isinstance(other, self.__class__) and (
             self.collection._id,
             self._id,
@@ -89,9 +94,11 @@ class Product:
         )
 
     def __lt__(self, other: Product) -> bool:
+        """Compare products based on Collection and Product id"""
         return (self.collection._id, self._id) < (other.collection._id, other._id)
 
     def __hash__(self) -> int:
+        """Return the hash representation of the product"""
         return hash(repr(self))
 
     def _parse_browse_properties(
@@ -219,11 +226,13 @@ class Product:
 
     @property
     def sensing_start(self) -> datetime:
+        """Sensing start time for the product"""
         self._ensure_sensing_publication_dates()
         return self._sensing_start  # type: ignore
 
     @property
     def sensing_end(self) -> datetime:
+        """Sensing start time for the product"""
         self._ensure_sensing_publication_dates()
         return self._sensing_end  # type: ignore
 
@@ -267,7 +276,7 @@ class Product:
     @property
     def timeliness(self) -> Optional[str]:
         """Timeliness of the product"""
-        self._ensure_properties()
+        self._ensure_download_properties()
         if "timeliness" in self._download_properties["productInformation"]:  # type: ignore[index]
             return str(self._download_properties["productInformation"]["timeliness"])  # type: ignore[index]
         return None
@@ -312,6 +321,7 @@ class Product:
 
     @property
     def ingested(self) -> Optional[datetime]:
+        """Publication time for the product"""
         self._ensure_sensing_publication_dates()
         return self._publication_time  # type: ignore
 
@@ -383,7 +393,7 @@ class Product:
     @property
     def repeat_cycle(self) -> Optional[str]:
         """Repeat cycle number (only for MTG products)"""
-        self._ensure_properties()
+        self._ensure_download_properties()
         if (
             self.is_mtg
             and "repeatCycleIdentifier"
@@ -397,7 +407,7 @@ class Product:
     @property
     def region_coverage(self) -> Optional[str]:
         """Region Coverage (only for MTG products)"""
-        self._ensure_properties()
+        self._ensure_download_properties()
         if (
             self.is_mtg
             and "majorRegionCoverage"
@@ -411,7 +421,7 @@ class Product:
     @property
     def subregion_identifier(self) -> Optional[str]:
         """Sub-Region (only for MTG products)"""
-        self._ensure_properties()
+        self._ensure_download_properties()
         if (
             self.is_mtg
             and "subRegionIdentifier"

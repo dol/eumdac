@@ -37,6 +37,7 @@ class CustomFormatter(logging.Formatter):
             logging.WARNING: colorize(self.fmt, "yellow", not color),
             logging.ERROR: colorize(self.fmt, "bold_red", not color),
             logging.CRITICAL: colorize(self.fmt, "bold_red_underline", not color),
+            EumdacLogger.LOGLEVEL_TRACE: colorize(self.fmt, "purple", not color),
         }
 
     def format(self, record: logging.LogRecord) -> str:
@@ -49,6 +50,7 @@ def colorize(txt: str, color: str, no_color: bool = False) -> str:
     known_colors = {
         "grey": "\x1b[37;1m",
         "blue": "\x1b[94;1m",
+        "purple": "\x1b[95;1m",
         "yellow": "\x1b[93;1m",
         "bold_red": "\x1b[31;1m",
         "bold_red_underline": "\x1b[31;1;4m",
@@ -86,6 +88,7 @@ class ProgressBarHandler(logging.StreamHandler):  # type:ignore
 
 class EumdacLogger(logging.Logger):
     LOGLEVEL_PROGRESS = logging.INFO + 1
+    LOGLEVEL_TRACE = logging.DEBUG - 5
 
     def __init__(self, name: str, level: int = logging.NOTSET):
         super().__init__(name, level)
@@ -97,15 +100,21 @@ class EumdacLogger(logging.Logger):
     def progress(self, msg: str, *args: Any, **kwargs: Any) -> None:
         self.log(EumdacLogger.LOGLEVEL_PROGRESS, msg, *args, **kwargs)
 
+    def trace(self, msg: str, *args: Any, **kwargs: Any) -> None:
+        self.log(EumdacLogger.LOGLEVEL_TRACE, msg, *args, **kwargs)
+
 
 logging.setLoggerClass(EumdacLogger)
-logger = logging.getLogger(__package__)  # type:ignore
+logger: EumdacLogger = logging.getLogger(__package__)  # type:ignore
 
 
 def init_logger(level: str = "INFO", progress_bars: bool = False) -> None:
+    global logger
+
     loglevels = {
-        "VERBOSE": logging.DEBUG,  # VERBOSE is DEBUG but less technical
+        "TRACE": EumdacLogger.LOGLEVEL_TRACE,  # TRACE is DEBUG but more technical
         "DEBUG": logging.DEBUG,
+        "VERBOSE": logging.DEBUG,  # VERBOSE is DEBUG but less technical
         "INFO": logging.INFO,
         "PROGRESS": EumdacLogger.LOGLEVEL_PROGRESS,
         "WARNING": logging.WARNING,
@@ -113,24 +122,37 @@ def init_logger(level: str = "INFO", progress_bars: bool = False) -> None:
         "CRITICAL": logging.CRITICAL,
     }
 
-    global logger
+    logging.addLevelName(EumdacLogger.LOGLEVEL_PROGRESS, "PROGRESS")
+    logging.addLevelName(EumdacLogger.LOGLEVEL_TRACE, "TRACE")
+
     logging.setLoggerClass(EumdacLogger)
     logger = logging.getLogger(__package__)  # type:ignore
     logger.handlers.clear()
+
     stdout_handler = logging.StreamHandler(sys.stdout)
+    stderr_handler = logging.StreamHandler(sys.stderr)
+
+    # Configure the format based on the requested level
+    colorize = sys.stderr.isatty() and not platform.system() == "Windows"
+    if level in ["DEBUG", "TRACE"]:  # VERBOSE gets no technical details
+        formatter = CustomFormatter(
+            "%(asctime)s | PID: %(process)d | %(threadName)s | "
+            "%(func_trace)-40s - %(levelname)-8s - %(message)s",
+            color=colorize,
+        )
+    else:
+        formatter = CustomFormatter("%(message)s", color=colorize)
+
+    stdout_handler.setFormatter(formatter)
+    stderr_handler.setFormatter(formatter)
     stdout_handler.addFilter(LevelFilter(["INFO"]))
     stdout_handler.addFilter(TraceFilter())
-
-    progress_handler: ProgressBarHandler = ProgressBarHandler()
-    progress_handler.addFilter(LevelFilter(["PROGRESS"]))
-    logging.addLevelName(EumdacLogger.LOGLEVEL_PROGRESS, "PROGRESS")
-
-    stderr_handler = logging.StreamHandler(sys.stderr)
     stderr_handler.addFilter(
         LevelFilter(
             [
                 "WARNING",
                 "DEBUG",
+                "TRACE",
                 "ERROR",
                 "CRITICAL",
             ]
@@ -138,23 +160,14 @@ def init_logger(level: str = "INFO", progress_bars: bool = False) -> None:
     )
     stderr_handler.addFilter(TraceFilter())
 
-    colorize = sys.stderr.isatty() and not platform.system() == "Windows"
-
-    # Avoid having the custom format in VERBOSE
-    if level in ["DEBUG"]:
-        formatter = CustomFormatter(
-            "%(asctime)s | %(threadName)s | " "%(func_trace)-40s - %(levelname)-8s - %(message)s",
-            color=colorize,
-        )
-    else:
-        formatter = CustomFormatter("%(message)s", color=colorize)
-
-    stdout_handler.setFormatter(formatter)
-    progress_handler.setFormatter(formatter)
-    stderr_handler.setFormatter(formatter)
     logger.addHandler(stdout_handler)
     logger.addHandler(stderr_handler)
+
+    progress_handler: ProgressBarHandler = ProgressBarHandler()
+    progress_handler.addFilter(LevelFilter(["PROGRESS"]))
+    progress_handler.setFormatter(formatter)
     if progress_bars and sys.stdout.isatty():
         logger.addHandler(progress_handler)
         logger.set_progress_handler(progress_handler)  # type:ignore
+
     logger.setLevel(loglevels[level])

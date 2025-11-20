@@ -9,7 +9,7 @@ stages:
 test-long:
    stage: unit_testing
    # use miniconda3 docker image, for simple access to various python versions with tox-conda
-   image: continuumio/miniconda3
+   image: harbor.eumetsat.int/uscdas/continuumio/miniconda3
    script:
      - source /opt/conda/bin/activate
      - python -V
@@ -28,7 +28,7 @@ test-long:
 test-short:
    stage: unit_testing
    # use miniconda3 docker image, for simple access to various python versions with tox-conda
-   image: continuumio/miniconda3
+   image: harbor.eumetsat.int/uscdas/continuumio/miniconda3
    script:
      - source /opt/conda/bin/activate
      - python -V
@@ -45,7 +45,7 @@ test-integration:
    stage: integration_testing
    retry: 1
    # use miniconda3 docker image, for simple access to various python versions with tox-conda
-   image: continuumio/miniconda3
+   image: harbor.eumetsat.int/uscdas/continuumio/miniconda3
    script:
      - source /opt/conda/bin/activate
      - python -V
@@ -121,7 +121,9 @@ build-linux-exec:
       if [[ "$TARGET_ENV" == "VAL" ]]; then
         BINARY_NAME="veumdac"
         sed -i "s/api.eumetsat/vapi.eumetsat/g" eumdac/endpoints.ini
+        sed -i "s/subscribe.data/vsubscribe.data/g" eumdac/endpoints.ini
         sed -i 's/"credentials"/"vcredentials"/g' eumdac/config.py
+        sed -i "s#/credentials#/vcredentials#g" eumdac/cli_subscriptions.py
       else
         BINARY_NAME="eumdac-linux"
       fi
@@ -356,7 +358,7 @@ test-win11-binary:
 generate-docs:
   stage: documentation
   # use miniconda3 docker image, for simple access to various python versions with tox-conda
-  image: continuumio/miniconda3
+  image: harbor.eumetsat.int/uscdas/continuumio/miniconda3
   dependencies: []
   script:
     - source /opt/conda/bin/activate
