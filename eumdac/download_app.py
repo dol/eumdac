@@ -467,12 +467,12 @@ class DownloadChunkFunc(EumdacFutureFunc):
                             "referer": modified_referer,
                         },
                     ) as fsrc:
+                        if bytes_to_read == -1:
+                            bytes_to_read = _get_content_size(fsrc)  # type: ignore
                         log(
                             EumdacLogger.LOGLEVEL_TRACE,
                             f"{job_id_label} Target bytes: {bytes_to_read}",
                         )
-                        if bytes_to_read == -1:
-                            bytes_to_read = _get_content_size(fsrc)  # type: ignore
                         while True:
                             if self.aborted:
                                 raise FutureAbortedError()
