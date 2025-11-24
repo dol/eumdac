@@ -276,9 +276,14 @@ class Product:
     @property
     def timeliness(self) -> Optional[str]:
         """Timeliness of the product"""
-        self._ensure_download_properties()
-        if "timeliness" in self._download_properties["productInformation"]:  # type: ignore[index]
-            return str(self._download_properties["productInformation"]["timeliness"])  # type: ignore[index]
+        self._ensure_properties()
+        if "timeliness" in self._browse_properties["productInformation"]:  # type: ignore[index]
+            return str(self._browse_properties["productInformation"]["timeliness"])  # type: ignore[index]
+        else:
+            # Timeliness may not always be in the browse properties, it may be in the download ones
+            self._ensure_download_properties()
+            if "timeliness" in self._download_properties["productInformation"]:  # type: ignore[index]
+                return str(self._download_properties["productInformation"]["timeliness"])  # type: ignore[index]
         return None
 
     @property
