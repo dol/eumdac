@@ -25,4 +25,5 @@ def get_url_path() -> Path:
 download_app_max_chunk_download_attempts = 5
 
 # Configuration for tailor_app.py
-PERCENTAGE_WARNING = 90
+tailor_app_quota_percentage_warning = 90
+tailor_app_max_retries = 5

@@ -105,7 +105,7 @@ class Order:
         if self.all_done():
             return "DONE"
         for p_info in self.iter_product_info():
-            if p_info.p_dict["server_state"] in ("FAILED", "INACTIVE"):
+            if p_info.p_dict["server_state"] in ("FAILED", "INACTIVE", "KILLED"):
                 return "FAILED"
         return "NOT COMPLETED"
 

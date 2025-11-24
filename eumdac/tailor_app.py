@@ -18,7 +18,7 @@ from pathlib import Path
 from queue import Queue, Empty
 from typing import Any, Callable, Dict, Generator, Iterable, List, Optional, Tuple
 
-from eumdac.config import PERCENTAGE_WARNING
+import eumdac.config
 from eumdac.customisation import (
     Customisation,
     CustomisationError,
@@ -118,11 +118,11 @@ class TailorApp:
 
                 logger.debug(f"Trying to clean up {c}")
                 try:
-                    c.kill()
+                    if c.status not in ["DONE", "FAILED", "KILLED"]:
+                        c.kill()
                 except Exception as e:
                     # Job may be already over, it's ok if cancelling fails
                     logger.debug(f"Failed to kill {c}: {e}")
-                    pass
 
                 try:
                     c.delete()
@@ -224,7 +224,10 @@ class TailorApp:
         try:
             user_name = self.datatailor.user_info["username"]
             quota_info = self.datatailor.quota["data"][user_name]
-            if quota_info["space_usage_percentage"] > PERCENTAGE_WARNING:
+            if (
+                quota_info["space_usage_percentage"]
+                > eumdac.config.tailor_app_quota_percentage_warning
+            ):
                 logger.warning(f"Reaching maximum quota: {quota_info['space_usage_percentage']}%")
             elif quota_info["space_usage_percentage"] > 100:
                 logger.warning(f"Over maximum quota: {quota_info['space_usage_percentage']}%")
@@ -458,7 +461,7 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
         customisation_blackboard: Queue[Customisation],
         timeout: float = 1800,
         polling_interval: float = 1.0,
-        max_retries: int = 10,
+        max_retries: int = -1,
         max_timeouts: int = 3,
         wait_timedelta: timedelta = timedelta(seconds=5.0),
     ) -> None:
@@ -469,6 +472,8 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
         self.customisation_blackboard = customisation_blackboard
         self.timeout = timeout
         self.polling_interval = polling_interval
+        if max_retries < 0:
+            max_retries = eumdac.config.tailor_app_max_retries
         self.max_retries = max_retries
         self.max_timeouts = max_timeouts
         self.wait_timedelta = wait_timedelta
@@ -477,12 +482,13 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
         self.failed = False
         self.state = State("UNSUBMITTED", "")
         self.state_transitions: Dict[str, List[str]] = {
-            "UNSUBMITTED": ["QUEUED", "RUNNING", "DONE", "FAILED", "INACTIVE"],
-            "QUEUED": ["QUEUED", "RUNNING", "DONE", "FAILED", "INACTIVE"],
-            "RUNNING": ["RUNNING", "DONE", "FAILED", "INACTIVE"],
+            "UNSUBMITTED": ["QUEUED", "RUNNING", "DONE", "FAILED", "INACTIVE", "KILLED"],
+            "QUEUED": ["QUEUED", "RUNNING", "DONE", "FAILED", "INACTIVE", "KILLED"],
+            "RUNNING": ["RUNNING", "DONE", "FAILED", "INACTIVE", "KILLED"],
             "DONE": [],
             "FAILED": [],
-            "INACTIVE": [],
+            "INACTIVE": ["KILLED"],
+            "KILLED": ["KILLED"],
         }
         self.timed_out = False
         self.job_identificator = job_identificator
@@ -564,8 +570,8 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
                     customisation.delete()
 
                 retries += 1
-                logger.debug(
-                    f"{self.job_id}: {self} failed with {fste} on try {retries}/{self.max_retries}"
+                logger.warning(
+                    f"{self.job_id}: Customisation {customisation._id} for {product} failed on attempt {retries}/{self.max_retries}"
                 )
                 if retries < self.max_retries:
                     # if we retry this reinitialize state
@@ -591,7 +597,7 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
         self.transition(customisation, product_id)
 
         self.terminated = self.state.name == "DONE"
-        self.failed = self.state.name in ["FAILED", "INACTIVE"]
+        self.failed = self.state.name in ["FAILED", "INACTIVE", "KILLED"]
         if self.terminated:
             return
         if self.failed:
@@ -628,6 +634,7 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
                 "DONE": "has finished",
                 "FAILED": "has failed",
                 "INACTIVE": "is inactive",
+                "KILLED": "has been cancelled",
             }
             logger.info(
                 f"{self.job_id}: Customisation {customisation._id} for {product_id} {suffix[new_state]}"
