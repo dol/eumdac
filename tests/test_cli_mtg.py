@@ -44,12 +44,12 @@ class TestCommandLineInterface(unittest.TestCase):
         return mock
 
     @unittest.skipIf(INTEGRATION_TESTING, "Covered by integration testing")
-    @patch("eumdac.cli.get_datastore")
-    @patch("eumdac.cli.load_credentials")
-    def test_download_coverage(self, _, mock_get_datastore):
+    @patch("eumdac.cli_helpers.get_datastore")
+    @patch("eumdac.cli_helpers.load_credentials")
+    def test_download_coverage(self, _load_credentials, mock_get_datastore):
         mock_DataStore = MagicMock(spec=eumdac.DataStore)
         mock_get_datastore.return_value = mock_DataStore
-
+        _load_credentials.return_value = self.credentials
         mock_collection = MagicMock(spec=Collection)
         mock_collection.search.return_value = []
         mock_DataStore.get_collection.return_value = mock_collection
