@@ -1,7 +1,12 @@
 # Copyright holder
 EUMETSAT
- 
-# List of development authors
+
+# Maintainers
+Rafa de la Hoz - EUMETSAT
+Joaquin Rodriguez-Guerra - EUMETSAT
+Christopher Saloman - EUMETSAT
+
+# Contributors
 Carlos Horn
 Ben Loveday
 Niklas Jordan
@@ -11,9 +16,8 @@ Eoin O'Neill
 Pramit Ghosh
 Yigit Öner Altintas
 Luisa Araujo
-Christopher Saloman - EUMETSAT
-Joaquin Rodriguez-Guerra - EUMETSAT
-Rafa de la Hoz - EUMETSAT
+Anthony Morrison
+Emanuel Castanho
 
 # Support
 

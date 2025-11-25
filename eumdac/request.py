@@ -48,7 +48,7 @@ class RetryAndLog(Retry):
         if error:
             cause = f'{cause}error: "{error}"'
 
-        logger.info(f"Trying again for {target_uri} due to {cause}")
+        logger.warning(f"Trying again for {target_uri} due to {cause}")
         return super().increment(method, url, response, error, _pool, _stacktrace)
 
 

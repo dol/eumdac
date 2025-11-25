@@ -3,12 +3,13 @@ stages:
   - unit_testing
   - integration_testing
   - distribution
+  - val_distribution
   - binary_testing
 
 test-long:
    stage: unit_testing
    # use miniconda3 docker image, for simple access to various python versions with tox-conda
-   image: continuumio/miniconda3
+   image: harbor.eumetsat.int/uscdas/continuumio/miniconda3
    script:
      - source /opt/conda/bin/activate
      - python -V
@@ -20,8 +21,6 @@ test-long:
          coverage_format: cobertura
          path: coverage.xml
    rules:
-     - if: "$CI_MERGE_REQUEST_TITLE =~ /^Draft:/"
-       when: never
      - if: "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH"
      - if: '$CI_PIPELINE_SOURCE == "schedule"'
      - if: "$CI_PIPELINE_SOURCE == $CI_PIPELINE_SOURCE"
@@ -29,7 +28,7 @@ test-long:
 test-short:
    stage: unit_testing
    # use miniconda3 docker image, for simple access to various python versions with tox-conda
-   image: continuumio/miniconda3
+   image: harbor.eumetsat.int/uscdas/continuumio/miniconda3
    script:
      - source /opt/conda/bin/activate
      - python -V
@@ -44,8 +43,9 @@ test-short:
 
 test-integration:
    stage: integration_testing
+   retry: 1
    # use miniconda3 docker image, for simple access to various python versions with tox-conda
-   image: continuumio/miniconda3
+   image: harbor.eumetsat.int/uscdas/continuumio/miniconda3
    script:
      - source /opt/conda/bin/activate
      - python -V
@@ -69,23 +69,39 @@ build-win-exec:
     - conda info --envs
     - python --version
     - pyinstaller --version
+    # Handle VAL version
+    - >
+      if ($TARGET_ENV -eq "VAL") {
+        $BINARY_NAME = "veumdac.exe"
+        (Get-Content .\eumdac\endpoints.ini).Replace('api.eumetsat.int', 'vapi.eumetsat.int') | Set-Content .\eumdac\endpoints.ini
+        (Get-Content .\eumdac\config.py).Replace('"credentials"', '"vcredentials"') | Set-Content .\eumdac\config.py
+      } else {
+        $BINARY_NAME = "eumdac.exe"
+      }
     - pip install .
     - pip install pillow
     - cd win
     - python update-version.py
     - cd ..
     - pyinstaller win\eumdac-win --add-data "eumdac\endpoints.ini;eumdac" --onefile --name eumdac --version-file=win\eumdac-win-version.py --icon win\eumdac-logo.png
-    - copy .\dist\eumdac.exe .
-
+    - copy .\dist\eumdac.exe $BINARY_NAME
   artifacts:
     name: "eumdac-win"
     paths: [eumdac.exe]
-
-  # when: manual # This setting turns a job into a manual one
   rules:
     - if: "$INTEGRATION"
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    - if: $CI_COMMIT_BRANCH
+
+build-val-win-exec:
+  extends: build-win-exec
+  stage: val_distribution
+  variables: 
+    TARGET_ENV: "VAL"
+  artifacts:
+    name: "veumdac-win"
+    paths: [veumdac.exe]
 
 build-linux-exec:
   stage: distribution
@@ -100,13 +116,24 @@ build-linux-exec:
     - pip --version
     - pip install pyinstaller
     - pyinstaller --version
+    # Handle VAL version
+    - > 
+      if [[ "$TARGET_ENV" == "VAL" ]]; then
+        BINARY_NAME="veumdac"
+        sed -i "s/api.eumetsat/vapi.eumetsat/g" eumdac/endpoints.ini
+        sed -i "s/subscribe.data/vsubscribe.data/g" eumdac/endpoints.ini
+        sed -i 's/"credentials"/"vcredentials"/g' eumdac/config.py
+        sed -i "s#/credentials#/vcredentials#g" eumdac/cli_subscriptions.py
+      else
+        BINARY_NAME="eumdac-linux"
+      fi
     # Install EUMDAC
     - pip install .
     # Create the EUMDAC executable
     - pyinstaller bin/eumdac --add-data "eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli
     # Rename the executable from 'eumdac.cli' to 'eumdac'
     - mv eumdac eumdac.folder
-    - mv dist/eumdac.cli eumdac-linux
+    - mv dist/eumdac.cli $BINARY_NAME
     - ls
   artifacts:
     name: "eumdac-linux"
@@ -116,6 +143,16 @@ build-linux-exec:
      - if: "$INTEGRATION"
      - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
      - if: '$CI_PIPELINE_SOURCE == "schedule"'
+     - if: $CI_COMMIT_BRANCH
+
+build-val-linux-exec:
+  extends: build-linux-exec
+  stage: val_distribution
+  variables: 
+    TARGET_ENV: "VAL"
+  artifacts:
+    name: "veumdac-linux"
+    paths: [veumdac]
 
 build-mac-binary:
   stage: distribution
@@ -123,21 +160,30 @@ build-mac-binary:
     - macos
   script:
     - echo "Manual Job to create a MacOS executable of EUMDAC"
+    # Handle VAL version
+    - > 
+      if [[ "$TARGET_ENV" == "VAL" ]]; then
+        BINARY_NAME="veumdac"
+        sed -ie "s/api.eumetsat/vapi.eumetsat/g" eumdac/endpoints.ini
+        sed -ie 's/"credentials"/"vcredentials"/g' eumdac/config.py
+      else
+        BINARY_NAME="eumdac"
+      fi
     # Create the EUMDAC x86_64 executable
     - echo "Building Intel x86_64 binary"
     - conda activate eumdac.build.x64
     - pip install .
     - pyinstaller bin/eumdac --add-data "eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli --target-architecture=x86_64
-    - mkdir dist/x86_64/
-    - mv dist/eumdac.cli dist/x86_64/eumdac
+    - mkdir -p dist/x86_64/
+    - mv dist/eumdac.cli dist/x86_64/$BINARY_NAME
     - rm -r build *.spec
     # Create the EUMDAC arm64 executable
     - echo "Building ARM binary"
     - conda activate eumdac.build.arm64
     - pip install .
     - pyinstaller bin/eumdac --add-data "eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli --target-architecture=arm64
-    - mkdir dist/arm64/
-    - mv dist/eumdac.cli dist/arm64/eumdac
+    - mkdir -p dist/arm64/
+    - mv dist/eumdac.cli dist/arm64/$BINARY_NAME
   artifacts:
     name: "eumdac-macos"
     paths: [dist/x86_64/eumdac, dist/arm64/eumdac]
@@ -145,15 +191,26 @@ build-mac-binary:
     - if: "$INTEGRATION"
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    - if: $CI_COMMIT_BRANCH
+
+build-val-mac-binary:
+  extends: build-mac-binary
+  stage: val_distribution
+  variables: 
+    TARGET_ENV: "VAL"
+  artifacts:
+    name: "veumdac-macos"
+    paths: [dist/x86_64/veumdac, dist/arm64/veumdac]
 
 test-mac-binary:
   stage: binary_testing
+  retry: 1
   tags:
     - macos
   dependencies:
     - "build-mac-binary"
   variables:
-    DEBUG: "False"
+    DEBUG: "True"
   script:
     - ls
     - conda info --envs
@@ -167,6 +224,7 @@ test-mac-binary:
     - cp dist/arm64/eumdac eumdac-testing/cli-testing/eumdac_OPE
     - cd eumdac-testing/cli-testing/
     # - git checkout $EUMDAC_TESTING_BRANCH
+    - git checkout dev-3.1.0
     - export ENV_VARIABLE=OPE ; export consumer_key_OPE=$MAC_KEY ; export consumer_secret_OPE=$MAC_SECRET ; pytest eumdac_cli_tests.py -v -s -rA --junitxml=test-mac-binary-report.xml
   rules:
     - if: "$INTEGRATION"
@@ -180,12 +238,13 @@ test-mac-binary:
 
 test-linux-binary:
   stage: binary_testing
+  retry: 1
   tags:
     - linux
   dependencies:
     - "build-linux-exec"
   variables:
-    DEBUG: "False"
+    DEBUG: "True"
   script:
     - ls
     - conda activate eumdac_binary_test
@@ -202,6 +261,7 @@ test-linux-binary:
     - cd eumdac-testing/cli-testing/
     # pwd
     # - git checkout $EUMDAC_TESTING_BRANCH
+    - git checkout dev-3.1.0
     - export ENV_VARIABLE=OPE ; export consumer_key_OPE=$LINUX_KEY ; export consumer_secret_OPE=$LINUX_SECRET ; pytest eumdac_cli_tests.py -v --junitxml=test-linux-binary-report.xml
   rules:
      - if: "$INTEGRATION"
@@ -216,12 +276,13 @@ test-linux-binary:
 
 test-win10-binary:
   stage: binary_testing
+  retry: 1
   tags:
     - Windows
   dependencies:
     - "build-win-exec"
   variables:
-    DEBUG: "False"
+    DEBUG: "True"
   script:
     - ls
     - conda info --envs
@@ -234,6 +295,7 @@ test-win10-binary:
     - cp eumdac.exe eumdac-testing/cli-testing/eumdac.exe
     - cd eumdac-testing/cli-testing/
     # - git checkout $EUMDAC_TESTING_BRANCH
+    - git checkout dev-3.1.0
     - git config --system core.longpaths true
     - $Env:ENV_VARIABLE = "OPE"
     - $Env:ENV_OS = "Windows"
@@ -254,12 +316,13 @@ test-win10-binary:
 
 test-win11-binary:
   stage: binary_testing
+  retry: 1
   tags:
     - Windows11
   dependencies:
     - "build-win-exec"
   variables:
-    DEBUG: "False"
+    DEBUG: "True"
   script:
     #- whoami
     - ls
@@ -273,6 +336,7 @@ test-win11-binary:
     - cp eumdac.exe eumdac-testing/cli-testing/eumdac.exe
     - cd eumdac-testing/cli-testing/
     # - git checkout $EUMDAC_TESTING_BRANCH
+    - git checkout dev-3.1.0
     - git config --system core.longpaths true
     - $Env:ENV_VARIABLE = "OPE"
     - $Env:ENV_OS = "Windows"
@@ -294,7 +358,7 @@ test-win11-binary:
 generate-docs:
   stage: documentation
   # use miniconda3 docker image, for simple access to various python versions with tox-conda
-  image: continuumio/miniconda3
+  image: harbor.eumetsat.int/uscdas/continuumio/miniconda3
   dependencies: []
   script:
     - source /opt/conda/bin/activate
@@ -410,6 +474,7 @@ generate-docs:
   artifacts:
     paths:
       - docs/
+  when: manual
 
 deploy-docs:
    stage: documentation

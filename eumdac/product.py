@@ -51,6 +51,9 @@ class Product:
     _id: str
     datastore: DataStore
     collection: Collection
+    _sensing_start: Optional[datetime] = None
+    _sensing_end: Optional[datetime] = None
+    _publication_time: Optional[datetime] = None
     _browse_properties: Optional[Mapping[str, Any]] = None
     _download_properties: Optional[Mapping[str, Any]] = None
     _geometry: Optional[Mapping[str, Any]] = None
@@ -66,17 +69,22 @@ class Product:
     )
 
     def __init__(self, collection_id: str, product_id: str, datastore: DataStore) -> None:
+        """
+        Init the product from Collection id, Product id, and a Data Store reference
+        """
         self._id = product_id
         self.datastore = datastore
         self.collection = self.datastore.get_collection(collection_id)
 
     def __str__(self) -> str:
+        """Return the string representation of the Product id"""
         return str(self._id)
 
     def __repr__(self) -> str:
         return f"{self.__class__}({self.collection._id}, {self._id})"
 
     def __eq__(self, other: Any) -> bool:
+        """Compare products based on Collection and Product id"""
         return isinstance(other, self.__class__) and (
             self.collection._id,
             self._id,
@@ -86,9 +94,11 @@ class Product:
         )
 
     def __lt__(self, other: Product) -> bool:
+        """Compare products based on Collection and Product id"""
         return (self.collection._id, self._id) < (other.collection._id, other._id)
 
     def __hash__(self) -> int:
+        """Return the hash representation of the product"""
         return hash(repr(self))
 
     def _parse_browse_properties(
@@ -109,6 +119,10 @@ class Product:
             self._geometry = geometry
         # Handle entries
         self._entries = [link["title"] for link in properties["links"]["sip-entries"]]  # type: ignore
+
+    def _parse_date_properties(self, properties: dict[str, str | Any]) -> None:
+        self._parse_sensing_times(properties["date"])
+        self._parse_publication_time(properties["updated"])
 
     def _ensure_properties(self) -> None:
         if self._browse_properties is not None:
@@ -172,35 +186,55 @@ class Product:
         download_properties = response_data["properties"]
         self._download_properties = download_properties
 
-    @property
-    def sensing_start(self) -> datetime:
+    def _ensure_sensing_publication_dates(self) -> None:
         """Sensing start date"""
+        if self._sensing_start and self._sensing_end:
+            return
+
         self._ensure_properties()
+        self._parse_sensing_times(self._browse_properties["date"])  # type: ignore[index]
+        self._parse_publication_time(self._browse_properties["updated"])  # type: ignore[index]
+
+    def _parse_sensing_times(self, times_str: str) -> None:
         try:
             sensing_time = self._extract_sensing_time.search(  # type: ignore[union-attr]
-                self._browse_properties["date"]  # type: ignore[index]
+                times_str
             ).groupdict()
+            # Prepare sensing start
             sensing_start = sensing_time["start"]
             if len(sensing_start) > 19:
                 sensing_start = sensing_start.ljust(26, "0")
-            return datetime.fromisoformat(sensing_start)
-        except Exception as e:
-            raise ProductError(f"Couldn't prodcue sensing start time from received value: {self._browse_properties['date']}") from e  # type: ignore[index]
-
-    @property
-    def sensing_end(self) -> datetime:
-        """Sensing end date"""
-        self._ensure_properties()
-        try:
-            sensing_time = self._extract_sensing_time.search(  # type: ignore[union-attr]
-                self._browse_properties["date"]  # type: ignore[index]
-            ).groupdict()
+            self._sensing_start = datetime.fromisoformat(sensing_start)
+            # Prepare sensing end
             sensing_end = sensing_time["end"]
             if len(sensing_end) > 19:
                 sensing_end = sensing_end.ljust(26, "0")
-            return datetime.fromisoformat(sensing_end)
+            self._sensing_end = datetime.fromisoformat(sensing_end)
         except Exception as e:
-            raise ProductError(f"Couldn't produce sensing end time from received value: {self._browse_properties['date']}") from e  # type: ignore[index]
+            raise ProductError(
+                f"Couldn't parse sensing times from received value: {times_str}"
+            ) from e
+
+    def _parse_publication_time(self, time_str: str) -> None:
+        ingestion_time = self._extract_ingestion_time.search(  # type: ignore[union-attr]
+            time_str
+        ).groupdict()
+        ingestion_time = ingestion_time["updated"]
+        if len(ingestion_time) > 19:
+            ingestion_time = ingestion_time.ljust(26, "0")
+        self._publication_time = datetime.fromisoformat(ingestion_time)
+
+    @property
+    def sensing_start(self) -> datetime:
+        """Sensing start time for the product"""
+        self._ensure_sensing_publication_dates()
+        return self._sensing_start  # type: ignore
+
+    @property
+    def sensing_end(self) -> datetime:
+        """Sensing start time for the product"""
+        self._ensure_sensing_publication_dates()
+        return self._sensing_end  # type: ignore
 
     @property
     def satellite(self) -> str:
@@ -240,11 +274,16 @@ class Product:
         return self.acronym
 
     @property
-    def timeliness(self) -> Optional[int]:
+    def timeliness(self) -> Optional[str]:
         """Timeliness of the product"""
         self._ensure_properties()
         if "timeliness" in self._browse_properties["productInformation"]:  # type: ignore[index]
-            return self._browse_properties["productInformation"]["timeliness"]  # type: ignore[index]
+            return str(self._browse_properties["productInformation"]["timeliness"])  # type: ignore[index]
+        else:
+            # Timeliness may not always be in the browse properties, it may be in the download ones
+            self._ensure_download_properties()
+            if "timeliness" in self._download_properties["productInformation"]:  # type: ignore[index]
+                return str(self._download_properties["productInformation"]["timeliness"])  # type: ignore[index]
         return None
 
     @property
@@ -287,15 +326,9 @@ class Product:
 
     @property
     def ingested(self) -> Optional[datetime]:
-        """Date of publication"""
-        self._ensure_properties()
-        ingestion_time = self._extract_ingestion_time.search(  # type: ignore[union-attr]
-            self._browse_properties["updated"]  # type: ignore[index]
-        ).groupdict()
-        ingestion_time = ingestion_time["updated"]
-        if len(ingestion_time) > 19:
-            ingestion_time = ingestion_time.ljust(26, "0")
-        return datetime.fromisoformat(ingestion_time)
+        """Publication time for the product"""
+        self._ensure_sensing_publication_dates()
+        return self._publication_time  # type: ignore
 
     @property
     def orbit_type(self) -> str:
@@ -365,7 +398,7 @@ class Product:
     @property
     def repeat_cycle(self) -> Optional[str]:
         """Repeat cycle number (only for MTG products)"""
-        self._ensure_properties()
+        self._ensure_download_properties()
         if (
             self.is_mtg
             and "repeatCycleIdentifier"
@@ -379,7 +412,7 @@ class Product:
     @property
     def region_coverage(self) -> Optional[str]:
         """Region Coverage (only for MTG products)"""
-        self._ensure_properties()
+        self._ensure_download_properties()
         if (
             self.is_mtg
             and "majorRegionCoverage"
@@ -393,7 +426,7 @@ class Product:
     @property
     def subregion_identifier(self) -> Optional[str]:
         """Sub-Region (only for MTG products)"""
-        self._ensure_properties()
+        self._ensure_download_properties()
         if (
             self.is_mtg
             and "subRegionIdentifier"
@@ -494,8 +527,11 @@ class Product:
                 response,
                 ProductError,
             )
-            match = self._extract_filename.search(response.headers["Content-Disposition"])
-            filename = match.group(1)  # type: ignore[union-attr]
+            if "Content-Disposition" in response.headers:
+                match = self._extract_filename.search(response.headers["Content-Disposition"])
+                filename = match.group(1)  # type: ignore[union-attr]
+            else:
+                filename = self.metadata["properties"]["identifier"]
             response.raw.name = filename
             response.raw.decode_content = True
             yield response.raw

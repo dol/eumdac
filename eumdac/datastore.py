@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
+from urllib.parse import unquote
 
 from eumdac.collection import Collection, SearchResults
 from eumdac.errors import EumdacError, eumdac_raise_for_status
@@ -82,9 +83,9 @@ class DataStore:
         try:
             response = get(url, auth=self.token.auth, headers=eumdac.common.headers)
         except Exception as err:
-            logger.error(f"Could not verify collection id due to {err}")
+            logger.warning(f"Could not verify collection id due to {err}")
 
-        if response and (
+        if response is not None and (
             response.status_code == 401
             or response.status_code == 403
             or response.status_code == 404
@@ -105,9 +106,11 @@ class DataStore:
         """Return a product built from the provided Data Store search results feature object"""
         product = Product(collection_id, feature["id"], self)
         # Full searches yield a longer property page
-        # Brief searches yield a basic property page (sensing and publication time)
         if len(feature["properties"]) > 4:
             product._parse_browse_properties(feature["properties"], feature["geometry"])
+        # Brief searches yield a basic property page (sensing and publication time)
+        elif len(feature["properties"]) == 4:
+            product._parse_date_properties(feature["properties"])
 
         return product
 
@@ -118,9 +121,9 @@ class DataStore:
                 raise ValueError(f"{product_url} is not a valid Data Store URL")
             url_members: list[str] = product_url.split("/")
             products_index = url_members.index("products")
-            # Fetch collection id and de-sanitize it (%3A -> :)
-            collection_str = url_members[products_index - 1].replace("%3A", ":")
-            product_str = url_members[products_index + 1]
+            # Fetch collection and product, unquoting the URL encoding
+            collection_str = unquote(url_members[products_index - 1])
+            product_str = unquote(url_members[products_index + 1])
             return self.get_product(collection_str, product_str)
         except Exception as e:
             raise DataStoreError(f"Could not parse product url {product_url}: {e}") from e

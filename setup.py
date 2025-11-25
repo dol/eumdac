@@ -37,15 +37,16 @@ setup(
     packages=["eumdac"],
     package_data={"eumdac": ["endpoints.ini", "py.typed"]},
     python_requires=">=3.7",
-    install_requires=["requests>=2.5.0", "pyyaml", "urllib3"],
+    install_requires=["requests>=2.5.0", "pyyaml", "urllib3", "paho-mqtt"],
     extras_require={
         "test": [
             "mypy",
-            "pytest",
+            "pytest<9",
             "pytest-cov",
             "responses",
             "types-requests<2.32.0.20240905",
             "types-setuptools",
+            "sh",
         ]
     },
     entry_points={"console_scripts": ["eumdac=eumdac.cli:cli"]},
