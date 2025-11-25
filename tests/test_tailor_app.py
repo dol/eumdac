@@ -1,20 +1,21 @@
+import queue
+from itertools import cycle
+
 import pytest
-from datetime import timedelta
+
 from eumdac.customisation import CustomisationError
-from eumdac.tailor_app import (
-    WaitForDoneCustomisationFutureFunc,
-    InvalidStateTransitionError,
-    DownloadRunFutureFunc,
-    StateQueryFutureFunc,
-    FatalEumdacError,
-    ExceedingNumberOfCustomisationsEumdacError,
-    TailorApp,
-)
 from eumdac.errors import EumdacError
 from eumdac.job_id import JobIdentifier
-
-from tests.base import FakeProduct, FakeCollection, FakeCustomisation, FakeTailor, FakeStore
-from tests.test_order import tailor_order, products
+from eumdac.tailor_app import (
+    ExceedingNumberOfCustomisationsEumdacError,
+    FatalTailorError,
+    InvalidStateTransitionError,
+    StateQueryFutureFunc,
+    TailorApp,
+    WaitForDoneCustomisationFutureFunc,
+)
+from tests.base import FakeCustomisation, FakeProduct, FakeStore, FakeTailor
+from tests.test_order import products, tailor_order
 
 
 class MockOrder:
@@ -59,6 +60,7 @@ def test_valid_transitions(transitions):
         order=MockOrder(),
         polling_interval=0,
         job_identificator=JobIdentifier(total_jobs=1),
+        customisation_blackboard=queue.Queue(),
     )(FakeProduct())
 
 
@@ -79,10 +81,9 @@ def test_invalid_transitions(transitions):
             order=MockOrder(),
             polling_interval=0,
             job_identificator=JobIdentifier(total_jobs=1),
+            customisation_blackboard=queue.Queue(),
         )(FakeProduct())
 
-
-from itertools import cycle
 
 timeout_transitions = [
     cycle(["QUEUED"]),
@@ -92,7 +93,7 @@ timeout_transitions = [
 
 @pytest.mark.parametrize("transitions", timeout_transitions)
 def test_timeout_raised(transitions):
-    with pytest.raises(FatalEumdacError):
+    with pytest.raises(FatalTailorError):
 
         def mock_add_func(product):
             return FakeCustomisation(transitions)
@@ -102,6 +103,7 @@ def test_timeout_raised(transitions):
             order=MockOrder(),
             timeout=0.001,
             job_identificator=JobIdentifier(total_jobs=1),
+            customisation_blackboard=queue.Queue(),
         )(FakeProduct())
 
 
@@ -123,8 +125,8 @@ def test_inactive_transitions(transitions):
             order=MockOrder(),
             timeout=1000,
             job_identificator=JobIdentifier(total_jobs=1),
-        )
-        fut(FakeProduct())
+            customisation_blackboard=queue.Queue(),
+        )(FakeProduct())
         assert fut.state.name == "INACTIVE"
 
 
@@ -158,21 +160,15 @@ eumdac_error_descriptions = [
 
 @pytest.mark.parametrize("description", eumdac_error_descriptions)
 def test_concurrent_download_fail_400(description):
-    products = [
-        FakeProduct(),
-    ]
-    order = MockOrder()
-    output_dir = "out"
-    token = None
-
     def mock_add_func(product):
         raise EumdacError("Test", description)
 
-    with pytest.raises(FatalEumdacError):
+    with pytest.raises(FatalTailorError):
         WaitForDoneCustomisationFutureFunc(
             customization_add_func=mock_add_func,
             order=MockOrder(),
             job_identificator=JobIdentifier(total_jobs=1),
+            customisation_blackboard=queue.Queue(),
         )(FakeProduct())
 
 
@@ -233,11 +229,12 @@ def test_wait_for_done_fail(log):
     def mock_add_func(product):
         return FakeFailCustomisation(logfile=log)
 
-    with pytest.raises(FatalEumdacError):
+    with pytest.raises(FatalTailorError):
         WaitForDoneCustomisationFutureFunc(
             order=MockOrder(),
             customization_add_func=mock_add_func,
             job_identificator=JobIdentifier(total_jobs=1),
+            customisation_blackboard=queue.Queue(),
         )(FakeProduct())
 
 
@@ -290,14 +287,15 @@ def test_check_fatal_error_response(tailor_order, status_code, message, descript
     extra_info = {"description": description, "status": status_code}
 
     err = EumdacError(message, extra_info)
-    with pytest.raises(FatalEumdacError):
+    with pytest.raises(FatalTailorError):
         check_error_response(err)
 
 
 @pytest.mark.parametrize(
-    "status_code,message,description", [(500, "test", "You are exceeding your maximum number 123")]
+    "status_code,message,description",
+    [(500, "test", "You are exceeding your maximum number 123")],
 )
-def test_check_fatal_error_response(tailor_order, status_code, message, description):
+def test_check_fatal_error_response2(tailor_order, status_code, message, description):
     from eumdac.tailor_app import check_error_response
 
     extra_info = {"description": description, "status": status_code}

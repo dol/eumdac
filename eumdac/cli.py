@@ -6,7 +6,6 @@ import argparse
 import fnmatch
 import itertools
 import os
-import pathlib
 import re
 import shlex
 import shutil
@@ -14,18 +13,34 @@ import signal
 import stat
 import sys
 import tempfile
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import requests
 import yaml
 from requests.exceptions import HTTPError
 
 import eumdac
+from eumdac.cli_helpers import (
+    CredentialsFileNotFoundError,
+    _search,
+    get_datastore,
+    get_datatailor,
+    load_credentials,
+    parse_arguments_resources,
+    parse_time_str,
+    safe_run,
+)
+from eumdac.cli_subscriptions import subscription, handle_livefeed
 import eumdac.common
-from eumdac import DataStore, DataTailor
+from eumdac import DataTailor
+from eumdac.arguments import (
+    build_eumdac_parser,
+    parse_isoformat_beginning_of_day_default,
+    parse_isoformat_end_of_day_default,
+)
 from eumdac.cli_mtg_helpers import (
     build_entries_from_coverage,
     is_collection_valid_for_coverage,
@@ -47,11 +62,19 @@ from eumdac.local_tailor import (
     remove_local_tailor,
 )
 from eumdac.logging import gen_table_printer, init_logger, logger
-from eumdac.order import Order, all_order_filenames, get_default_order_dir, resolve_order
+from eumdac.order import (
+    Order,
+    all_order_filenames,
+    get_default_order_archive_dir,
+    get_default_order_dir,
+    resolve_order,
+    get_default_order_failed_dir,
+    generate_order_name,
+)
 from eumdac.product import Product, ProductError
 from eumdac.tailor_app import TailorApp
-from eumdac.tailor_models import Chain
-from eumdac.token import AccessToken, AnonymousAccessToken
+from eumdac.tailor_models import Chain, Filter, RegionOfInterest, Quicklook
+from eumdac.token import AccessToken, AnonymousAccessToken, URLs
 
 if TYPE_CHECKING:  # pragma: no cover
     from typing import Any, Callable, Collection, Dict, Iterator, Optional, Tuple, Union
@@ -60,6 +83,39 @@ if TYPE_CHECKING:  # pragma: no cover
         from typing import Iterable, Sequence
     else:
         from collections.abc import Iterable, Sequence
+
+
+if not sys.platform.startswith("win"):
+    # stop program on SIGPIPE to avoid e.g. eumdac describe | head to fail
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+
+key_mgmt_url = URLs().get("token", "key_management")
+
+
+def json_clean_unwrap(json_dic: dict[str, Any]) -> dict[str, Any]:
+    if isinstance(json_dic, dict):
+        return {
+            key: json_clean_unwrap(value) for key, value in json_dic.items() if value is not None
+        }
+    elif isinstance(
+        json_dic,
+        (
+            eumdac.tailor_models.Filter,
+            eumdac.tailor_models.Quicklook,
+            eumdac.tailor_models.RegionOfInterest,
+        ),
+    ):
+        return {
+            key: json_clean_unwrap(value)
+            for key, value in vars(json_dic).items()
+            if value is not None
+        }
+    else:
+        return json_dic
+
+
+def json_to_yaml(json_dic: dict[str, Any]) -> str:
+    return yaml.dump(json_dic, default_flow_style=True, sort_keys=False, width=999)[1:-2]
 
 
 def parse_size(size_str: str) -> int:
@@ -75,48 +131,31 @@ def parse_size(size_str: str) -> int:
 
 def set_credentials(values: Union[str, Sequence[Any], None]) -> None:
     token = eumdac.AccessToken(values)  # type: ignore[arg-type]
-    config_dir = get_config_dir()
-    config_dir.mkdir(exist_ok=True)
-    credentials_path = get_credentials_path()
-    credentials_path.touch(mode=(stat.S_IRUSR | stat.S_IWUSR))
 
     try:
         logger.info(f"Credentials are correct. Token was generated: {token}")
-        try:
-            with credentials_path.open(mode="w") as file:
-                file.write(",".join(values))  # type: ignore[arg-type]
-            logger.info(f"Credentials are written to file {credentials_path}")
-        except OSError:
-            logger.error(
-                "Credentials could not be written to {credentials_path}. Please review your configuration."
-            )
     except HTTPError as e:
         if e.response.status_code == 401:
-            token_url = token.urls.get("token", "token")
             logger.error(
                 "The provided credentials are not valid. "
-                f"Get your personal credentials at {token_url}",
+                f"Get your consumer key and secret at {key_mgmt_url}",
             )
         else:
             report_request_error(e.response)
+        return
 
-
-class SetCredentialsAction(argparse.Action):
-    """eumdac set-credentials entry point"""
-
-    def __call__(
-        self,
-        parser: argparse.ArgumentParser,
-        namespace: argparse.Namespace,
-        values: Union[str, Sequence[Any], None],
-        option_string: Optional[str] = None,
-    ) -> None:
-        set_credentials(values)
-        parser.exit()
-
-
-def credentials(args: argparse.Namespace) -> None:
-    set_credentials((args.ConsumerKey, args.ConsumerSecret))
+    try:
+        config_dir = get_config_dir()
+        config_dir.mkdir(exist_ok=True)
+        credentials_path = get_credentials_path()
+        credentials_path.touch(mode=(stat.S_IRUSR | stat.S_IWUSR))
+        with credentials_path.open(mode="w") as file:
+            file.write(",".join(values))  # type: ignore[arg-type]
+        logger.info(f"Credentials are written to file {credentials_path}")
+    except Exception as e:
+        logger.error(
+            f"Credentials could not be written to {credentials_path}. Please review your configuration."
+        )
 
 
 def token(args: argparse.Namespace) -> None:
@@ -172,10 +211,9 @@ def token(args: argparse.Namespace) -> None:
         print(token)
     except HTTPError as e:
         if e.response.status_code == 401:
-            token_url = token.urls.get("token", "token")
             logger.error(
                 "A token could not be generated with your current credentials. "
-                f"Get your credentials from {token_url}",
+                f"Get your consumer key and secret from {key_mgmt_url}",
             )
         report_request_error(e.response)
 
@@ -352,162 +390,6 @@ def get_cli_parameter(option: str) -> str:
         return ""
 
 
-class ProductIterables:
-    """Helper class to manage the length of one or more SearchResults which are iterators"""
-
-    def __init__(
-        self,
-        query_results: list[SearchResults],
-        limit: Optional[int],
-        search_query: Dict[str, str],
-    ) -> None:
-        self.query_results = query_results
-        self.search_query = search_query
-        self.limit = limit
-
-    def __len__(self) -> int:
-        result_lengths = sum(len(pq) for pq in self.query_results)
-        if self.limit:
-            return min(self.limit, result_lengths)
-        return result_lengths
-
-    def __iter__(self) -> Iterator[Product]:
-        chained_it = itertools.chain(*self.query_results)
-        if self.limit:
-            return itertools.islice(chained_it, self.limit)
-        return chained_it
-
-    def __contains__(self, item: object) -> bool:
-        raise NotImplementedError()
-
-
-def _get_args_search_params(args: argparse.Namespace) -> list[str]:
-    search_params_in_args = []
-    vargs = vars(args)
-    for param in [
-        "dtstart",
-        "dtend",
-        "time_range",
-        "publication_after",
-        "publication_before",
-        "sort",
-        "bbox",
-        "geo",
-        "sat",
-        "sort",
-        "cycle",
-        "orbit",
-        "relorbit",
-        "title",
-        "timeliness",
-    ]:
-        if param in vargs and vargs[param]:
-            search_params_in_args.append(param)
-    return search_params_in_args
-
-
-def _get_query_paging_params(query: str) -> list[str]:
-    return [
-        member
-        for member in query.split("&")
-        if member.split("=")[0] in ["format", "si", "c", "id", "pw"]
-    ]
-
-
-def _search(args: argparse.Namespace) -> Tuple[Collection[Product], int, str]:
-    """given search query arguments will return the list of matching products"""
-    datastore = get_datastore(args, anonymous_allowed=True)
-    query_results = []
-    products: Collection[Product]
-    num_products: int
-
-    if args.query:
-        extra_search_params = _get_args_search_params(args)
-        if extra_search_params:
-            logger.warning(
-                f"The following search parameters have been ignored in favour of the opensearch query: {', '.join(extra_search_params)}"
-            )
-        paging_params = _get_query_paging_params(args.query[0])
-        if paging_params:
-            logger.warning(
-                f"The following opensearch terms have been ignored: {', '.join(paging_params)}"
-            )
-        search_results = datastore.opensearch(args.query[0])
-        collection_id = str(search_results.collection)
-        query_results.append(search_results)
-        products = ProductIterables(query_results, args.limit, search_results.query)
-        # Check the number of products to execute the search
-        num_products = len(products)
-    else:
-        # See https://docs.opengeospatial.org/is/13-026r9/13-026r9.html#20 for the mathematical notation expected by the publication filter
-        if args.publication_after and args.publication_before:
-            publication = f"[{args.publication_after.isoformat(timespec='milliseconds')}Z,{args.publication_before.isoformat(timespec='milliseconds')}Z]"
-        elif args.publication_after:
-            publication = f"[{args.publication_after.isoformat(timespec='milliseconds')}Z"
-        elif args.publication_before:
-            publication = f"{args.publication_before.isoformat(timespec='milliseconds')}Z]"
-        else:
-            publication = None
-
-        sort_query = None
-        if args.sort or args.asc or args.desc:
-            if args.sort == "ingestion":
-                sort_prefix = "publicationDate,,"
-            else:  # default to sensing time sorting
-                sort_prefix = "start,time,"
-                if not args.sort:
-                    logger.warn(
-                        "Sorting by sensing time by default, use --sort {sensing, ingestion} to remove this warning."
-                    )
-
-            direction = 1
-            if args.desc:
-                direction = 0
-            if args.asc:
-                direction = 1
-            sort_query = f"{sort_prefix}{direction}"
-
-        _query = {
-            "dtstart": args.dtstart,
-            "dtend": args.dtend,
-            "publication": publication,
-            "bbox": args.bbox,
-            "geo": args.geo,
-            "sat": args.sat,
-            "sort": sort_query,
-            "cycle": args.cycle,
-            "orbit": args.orbit,
-            "relorbit": args.relorbit,
-            "title": args.filename,
-            "timeliness": args.timeliness,
-            "type": args.product_type,
-        }
-
-        query = {key: value for key, value in _query.items() if value is not None}
-        bbox = query.pop("bbox", None)
-        if bbox is not None:
-            query["bbox"] = ",".join(map(str, bbox))
-
-        # Use the set=brief parameter to get results faster
-        query["set"] = "brief"
-
-        products = []
-        num_products = 0
-        for collection_id in args.collection:
-            try:
-                collection = datastore.get_collection(collection_id)
-                query_results.append(collection.search(**query))
-                products = ProductIterables(query_results, args.limit, query)
-                # Check the number of products to execute the search
-                num_products = len(products)
-            except Exception as err:
-                logger.debug(f"Search failed, checking if collection id {collection_id} is valid")
-                datastore.check_collection_id(collection_id)
-                raise
-
-    return products, num_products, collection_id
-
-
 def _parse_timerange(args: argparse.Namespace) -> Tuple[datetime, datetime]:
     """
     Parses the time range provided as arguments.
@@ -545,22 +427,10 @@ def _parse_timerange(args: argparse.Namespace) -> Tuple[datetime, datetime]:
 
 def search(args: argparse.Namespace) -> None:
     """eumdac search entrypoint"""
-    products_query, products_count, _ = _search(args)
+    products_query, products_count = _search(args)
 
-    limit = args.limit or 10000
+    limit = args.limit
     products = itertools.islice(products_query, limit)
-    if products_count < 1:
-        logger.error(f"No products were found for the given search parameters")
-        return
-    if products_count > limit:
-        # show a warning through stderr only when more than 10000
-        # products would be shown and limit keyword is not used.
-        logger.warning(f"By default, only 10000 of {products_count} products are displayed.")
-        logger.warning("Please use --limit to increase the number of products if necessary.")
-    if products_count > 10000:
-        logger.error(
-            "Notice: EUMETSATs DataStore APIs allow a maximum of 10.000 items in a single request. If more than 10.000 items are needed, please split your requests."
-        )
 
     if args.daily_window:
         daily_window_start: datetime = parse_time_str(args.daily_window[0])
@@ -573,91 +443,40 @@ def search(args: argparse.Namespace) -> None:
             f"The search found {products_count} products, but only those within the daily time window are returned: {datetime.strftime(daily_window_start, '%H:%M:%S')} - {datetime.strftime(daily_window_end, '%H:%M:%S')}"
         )
 
-    CRLF = "\r\n"
-    for product in products:
-        if not args.daily_window or (
+    def is_product_within_daily_window(
+        product: Product, daily_window_start: datetime, daily_window_end: datetime
+    ) -> bool:
+        return (
             product.sensing_end.time() >= daily_window_start.time()
             and product.sensing_start.time() <= daily_window_end.time()
-        ):
-            logger.info(str(product).replace(CRLF, "-"))
-
-
-class AngrySigIntHandler:
-    """class that will block a SigInt `max_block` times before exiting the program"""
-
-    def __init__(self, max_block: int = 3) -> None:
-        self.max_block = max_block
-        self.ints_received = 0
-
-    def __call__(self, *args: Any) -> None:
-        self.ints_received += 1
-        if self.ints_received > self.max_block:
-            logger.warning("Forced shut down.")
-            sys.exit(1)
-        logger.warning(
-            "Currently shutting down. "
-            f"Interrupt {self.max_block - self.ints_received + 1} "
-            "more times to forcefully shutdown."
         )
 
+    num_filtered_products = 0
+    for product in products:
+        if not args.daily_window or is_product_within_daily_window(
+            product, daily_window_start, daily_window_end
+        ):
+            num_filtered_products += 1
+            logger.info(str(product).replace("\r\n", "-"))
 
-def safe_run(
-    app: Any,
-    collection: Optional[str] = None,
-    num_products: int = -1,
-    keep_order: bool = False,
-) -> bool:
-    """wrapper around app.run() for exception handling and logging"""
-
-    if num_products < 0:
-        num_products = len(list(app.order.iter_product_info()))
-        plural = "" if num_products == 1 else "s"
-        logger.info(f"Processing {num_products} product{plural}.")
-    (chain,) = app.order.get_dict_entries("chain")
-    if chain:
-        plural = "" if num_products == 1 else "s"
-        logger.info(f"Product{plural} will be customized with the following parameters:")
-        for line in yaml.dump(chain).splitlines():
-            logger.info(f"   {line}")
-
-    logger.info(f"Using order: {app.order}")
-    try:
-        success = app.run()
-        if not keep_order and app.order.status() == "DONE":
-            logger.info(f"Removing successfully finished order {app.order}")
-            app.order.delete()
-        return success
-    except KeyboardInterrupt:
-        signal.signal(signal.SIGINT, AngrySigIntHandler())
-        logger.info("\nReceived request to shut down.")
-        logger.info("Finishing threads... (this may take a while)")
-        app.shutdown()
-        logger.info("Resume this order with the following command:")
-        logger.info(f"$ eumdac order resume {app.order}")
-        raise
-    except ProductError:
-        if collection:
-            app.datastore.check_collection_id(collection)
-            raise
-        else:
-            raise
-    except Exception as e:
-        logger.critical(f"Unexpected exception: {str(e)}")
-        raise
+    if num_filtered_products == 0:
+        logger.error("No products were found for the given search parameters")
 
 
 def download(args: argparse.Namespace) -> None:
     """eumdac download entrypoint"""
     datastore = get_datastore(args)
-    products: Collection[Product]
+    products: Union[SearchResults, Collection[Product]]
     collection: str
+    products_count: int
 
     if args.query:
         # Search using a query
-        products, products_count, collection = _search(args)
+        products, products_count = _search(args)
+        collection = str([products.collection])
     else:
         # Search using CLI parameters or product
-        if not args.collection or len(args.collection) > 1:
+        if not args.collection:
             raise ValueError("Please provide a (single) collection.")
 
         if args.product:
@@ -694,7 +513,7 @@ def download(args: argparse.Namespace) -> None:
                     "Parameter for filtering using timeliness ignored as specific product ID was given."
                 )
 
-        collection = args.collection[0]
+        collection = args.collection
 
         if args.product:
             products = []
@@ -704,26 +523,23 @@ def download(args: argparse.Namespace) -> None:
                     products.append(datastore.get_product(collection, pid))
             products_count = len(products)
         else:
-            products, products_count, _ = _search(args)
+            products, products_count = _search(args)
 
     if args.integrity:
         if args.download_coverage:
-            logger.warn("Ignoring --integrity flag as --download-coverage was provided.")
+            logger.warning("Ignoring --integrity flag as --download-coverage was provided.")
             args.integrity = False
         elif args.entry:
-            logger.warn("Ignoring --integrity flag as --entry was provided.")
+            logger.warning("Ignoring --integrity flag as --entry was provided.")
             args.integrity = False
 
-    if not args.product and products_count > 10000:
-        logger.info(f"Processing 10000 out of the total {products_count} products.")
-        products = itertools.islice(products, 10000)  # type: ignore
-        products_count = 10000
-        logger.error(
-            "Notice: EUMETSATs DataStore APIs allow a maximum of 10.000 items in a single request. If more than 10.000 items are needed, please split your requests."
-        )
-    else:
-        plural = "" if products_count == 1 else "s"
-        logger.info(f"Processing {products_count} product{plural}.")
+    # Apply --limit argument if provided
+    if args.limit and not args.product and products_count > args.limit:
+        products = itertools.islice(products, args.limit)  # type: ignore
+        products_count = args.limit
+
+    plural = "" if products_count == 1 else "s"
+    logger.info(f"Processing {products_count} product{plural}.")
 
     if args.daily_window:
         daily_window_start: datetime = parse_time_str(args.daily_window[0])
@@ -772,7 +588,7 @@ def download(args: argparse.Namespace) -> None:
             return
         # Complain about entry being provided with coverage
         if args.entry:
-            logger.warn(
+            logger.warning(
                 f"The provided --entry values {args.entry} will be discarded in favour of the coverage parameter."
             )
         # Prepare multi-entry considering coverage
@@ -789,13 +605,13 @@ def download(args: argparse.Namespace) -> None:
                         "\n".join([f"  - {pretty_print_entry(match)}" for match in sorted(matches)])
                     )
                 if len(matches) < expected:
-                    logger.warn(
+                    logger.warning(
                         f"Warning: not all the expected chunks could be found: found {len(matches)} out of {expected}"
                     )
 
     if args.chain:
         datatailor = get_datatailor(args, datastore.token)
-        chain = parse_arguments_chain(args.chain, datatailor)
+        chain = parse_arguments_resources(args.chain, datatailor, resource="chains")
         order.initialize(
             chain,
             products,
@@ -827,9 +643,9 @@ def download(args: argparse.Namespace) -> None:
         )
 
     if args.dirs:
-        logger.warn("A subdirectory per product will be created, as per the --dirs option")
+        logger.warning("A subdirectory per product will be created, as per the --dirs option")
     if args.onedir:
-        logger.warn("Subdirectories per product will not be created, as per the --onedir option")
+        logger.warning("Subdirectories per product will not be created, as per the --onedir option")
 
     success = safe_run(
         app,
@@ -883,7 +699,7 @@ def download_cart(args: argparse.Namespace) -> None:
     app = DownloadApp(order, datastore, integrity=args.integrity)
 
     if args.dirs:
-        logger.warn("A subdirectory per product will be created, as per the --dirs option")
+        logger.warning("A subdirectory per product will be created, as per the --dirs option")
 
     success = safe_run(
         app, collection=None, num_products=products_count, keep_order=args.keep_order
@@ -892,41 +708,37 @@ def download_cart(args: argparse.Namespace) -> None:
         raise EumdacError("Downloads didn't finish successfully")
 
 
-def parse_arguments_chain(args_chain: str, datatailor: Any) -> Chain:
-    chain_config = args_chain
-    if chain_config.endswith(".yml") or chain_config.endswith(".yaml"):
-        with open(chain_config, "r") as file:
-            try:
-                return Chain(**yaml.safe_load(file))
-            except:
-                logger.error("YAML file is corrupted. Please, check the YAML syntax.")
-                sys.exit()
-    else:
-        chain_config = chain_config.strip()
-        if chain_config.find(" ") < 0:
-            # Assume chain name is being provided
-            chain_name = chain_config
-            logger.info(f"Using chain name: {chain_name}")
-            return datatailor.chains.read(chain_name)
-        else:
-            if not chain_config.startswith("{"):
-                chain_config = "{" + chain_config + "}"
-            try:
-                return Chain(**yaml.safe_load(chain_config))
-            except:
-                logger.error("YAML string is corrupted. Please, check the YAML syntax.")
-                sys.exit()
-
-
 def order(args: argparse.Namespace) -> None:
     """eumdac order entrypoint"""
+    orders_dir = get_default_order_dir()
+    if args.order_command != "housekeep":
+        if args.failed and args.archived:
+            logger.error("Please provide only one of the following flags: --failed, --archived")
+            return
+        if args.failed:
+            orders_dir = get_default_order_failed_dir()
+        elif args.archived:
+            orders_dir = get_default_order_archive_dir()
+
     if args.order_command == "list":
-        filenames = list(all_order_filenames(get_default_order_dir()))
-        logger.info(f"Found {len(filenames)} order(s):")
+        filenames = list(all_order_filenames(orders_dir))
+        orders_label = " archived " if args.archived else (" failed " if args.failed else " ")
+        logger.info(f"Found {len(filenames)}{orders_label}order(s):")
+        # Reverse the list if needed
+        # Note: all_order_filenames returns the list in asc order
+        #       but the user expects newer orders first
+        #       so the list is reversed when user wants reverse order
+        if not args.reverse:
+            filenames.reverse()
+        full_filenames_length = -1
+        # Show only the first 10 orders unless verbose mode is on
+        if len(filenames) > 10 and not args.verbose:
+            full_filenames_length = len(filenames)
+            filenames = filenames[:10]
         table_printer = gen_table_printer(
             logger.info,
             [
-                ("Order ID", 15),
+                ("Order ID", len(generate_order_name()) - 4),  # remove .yml extension
                 ("Created on", 10),
                 ("Products", 8),
                 ("Tailor", 6),
@@ -951,10 +763,58 @@ def order(args: argparse.Namespace) -> None:
                     )
             except (EumdacError, KeyError, yaml.scanner.ScannerError):
                 logger.error(f"{filename.stem}  is corrupted.")
+        # Notify about the reduced list being shown
+        if full_filenames_length > 0:
+            logger.info(
+                f"Showing only the {'last' if args.reverse else 'first'} 10 out of {full_filenames_length} orders, use -v to show all of them"
+            )
+        return
+    elif args.order_command == "housekeep":
+        filenames = list(all_order_filenames(orders_dir))
+        archive_dir = get_default_order_archive_dir()
+        logger.info(f"Housekeeping {len(filenames)} orders.")
+        logger.info(f"Moving orders older than 1 week to the archive in {archive_dir}")
+        moved_files = 0
+        for filename in filenames:
+            if datetime.strptime(filename.stem.split("#")[0], "%Y-%m-%d") < (
+                datetime.now() - timedelta(weeks=1)
+            ):
+                shutil.move(str(filename), archive_dir / filename.name)
+                moved_files += 1
+        logger.info(f"Moved {moved_files} order files to {archive_dir}")
+        failed_dir = get_default_order_failed_dir()
+        failed_orders = len(all_order_filenames(failed_dir))
+        if failed_orders > 10:
+            logger.warning(
+                f"There are {failed_orders} in {failed_dir}. Consider deleting them running:\n\teumdac order delete --failed."
+            )
+        archived_orders = len(all_order_filenames(archive_dir))
+        if archived_orders > 100:
+            logger.warning(
+                f"There are {archived_orders} in {archive_dir}. Consider deleting them running:\n\teumdac order delete --archived."
+            )
         return
 
     order_name = args.order_id
-    order = resolve_order(get_default_order_dir(), order_name)
+    # Pretty print the order name
+    printable_order_name = ""
+    if not order_name == "latest":
+        printable_order_name = f" {order_name}"
+    if args.failed:
+        printable_order_name = f"failed order{printable_order_name}"
+    elif args.archived:
+        printable_order_name = f"archived order{printable_order_name}"
+    else:
+        printable_order_name = f"order{printable_order_name}"
+
+    if order_name == "latest":
+        printable_order_name = f"latest {printable_order_name}"
+
+    order = resolve_order(orders_dir, order_name)
+
+    if not order._order_file.is_file():
+        logger.info(f"Order {order_name} doesn't exist.")
+        sys.exit(1)
 
     if args.order_command == "status":
         logger.info(order.pretty_string(print_products=args.verbose))
@@ -968,7 +828,7 @@ def order(args: argparse.Namespace) -> None:
 
     if args.order_command == "delete":
         if args.all:
-            filenames = list(all_order_filenames(get_default_order_dir()))
+            filenames = list(all_order_filenames(orders_dir))
             logger.info(f"Deleting {len(filenames)} order(s):")
             for filename in filenames:
                 try:
@@ -980,28 +840,24 @@ def order(args: argparse.Namespace) -> None:
         elif order._order_file.is_file():
             delete = True
             if not args.yes:
-                user_in = input(f"Are you sure to delete order {order_name} (Y/n)?")
+                user_in = input(f"Are you sure you want to delete {printable_order_name}? (Y/n): ")
                 delete = not (user_in.lower() == "n")
             if delete:
                 try:
                     order.delete()
-                    logger.info(f"Order {order_name} successfully deleted.")
+                    logger.info(f"Successfully deleted {printable_order_name}.")
                 except:
-                    logger.warning(f"Order {order_name} can't be deleted.")
+                    logger.warning(f"Could not delete {printable_order_name}.")
             else:
-                logger.info(f"Order {order_name} wasn't deleted.")
+                logger.info(f"{printable_order_name.capitalize()} wasn't deleted.")
         else:
-            logger.info(f"Order {order_name} doesn't exist.")
-        sys.exit(1)
-
-    if not order._order_file.is_file():
-        logger.info(f"Order {order_name} doesn't exist.")
+            logger.info(f"{printable_order_name.capitalize()} doesn't exist.")
         sys.exit(1)
 
     (typ,) = order.get_dict_entries("type")
     if typ == "download":
         if args.integrity and order.get_dict_entries("file_patterns")[0]:
-            logger.warn("Ignoring --integrity flag as Order is configured to download entries.")
+            logger.warning("Ignoring --integrity flag as Order is configured to download entries.")
             args.integrity = False
         app: Any = DownloadApp(
             order,
@@ -1096,56 +952,6 @@ def local_tailor(args: argparse.Namespace) -> None:
         raise EumdacError(f"Unsupported clear command: {args.local_tailor_command}")
 
 
-def get_datastore(args: argparse.Namespace, anonymous_allowed: bool = False) -> Any:
-    """get an instance of DataStore"""
-    if args.test:
-        return FakeDataStore()
-    try:
-        creds = load_credentials()
-    except CredentialsFileNotFoundError as exc:
-        if anonymous_allowed:
-            creds = None
-        else:
-            raise EumdacError("No credentials found! Please set credentials!") from exc
-
-    if creds is None:
-        token: Any = AnonymousAccessToken()
-    else:
-        token = AccessToken(creds)
-    return DataStore(token)
-
-
-def get_datatailor(args: argparse.Namespace, token: Optional[AccessToken] = None) -> Any:
-    """get an instance of DataTailor"""
-    if args.test:
-        logger.info("Using Fake DataTailor instance")
-        return FakeDataTailor()
-    if args.local_tailor:
-        logger.info(f"Using Data Tailor Standalone instance: {args.local_tailor}")
-        return get_local_tailor(args.local_tailor)
-    if not token:
-        try:
-            creds = load_credentials()
-        except CredentialsFileNotFoundError as exc:
-            raise EumdacError("No credentials found! Please set credentials!") from exc
-        token = AccessToken(creds)
-    logger.info("Using Data Tailor Web Service")
-    return DataTailor(token)
-
-
-def load_credentials() -> Iterable[str]:
-    """load the credentials and do error handling"""
-    credentials_path = get_credentials_path()
-    try:
-        content = credentials_path.read_text()
-    except FileNotFoundError as exc:
-        raise CredentialsFileNotFoundError(str(credentials_path)) from exc
-    match = re.match(r"(\w+),(\w+)$", content)
-    if match is None:
-        raise EumdacError(f'Corrupted file "{credentials_path}"! Please reset credentials!')
-    return match.groups()
-
-
 def tailor_post_job(args: argparse.Namespace) -> None:
     """eumdac tailor post entrypoint"""
     from eumdac.tailor_models import Chain
@@ -1158,7 +964,7 @@ def tailor_post_job(args: argparse.Namespace) -> None:
     if not args.collection or not args.product or not args.chain:
         raise ValueError("Please provide collection ID, product ID and a chain file!")
 
-    chain = parse_arguments_chain(args.chain, datatailor)
+    chain = parse_arguments_resources(args.chain, datatailor, resource="chains")
     products = [datastore.get_product(collection_id, product_id) for product_id in product_ids]
     try:
         customisation = datatailor.new_customisations(products, chain=chain)
@@ -1258,6 +1064,89 @@ def tailor_quota(args: argparse.Namespace) -> None:
         logger.info(f"Logs space usage: {round(quota_info['log_dir_size'], 3)} Mb")
         logger.info(f"Output usage: {round(quota_info['output_dir_size'], 1)} Mb")
         logger.info(f"Jobs: {quota_info['nr_customisations']}")
+
+
+def tailor_resources(args: argparse.Namespace) -> None:
+    """eumdac tailor resources entrypoint"""
+    resource = args.resources_command
+    datatailor = get_datatailor(args)
+
+    # Get the appropriate resource manager based on resource type
+    resource_managers = {
+        "filters": datatailor.filters,
+        "rois": datatailor.rois,
+        "quicklooks": datatailor.quicklooks,
+        "chains": datatailor.chains,
+    }
+
+    resource_manager = resource_managers[resource]
+    resource_singular = resource[:-1]  # Remove 's' to get singular form
+
+    # Save
+    if args.save:
+        logger.info(f"Saving {resource_singular}")
+        try:
+            resource_to_save = parse_arguments_resources(args.save, datatailor, resource=resource)
+            resource_manager.create(model=resource_to_save)
+            logger.info(f"Resource {resource_singular} successfully saved")
+        except Exception as e:
+            if "already exists" in str(e):
+                logger.error(
+                    f"A {resource_singular} with ID '{resource_to_save.id}' already exists. Use '--update' to save anyway"
+                )
+            else:
+                logger.error(e)
+    # Update
+    elif args.update:
+        logger.info(f"Updating {resource_singular}")
+        try:
+            resource_to_update = parse_arguments_resources(
+                args.update, datatailor, resource=resource
+            )
+            resource_manager.update(model=resource_to_update)
+            logger.info(f"Resource {resource_singular} successfully updated")
+        except Exception as e:
+            logger.error(e)
+    # Delete
+    elif args.delete:
+        logger.info(f"Deleting {resource_singular}")
+        try:
+            resource_id_to_delete = args.delete
+            resource_manager.delete(model=resource_id_to_delete)
+            logger.info(f"Resource {resource_singular} successfully deleted")
+        except Exception as e:
+            logger.error(e)
+    # Show specific
+    elif args.id:
+        try:
+            resource_info = resource_manager.read(model_id=args.id)
+            if not args.raw:
+                breakline = "\n"
+                logger.info(f"{breakline}{resource_info.id}")
+            else:
+                breakline = ""
+            resource_json = json_clean_unwrap(vars(resource_info))
+            resource_yaml = json_to_yaml(resource_json)
+            logger.info(f"{resource_yaml}")
+        except Exception as e:
+            logger.error(e)
+    # Show all if no args are passed
+    else:
+        resource_info = resource_manager.search()
+        if not args.raw:
+            logger.info(f"Available {resource}:")
+        for resource_i in resource_info:
+            if args.verbose:
+                if not args.raw:
+                    breakline = "\n"
+                    logger.info(f"{breakline}{resource_i.id}")
+                else:
+                    breakline = ""
+                resource_json = json_clean_unwrap(vars(resource_i))
+                resource_yaml = json_to_yaml(resource_json)
+                logger.info(f"{resource_yaml}")
+            else:
+                logger.info(f"{resource_i.id}")
 
 
 def tailor_delete_jobs(args: argparse.Namespace) -> None:
@@ -1404,62 +1293,6 @@ def report_request_error(
     logger.error(f"{response.status_code} - {response.text}")
 
 
-class HelpAction(argparse.Action):
-    """eumdac tailor/search/download/order -h entrypoint"""
-
-    def __call__(self, parser: argparse.ArgumentParser, *args: Any, **kwargs: Any) -> None:
-        # Print the help if the command has 2 args,
-        # meaning it's just $ eumdac tailor
-        if len(sys.argv) == 2:
-            parser.print_help()
-            parser.exit()
-
-
-def parse_isoformat(input_string: str, time_default: str = "start") -> datetime:
-    """helper function to provide a user readable message when argparse encounters
-    a wrongly formatted date"""
-    time_defaults = {
-        "start": "00:00:00",
-        "end": "23:59:59",
-    }
-    try:
-        _default_time = time_defaults[time_default]
-    except KeyError as exc:
-        raise ValueError(f"Unexpected time_default: '{time_default}'") from exc
-
-    if "T" not in input_string:
-        input_string += f"T{_default_time}"
-        if time_default == "end":
-            logger.warning(f"As no time was given for end date, it was set to {input_string}.")
-
-    try:
-        return datetime.fromisoformat(input_string)
-    except ValueError as exc:
-        raise argparse.ArgumentTypeError(
-            "The format of the provided date was not recognized."
-            "Expecting YYYY-MM-DD[THH[:MM[:SS]]]"
-        ) from exc
-
-
-def parse_isoformat_beginning_of_day_default(input_string: str) -> datetime:
-    """helper function to provide to parse start dates"""
-    return parse_isoformat(input_string, time_default="start")
-
-
-def parse_isoformat_end_of_day_default(input_string: str) -> datetime:
-    """helper function to provide to parse end dates"""
-    return parse_isoformat(input_string, time_default="end")
-
-
-def parse_time_str(input_string: str) -> datetime:
-    """helper function to parse time with optional minutes and seconds: HH[:MM[:SS]]"""
-    if len(input_string) == 2:
-        input_string += ":00:00"
-    elif len(input_string) == 5:
-        input_string += ":00"
-    return datetime.strptime(input_string, "%H:%M:%S")
-
-
 def get_piped_args() -> str:
     """
     Attempt to read from standard input (stdin) and return the contents as a string.
@@ -1475,7 +1308,7 @@ def get_piped_args() -> str:
         return sys.stdin.read()
     except OSError:
         logger.warning(
-            "Received OSError when trying to read stdin."
+            "Received OSError when trying to read stdin. "
             "This is expected when executed with nohup."
         )
         return ""
@@ -1499,639 +1332,28 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         # commandline by setting sys.argv accordingly
         sys.argv = ["eumdac"] + list(command_line)
 
-    # support type for argparse positive int
-    def positive_int(value: str) -> int:
-        if int(value) <= 0:
-            raise argparse.ArgumentTypeError(f"{value} is an invalid positive integer")
-        return int(value)
-
-    # main parser
-    parser = argparse.ArgumentParser(description=__doc__, fromfile_prefix_chars="@")
-    parser.add_argument(
-        "-v",
-        "--verbose",
-        action="count",
-        default=0,
-        help="increase output verbosity (can be provided multiple times)",
+    parser = build_eumdac_parser(
+        set_credentials,
+        token,
+        describe,
+        search,
+        download,
+        download_cart,
+        tailor_post_job,
+        tailor_cancel_jobs,
+        tailor_clear_jobs,
+        tailor_delete_jobs,
+        tailor_download,
+        tailor_get_log,
+        tailor_list_customisations,
+        tailor_quota,
+        tailor_resources,
+        tailor_show_status,
+        local_tailor,
+        order,
+        subscription,
+        handle_livefeed,
     )
-    parser.add_argument("--version", action="version", version=f"%(prog)s {eumdac.__version__}")
-    parser.add_argument(
-        "--set-credentials",
-        nargs=2,
-        action=SetCredentialsAction,
-        help=argparse.SUPPRESS,
-        metavar=("ConsumerKey", "ConsumerSecret"),
-        dest="credentials",
-    )
-    parser.add_argument(
-        "-y",
-        "--yes",
-        help="set any confirmation value to 'yes' automatically",
-        action="store_true",
-    )
-    parser.add_argument(
-        "--debug",
-        help="show additional debugging info and traces for errors",
-        action="store_true",
-    )
-
-    common_parser = argparse.ArgumentParser(add_help=False)
-    common_parser.add_argument("--test", action="store_true", help=argparse.SUPPRESS)
-    common_parser.add_argument(
-        "-v",
-        "--verbose",
-        action="count",
-        default=0,
-        help="increase output verbosity (can be provided multiple times)",
-    )
-    common_parser.add_argument(
-        "-y",
-        "--yes",
-        help="set any confirmation value to 'yes' automatically",
-        action="store_true",
-    )
-    common_parser.add_argument(
-        "--debug",
-        help="show additional debugging info and traces for errors",
-        action="store_true",
-    )
-
-    subparsers = parser.add_subparsers(dest="command")
-
-    # credentials parser
-    parser_credentials = subparsers.add_parser(
-        "set-credentials",
-        description="Set authentication parameters for the EUMETSAT APIs, see https://api.eumetsat.int/api-key",
-        help=("permanently set consumer key and secret, " "see https://api.eumetsat.int/api-key"),
-        parents=[common_parser],
-    )
-    parser_credentials.add_argument("ConsumerKey", help="consumer key")
-    parser_credentials.add_argument("ConsumerSecret", help="consumer secret")
-    parser_credentials.set_defaults(func=credentials)
-
-    # token parser
-    parser_token = subparsers.add_parser(
-        "token",
-        description="Generate an access token and exit",
-        help="generate an access token",
-        epilog="example: %(prog)s",
-        parents=[common_parser],
-    )
-    parser_token.add_argument(
-        "--val",
-        "--validity",
-        help="duration of the token, in seconds, default: 86400 seconds (1 day)",
-        dest="validity",
-        type=int,
-    )
-    parser_token.add_argument(
-        "--force",
-        help="revokes current token and forces the generation of a new one. Warning: this will effect other processes using the same credentials",
-        action="store_true",
-    )
-    parser_token.set_defaults(func=token)
-
-    # describe parser
-    parser_describe = subparsers.add_parser(
-        "describe",
-        description="Describe a collection or product, provide no arguments to list all collections",
-        help="describe a collection or product",
-        epilog="example: %(prog)s -c EO:EUM:DAT:MSG:HRSEVIRI",
-        parents=[common_parser],
-    )
-    parser_describe.add_argument(
-        "-f",
-        "--filter",
-        help='wildcard filter for collection identifier and name, e.g. "*MSG*"',
-        dest="filter",
-        type=str,
-    )
-    parser_describe.add_argument(
-        "-c",
-        "--collection",
-        help="id of the collection to describe, e.g. EO:EUM:DAT:MSG:CLM",
-        metavar="COLLECTION",
-    )
-    parser_describe.add_argument(
-        "-p",
-        "--product",
-        help="id of the product to describe, e.g. MSG1-SEVI-MSGCLMK-0100-0100-20040129130000.000000000Z-NA",
-        metavar="PRODUCT",
-    )
-    parser_describe.add_argument(
-        "--flat",
-        help="avoid tree view when showing product package contents",
-        action="store_true",
-    )
-    parser_describe.set_defaults(func=describe)
-
-    # search parser
-    search_argument_parser = argparse.ArgumentParser(add_help=False)
-    query_group = search_argument_parser.add_mutually_exclusive_group(required=True)
-    query_group.add_argument(
-        "-q",
-        "--query",
-        nargs=1,
-        help='opensearch query string, e.g. "pi=EO:EUM:DAT:MSG:HRSEVIRI&dtstart=2023-06-21T12:27:42Z&dtend=2023-06-22T12:27:42Z"',
-    )
-    query_group.add_argument("-c", "--collection", nargs="+", help="collection id")
-
-    search_argument_parser.add_argument(
-        "-s",
-        "--start",
-        type=parse_isoformat_beginning_of_day_default,
-        help='sensing start date/time in UTC, e.g. "2002-12-21T12:30:15"',
-        metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
-        dest="dtstart",
-    )
-    search_argument_parser.add_argument(
-        "-e",
-        "--end",
-        type=parse_isoformat_end_of_day_default,
-        help='sensing end date/time in UTC, e.g. "2002-12-21T12:30:15"',
-        metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
-        dest="dtend",
-    )
-    search_argument_parser.add_argument(
-        "--time-range",
-        nargs=2,
-        type=str,
-        help="range of dates in UTC to search by sensing date/time",
-        metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
-    )
-    search_argument_parser.add_argument(
-        "--publication-after",
-        type=parse_isoformat_beginning_of_day_default,
-        help='filter by publication date, products ingested after this UTC date e.g. "2002-12-21T12:30:15"',
-        metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
-    )
-    search_argument_parser.add_argument(
-        "--publication-before",
-        type=parse_isoformat_beginning_of_day_default,
-        help='filter by publication date, products ingested before this UTC date e.g. "2002-12-21T12:30:15"',
-        metavar="YYYY-MM-DD[THH[:MM[:SS]]]",
-    )
-    search_argument_parser.add_argument(
-        "--daily-window",
-        nargs=2,
-        metavar=("HH[:MM[:SS]]", "HH[:MM[:SS]]"),
-        dest="daily_window",
-        help="filter by daily time window, e.g. 10:00:00 12:30:00",
-        default=None,
-    )
-    search_argument_parser.add_argument(
-        "--bbox",
-        nargs=4,
-        type=float,
-        metavar=("W", "S", "E", "N"),
-        help="filter by bounding box, defined in EPSG:4326 decimal degrees, e.g. 51.69 0.33 0.51 51.69",
-    )
-    search_argument_parser.add_argument(
-        "--geometry",
-        help='filter by geometry, custom geometry in a EPSG:4326 decimal degrees, e.g. "POLYGON ((10.09 56.09, 10.34 56.09, 10.34 56.19, 10.09 56.09))"',
-        dest="geo",
-    )
-    search_argument_parser.add_argument(
-        "--cycle",
-        help="filter by cycle number, must be a positive integer",
-        dest="cycle",
-        type=positive_int,
-    )
-    search_argument_parser.add_argument(
-        "--orbit",
-        help="filter by orbit number, must be a positive integer",
-        dest="orbit",
-        type=positive_int,
-    )
-    search_argument_parser.add_argument(
-        "--relorbit",
-        help="filter by relative orbit number, must be a positive integer",
-        dest="relorbit",
-        type=positive_int,
-    )
-    search_argument_parser.add_argument(
-        "--filename",
-        help='wildcard filter by product identifier, e.g. "*MSG*"',
-        dest="filename",
-        type=str,
-    )
-    search_argument_parser.add_argument(
-        "--timeliness",
-        help="filter by timeliness",
-        dest="timeliness",
-        choices=["NT", "NR", "ST"],
-    )
-    search_argument_parser.add_argument(
-        "--product-type",
-        "--acronym",
-        help="filter by product type/acronym, e.g. MSG15",
-        dest="product_type",
-        type=str,
-    )
-    search_argument_parser.add_argument(
-        "--satellite", help="filter by satellite, e.g. MSG4", dest="sat"
-    )
-    search_argument_parser.add_argument(
-        "--sort",
-        choices=("ingestion", "sensing"),
-        help="sort results by ingestion time or sensing time, default: sensing",
-    )
-    sorting_direction = search_argument_parser.add_mutually_exclusive_group(required=False)
-    sorting_direction.add_argument("--asc", action="store_true", help="sort ascending")
-    sorting_direction.add_argument("--desc", action="store_true", help="sort descending")
-    search_argument_parser.add_argument(
-        "--limit", type=positive_int, help="max number of products to return"
-    )
-    parser_search = subparsers.add_parser(
-        "search",
-        description="Search for products",
-        help="search for products",
-        epilog="example: %(prog)s -c EO:EUM:DAT:MSG:CLM -s 2010-03-01 -e 2010-03-15T12:15",
-        parents=[common_parser, search_argument_parser],
-    )
-    parser_search.add_argument(
-        dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
-    )
-    parser_search.set_defaults(func=search)
-
-    parser_download = subparsers.add_parser(
-        "download",
-        help="download products, with optional customisation",
-        parents=[
-            common_parser,
-            search_argument_parser,
-        ],  # this inherits collection lists
-    )
-    parser_download.add_argument(
-        "-p", "--product", nargs="*", help="id of the product(s) to download"
-    )
-    parser_download.add_argument(
-        "-o",
-        "--output-dir",
-        type=pathlib.Path,
-        help="path to output directory, default: current directory",
-        metavar="DIR",
-        default=pathlib.Path.cwd(),
-    )
-    parser_download.add_argument(
-        "-i",
-        "--integrity",
-        action="store_true",
-        help="verify integrity of downloaded files through their md5, if available",
-    )
-    parser_download.add_argument(
-        "--chunk-size",
-        help=argparse.SUPPRESS,
-    )
-    parser_download.add_argument(
-        "--entry",
-        nargs="+",
-        help="shell-style wildcard pattern(s) to filter product files",
-    )
-    parser_download.add_argument(
-        "--download-coverage",
-        choices=["FD", "H1", "H2", "T1", "T2", "T3", "Q1", "Q2", "Q3", "Q4"],
-        help="download only the area matching the provided coverage (only for specific missions)",
-    )
-    parser_download.add_argument(
-        "--chain",
-        "--tailor",
-        help="chain id, file, or YAML string for customising the data",
-        metavar="CHAIN",
-    )
-    parser_download.add_argument(
-        "--local-tailor",
-        help="id of the instance to use for customisating the data",
-        metavar="ID",
-    )
-    dir_group = parser_download.add_mutually_exclusive_group()
-    dir_group.add_argument(
-        "--onedir",
-        action="store_true",
-        help="avoid creating a subdirectory for each product",
-    )
-    dir_group.add_argument(
-        "--dirs",
-        help="download each product into its own individual directory",
-        action="store_true",
-    )
-    parser_download.add_argument(
-        "-k",
-        "--keep-order",
-        action="store_true",
-        help="keep order file after finishing successfully",
-    )
-    parser_download.add_argument(
-        "--no-warning-logs", help="don't show logs when jobs fail", action="store_true"
-    )
-    parser_download.add_argument(
-        "-t",
-        "--threads",
-        type=int,
-        help="set the number of parallel connections",
-        default=3,
-        dest="download_threads",
-    )
-    parser_download.add_argument(
-        "--no-progress-bars", help="don't show the download status bar", action="store_true"
-    )
-    parser_download.add_argument(
-        dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
-    )
-    parser_download.set_defaults(func=download)
-
-    parser_download_cart = subparsers.add_parser(
-        "download-metalink",
-        help="download Data Store cart metalink files",
-        parents=[
-            common_parser,
-        ],
-    )
-    parser_download_cart.add_argument(
-        "file", help="Data Store cart metalink file to download, i.e. cart-user.xml"
-    )
-    parser_download_cart.add_argument(
-        "-o",
-        "--output-dir",
-        type=pathlib.Path,
-        help="path to output directory, default: current directory",
-        metavar="DIR",
-        default=pathlib.Path.cwd(),
-    )
-    parser_download_cart.add_argument(
-        "-i",
-        "--integrity",
-        action="store_true",
-        help="verify integrity of downloaded files through their md5, if available",
-    )
-    parser_download_cart.add_argument(
-        "--dirs",
-        help="download each product into its own individual directory",
-        action="store_true",
-    )
-    parser_download_cart.add_argument(
-        "-k",
-        "--keep-order",
-        action="store_true",
-        help="keep order file after finishing successfully",
-    )
-    parser_download_cart.add_argument(
-        "--no-progress-bars",
-        help="don't show download progress bars",
-        action="store_true",
-    )
-    parser_download_cart.set_defaults(func=download_cart)
-
-    # tailor parser
-    # tailor parser common arguments
-    tailor_common_parser = argparse.ArgumentParser(add_help=False)
-    tailor_common_parser.add_argument(
-        "--local-tailor",
-        help="id of the instance to use for customisating the data",
-        metavar="ID",
-    )
-
-    parser_tailor = subparsers.add_parser(
-        "tailor",
-        description="Manage Data Tailor customisations",
-        help="manage Data Tailor resources",
-        parents=[common_parser],
-    )
-    parser_tailor.add_argument(
-        dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
-    )
-    tailor_subparsers = parser_tailor.add_subparsers(dest="tailor-command")
-
-    tailor_post_parser = tailor_subparsers.add_parser(
-        "post",
-        description="Post individual customisation jobs",
-        help="post a new customisation job",
-        parents=[common_parser, tailor_common_parser],
-    )
-    tailor_post_parser.add_argument("-c", "--collection", help="collection id")
-    tailor_post_parser.add_argument(
-        "-p", "--product", nargs="+", help="id of the product(s) to customise"
-    )
-    tailor_post_parser.add_argument(
-        "--chain",
-        "--tailor",
-        help="chain id, file, or YAML string for customising the data",
-        metavar="CHAIN",
-    )
-    tailor_post_parser.set_defaults(func=tailor_post_job)
-
-    tailor_list_parser = tailor_subparsers.add_parser(
-        "list",
-        description="List customisation jobs",
-        help="list customisation jobs",
-        parents=[common_parser, tailor_common_parser],
-    )
-    tailor_list_parser.set_defaults(func=tailor_list_customisations)
-
-    tailor_status_parser = tailor_subparsers.add_parser(
-        "status",
-        description="Check the status of one (or more) customisations",
-        help="check the status of customisations",
-        parents=[common_parser, tailor_common_parser],
-    )
-    tailor_status_parser.add_argument("job_ids", metavar="Customisation ID", type=str, nargs="+")
-    tailor_status_parser.set_defaults(func=tailor_show_status)
-
-    tailor_log_parser = tailor_subparsers.add_parser(
-        "log",
-        description="Get the log of a customisation",
-        help="get the log of a customisation",
-        parents=[common_parser, tailor_common_parser],
-    )
-    tailor_log_parser.add_argument(
-        "job_id", metavar="Customisation ID", type=str, help="Customisation ID"
-    )
-    tailor_log_parser.set_defaults(func=tailor_get_log)
-
-    tailor_quota_parser = tailor_subparsers.add_parser(
-        "quota",
-        description="Show user workspace usage quota. Verbose mode (-v) shows more details",
-        help="show user workspace usage quota",
-        parents=[common_parser, tailor_common_parser],
-    )
-    tailor_quota_parser.set_defaults(func=tailor_quota)
-
-    tailor_delete_parser = tailor_subparsers.add_parser(
-        "delete",
-        description="Delete finished customisations",
-        help="delete customisations",
-        parents=[common_parser, tailor_common_parser],
-    )
-    tailor_delete_parser.add_argument("job_ids", metavar="Customisation ID", type=str, nargs="+")
-    tailor_delete_parser.set_defaults(func=tailor_delete_jobs)
-
-    tailor_cancel_parser = tailor_subparsers.add_parser(
-        "cancel",
-        description="Cancel QUEUED, RUNNING or INACTIVE customisations",
-        help="cancel running customisations",
-        parents=[common_parser, tailor_common_parser],
-    )
-    tailor_cancel_parser.add_argument("job_ids", metavar="Customisation ID", type=str, nargs="+")
-    tailor_cancel_parser.set_defaults(func=tailor_cancel_jobs)
-
-    tailor_clean_parser = tailor_subparsers.add_parser(
-        "clean",
-        description="Clean up customisations in any state (cancelling them if needed)",
-        help="clean up customisations in any state",
-        parents=[common_parser, tailor_common_parser],
-    )
-    tailor_clean_parser.add_argument("job_ids", metavar="Customisation ID", type=str, nargs="*")
-    tailor_clean_parser.add_argument("--all", help="Clean all customisations", action="store_true")
-    tailor_clean_parser.set_defaults(func=tailor_clear_jobs)
-
-    tailor_download_parser = tailor_subparsers.add_parser(
-        "download",
-        description="Download the output of finished customisations",
-        help="download the output of finished customisations",
-        parents=[common_parser, tailor_common_parser],
-    )
-    tailor_download_parser.add_argument(
-        "job_id", metavar="Customisation ID", type=str, help="Customisation ID"
-    )
-    tailor_download_parser.add_argument(
-        "-o",
-        "--output-dir",
-        type=pathlib.Path,
-        help="path to output directory, default: current directory",
-        metavar="DIR",
-        default=pathlib.Path.cwd(),
-    )
-    tailor_download_parser.set_defaults(func=tailor_download)
-
-    # Local Data Tailor instances parser
-    parser_local_tailor = subparsers.add_parser(
-        "local-tailor",
-        description="Manage local Data Tailor instances",
-        help="manage local Data Tailor instances",
-        parents=[common_parser],
-    )
-    parser_local_tailor.add_argument(
-        dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS
-    )
-    local_tailor_subparsers = parser_local_tailor.add_subparsers(dest="local_tailor_command")
-
-    local_tailor_list_parser = local_tailor_subparsers.add_parser(
-        "instances",
-        help="list configured instances",
-        description="List configured local Data Tailor instances",
-        parents=[common_parser],
-    )
-    local_tailor_list_parser.set_defaults(func=local_tailor)
-
-    local_tailor_show_parser = local_tailor_subparsers.add_parser(
-        "show",
-        help="show details of an instance",
-        description="Show details of local Data Tailor instances",
-        parents=[common_parser],
-    )
-    local_tailor_show_parser.add_argument(
-        "localtailor_id",
-        help="id of the local instance, e.g. my-local-tailor",
-        metavar="ID",
-        nargs=1,
-    )
-    local_tailor_show_parser.set_defaults(func=local_tailor)
-
-    local_tailor_set_parser = local_tailor_subparsers.add_parser(
-        "set",
-        help="configure a local instance",
-        description="Configure a local Data Tailor instance",
-        parents=[common_parser],
-    )
-    local_tailor_set_parser.add_argument(
-        "localtailor_id",
-        help="id for the local instance, e.g. my-local-tailor",
-        metavar="ID",
-        nargs=1,
-    )
-    local_tailor_set_parser.add_argument(
-        "localtailor_url",
-        help="base URL of the local instance, e.g. http://localhost:40000/",
-        metavar="URL",
-        nargs=1,
-    )
-    local_tailor_set_parser.set_defaults(func=local_tailor)
-
-    local_tailor_remove_parser = local_tailor_subparsers.add_parser(
-        "remove",
-        help="remove a configured instance",
-        description="Remove a configured local instance",
-        parents=[common_parser],
-    )
-    local_tailor_remove_parser.add_argument(
-        "localtailor_id",
-        help="id of the local instance, e.g. my-local-tailor",
-        metavar="ID",
-        nargs=1,
-    )
-    local_tailor_remove_parser.set_defaults(func=local_tailor)
-
-    #  Order parser
-    parser_order = subparsers.add_parser(
-        "order",
-        description="Manage eumdac orders",
-        help="manage orders",
-        parents=[common_parser],
-    )
-    parser_order.add_argument(dest="print_help", nargs=0, action=HelpAction, help=argparse.SUPPRESS)
-    order_subparsers = parser_order.add_subparsers(dest="order_command")
-    order_parsers = {}
-    order_parsers["list"] = order_subparsers.add_parser(
-        "list",
-        description="List eumdac orders",
-        help="list orders",
-        parents=[common_parser],
-    )
-    order_parsers["list"].set_defaults(func=order)
-    for action in ["status", "resume", "restart", "delete"]:
-        subparser = order_subparsers.add_parser(
-            action,
-            description=f"{action.capitalize()} eumdac orders",
-            help=f"{action} orders",
-            parents=[common_parser],
-        )
-        if action in ["resume", "restart"]:
-            subparser.add_argument(
-                "--chunk-size",
-                help=argparse.SUPPRESS,
-            )
-            subparser.add_argument(
-                "-t",
-                "--threads",
-                type=int,
-                help="set the number of parallel connections",
-                default=3,
-                dest="download_threads",
-            )
-            subparser.add_argument(
-                "-i",
-                "--integrity",
-                action="store_true",
-                help="verify integrity of downloaded files through their md5, if available",
-            )
-            subparser.add_argument(
-                "--local-tailor",
-                help="id of the instance to use for customisating the data",
-                metavar="ID",
-            )
-            subparser.add_argument(
-                "-k",
-                "--keep-order",
-                action="store_true",
-                help="keep order file after finishing successfully",
-            )
-        subparser.add_argument(
-            "order_id", help="order id", metavar="ID", nargs="?", default="latest"
-        )
-        if action == "delete":
-            subparser.add_argument("--all", help="delete all orders", action="store_true")
-        subparser.set_defaults(func=order)
-        order_parsers[action] = subparser
 
     args = parser.parse_args(command_line)
     if hasattr(args, "time_range"):
@@ -2139,12 +1361,11 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         del args.time_range
 
     # initialize logging
-    try:
-        progress_bars = not args.no_progress_bars
-    except AttributeError:
-        progress_bars = True
+    progress_bars = not getattr(args, "no_progress_bars", False)
 
-    if args.debug:
+    if args.trace:
+        init_logger("TRACE", progress_bars)
+    elif args.debug:
         init_logger("DEBUG", progress_bars)
     elif args.verbose > 1:
         init_logger("VERBOSE", progress_bars)
@@ -2152,7 +1373,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         init_logger("INFO", progress_bars)
 
     if args.command:
-        if args.test:
+        if getattr(args, "test", None):
             return args.func(args)
 
         try:
@@ -2193,7 +1414,3 @@ def log_error(error: Exception) -> None:
                 if not ("NoApplicableCode" in problem["exceptionCode"]):
                     detail_msg += f" - Type: {problem['exceptionCode']}"
                 logger.error(detail_msg)
-
-
-class CredentialsFileNotFoundError(EumdacError):
-    """Error that will be raised when no credentials file is found"""

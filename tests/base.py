@@ -146,8 +146,10 @@ class FakeProduct:
 
 
 class FakeCollection:
-    def __init__(self, id=None):
+    def __init__(self, id=None, search_options=None):
         self._id = id or "collection"
+        self.search_options = search_options
+        self.datastore = FakeStore()
 
 
 class FakeCustomisation:
@@ -204,3 +206,6 @@ class FakeTailor:
 class FakeStore:
     def get_product(self, col_id, p_id):
         return FakeProduct(id=p_id, collection=FakeCollection(id=col_id))
+
+    def get_product_from_search_feature(self, col_id, feature):
+        return FakeProduct(id=feature["id"], collection=FakeCollection(id=col_id))

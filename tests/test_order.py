@@ -7,9 +7,6 @@ from eumdac.tailor_models import Chain
 from eumdac.order import (
     Order,
     new_order_filename,
-    latest_order_file,
-    all_order_filenames,
-    highest_number_in_order_filenames,
     resolve_order,
     get_default_order_dir,
 )
@@ -150,10 +147,9 @@ def test_order_resolve_product_num(tailor_order, products):
 
 
 def test_order_filehandling(tmp_path):
-    path_order_dir = get_default_order_dir()
-    assert path_order_dir.exists()
-
-    order_filename1 = new_order_filename(path_order_dir)
+    order_dir = tmp_path / "orders"
+    order_dir.mkdir()
+    order_filename1 = new_order_filename(order_dir)
     assert order_filename1.exists()
 
     order = Order(order_filename1)
@@ -170,7 +166,7 @@ def test_order_filehandling(tmp_path):
 
     assert order_filename1.exists()
 
-    order_filename2 = new_order_filename(path_order_dir)
+    order_filename2 = new_order_filename(order_dir)
     assert order_filename2.exists()
     assert order_filename2 != order_filename1
 
@@ -188,10 +184,5 @@ def test_order_filehandling(tmp_path):
 
     assert order_filename2.exists()
 
-    o = resolve_order(path_order_dir, "latest")
+    o = resolve_order(order_dir, "latest")
     assert o._order_file == order._order_file
-
-    if order_filename1.exists():
-        order_filename1.unlink()
-    if order_filename2.exists():
-        order_filename2.unlink()
