@@ -363,6 +363,7 @@ generate-docs:
   script:
     - source /opt/conda/bin/activate
     - python -V
+    - pip install .
     - pip install pdoc PyYAML
     - pdoc --version
     - mkdir template
