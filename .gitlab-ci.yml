@@ -3,6 +3,7 @@ stages:
   - unit_testing
   - integration_testing
   - distribution
+  - deployment
   - val_distribution
   - binary_testing
 
@@ -489,3 +490,37 @@ deploy-docs:
      - bash $EUMDAC_DOCS_DEPLOY
    rules:
      - if: '$CI_COMMIT_BRANCH == "main"'
+
+deploy-to-test-pypi:
+    stage: deployment
+    when: manual
+    image: harbor.eumetsat.int/uscdas/continuumio/miniconda3
+    script:
+      - source /opt/conda/bin/activate
+      - python --version
+      - rm -rf build dist
+      - pip install build twine
+      - pip install .
+      - python -m build
+      - twine upload --repository testpypi dist/* --username __token__ --password $TOKEN_TEST_PYPI --verbose
+    rules:
+     - if: '$CI_COMMIT_BRANCH == "main"'
+     - if: '$CI_COMMIT_BRANCH == "public"'
+
+
+deploy-to-pypi:
+    stage: deployment
+    when: manual
+    image: harbor.eumetsat.int/uscdas/continuumio/miniconda3
+    script:
+      - source /opt/conda/bin/activate
+      - rm -rf build dist
+      - python --version
+      - pip install build twine
+      - pip install .
+      - python -m build
+      # $TOKEN_PYPI to be set manually when running this job
+      - twine upload dist/* --username __token__ --password $TOKEN_PYPI --verbose
+    rules:
+     - if: '$CI_COMMIT_BRANCH == "main"'
+     - if: '$CI_COMMIT_BRANCH == "public"'
