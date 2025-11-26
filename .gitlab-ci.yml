@@ -486,6 +486,6 @@ deploy-docs:
    script:
      - cat $EUMDAC_DOCS_DEPLOY
      - echo
-     - bash $EUMDAC_DOCS_DEPLOY
+     - $EUMDAC_DOCS_DEPLOY
    rules:
      - if: '$CI_COMMIT_BRANCH == "main"'
