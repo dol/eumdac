@@ -491,36 +491,49 @@ deploy-docs:
    rules:
      - if: '$CI_COMMIT_BRANCH == "main"'
 
-deploy-to-test-pypi:
+.deploy-to-pypi-recipe:
     stage: deployment
     when: manual
     image: harbor.eumetsat.int/uscdas/continuumio/miniconda3
     script:
       - source /opt/conda/bin/activate
-      - python --version
       - rm -rf build dist
+      - python --version
       - pip install build twine
       - pip install .
       - python -m build
-      - twine upload --repository testpypi dist/* --username __token__ --password $TOKEN_TEST_PYPI --verbose
-    rules:
-     - if: '$CI_COMMIT_BRANCH == "main"'
-     - if: '$CI_COMMIT_BRANCH == "public"'
+      - twine upload dist/* -u $TWINE_USER -p $TWINE_TOKEN $TWINE_OPTIONS --verbose
 
+deploy-to-internal-pypi:
+  extends: .deploy-to-pypi-recipe
+  stage: deployment
+  when: manual
+  variables:
+    TWINE_OPTIONS: "--repository eumpypi"
+    TWINE_USER: "$INTERNAL_PYPI_USER"
+    TWINE_TOKEN: "$INTERNAL_PYPI_TOKEN"
+  before_script:
+     - cat $INTERNAL_PYPI_SETUP > ~/.pypirc
+     - cat $INTERNAL_PYPI_SETUP
+     - cat ~/.pypirc
+
+deploy-to-test-pypi:
+  extends: .deploy-to-pypi-recipe
+  stage: deployment
+  when: manual
+  variables:
+    TWINE_OPTIONS: "--repository testpypi"
+    TWINE_USER: "__token__"
+    TWINE_TOKEN: "$TOKEN_TEST_PYPI"
 
 deploy-to-pypi:
-    stage: deployment
-    when: manual
-    image: harbor.eumetsat.int/uscdas/continuumio/miniconda3
-    script:
-      - source /opt/conda/bin/activate
-      - rm -rf build dist
-      - python --version
-      - pip install build twine
-      - pip install .
-      - python -m build
-      # $TOKEN_PYPI to be set manually when running this job
-      - twine upload dist/* --username __token__ --password $TOKEN_PYPI --verbose
-    rules:
+  extends: .deploy-to-pypi-recipe
+  stage: deployment
+  when: manual
+  variables: 
+    TWINE_OPTIONS: ""
+    TWINE_TOKEN: "$TOKEN_PYPI"
+    TWINE_USER: "__token__"
+  rules:
      - if: '$CI_COMMIT_BRANCH == "main"'
      - if: '$CI_COMMIT_BRANCH == "public"'
