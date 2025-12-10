@@ -184,8 +184,11 @@ class SearchResults:
 
     def __iter__(self) -> Generator[Product, None, None]:
         """Iterate the found products, querying the next page if needed."""
+        # Setup the parameters to start a new search
         params = self._get_request_params()
-        # work around for bug, found that certain products are missed when dtend is not set
+        # Reset the set of already yielded products
+        self.yielded_already = set()
+        # Work around for bug, found that certain products are missed when dtend is not set
         # to ensure consistent data forcing dtend to be set if users do not set an end
         if "dtend" not in params:
             params["dtend"] = datetime.now().replace(microsecond=0).isoformat()
