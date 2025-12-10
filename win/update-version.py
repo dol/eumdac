@@ -1,7 +1,9 @@
+import re
 from eumdac import __version__ as v
 
-dotversion = v.split("-")[0]
-dotversion = dotversion.split("rc")[0]
+# Windows File Versions are MM.mm.pp.??, remove any .dev, -dev or -rc suffix
+regex = re.compile('[0-9]+\\.[0-9]+\\.[0-9]+')
+dotversion = regex.match(v)[0]
 commaversion = dotversion.replace(".", ", ") + ", 0"
 
 winVersionFile = open("eumdac-win-version.py", "r")
