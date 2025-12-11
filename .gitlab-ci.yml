@@ -3,6 +3,7 @@ stages:
   - unit_testing
   - integration_testing
   - distribution
+  - deployment
   - val_distribution
   - binary_testing
 
@@ -363,6 +364,7 @@ generate-docs:
   script:
     - source /opt/conda/bin/activate
     - python -V
+    - pip install .
     - pip install pdoc PyYAML
     - pdoc --version
     - mkdir template
@@ -488,3 +490,50 @@ deploy-docs:
      - bash $EUMDAC_DOCS_DEPLOY
    rules:
      - if: '$CI_COMMIT_BRANCH == "main"'
+
+.deploy-to-pypi-recipe:
+    stage: deployment
+    when: manual
+    image: harbor.eumetsat.int/uscdas/continuumio/miniconda3
+    script:
+      - source /opt/conda/bin/activate
+      - rm -rf build dist
+      - python --version
+      - pip install build twine
+      - pip install .
+      - python -m build
+      - twine upload dist/* -u $TWINE_USER -p $TWINE_TOKEN $TWINE_OPTIONS --verbose
+
+deploy-to-internal-pypi:
+  extends: .deploy-to-pypi-recipe
+  stage: deployment
+  when: manual
+  variables:
+    TWINE_OPTIONS: "--repository eumpypi"
+    TWINE_USER: "$INTERNAL_PYPI_USER"
+    TWINE_TOKEN: "$INTERNAL_PYPI_TOKEN"
+  before_script:
+     - cat $INTERNAL_PYPI_SETUP > ~/.pypirc
+     - cat $INTERNAL_PYPI_SETUP
+     - cat ~/.pypirc
+
+deploy-to-test-pypi:
+  extends: .deploy-to-pypi-recipe
+  stage: deployment
+  when: manual
+  variables:
+    TWINE_OPTIONS: "--repository testpypi"
+    TWINE_USER: "__token__"
+    TWINE_TOKEN: "$TOKEN_TEST_PYPI"
+
+deploy-to-pypi:
+  extends: .deploy-to-pypi-recipe
+  stage: deployment
+  when: manual
+  variables: 
+    TWINE_OPTIONS: ""
+    TWINE_TOKEN: "$TOKEN_PYPI"
+    TWINE_USER: "__token__"
+  rules:
+     - if: '$CI_COMMIT_BRANCH == "main"'
+     - if: '$CI_COMMIT_BRANCH == "public"'

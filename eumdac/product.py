@@ -371,7 +371,15 @@ class Product:
             return self._browse_properties["acquisitionInformation"][0]["acquisitionParameters"][  # type: ignore[index]
                 "relOrbitStart"
             ]
-        return None
+        elif (
+            "relativeOrbitNumber"
+            in self._browse_properties["acquisitionInformation"][0]["acquisitionParameters"]  # type: ignore[index]
+        ):
+            return self._browse_properties["acquisitionInformation"][0]["acquisitionParameters"][  # type: ignore[index]
+                "relativeOrbitNumber"
+            ]
+        else:
+            return None
 
     @property
     def cycle_number(self) -> Optional[int]:
