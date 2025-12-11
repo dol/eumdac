@@ -3,7 +3,7 @@
 __title__ = "eumdac"
 __description__ = "EUMETSAT Data Access Client"
 __url__ = "https://gitlab.eumetsat.int/eumetlab/data-services/eumdac"
-__version__ = "3.1.1.dev"
+__version__ = "3.1.1"
 __documentation__ = (
     "https://user.eumetsat.int/resources/user-guides/eumetsat-data-access-client-eumdac-guide"
 )
