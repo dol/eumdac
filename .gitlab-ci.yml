@@ -94,6 +94,7 @@ build-win-exec:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
     - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG
 
 build-val-win-exec:
   extends: build-win-exec
@@ -145,6 +146,7 @@ build-linux-exec:
      - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
      - if: '$CI_PIPELINE_SOURCE == "schedule"'
      - if: $CI_COMMIT_BRANCH
+     - if: $CI_COMMIT_TAG
 
 build-val-linux-exec:
   extends: build-linux-exec
@@ -193,6 +195,7 @@ build-mac-binary:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
     - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG
 
 build-val-mac-binary:
   extends: build-mac-binary
@@ -537,3 +540,84 @@ deploy-to-pypi:
   rules:
      - if: '$CI_COMMIT_BRANCH == "main"'
      - if: '$CI_COMMIT_BRANCH == "public"'
+
+
+create-release:
+  stage: deployment
+  image: harbor.eumetsat.int/uscdas/continuumio/miniconda3
+  when: manual
+  script:
+    - conda install -yq zip curl
+    - if [ -z $TAG ]; then TAG=$CI_COMMIT_TAG; fi
+    - if [ -z $TAG ]; then echo "Need a TAG to work with, set it as a variable for testing"; exit 1; fi
+    - echo "Working with $TAG"
+    - >
+      http_response=$(curl --header 'Content-Type: application/json'
+      -s -w "%{response_code}" -o /dev/null
+      --header "PRIVATE-TOKEN: $PUBLIC_EUMDAC_TOKEN"
+      --request GET "https://gitlab.eumetsat.int/api/v4/projects/$PUBLIC_EUMDAC_PROJECT_ID/repository/tags/$TAG")
+    - if [ $http_response != "200" ]; then echo "Tag $TAG doesn't appear to exist in the public repository."; exit 1; fi
+    # Upload binaries
+    - ASSETS=""
+    - mkdir binaries
+    - cd binaries
+    # MacOS x86_64 binary
+    - FILENAME="eumdac-$TAG-macos-x64_64.zip"
+    - mv ../dist/x86_64/eumdac .
+    - zip -m $FILENAME eumdac
+    - > 
+      curl --request POST --header "PRIVATE-TOKEN: $PUBLIC_EUMDAC_TOKEN"
+      --form "file=@$FILENAME" "https://gitlab.eumetsat.int/api/v4/projects/$PUBLIC_EUMDAC_PROJECT_ID/uploads" -o upload_output
+    - FILE_URL=$(cat upload_output | python -c "import sys, json; print(json.load(sys.stdin)['full_path'])")
+    - FULL_URL="https://gitlab.eumetsat.int$FILE_URL"
+    - > 
+      ASSETS="{ \"name\": \"MacOS Standalone Binary - Intel (zip)\", \"url\": \"$FULL_URL\", \"link_type\":\"package\" }"
+    # MacOS arm64 binary
+    - FILENAME="eumdac-$TAG-macos-arm64.zip"
+    - mv ../dist/arm64/eumdac .
+    - zip -m $FILENAME eumdac
+    - > 
+      curl --request POST --header "PRIVATE-TOKEN: $PUBLIC_EUMDAC_TOKEN"
+      --form "file=@$FILENAME" "https://gitlab.eumetsat.int/api/v4/projects/$PUBLIC_EUMDAC_PROJECT_ID/uploads" -o upload_output
+    - FILE_URL=$(cat upload_output | python -c "import sys, json; print(json.load(sys.stdin)['full_path'])")
+    - FULL_URL="https://gitlab.eumetsat.int$FILE_URL"
+    - > 
+      ASSETS="$ASSETS, { \"name\": \"MacOS Standalone Binary - Apple M1 (zip)\", \"url\": \"$FULL_URL\", \"link_type\":\"package\" }"
+    # Windows binary
+    - mv ../eumdac.exe .
+    - FILENAME="eumdac-$TAG-windows.zip"
+    - zip -m $FILENAME eumdac.exe
+    - > 
+      curl --request POST --header "PRIVATE-TOKEN: $PUBLIC_EUMDAC_TOKEN"
+      --form "file=@$FILENAME" "https://gitlab.eumetsat.int/api/v4/projects/$PUBLIC_EUMDAC_PROJECT_ID/uploads" -o upload_output
+    - FILE_URL=$(cat upload_output | python -c "import sys, json; print(json.load(sys.stdin)['full_path'])")
+    - FULL_URL="https://gitlab.eumetsat.int$FILE_URL"
+    - > 
+      ASSETS="$ASSETS, { \"name\": \"Windows Standalone Binary (zip)\", \"url\": \"$FULL_URL\", \"link_type\":\"package\" }"
+    # Linux binary
+    - mv ../eumdac-linux ./eumdac
+    - FILENAME="eumdac-$TAG-linux.tar"
+    - tar -cf $FILENAME eumdac
+    - rm eumdac
+    - > 
+      curl --request POST --header "PRIVATE-TOKEN: $PUBLIC_EUMDAC_TOKEN"
+      --form "file=@$FILENAME" "https://gitlab.eumetsat.int/api/v4/projects/$PUBLIC_EUMDAC_PROJECT_ID/uploads" -o upload_output
+    - FILE_URL=$(cat upload_output | python -c "import sys, json; print(json.load(sys.stdin)['full_path'])")
+    - FULL_URL="https://gitlab.eumetsat.int$FILE_URL"
+    - > 
+      ASSETS="$ASSETS, { \"name\": \"Linux Standalone Binary (tar)\", \"url\": \"$FULL_URL\", \"link_type\":\"package\" }"
+    # Create release
+    - >
+      curl --header 'Content-Type: application/json' 
+      --header "PRIVATE-TOKEN: $PUBLIC_EUMDAC_TOKEN" 
+      --data '{ "name": "eumdac '"$TAG"'", "tag_name": "'"$TAG"'", "description": "Fill me!", "assets": { "links": ['"$ASSETS"'] } }' 
+      --request POST "https://gitlab.eumetsat.int/api/v4/projects/$PUBLIC_EUMDAC_PROJECT_ID/releases"
+  dependencies:
+    - "build-win-exec"
+    - "build-mac-binary"
+    - "build-linux-exec"
+  rules:
+     - if: '$CI_COMMIT_BRANCH == "main"'
+     - if: '$CI_COMMIT_BRANCH == "public"'
+     - if: '$CI_COMMIT_BRANCH == "test-create-release"'
+     - if: $CI_COMMIT_TAG
