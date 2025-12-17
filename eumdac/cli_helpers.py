@@ -179,7 +179,7 @@ class CredentialsFileNotFoundError(EumdacError):
     """Error that will be raised when no credentials file is found"""
 
 
-def _search(args: argparse.Namespace) -> Tuple[SearchResults, int]:
+def _search(args: argparse.Namespace, use_full_search: bool = False) -> Tuple[SearchResults, int]:
     """given search query arguments will return the list of matching products"""
     datastore = get_datastore(args, anonymous_allowed=True)
     products: SearchResults
@@ -255,7 +255,8 @@ def _search(args: argparse.Namespace) -> Tuple[SearchResults, int]:
             query["bbox"] = ",".join(map(str, bbox))
 
         # Use the set=brief parameter to get results faster
-        query["set"] = "brief"
+        if not use_full_search:
+            query["set"] = "brief"
 
         collection = datastore.get_collection(args.collection)
         search_results = collection.search(**query)
