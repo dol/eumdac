@@ -103,13 +103,13 @@ class TestSearchResults(DataServiceTestCase):
 
         self.search_results._items_per_page = total_results
         n_calls_before = len(self.requests_mock.calls)
-        list(self.search_results)
+        assert len(list(self.search_results)) > 0
         n_calls_after = len(self.requests_mock.calls)
         self.assertEqual(n_calls_after, n_calls_before + 1)
 
         self.search_results._items_per_page = total_results // 2
         n_calls_before = len(self.requests_mock.calls)
-        list(self.search_results)
+        assert len(list(self.search_results)) > 0
         n_calls_after = len(self.requests_mock.calls)
         self.assertEqual(n_calls_after, n_calls_before + 2)
 
