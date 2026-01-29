@@ -265,7 +265,7 @@ def describe(args: argparse.Namespace) -> None:
             "Platform": product.satellite,
             "Instrument": product.instrument,
             "Acronym": noneLabel if (not product.acronym) else f"{product.acronym}",
-            "Orbit": "GEO" if (not product.orbit_is_LEO) else "LEO",
+            "Orbit": noneLabel if (not product.orbit_type) else product.orbit_type,
             "Sensing Start": (
                 noneLabel
                 if (not product.sensing_start)
