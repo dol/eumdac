@@ -1250,7 +1250,7 @@ def positive_int(value: str) -> int:
 
 # support type for argparse filename safe tags
 def subscription_tag(value: str) -> str:
-    invalid_chars = re.findall('[/\\\\?%*:|"<>\x7F\x00-\x1F]', value)
+    invalid_chars = re.findall('[/\\\\?%*:|"<>\x7f\x00-\x1f]', value)
     if invalid_chars:
         raise argparse.ArgumentTypeError(
             f"\"{value}\" is an invalid tag: the following characters are not allowed {', '.join(invalid_chars)}"
