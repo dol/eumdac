@@ -429,7 +429,7 @@ class StateQueryFutureFunc(EumdacFutureFunc):
                 try:
                     if customisation:
                         customisation.delete()
-                except:
+                except Exception:
                     pass
 
         return success, customisation, product

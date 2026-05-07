@@ -441,7 +441,7 @@ class Collection:
         product_types_dict = dict(zip(product_types, collection_ids))
 
         for key, value in product_types_dict.items():
-            if type(value) == list:
+            if isinstance(value, list):
                 if self._id in value:
                     return key
             else:

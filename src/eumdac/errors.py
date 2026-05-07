@@ -3,7 +3,7 @@ This module defines errors and error handling functions for eumdac.
 """
 
 import json
-from typing import *
+from typing import Any, Dict, Optional, Type
 from urllib.parse import urlparse
 
 import requests

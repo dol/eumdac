@@ -7,20 +7,13 @@ from datetime import datetime, timedelta
 from multiprocessing import Pipe
 from types import SimpleNamespace
 
+import eumdac.cli_subscriptions as cs
 import pytest
-
 from eumdac.cli import subscription
-from eumdac.cli_subscriptions import (
-    OrderEventHandler,
-    SubscriptionOrder,
-    collectionid_to_topic,
-)
-from eumdac.subscription import (
-    CorruptedJsonError,
-    InsufficientInfoError,
-    TimeWindow,
-    subscription_json_to_args_dict,
-)
+from eumdac.cli_subscriptions import (OrderEventHandler, SubscriptionOrder,
+                                      collectionid_to_topic)
+from eumdac.subscription import (CorruptedJsonError, InsufficientInfoError,
+                                 TimeWindow, subscription_json_to_args_dict)
 
 
 @pytest.fixture
@@ -372,7 +365,6 @@ def test_time_outside_window_right():
     assert not TimeWindow(t(5), t(10)).contains(t(11))  # 11 is outside the window
 
 
-import eumdac.cli_subscriptions as cs
 
 
 def test_extract_payload_just_datetime():

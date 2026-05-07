@@ -165,5 +165,5 @@ def prepare_test_customisation(credentials):
     for customisation in datatailor.customisations:
         try:
             customisation.delete()
-        except:
+        except Exception:
             pass

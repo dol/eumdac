@@ -843,7 +843,7 @@ def order(args: argparse.Namespace) -> None:
                 try:
                     order.delete()
                     logger.info(f"Successfully deleted {printable_order_name}.")
-                except:
+                except Exception:
                     logger.warning(f"Could not delete {printable_order_name}.")
             else:
                 logger.info(f"{printable_order_name.capitalize()} wasn't deleted.")
@@ -886,7 +886,7 @@ def local_tailor(args: argparse.Namespace) -> None:
         try:
             try:
                 old_url = get_api_url(get_tailor_path(args.localtailor_id[0]))
-            except:
+            except Exception:
                 pass
 
             local_tailor_config_path = new_local_tailor(

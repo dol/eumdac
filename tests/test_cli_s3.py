@@ -1,17 +1,14 @@
 import io
-import unittest
-import datetime
 import sys
-
+import unittest
 from datetime import datetime, timedelta
-
-from unittest.mock import patch, mock_open, MagicMock
+from unittest.mock import MagicMock, mock_open, patch
 
 import eumdac
 from eumdac.cli import cli
 from eumdac.collection import Collection
 
-from .base import INTEGRATION_TESTING, CONSUMER_KEY, CONSUMER_SECRET
+from .base import CONSUMER_KEY, CONSUMER_SECRET, INTEGRATION_TESTING
 
 
 class CliExit(Exception):

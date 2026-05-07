@@ -7,13 +7,12 @@ import shutil
 import string
 import threading
 from contextlib import contextmanager
-from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import *
+from typing import Any, Dict, Generator, Iterable, List, Optional, Tuple
 
 import yaml
-
+from dataclasses import dataclass
 from eumdac.config import get_config_dir
 from eumdac.datatailor import DataTailor
 from eumdac.errors import EumdacError
