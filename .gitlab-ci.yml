@@ -26,9 +26,8 @@ test-long:
   extends: .unit_test
   parallel:
     matrix:
-      - PYTHON_VERSION: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
+      - PYTHON_VERSION: ["3.9", "3.10", "3.11", "3.12", "3.13"]
   rules:
-     - if: "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH"
      - if: '$CI_PIPELINE_SOURCE == "schedule"'
      - if: "$CI_PIPELINE_SOURCE == $CI_PIPELINE_SOURCE"
 
@@ -37,12 +36,6 @@ test-short:
   parallel:
     matrix:
       - PYTHON_VERSION: ["3.14"]
-  rules:
-     - if: "$CI_MERGE_REQUEST_TITLE =~ /^Draft:/"
-     - if: "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH"
-       when: never
-     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-       when: never
 
 # test-integration:
    # stage: integration_testing
