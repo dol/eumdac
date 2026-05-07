@@ -19,26 +19,6 @@ fake_chain.description = "description"
 
 
 @pytest.fixture
-def products():
-    return [FakeProduct()]
-
-
-@pytest.fixture
-def tailor_order(tmp_path, products):
-    order = Order(order_file=tmp_path / "test_tailor_order.yml")
-    order.initialize(
-        fake_chain,
-        products=products,
-        output_dir=tmp_path / "output",
-        file_pattern=None,
-        query=None,
-    )
-    yield order
-
-    order.delete()
-
-
-@pytest.fixture
 def download_order(tmp_path, products):
     order = Order(order_file=tmp_path / "test_download_order.yml")
     order.initialize(
