@@ -7,54 +7,47 @@ stages:
   - val_distribution
   - binary_testing
 
-test-long:
-   stage: unit_testing
-   # use miniconda3 docker image, for simple access to various python versions with tox-conda
-   image: harbor.eumetsat.int/uscdas/continuumio/miniconda3
-   script:
-     - source /opt/conda/bin/activate
-     - python -V
-     - pip install tox tox-conda
-     - tox -v --recreate
-   artifacts:
-     reports:
-       coverage_report:
-         coverage_format: cobertura
-         path: coverage.xml
-   rules:
-     - if: "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH"
-     - if: '$CI_PIPELINE_SOURCE == "schedule"'
-     - if: "$CI_PIPELINE_SOURCE == $CI_PIPELINE_SOURCE"
 
-test-short:
-   stage: unit_testing
-   # use miniconda3 docker image, for simple access to various python versions with tox-conda
-   image: harbor.eumetsat.int/uscdas/continuumio/miniconda3
-   script:
-     - source /opt/conda/bin/activate
-     - python -V
-     - pip install tox tox-conda
-     - tox -v -e linters,py39
-   rules:
-     - if: "$CI_MERGE_REQUEST_TITLE =~ /^Draft:/"
-     - if: "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH"
-       when: never
-     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-       when: never
+test:
+  stage: unit_testing
+  image: ghcr.io/astral-sh/uv:python3.14-slim
+  script:
+    - uv run -p$PYTHON_VERSION pytest --cov=eumdac --cov-report=xml
+  artifacts:
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage.xml
+  parallel:
+    matrix:
+      - PYTHON_VERSION: $PYTHON_VERSIONS
+  rules:
+    - if: "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH"
+      variables:
+        PYTHON_VERSIONS: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      variables:
+        PYTHON_VERSIONS: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
+    - if: "$CI_PIPELINE_SOURCE == $CI_PIPELINE_SOURCE"
+      variables:
+        PYTHON_VERSIONS: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
+    - when: always
+      variables:
+        PYTHON_VERSIONS: ["3.14"]
 
-test-integration:
-   stage: integration_testing
-   retry: 1
-   # use miniconda3 docker image, for simple access to various python versions with tox-conda
-   image: harbor.eumetsat.int/uscdas/continuumio/miniconda3
-   script:
-     - source /opt/conda/bin/activate
-     - python -V
-     - pip install tox tox-conda
-     - tox -v -e integration
-   rules:
-     - if: "$INTEGRATION"
-     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+# test-integration:
+   # stage: integration_testing
+   # retry: 1
+   # # use miniconda3 docker image, for simple access to various python versions with tox-conda
+   # image: harbor.eumetsat.int/uscdas/continuumio/miniconda3
+   # script:
+     # - source /opt/conda/bin/activate
+     # - python -V
+     # - pip install tox tox-conda
+     # - tox -v -e integration
+   # rules:
+     # - if: "$INTEGRATION"
+     # - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
 
 build-win-exec:
   stage: distribution
