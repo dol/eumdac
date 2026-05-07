@@ -32,3 +32,6 @@ dev = [
     "sh>=2.2.2",
     "ty>=0.0.34",
 ]
+
+[tool.black]
+line-length = 100
