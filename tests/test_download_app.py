@@ -1,4 +1,3 @@
-
 from eumdac.download_app import (
     _divide_into_chunks,
     _check_chunks,
