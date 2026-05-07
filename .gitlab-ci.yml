@@ -9,7 +9,7 @@ stages:
 
 
 .unit_test:
-  image: harbor.eumetsat.int/uscdas/astral-sh/uv@python3.14-trixie-slim
+  image: harbor.eumetsat.int/uscdas/astral-sh/uv:python3.14-trixie-slim
   stage: unit_testing
   script:
     - uv run -p$PYTHON_VERSION pytest --cov=eumdac --cov-report=xml
