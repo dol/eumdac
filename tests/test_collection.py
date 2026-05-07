@@ -126,7 +126,7 @@ class TestSearchResults(DataServiceTestCase):
             self.collection.search(foo="bar")
 
     def test_search_no_starttime(self):
-        results = self.collection.search(dtend=datetime(2022, 10, 1, 1, 0, 0))
+        self.collection.search(dtend=datetime(2022, 10, 1, 1, 0, 0))
 
     def test_search_no_endtime(self):
-        results = self.collection.search(dtstart=datetime(2000, 1, 1, 0, 0, 0))
+        self.collection.search(dtstart=datetime(2000, 1, 1, 0, 0, 0))

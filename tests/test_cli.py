@@ -371,11 +371,11 @@ class TestCommandLineInterface(unittest.TestCase):
 
         self.monkeypatch.setattr("eumdac.local_tailor.get_url_path", mock_get_url_path)
         command_line = ["local-tailor", "set", tailor_id, tailor_url]
-        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+        with patch("sys.stdout", new_callable=io.StringIO):
             self.cli(command_line)
 
         command_line = ["local-tailor", "remove", tailor_id]
-        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+        with patch("sys.stdout", new_callable=io.StringIO):
             self.cli(command_line)
 
     @patch("eumdac.cli_helpers.load_credentials")

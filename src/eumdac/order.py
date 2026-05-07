@@ -122,7 +122,6 @@ class Order:
         return list(set(ret))
 
     def pretty_string(self, print_products: bool = False) -> str:
-        ret_lines: List[str] = []
         typ, query, chain, output_dir = self.get_dict_entries(
             "type", "query", "chain", "output_dir"
         )
