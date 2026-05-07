@@ -146,9 +146,9 @@ class TailorApp:
 
         while customisation_futures:
             done_concurrent_futures: List[concurrent.futures.Future[Any]] = []
-            not_done_concurrent_futures: List[
-                concurrent.futures.Future[Any]
-            ] = customisation_futures
+            not_done_concurrent_futures: List[concurrent.futures.Future[Any]] = (
+                customisation_futures
+            )
             try:
                 (
                     done_concurrent_futures,

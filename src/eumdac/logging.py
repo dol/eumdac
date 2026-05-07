@@ -76,7 +76,7 @@ class TraceFilter(logging.Filter):
         return True
 
 
-class ProgressBarHandler(logging.StreamHandler):  # type:ignore
+class ProgressBarHandler(logging.StreamHandler):  # type: ignore
     def __init__(self) -> None:
         super().__init__(sys.stdout)
 
@@ -105,7 +105,7 @@ class EumdacLogger(logging.Logger):
 
 
 logging.setLoggerClass(EumdacLogger)
-logger: EumdacLogger = logging.getLogger(__package__)  # type:ignore
+logger: EumdacLogger = logging.getLogger(__package__)  # type: ignore
 
 
 def init_logger(level: str = "INFO", progress_bars: bool = False) -> None:
@@ -126,7 +126,7 @@ def init_logger(level: str = "INFO", progress_bars: bool = False) -> None:
     logging.addLevelName(EumdacLogger.LOGLEVEL_TRACE, "TRACE")
 
     logging.setLoggerClass(EumdacLogger)
-    logger = logging.getLogger(__package__)  # type:ignore
+    logger = logging.getLogger(__package__)  # type: ignore
     logger.handlers.clear()
 
     stdout_handler = logging.StreamHandler(sys.stdout)
@@ -168,6 +168,6 @@ def init_logger(level: str = "INFO", progress_bars: bool = False) -> None:
     progress_handler.setFormatter(formatter)
     if progress_bars and sys.stdout.isatty():
         logger.addHandler(progress_handler)
-        logger.set_progress_handler(progress_handler)  # type:ignore
+        logger.set_progress_handler(progress_handler)  # type: ignore
 
     logger.setLevel(loglevels[level])

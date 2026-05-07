@@ -414,7 +414,7 @@ def subscription_add(
     if args.tag is None:
         raise ValueError("--tag is required")
 
-    (client_username, client_password) = get_mqtt_client_auth(config_dir)
+    client_username, client_password = get_mqtt_client_auth(config_dir)
 
     datastore = get_datastore(args, anonymous_allowed=True)
 
@@ -534,7 +534,7 @@ def subscription_add(
 
         # Check daily window if requested
         if filters_passed and getattr(args, "daily_window", None):
-            (dw_start, dw_end) = validate_daily_window_args(args.daily_window)
+            dw_start, dw_end = validate_daily_window_args(args.daily_window)
             # Handle notifications without start_datetime or end_datetime, only datetime
             sensing_start = payload["properties"].get("start_datetime")
             sensing_end = payload["properties"].get("end_datetime")

@@ -125,7 +125,7 @@ class DownloadSpeedTracker:
                 self.last_measured_speed = mb_downloaded / elapsed_time
 
         self.last_line_was_progress = True
-        logger.progress(  # type:ignore
+        logger.progress(  # type: ignore
             f"Elapsed time: {str(datetime.timedelta(seconds=round(elapsed_time)))}, {mb_downloaded} MB downloaded, current speed: {self.get_current_speed():.2f} MB/s"
         )
 

@@ -1392,7 +1392,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
 def log_error(error: Exception) -> None:
     logger.error(str(error))
-    if isinstance(error, EumdacError) and error.extra_info:  # type:ignore
+    if isinstance(error, EumdacError) and error.extra_info:  # type: ignore
         extra_info: Dict[str, Any] = error.extra_info  # type: ignore
 
         extra_msg: str = ""
