@@ -46,7 +46,6 @@ def test_local_tailor(monkeypatch, tmp_path):
         is_online,
         get_api_url,
     )
-    from eumdac.token import URLs
 
     tailor_id = "test"
     tailor_url = "http://NON.EXISTANT:40000"

@@ -3,7 +3,6 @@
 option in favour of the real implementations. Only useful for unittests."""
 
 import io
-from contextlib import contextmanager
 from typing import Any, List
 
 

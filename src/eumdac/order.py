@@ -245,7 +245,7 @@ class Order:
 
     def _all_done_tailor(self) -> bool:
         for p_info in self.iter_product_info():
-            if not "download_states" in p_info.p_dict:
+            if "download_states" not in p_info.p_dict:
                 return False
             for _fname, state in p_info.p_dict["download_states"].items():
                 if state != "DOWNLOADED":
@@ -260,7 +260,7 @@ def _compute_state(p_dict: Dict[str, Any]) -> str:
     server_state = p_dict["server_state"]
     if server_state != "DONE":
         return server_state
-    if not "download_states" in p_dict:
+    if "download_states" not in p_dict:
         return "DONE (NOT DOWNLOADED)"
     for _fname, state in p_dict["download_states"].items():
         if state != "DOWNLOADED":

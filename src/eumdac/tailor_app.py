@@ -109,7 +109,7 @@ class TailorApp:
         customisation_blackboard: Queue[Customisation] = Queue()
 
         def cleanup_customisations() -> None:
-            logger.info(f"Cleaning up customisations")
+            logger.info("Cleaning up customisations")
             while True:
                 try:
                     c = customisation_blackboard.get(timeout=0.5)
@@ -175,7 +175,7 @@ class TailorApp:
                 except GracefulAbortError as graceful_abort_error:
                     logger.debug(f"External abort for {done_future}: {graceful_abort_error}")
                     continue
-                except FatalTailorError as fatal_eumdac_error:
+                except FatalTailorError:
                     for future in customisation_futures:
                         future.cancel()
                     self.server_state_monitor_executor.pool_shutdown()

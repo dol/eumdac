@@ -15,7 +15,6 @@ from eumdac.tailor_app import (
     WaitForDoneCustomisationFutureFunc,
 )
 from tests.base import FakeCustomisation, FakeProduct, FakeStore, FakeTailor
-from tests.test_order import products, tailor_order
 
 
 class MockOrder:

@@ -1,4 +1,3 @@
-import pytest
 
 from eumdac.download_app import (
     _divide_into_chunks,

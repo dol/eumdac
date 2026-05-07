@@ -50,11 +50,9 @@ from eumdac.collection import SearchResults
 from eumdac.config import get_config_dir, get_credentials_path
 from eumdac.download_app import DownloadApp
 from eumdac.errors import EumdacError
-from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
 from eumdac.local_tailor import (
     all_url_filenames,
     get_api_url,
-    get_local_tailor,
     get_tailor_id,
     get_tailor_path,
     is_online,
@@ -71,13 +69,12 @@ from eumdac.order import (
     get_default_order_failed_dir,
     generate_order_name,
 )
-from eumdac.product import Product, ProductError
+from eumdac.product import Product
 from eumdac.tailor_app import TailorApp
-from eumdac.tailor_models import Chain, Filter, RegionOfInterest, Quicklook
-from eumdac.token import AccessToken, AnonymousAccessToken, URLs
+from eumdac.token import AccessToken, URLs
 
 if TYPE_CHECKING:  # pragma: no cover
-    from typing import Any, Callable, Collection, Dict, Iterator, Optional, Tuple, Union
+    from typing import Any, Collection, Dict, Optional, Tuple, Union
 
     if sys.version_info < (3, 9):
         from typing import Iterable, Sequence
@@ -152,7 +149,7 @@ def set_credentials(values: Union[str, Sequence[Any], None]) -> None:
         with credentials_path.open(mode="w") as file:
             file.write(",".join(values))  # type: ignore[arg-type]
         logger.info(f"Credentials are written to file {credentials_path}")
-    except Exception as e:
+    except Exception:
         logger.error(
             f"Credentials could not be written to {credentials_path}. Please review your configuration."
         )
@@ -954,7 +951,6 @@ def local_tailor(args: argparse.Namespace) -> None:
 
 def tailor_post_job(args: argparse.Namespace) -> None:
     """eumdac tailor post entrypoint"""
-    from eumdac.tailor_models import Chain
 
     datastore = get_datastore(args)
     datatailor = get_datatailor(args, datastore.token)
@@ -1411,6 +1407,6 @@ def log_error(error: Exception) -> None:
         if "exceptions" in extra_info:
             for problem in extra_info["exceptions"]:
                 detail_msg: str = f"{extra_info['status']} - {problem['exceptionText']}"
-                if not ("NoApplicableCode" in problem["exceptionCode"]):
+                if "NoApplicableCode" not in problem["exceptionCode"]:
                     detail_msg += f" - Type: {problem['exceptionCode']}"
                 logger.error(detail_msg)

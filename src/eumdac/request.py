@@ -167,7 +167,7 @@ def _request(
             break
     except (ValueError, KeyError, TypeError) as e:
         logger.error(f"Received unexpected response: {e}")
-    except requests.exceptions.RetryError as e:
+    except requests.exceptions.RetryError:
         raise RequestError(
             f"Maximum retries ({max_retries}) reached for {method.capitalize()} {url}"
         )

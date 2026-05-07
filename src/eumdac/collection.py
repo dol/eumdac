@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime
 from functools import total_ordering
 from typing import TYPE_CHECKING, Dict, Optional
 from xml.etree import ElementTree
@@ -434,7 +433,7 @@ class Collection:
             auth=auth,
             headers=eumdac.common.headers,
         )
-        eumdac_raise_for_status(f"Could not get search product type", response, CollectionError)
+        eumdac_raise_for_status("Could not get search product type", response, CollectionError)
         api_response = json.loads(response.text)
 
         collection_ids = [i["pn_id"] for i in api_response["data"]]

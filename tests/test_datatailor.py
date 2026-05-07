@@ -2,9 +2,7 @@ import unittest
 import time
 from unittest import mock
 
-from requests.exceptions import HTTPError
 
-from eumdac.errors import EumdacError
 from eumdac.token import AccessToken
 from eumdac.datatailor import DataTailor
 from eumdac.customisation import Customisation

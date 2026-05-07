@@ -4,8 +4,7 @@ import argparse
 from datetime import datetime
 import pathlib
 import re
-import sys
-from typing import Any, Optional, Tuple, Callable, List, Dict, Union, Sequence
+from typing import Any, Optional, Callable, Union, Sequence
 
 import eumdac
 from eumdac.logging import logger

@@ -6,7 +6,6 @@ import logging
 import os
 import random
 import re
-import shutil
 import signal
 import socket
 import stat
@@ -133,7 +132,7 @@ def get_mqtt_client_auth(config_dir: Path) -> Tuple[str, str]:
             logger.warning("Using no authentication.")
         else:
             return (lines[0], lines[1])
-    except Exception as e:
+    except Exception:
         logger.warning(
             f"Unable to read subscription credentials from {credentials_path}, using no authentication."
         )
@@ -551,7 +550,7 @@ def subscription_add(
             )
 
         if not filters_passed:
-            logger.debug(f"Notification received but didn't pass the query filters:")
+            logger.debug("Notification received but didn't pass the query filters:")
             print_payload(message, logging.DEBUG)
             return
 

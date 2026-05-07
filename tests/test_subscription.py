@@ -1,16 +1,13 @@
 import argparse
 import json
 import multiprocessing
-import os
-import signal
 import time
 import uuid
 from datetime import datetime, timedelta
-from multiprocessing import Pipe, Process
+from multiprocessing import Pipe
 from types import SimpleNamespace
 
 import pytest
-from sh import eumdac
 
 from eumdac.cli import subscription
 from eumdac.cli_subscriptions import (

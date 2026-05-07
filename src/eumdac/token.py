@@ -175,7 +175,7 @@ class AccessToken(BaseToken):
             logger.debug(f"Current token {self._access_token} expires in {expires_in} seconds.")
         else:
             # If we don't have a token, just get one
-            logger.debug(f"Requesting new token")
+            logger.debug("Requesting new token")
             self._update_token_data()
             expires_in = self._expiration - time.time()
 
@@ -194,7 +194,7 @@ class AccessToken(BaseToken):
             ):
                 tries += 1
                 time.sleep(0.5)
-                logger.debug(f"Requesting new token...")
+                logger.debug("Requesting new token...")
                 self._update_token_data()
                 logger.debug(f"Received/previous {self._access_token}/{previous_token})")
                 expires_in = self._expiration - time.time()

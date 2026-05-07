@@ -15,7 +15,6 @@ import eumdac.common
 
 if TYPE_CHECKING:  # pragma: no cover
     import sys
-    from typing import Optional
 
     if sys.version_info < (3, 9):
         from typing import Iterable, Mapping
@@ -140,7 +139,7 @@ class DataStore:
         """
 
         q = self._parse_opensearchquery(query)
-        if not "pi" in q:
+        if "pi" not in q:
             raise DataStoreError(
                 "Please provide a Collection ID via the pi query parameter (i.e. pi=EO:EUM:DAT:MSG:HRSEVIRI)"
             )
