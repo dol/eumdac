@@ -1,5 +1,6 @@
 stages:
   - documentation
+  - lint
   - unit_testing
   - integration_testing
   - distribution
@@ -7,7 +8,27 @@ stages:
   - val_distribution
   - binary_testing
 
+## lint
+ruff:
+  image: harbor.eumetsat.int/uscdas/astral-sh/uv:python3.14-trixie-slim
+  stage: lint
+  script:
+    - uv run ruff check
 
+black:
+  image: harbor.eumetsat.int/uscdas/astral-sh/uv:python3.14-trixie-slim
+  stage: lint
+  script:
+    - uv run black src tests --diff --check
+
+ty:
+  image: harbor.eumetsat.int/uscdas/astral-sh/uv:python3.14-trixie-slim
+  stage: lint
+  script:
+    - uv run ty check
+## ----------------------
+
+## unit_testing
 .unit_test:
   image: harbor.eumetsat.int/uscdas/astral-sh/uv:python3.14-trixie-slim
   stage: unit_testing
@@ -36,6 +57,7 @@ test-current-python:
   parallel:
     matrix:
       - PYTHON_VERSION: ["3.14"]
+## ----------------------
 
 # test-integration:
    # stage: integration_testing
