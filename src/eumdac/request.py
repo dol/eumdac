@@ -3,7 +3,7 @@
 import json
 import random
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict
 
 import requests
@@ -26,7 +26,7 @@ class RetryAndLog(Retry):
     Extends urllib3.util.retry.Retry, decorating the 'increment' method.
     """
 
-    def increment(  # type: ignore
+    def increment(
         self,
         method: Any = None,
         url: Any = None,
@@ -100,8 +100,8 @@ def _should_retry(response: requests.Response, backoff: int = random.randint(1, 
         if "message" in rd and "retryAfter" in rd["message"]:
             # Traffic limits exceeded
             timestamp = int(rd["message"]["retryAfter"]) / 1000
-            utc_endtime = datetime.utcfromtimestamp(timestamp)
-            duration = utc_endtime - datetime.utcnow()
+            utc_endtime = datetime.fromtimestamp(timestamp, tz=timezone.utc)
+            duration = utc_endtime - datetime.now(tz=timezone.utc)
             if duration.total_seconds() > 0:
                 logger.warning(f"{rd['message']}: operation will resume in {duration}")
                 time.sleep(duration.total_seconds())
@@ -290,9 +290,9 @@ def _pretty_print(method: str, url: str, kwargs: Dict[str, Any]) -> str:
                 pargs[key] = headers
         elif key == "auth":
             if hasattr(kwargs[key], "token"):
-                pargs[key] = f"Bearer {str(kwargs[key].token)}"  # type: ignore
+                pargs[key] = f"Bearer {str(kwargs[key].token)}"
             else:
-                pargs[key] = f"{type(kwargs[key]).__name__}"  # type: ignore
+                pargs[key] = f"{type(kwargs[key]).__name__}"
         else:
             pargs[key] = kwargs[key]
     return f"Request: {method.upper()} {url}, payload: {pargs}"

@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 import requests
 
+import eumdac.common
 from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.request import get, patch, put
 
@@ -22,8 +23,6 @@ if TYPE_CHECKING:  # pragma: no cover
     from typing import IO, Any, Optional, Type
 
     from eumdac.datatailor import DataTailor
-
-import eumdac.common
 
 
 class Customisation:
@@ -145,51 +144,65 @@ class Customisation:
     def creation_time(self) -> datetime:
         """Customisation job creation time."""
         self._update_properties()
-        return datetime.strptime(
-            self._properties["creation_time"], self._creation_time_format  # type: ignore[index]
-        )
+        if self._properties:
+            return datetime.strptime(self._properties["creation_time"], self._creation_time_format)
+        return datetime.min
 
     @property
     def backend(self) -> str:
         """Data Tailor backend used for the customisation."""
         self._update_properties()
-        return self._properties["backend_id"]  # type: ignore[index]
+        if self._properties:
+            return self._properties["backend_id"]
+        return ""
 
     @property
     def product_type(self) -> str:
         """Product type of the customisation."""
         self._update_properties()
-        return self._properties["product_id"]  # type: ignore[index]
+        if self._properties:
+            return self._properties["product_id"]
+        return ""
 
     @property
     def processing_steps(self) -> Iterable[str]:
         """List of processing steps involved in the customisation job."""
         self._update_properties()
-        return self._properties["required_processing_steps"]  # type: ignore[index]
+        if self._properties:
+            return self._properties["required_processing_steps"]
+        return []
 
     @property
     def status(self) -> str:
         """Customisation job status ('QUEUED', 'RUNNING', 'DONE', 'KILLED', 'FAILED')."""
         self._update_properties()
-        return self._properties["status"]  # type: ignore[index]
+        if self._properties:
+            return self._properties["status"]
+        return ""
 
     @property
     def progress(self) -> int:
         """Customisation job progress."""
         self._update_properties()
-        return self._properties["progress"]  # type: ignore[index]
+        if self._properties:
+            return self._properties["progress"]  # type: ignore[index]
+        return -1
 
     @property
     def duration(self) -> int:
         """Elapsed time for the customisation job."""
         self._update_properties()
-        return self._properties["processing_duration"]  # type: ignore[index]
+        if self._properties:
+            return self._properties["processing_duration"]  # type: ignore[index]
+        return -1
 
     @property
     def outputs(self) -> Iterable[str]:
         """List of outputs of the finished customisation job."""
         self._update_properties()
-        return self._properties["output_products"]  # type: ignore[index]
+        if self._properties:
+            return self._properties["output_products"]  # type: ignore[index]
+        return []
 
     @property
     def logfile(self) -> str:
@@ -255,6 +268,7 @@ class Customisation:
     def stream_output(self, output: str) -> Generator[IO[bytes], None, None]:
         """Return a stream of the byts of `output` which can be used for downloading."""
         with self._download_response(output) as resp:
+            assert resp.raw is not None
             yield resp.raw
 
     def delete(self) -> None:

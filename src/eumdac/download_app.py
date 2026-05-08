@@ -2,6 +2,7 @@
 eumdac download **without** the --tailor argument."""
 
 import concurrent
+import concurrent.futures
 import datetime
 import fnmatch
 import logging
@@ -14,15 +15,12 @@ import threading
 import time
 from hashlib import md5
 from pathlib import Path
-from typing import IO, Any, Generator, List, Mapping, Optional, Set, Tuple
+from typing import Any, Generator, List, Mapping, Optional, Protocol, Set, Tuple
 
 import eumdac.common
+import eumdac.config
 import eumdac.product
-from eumdac.futures import (
-    EumdacFutureFunc,
-    EumdacThreadPoolExecutor,
-    FutureAbortedError,
-)
+from eumdac.futures import EumdacFutureFunc, EumdacThreadPoolExecutor, FutureAbortedError
 from eumdac.job_id import JobIdentifier
 from eumdac.logging import EumdacLogger, logger
 from eumdac.order import Order
@@ -83,7 +81,7 @@ def _mb_per_s(bytes_downloaded: int, elapsed_time: float) -> float:
 def log(level: int, message: str) -> None:
     if (
         sys.stdout.isatty()
-        and logger._progress_handler  # type: ignore
+        and logger._progress_handler
         and _download_speed_tracker.last_line_was_progress
     ):
         _download_speed_tracker.last_line_was_progress = False
@@ -125,7 +123,7 @@ class DownloadSpeedTracker:
                 self.last_measured_speed = mb_downloaded / elapsed_time
 
         self.last_line_was_progress = True
-        logger.progress(  # type: ignore
+        logger.progress(
             f"Elapsed time: {str(datetime.timedelta(seconds=round(elapsed_time)))}, {mb_downloaded} MB downloaded, current speed: {self.get_current_speed():.2f} MB/s"
         )
 
@@ -209,7 +207,7 @@ class DownloadApp:
                     filtered_entries.extend(matches)
                 entries = filtered_entries
             else:
-                entries = [None]  # type: ignore
+                entries = [None]
 
             for entry in entries:
                 job_id = self.job_identificator.job_id_tuple(product)
@@ -334,7 +332,7 @@ def get_download_funcs(
 class ReassembleChunkFunc(EumdacFutureFunc):
     def __call__(
         self,
-        download_futures: List[concurrent.futures.Future],  # type: ignore
+        download_futures: List[concurrent.futures.Future],
         chunk_dict: Mapping[Path, Tuple[int, int]],
         product: Product,
         output: Path,
@@ -407,11 +405,19 @@ class ReassembleChunkFunc(EumdacFutureFunc):
         return success
 
 
-def _get_content_size(fsrc: IO[bytes]) -> Optional[int]:
+class HasGetHeader(Protocol):
+    def getheader(self, name: str) -> Optional[str]: ...
+
+
+def _get_content_size(fsrc: HasGetHeader) -> Optional[int]:
     if not hasattr(fsrc, "getheader"):
         return None
-    if fsrc.getheader("Content-Range"):
-        content_size_header = fsrc.getheader("Content-Range").split("/")[1]
+    content_range = fsrc.getheader("Content-Range")
+    if content_range is not None:
+        parts = content_range.split("/")
+        if len(parts) < 2:
+            return None
+        content_size_header = content_range.split("/")[1]
     else:
         content_size_header = fsrc.getheader("Content-Length")
     if not content_size_header:
@@ -468,7 +474,7 @@ class DownloadChunkFunc(EumdacFutureFunc):
                         },
                     ) as fsrc:
                         if bytes_to_read == -1:
-                            bytes_to_read = _get_content_size(fsrc)  # type: ignore
+                            bytes_to_read = _get_content_size(fsrc)
                         log(
                             EumdacLogger.LOGLEVEL_TRACE,
                             f"{job_id_label} Target bytes: {bytes_to_read}",
@@ -476,7 +482,7 @@ class DownloadChunkFunc(EumdacFutureFunc):
                         while True:
                             if self.aborted:
                                 raise FutureAbortedError()
-                            chunk = fsrc.read(1024 * 1024)  # type: ignore
+                            chunk = fsrc.read(1024 * 1024)
                             _download_speed_tracker.update(1024 * 1024)
                             if not chunk:
                                 break

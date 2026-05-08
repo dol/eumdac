@@ -5,11 +5,11 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING
 
+import eumdac.common
 from eumdac.customisation import Customisation
 from eumdac.errors import EumdacError, eumdac_raise_for_status
-from eumdac.tailor_models import Chain, DataTailorCRUD, Filter, Quicklook, RegionOfInterest
 from eumdac.request import get, post
-import eumdac.common
+from eumdac.tailor_models import Chain, DataTailorCRUD, Filter, Quicklook, RegionOfInterest
 from eumdac.token import AccessToken, AnonymousAccessToken
 
 if TYPE_CHECKING:  # pragma: no cover

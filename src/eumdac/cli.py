@@ -13,16 +13,24 @@ import signal
 import stat
 import sys
 import tempfile
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
-import time
 from typing import TYPE_CHECKING, Any
 
 import requests
 import yaml
+import yaml.scanner
 from requests.exceptions import HTTPError
 
 import eumdac
+import eumdac.common
+from eumdac import DataTailor
+from eumdac.arguments import (
+    build_eumdac_parser,
+    parse_isoformat_beginning_of_day_default,
+    parse_isoformat_end_of_day_default,
+)
 from eumdac.cli_helpers import (
     CredentialsFileNotFoundError,
     _search,
@@ -33,19 +41,12 @@ from eumdac.cli_helpers import (
     parse_time_str,
     safe_run,
 )
-from eumdac.cli_subscriptions import subscription, handle_livefeed
-import eumdac.common
-from eumdac import DataTailor
-from eumdac.arguments import (
-    build_eumdac_parser,
-    parse_isoformat_beginning_of_day_default,
-    parse_isoformat_end_of_day_default,
-)
 from eumdac.cli_mtg_helpers import (
     build_entries_from_coverage,
     is_collection_valid_for_coverage,
     pretty_print_entry,
 )
+from eumdac.cli_subscriptions import handle_livefeed, subscription
 from eumdac.collection import SearchResults
 from eumdac.config import get_config_dir, get_credentials_path
 from eumdac.download_app import DownloadApp
@@ -63,11 +64,11 @@ from eumdac.logging import gen_table_printer, init_logger, logger
 from eumdac.order import (
     Order,
     all_order_filenames,
+    generate_order_name,
     get_default_order_archive_dir,
     get_default_order_dir,
-    resolve_order,
     get_default_order_failed_dir,
-    generate_order_name,
+    resolve_order,
 )
 from eumdac.product import Product
 from eumdac.tailor_app import TailorApp
@@ -126,7 +127,7 @@ def parse_size(size_str: str) -> int:
         raise ValueError("Invalid size format")
 
 
-def set_credentials(values: Union[str, Sequence[Any], None]) -> None:
+def set_credentials(values: Iterable[str]) -> None:
     token = eumdac.AccessToken(values)  # type: ignore[arg-type]
 
     try:
@@ -236,6 +237,7 @@ def describe(args: argparse.Namespace) -> None:
         collection = datastore.get_collection(args.collection)
         date = collection.metadata["properties"].get("date", "/")
         match = re.match(r"([^/]*)/([^/]*)", date)
+        assert match is not None
         start_date, end_date = match.groups()  # type: ignore[union-attr]
         start_date = start_date or "-"
         end_date = end_date or "now"
@@ -1388,8 +1390,8 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
 def log_error(error: Exception) -> None:
     logger.error(str(error))
-    if isinstance(error, EumdacError) and error.extra_info:  # type: ignore
-        extra_info: Dict[str, Any] = error.extra_info  # type: ignore
+    if isinstance(error, EumdacError) and error.extra_info:
+        extra_info: Dict[str, Any] = error.extra_info
 
         extra_msg: str = ""
         if "text" in extra_info:

@@ -5,13 +5,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 from urllib.parse import unquote
 
+import eumdac.common
 from eumdac.collection import Collection, SearchResults
 from eumdac.errors import EumdacError, eumdac_raise_for_status
+from eumdac.logging import logger
 from eumdac.product import Product
 from eumdac.request import get
 from eumdac.token import BaseToken, URLs
-from eumdac.logging import logger
-import eumdac.common
 
 if TYPE_CHECKING:  # pragma: no cover
     import sys

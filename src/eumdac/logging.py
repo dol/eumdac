@@ -4,7 +4,7 @@ import logging
 import platform
 import sys
 from pathlib import Path
-from typing import Callable, Iterable, Tuple, Any, Optional
+from typing import Any, Callable, Iterable, Optional, Tuple
 
 
 def gen_table_printer(
@@ -76,7 +76,7 @@ class TraceFilter(logging.Filter):
         return True
 
 
-class ProgressBarHandler(logging.StreamHandler):  # type: ignore
+class ProgressBarHandler(logging.StreamHandler):
     def __init__(self) -> None:
         super().__init__(sys.stdout)
 
@@ -168,6 +168,6 @@ def init_logger(level: str = "INFO", progress_bars: bool = False) -> None:
     progress_handler.setFormatter(formatter)
     if progress_bars and sys.stdout.isatty():
         logger.addHandler(progress_handler)
-        logger.set_progress_handler(progress_handler)  # type: ignore
+        logger.set_progress_handler(progress_handler)
 
     logger.setLevel(loglevels[level])

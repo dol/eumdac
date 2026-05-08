@@ -10,6 +10,10 @@ from xml.etree import ElementTree
 
 import requests
 
+import eumdac.common
+from eumdac.errors import EumdacError, eumdac_raise_for_status
+from eumdac.request import get
+
 if TYPE_CHECKING:  # pragma: no cover
     import sys
     from typing import Any
@@ -21,10 +25,6 @@ if TYPE_CHECKING:  # pragma: no cover
         from re import Pattern
     from eumdac.datastore import DataStore
     from eumdac.product import Product
-
-from eumdac.errors import EumdacError, eumdac_raise_for_status
-from eumdac.request import get
-import eumdac.common
 
 
 class SearchResults:
@@ -333,9 +333,9 @@ class Collection:
     _id: str
     _title: Optional[str]
     datastore: DataStore
-    _geometry: Optional[Mapping[str, Any]] = None
-    _properties: Optional[Mapping[str, Any]] = None
-    _search_options: Optional[Mapping[str, Any]] = None
+    _geometry: Optional[Dict[str, Any]] = None
+    _properties: Optional[Dict[str, Any]] = None
+    _search_options: Optional[Dict[str, Any]] = None
     # Title and abstract come with squences of whitespace in the text.
     # We use this regex to substitue them with a normal space.
     _whitespaces: Pattern[str] = re.compile(r"\s+")
@@ -395,14 +395,14 @@ class Collection:
         self._properties = properties
         title = properties["title"]
         abstract = properties["abstract"]
-        self._properties["title"] = self._whitespaces.sub(" ", title)  # type: ignore[index]
-        self._properties["abstract"] = self._whitespaces.sub(" ", abstract)  # type: ignore[index]
+        self._properties["title"] = self._whitespaces.sub(" ", title)
+        self._properties["abstract"] = self._whitespaces.sub(" ", abstract)
 
     @property
     def abstract(self) -> str:
         """Detailed description of the collection products."""
         self._ensure_properties()
-        return str(self._properties["abstract"])  # type: ignore[index]
+        return str(self._properties["abstract"]) if self._properties else ""
 
     @property
     def title(self) -> str:
@@ -411,15 +411,15 @@ class Collection:
             return self._title
         else:
             self._ensure_properties()
-            return str(self._properties["title"])  # type: ignore[index]
+            return str(self._properties["title"]) if self._properties else ""
 
     @property
     def metadata(self) -> Mapping[str, Any]:
         """Collection metadata."""
         self._ensure_properties()
         return {
-            "geometry": self._geometry.copy(),  # type: ignore[union-attr]
-            "properties": self._properties.copy(),  # type: ignore[union-attr]
+            "geometry": self._geometry.copy() if self._geometry else None,
+            "properties": self._properties.copy() if self._properties else None,
         }
 
     @property

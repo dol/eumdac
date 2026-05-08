@@ -3,8 +3,8 @@ import signal
 import sys
 from collections import defaultdict
 from collections.abc import Callable
-from typing import Any, DefaultDict, List, Set, Tuple
 from pprint import pformat
+from typing import Any, DefaultDict, List, Set, Tuple
 
 from eumdac.logging import logger
 
@@ -18,7 +18,7 @@ class _SignalHandlerRegistry:
         logger.trace("[SIGNAL] Initializing new registry")
         self._handlers: DefaultDict[int, List[Tuple[int, Callable[[], None]]]] = defaultdict(list)
 
-    def register(self, signum: int, func: Callable) -> None:  # type: ignore
+    def register(self, signum: int, func: Callable) -> None:
         try:
             signal.signal(signum, self.handler)
         except ValueError:
@@ -26,7 +26,7 @@ class _SignalHandlerRegistry:
         logger.trace(f"[SIGNAL] registering handler for {sig_num_to_name(signum)}: {func}")
         self._handlers[signum].append((os.getpid(), func))
 
-    def unregister(self, signum: int, func: Callable) -> None:  # type: ignore
+    def unregister(self, signum: int, func: Callable) -> None:
         try:
             self._handlers[signum].remove((os.getpid(), func))
         except ValueError:

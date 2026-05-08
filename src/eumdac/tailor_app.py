@@ -4,6 +4,7 @@ eumdac download **with** the --tailor argument."""
 from __future__ import annotations
 
 import concurrent
+import concurrent.futures
 import fnmatch
 import re
 import shutil
@@ -15,15 +16,11 @@ import typing
 from collections import namedtuple
 from datetime import timedelta
 from pathlib import Path
-from queue import Queue, Empty
+from queue import Empty, Queue
 from typing import Any, Callable, Dict, Generator, Iterable, List, Optional, Tuple
 
 import eumdac.config
-from eumdac.customisation import (
-    Customisation,
-    CustomisationError,
-    UnableToGetCustomisationError,
-)
+from eumdac.customisation import Customisation, CustomisationError, UnableToGetCustomisationError
 from eumdac.datastore import DataStore
 from eumdac.datatailor import DataTailor
 from eumdac.errors import EumdacError

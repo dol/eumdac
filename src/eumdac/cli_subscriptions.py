@@ -25,6 +25,7 @@ import yaml
 from paho.mqtt.client import Client, MQTTMessage, Properties
 
 import eumdac
+import eumdac.common
 from eumdac import cli
 from eumdac.cli_helpers import (
     _search,
@@ -35,14 +36,11 @@ from eumdac.cli_helpers import (
     safe_run,
     validate_daily_window_args,
 )
-from eumdac.cli_mtg_helpers import (
-    build_entries_from_coverage,
-    is_collection_valid_for_coverage,
-)
+from eumdac.cli_mtg_helpers import build_entries_from_coverage, is_collection_valid_for_coverage
 from eumdac.config import get_config_dir
 from eumdac.download_app import DownloadApp
 from eumdac.errors import EumdacError
-from eumdac.fake import FakeMQTTClient  # type: ignore
+from eumdac.fake import FakeMQTTClient
 from eumdac.logging import gen_table_printer, logger
 from eumdac.order import Order, generate_random_string
 from eumdac.product import Product
@@ -329,8 +327,8 @@ def check_filters_via_mqtt_metadata(payload: Dict[str, Any], requested: Dict[str
             - Returns True if all checks pass, False otherwise.
     """
     checks_passed = []
-    requested = defaultdict(lambda: None, requested)
-    payload["properties"] = defaultdict(lambda: None, payload["properties"])
+    requested = defaultdict(lambda: "", requested)
+    payload["properties"] = defaultdict(lambda: "", payload["properties"])
     payload["_eumetsat_product_information"] = defaultdict(
         lambda: None, payload["_eumetsat_product_information"]
     )
@@ -477,7 +475,7 @@ def subscription_add(
     process_dir = config_dir / "subscriptions/processes"
     process_dir.mkdir(exist_ok=True, parents=True)
 
-    def datetime_serializer(obj):  # type: ignore
+    def datetime_serializer(obj):
         if isinstance(obj, datetime):
             return obj.isoformat()  # Convert datetime to ISO 8601 string
         raise TypeError(f"Type {type(obj)} not serializable")
@@ -491,7 +489,7 @@ def subscription_add(
         ]
         query = query_dict_from_args(args)
         logger.debug(f"Query for listener: {query}")
-        if (topic, query, args.tag) in existing_subscriptions:  # type: ignore
+        if (topic, query, args.tag) in existing_subscriptions:
             logger.error("Subscription already exists!")
             sys.exit(1)
         process_file = ProcessFile(
@@ -975,7 +973,7 @@ class SubscriptionOrder(Order):
 
     def update_download_params(self, download_params: Dict[str, Any], datatailor: Any) -> None:
         with self.dict_from_file() as d:
-            d["output_dir"] = str(download_params["output_dir"].resolve())  # type: ignore
+            d["output_dir"] = str(download_params["output_dir"].resolve())
             d["dirs"] = download_params["dirs"]
             d["onedir"] = download_params["onedir"]
             d["file_patterns"] = download_params["file_patterns"]

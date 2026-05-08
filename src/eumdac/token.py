@@ -7,18 +7,18 @@ import sys
 import time
 from configparser import ConfigParser
 from datetime import datetime
+from importlib import resources as importlib_resources
 from typing import TYPE_CHECKING, NamedTuple
 from urllib.parse import quote as url_quote
 
 import requests
-from importlib import resources as importlib_resources
 from requests.auth import AuthBase, HTTPBasicAuth
+from requests.structures import CaseInsensitiveDict
 
-from eumdac.request import post
 import eumdac.common
 from eumdac.errors import EumdacError
-
 from eumdac.logging import logger
+from eumdac.request import post
 
 if TYPE_CHECKING:  # pragma: no cover
     from typing import Optional
@@ -91,8 +91,12 @@ class HTTPBearerAuth(AuthBase):
         """
         self.token = token
 
-    def __call__(self, request: requests.PreparedRequest) -> requests.PreparedRequest:
+    def __call__(
+        self, request: requests.PreparedRequest
+    ) -> requests.PreparedRequest:  # type: ignore[ty:invalid-method-override]
         """Returns the given 'request' with the Bearer authentication parameter attached to the headers."""
+        if not request.headers:
+            request.headers = CaseInsensitiveDict({})
         request.headers["authorization"] = f"Bearer {self.token}"
         return request
 

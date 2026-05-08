@@ -12,8 +12,8 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import certifi
-
 import paho.mqtt.client as mqtt
+
 from eumdac.logging import logger
 from eumdac.signals import signal_registry
 

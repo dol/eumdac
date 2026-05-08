@@ -13,7 +13,7 @@ from eumdac.config import get_credentials_path
 from eumdac.datastore import DataStore
 from eumdac.datatailor import DataTailor
 from eumdac.errors import EumdacError
-from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
+from eumdac.fake import FakeDataStore, FakeDataTailor
 from eumdac.futures import FutureAbortedError
 from eumdac.local_tailor import get_local_tailor
 from eumdac.logging import logger

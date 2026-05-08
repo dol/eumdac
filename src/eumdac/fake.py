@@ -1,4 +1,3 @@
-# type: ignore
 """Fake DataStore, DataTailor and Product that will be used when adding the --test
 option in favour of the real implementations. Only useful for unittests."""
 
