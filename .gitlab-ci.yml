@@ -148,8 +148,8 @@ build-linux-exec:
         BINARY_NAME="veumdac"
         sed -i "s/api.eumetsat/vapi.eumetsat/g" src/eumdac/endpoints.ini
         sed -i "s/subscribe.data/vsubscribe.data/g" src/eumdac/endpoints.ini
-        sed -i 's/"credentials"/"vcredentials"/g' eumdac/config.py
-        sed -i "s#/credentials#/vcredentials#g" eumdac/cli_subscriptions.py
+        sed -i 's/"credentials"/"vcredentials"/g' src/eumdac/config.py
+        sed -i "s#/credentials#/vcredentials#g" src/eumdac/cli_subscriptions.py
       else
         BINARY_NAME="eumdac-linux"
       fi
@@ -191,8 +191,8 @@ build-mac-binary:
     - > 
       if [[ "$TARGET_ENV" == "VAL" ]]; then
         BINARY_NAME="veumdac"
-        sed -ie "s/api.eumetsat/vapi.eumetsat/g" eumdac/endpoints.ini
-        sed -ie 's/"credentials"/"vcredentials"/g' eumdac/config.py
+        sed -ie "s/api.eumetsat/vapi.eumetsat/g" src/eumdac/endpoints.ini
+        sed -ie 's/"credentials"/"vcredentials"/g' src/eumdac/config.py
       else
         BINARY_NAME="eumdac"
       fi
@@ -396,7 +396,7 @@ generate-docs:
     - pdoc --version
     - mkdir template
     - echo "Extracting EUMDAC version"
-    - version=$(cat eumdac/__version__.py | grep '__version__ = ' | cut -d'"' -f 2)
+    - version=$(cat src/eumdac/__version__.py | grep '__version__ = ' | cut -d'"' -f 2)
     - echo "v$version"
     - >
       echo "{#
