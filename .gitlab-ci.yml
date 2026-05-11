@@ -99,7 +99,7 @@ build-win-exec:
       if ($TARGET_ENV -eq "VAL") {
         $BINARY_NAME = "veumdac.exe"
         (Get-Content .\src\eumdac\endpoints.ini).Replace('api.eumetsat.int', 'vapi.eumetsat.int') | Set-Content .\src\eumdac\endpoints.ini
-        (Get-Content .\eumdac\config.py).Replace('"credentials"', '"vcredentials"') | Set-Content .\eumdac\config.py
+        (Get-Content .\src\eumdac\config.py).Replace('"credentials"', '"vcredentials"') | Set-Content .\src\eumdac\config.py
       } else {
         $BINARY_NAME = "eumdac.exe"
       }
