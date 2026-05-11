@@ -8,12 +8,6 @@ stages:
   - val_distribution
   - binary_testing
 
-tmp:
-  stage: documentation
-  script:
-    - whoami
-    - exit 1
-
 ## lint
 ruff:
   image: harbor.eumetsat.int/uscdas/astral-sh/uv:python3.14-trixie-slim
@@ -135,11 +129,21 @@ build-val-win-exec:
     name: "veumdac-win"
     paths: [veumdac.exe]
 
+tmp:
+  stage: documentation
+  script:
+    - whoami
+    - conda activate eumdac.build
+    - conda list
+    - exit 1
+  tags:
+    - linux
+
 build-linux-exec:
   stage: distribution
   tags:
     - linux
-  image: harbor.eumetsat.int/uscdas/astral-sh/uv:python3.14-trixie-slim
+  image: python:3.9
   script:
     - echo "Manual Job to create a Linux executable of EUMDAC"
     # Installation of the missing dependencies and verirfication of the version of all relevant dependencies
