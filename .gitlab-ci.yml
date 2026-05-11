@@ -66,19 +66,17 @@ test-current-python:
       - PYTHON_VERSION: ["3.14"]
 ## ----------------------
 
-# test-integration:
-   # stage: integration_testing
-   # retry: 1
-   # # use miniconda3 docker image, for simple access to various python versions with tox-conda
-   # image: harbor.eumetsat.int/uscdas/continuumio/miniconda3
-   # script:
-     # - source /opt/conda/bin/activate
-     # - python -V
-     # - pip install tox tox-conda
-     # - tox -v -e integration
+## integration_testing
+test-integration:
+   stage: integration_testing
+   retry: 1
+  image: harbor.eumetsat.int/uscdas/astral-sh/uv:python3.14-trixie-slim
+   script:
+     - INTEGRATION_TESTING=on uv run --python 3.14 pytest --full-trace
    # rules:
      # - if: "$INTEGRATION"
      # - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+## ----------------------
 
 build-win-exec:
   stage: distribution
