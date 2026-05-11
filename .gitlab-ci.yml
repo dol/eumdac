@@ -98,7 +98,7 @@ build-win-exec:
     - >
       if ($TARGET_ENV -eq "VAL") {
         $BINARY_NAME = "veumdac.exe"
-        (Get-Content .\eumdac\endpoints.ini).Replace('api.eumetsat.int', 'vapi.eumetsat.int') | Set-Content .\eumdac\endpoints.ini
+        (Get-Content .\src\eumdac\endpoints.ini).Replace('api.eumetsat.int', 'vapi.eumetsat.int') | Set-Content .\src\eumdac\endpoints.ini
         (Get-Content .\eumdac\config.py).Replace('"credentials"', '"vcredentials"') | Set-Content .\eumdac\config.py
       } else {
         $BINARY_NAME = "eumdac.exe"
@@ -146,8 +146,8 @@ build-linux-exec:
     - > 
       if [[ "$TARGET_ENV" == "VAL" ]]; then
         BINARY_NAME="veumdac"
-        sed -i "s/api.eumetsat/vapi.eumetsat/g" eumdac/endpoints.ini
-        sed -i "s/subscribe.data/vsubscribe.data/g" eumdac/endpoints.ini
+        sed -i "s/api.eumetsat/vapi.eumetsat/g" src/eumdac/endpoints.ini
+        sed -i "s/subscribe.data/vsubscribe.data/g" src/eumdac/endpoints.ini
         sed -i 's/"credentials"/"vcredentials"/g' eumdac/config.py
         sed -i "s#/credentials#/vcredentials#g" eumdac/cli_subscriptions.py
       else
