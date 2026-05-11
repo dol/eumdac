@@ -68,8 +68,8 @@ test-current-python:
 
 ## integration_testing
 test-integration:
-   stage: integration_testing
-   retry: 1
+  stage: integration_testing
+  retry: 1
   image: harbor.eumetsat.int/uscdas/astral-sh/uv:python3.14-trixie-slim
    script:
      - INTEGRATION_TESTING=on uv run --python 3.14 pytest --full-trace
