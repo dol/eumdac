@@ -56,8 +56,8 @@ test-old-pythons:
     matrix:
       - PYTHON_VERSION: ["3.9", "3.10", "3.11", "3.12", "3.13"]
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'
-    - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
+     - if: '$CI_PIPELINE_SOURCE == "schedule"'
+     - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
 
 test-current-python:
   extends: .unit_test
@@ -67,18 +67,18 @@ test-current-python:
 ## ----------------------
 
 # test-integration:
-# stage: integration_testing
-# retry: 1
-# # use miniconda3 docker image, for simple access to various python versions with tox-conda
-# image: harbor.eumetsat.int/uscdas/continuumio/miniconda3
-# script:
-# - source /opt/conda/bin/activate
-# - python -V
-# - pip install tox tox-conda
-# - tox -v -e integration
-# rules:
-# - if: "$INTEGRATION"
-# - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+   # stage: integration_testing
+   # retry: 1
+   # # use miniconda3 docker image, for simple access to various python versions with tox-conda
+   # image: harbor.eumetsat.int/uscdas/continuumio/miniconda3
+   # script:
+     # - source /opt/conda/bin/activate
+     # - python -V
+     # - pip install tox tox-conda
+     # - tox -v -e integration
+   # rules:
+     # - if: "$INTEGRATION"
+     # - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
 
 build-win-exec:
   stage: distribution
@@ -123,7 +123,7 @@ build-win-exec:
 build-val-win-exec:
   extends: build-win-exec
   stage: val_distribution
-  variables:
+  variables: 
     TARGET_ENV: "VAL"
   artifacts:
     name: "veumdac-win"
@@ -143,7 +143,7 @@ build-linux-exec:
     - pip install pyinstaller
     - pyinstaller --version
     # Handle VAL version
-    - >
+    - > 
       if [[ "$TARGET_ENV" == "VAL" ]]; then
         BINARY_NAME="veumdac"
         sed -i "s/api.eumetsat/vapi.eumetsat/g" src/eumdac/endpoints.ini
@@ -166,11 +166,11 @@ build-linux-exec:
     paths: [eumdac-linux]
   # when: manual # This setting turns a job into a manual one
   rules:
-    - if: "$INTEGRATION"
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'
-    - if: $CI_COMMIT_BRANCH
-    - if: $CI_COMMIT_TAG
+     - if: "$INTEGRATION"
+     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+     - if: '$CI_PIPELINE_SOURCE == "schedule"'
+     - if: $CI_COMMIT_BRANCH
+     - if: $CI_COMMIT_TAG
 
 build-val-linux-exec:
   extends: build-linux-exec
@@ -188,7 +188,7 @@ build-mac-binary:
   script:
     - echo "Manual Job to create a MacOS executable of EUMDAC"
     # Handle VAL version
-    - >
+    - > 
       if [[ "$TARGET_ENV" == "VAL" ]]; then
         BINARY_NAME="veumdac"
         sed -ie "s/api.eumetsat/vapi.eumetsat/g" src/eumdac/endpoints.ini
@@ -292,9 +292,9 @@ test-linux-binary:
     - git checkout dev-3.2.0
     - export ENV_VARIABLE=OPE ; export consumer_key_OPE=$LINUX_KEY ; export consumer_secret_OPE=$LINUX_SECRET ; pytest eumdac_cli_tests.py -v --junitxml=test-linux-binary-report.xml
   rules:
-    - if: "$INTEGRATION"
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+     - if: "$INTEGRATION"
+     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+     - if: '$CI_PIPELINE_SOURCE == "schedule"'
   # when: manual
   artifacts:
     when: always
@@ -396,19 +396,19 @@ generate-docs:
     - pdoc --version
     - mkdir template
     - echo "Extracting EUMDAC version"
-    - version=$(cat src/eumdac/__version__.py | grep '__version__ = ' | cut -d'"' -f 2)
+    - version=$(cat eumdac/__version__.py | grep '__version__ = ' | cut -d'"' -f 2)
     - echo "v$version"
     - >
       echo "{#
       We want to extend the default template instead of defining everything ourselves.
       #}
-
+    
       {% extends 'default/module.html.jinja2' %}
-
+    
       {#
       We can access system environment variables in the template, for example to pass version information.
       #}
-
+    
       {% block nav_title %}
         {% if logo %}
             {% if logo_link %}<a href="{{ logo_link }}">{% endif %}
@@ -417,12 +417,12 @@ generate-docs:
         {% endif %}
         <div><i>v$version</i><br><br></div>
       {% endblock %}
-
+    
       {% block nav_footer %}
-
+    
       <footer>
       </footer>
-
+    
       {% endblock %}" > template/module.html.jinja2
     - cat template/module.html.jinja2
     - >
@@ -457,41 +457,41 @@ generate-docs:
           opacity: 0.8;
           z-index: 999;
         }
-
+    
         #navtoggle:hover {
           opacity: 1;
         }
-
+    
         #togglestate + div {
           display: none;
         }
-
+    
         #togglestate:checked + div {
           display: inherit;
         }
-
+    
         main, header {
           padding: 2rem 3vw;
         }
-
+    
         header + main {
           margin-top: -3rem;
         }
-
+    
         .git-button {
           display: none !important;
         }
-
+    
         nav input[type="search"] {
           /* don't overflow into menu button */
           max-width: 77%;
         }
-
+    
         nav input[type="search"]:first-child {
           /* align vertically with the hamburger menu */
           margin-top: -6px;
         }
-
+    
         nav input[type="search"]:valid ~ * {
           /* hide rest of the menu when search has contents */
           display: none !important;
@@ -506,30 +506,30 @@ generate-docs:
   when: manual
 
 deploy-docs:
-  stage: documentation
-  tags:
-    - linux
-  needs:
-    - generate-docs
-  script:
-    - cat $EUMDAC_DOCS_DEPLOY
-    - echo
-    - bash $EUMDAC_DOCS_DEPLOY
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
+   stage: documentation
+   tags:
+     - linux
+   needs:
+     - generate-docs
+   script:
+     - cat $EUMDAC_DOCS_DEPLOY
+     - echo
+     - bash $EUMDAC_DOCS_DEPLOY
+   rules:
+     - if: '$CI_COMMIT_BRANCH == "main"'
 
 .deploy-to-pypi-recipe:
-  stage: deployment
-  when: manual
-  image: harbor.eumetsat.int/uscdas/continuumio/miniconda3
-  script:
-    - source /opt/conda/bin/activate
-    - rm -rf build dist
-    - python --version
-    - pip install build twine
-    - pip install .
-    - python -m build
-    - twine upload dist/* -u $TWINE_USER -p $TWINE_TOKEN $TWINE_OPTIONS --verbose
+    stage: deployment
+    when: manual
+    image: harbor.eumetsat.int/uscdas/continuumio/miniconda3
+    script:
+      - source /opt/conda/bin/activate
+      - rm -rf build dist
+      - python --version
+      - pip install build twine
+      - pip install .
+      - python -m build
+      - twine upload dist/* -u $TWINE_USER -p $TWINE_TOKEN $TWINE_OPTIONS --verbose
 
 deploy-to-internal-pypi:
   extends: .deploy-to-pypi-recipe
@@ -540,9 +540,9 @@ deploy-to-internal-pypi:
     TWINE_USER: "$INTERNAL_PYPI_USER"
     TWINE_TOKEN: "$INTERNAL_PYPI_TOKEN"
   before_script:
-    - cat $INTERNAL_PYPI_SETUP > ~/.pypirc
-    - cat $INTERNAL_PYPI_SETUP
-    - cat ~/.pypirc
+     - cat $INTERNAL_PYPI_SETUP > ~/.pypirc
+     - cat $INTERNAL_PYPI_SETUP
+     - cat ~/.pypirc
 
 deploy-to-test-pypi:
   extends: .deploy-to-pypi-recipe
@@ -557,13 +557,14 @@ deploy-to-pypi:
   extends: .deploy-to-pypi-recipe
   stage: deployment
   when: manual
-  variables:
+  variables: 
     TWINE_OPTIONS: ""
     TWINE_TOKEN: "$TOKEN_PYPI"
     TWINE_USER: "__token__"
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - if: '$CI_COMMIT_BRANCH == "public"'
+     - if: '$CI_COMMIT_BRANCH == "main"'
+     - if: '$CI_COMMIT_BRANCH == "public"'
+
 
 create-release:
   stage: deployment
@@ -588,46 +589,46 @@ create-release:
     - FILENAME="eumdac-$TAG-macos-x64_64.zip"
     - mv ../dist/x86_64/eumdac .
     - zip -m $FILENAME eumdac
-    - >
+    - > 
       curl --request POST --header "PRIVATE-TOKEN: $PUBLIC_EUMDAC_TOKEN"
       --form "file=@$FILENAME" "https://gitlab.eumetsat.int/api/v4/projects/$PUBLIC_EUMDAC_PROJECT_ID/uploads" -o upload_output
     - FILE_URL=$(cat upload_output | python -c "import sys, json; print(json.load(sys.stdin)['full_path'])")
     - FULL_URL="https://gitlab.eumetsat.int$FILE_URL"
-    - >
+    - > 
       ASSETS="{ \"name\": \"MacOS Standalone Binary - Intel (zip)\", \"url\": \"$FULL_URL\", \"link_type\":\"package\" }"
     # MacOS arm64 binary
     - FILENAME="eumdac-$TAG-macos-arm64.zip"
     - mv ../dist/arm64/eumdac .
     - zip -m $FILENAME eumdac
-    - >
+    - > 
       curl --request POST --header "PRIVATE-TOKEN: $PUBLIC_EUMDAC_TOKEN"
       --form "file=@$FILENAME" "https://gitlab.eumetsat.int/api/v4/projects/$PUBLIC_EUMDAC_PROJECT_ID/uploads" -o upload_output
     - FILE_URL=$(cat upload_output | python -c "import sys, json; print(json.load(sys.stdin)['full_path'])")
     - FULL_URL="https://gitlab.eumetsat.int$FILE_URL"
-    - >
+    - > 
       ASSETS="$ASSETS, { \"name\": \"MacOS Standalone Binary - Apple M1 (zip)\", \"url\": \"$FULL_URL\", \"link_type\":\"package\" }"
     # Windows binary
     - mv ../eumdac.exe .
     - FILENAME="eumdac-$TAG-windows.zip"
     - zip -m $FILENAME eumdac.exe
-    - >
+    - > 
       curl --request POST --header "PRIVATE-TOKEN: $PUBLIC_EUMDAC_TOKEN"
       --form "file=@$FILENAME" "https://gitlab.eumetsat.int/api/v4/projects/$PUBLIC_EUMDAC_PROJECT_ID/uploads" -o upload_output
     - FILE_URL=$(cat upload_output | python -c "import sys, json; print(json.load(sys.stdin)['full_path'])")
     - FULL_URL="https://gitlab.eumetsat.int$FILE_URL"
-    - >
+    - > 
       ASSETS="$ASSETS, { \"name\": \"Windows Standalone Binary (zip)\", \"url\": \"$FULL_URL\", \"link_type\":\"package\" }"
     # Linux binary
     - mv ../eumdac-linux ./eumdac
     - FILENAME="eumdac-$TAG-linux.tar"
     - tar -cf $FILENAME eumdac
     - rm eumdac
-    - >
+    - > 
       curl --request POST --header "PRIVATE-TOKEN: $PUBLIC_EUMDAC_TOKEN"
       --form "file=@$FILENAME" "https://gitlab.eumetsat.int/api/v4/projects/$PUBLIC_EUMDAC_PROJECT_ID/uploads" -o upload_output
     - FILE_URL=$(cat upload_output | python -c "import sys, json; print(json.load(sys.stdin)['full_path'])")
     - FULL_URL="https://gitlab.eumetsat.int$FILE_URL"
-    - >
+    - > 
       ASSETS="$ASSETS, { \"name\": \"Linux Standalone Binary (tar)\", \"url\": \"$FULL_URL\", \"link_type\":\"package\" }"
     # Create release
     - >
@@ -640,12 +641,7 @@ create-release:
     - "build-mac-binary"
     - "build-linux-exec"
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - if: '$CI_COMMIT_BRANCH == "public"'
-    - if: '$CI_COMMIT_BRANCH == "test-create-release"'
-    - if: $CI_COMMIT_TAG
-npm notice 
-npm notice New major version of npm available! 8.19.3 -> 11.14.1
-npm notice Changelog: <https://github.com/npm/cli/releases/tag/v11.14.1>
-npm notice Run `npm install -g npm@11.14.1` to update!
-npm notice 
+     - if: '$CI_COMMIT_BRANCH == "main"'
+     - if: '$CI_COMMIT_BRANCH == "public"'
+     - if: '$CI_COMMIT_BRANCH == "test-create-release"'
+     - if: $CI_COMMIT_TAG
