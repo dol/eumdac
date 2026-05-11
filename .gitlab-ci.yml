@@ -108,7 +108,7 @@ build-win-exec:
     - cd win
     - python update-version.py
     - cd ..
-    - pyinstaller win\eumdac-win --add-data "eumdac\endpoints.ini;eumdac" --onefile --name eumdac --version-file=win\eumdac-win-version.py --icon win\eumdac-logo.png
+    - pyinstaller win\eumdac-win --add-data "src\eumdac\endpoints.ini;eumdac" --onefile --name eumdac --version-file=win\eumdac-win-version.py --icon win\eumdac-logo.png
     - copy .\dist\eumdac.exe $BINARY_NAME
   artifacts:
     name: "eumdac-win"
@@ -128,16 +128,6 @@ build-val-win-exec:
   artifacts:
     name: "veumdac-win"
     paths: [veumdac.exe]
-
-tmp:
-  stage: documentation
-  script:
-    - whoami
-    - conda activate eumdac.build
-    - conda list
-    - exit 1
-  tags:
-    - linux
 
 build-linux-exec:
   stage: distribution
@@ -166,7 +156,7 @@ build-linux-exec:
     # Install EUMDAC
     - pip install .
     # Create the EUMDAC executable
-    - pyinstaller bin/eumdac --add-data "eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli
+    - pyinstaller bin/eumdac --add-data "src/eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli
     # Rename the executable from 'eumdac.cli' to 'eumdac'
     - mv eumdac eumdac.folder
     - mv dist/eumdac.cli $BINARY_NAME
@@ -185,7 +175,7 @@ build-linux-exec:
 build-val-linux-exec:
   extends: build-linux-exec
   stage: val_distribution
-  variables: 
+  variables:
     TARGET_ENV: "VAL"
   artifacts:
     name: "veumdac-linux"
@@ -210,7 +200,7 @@ build-mac-binary:
     - echo "Building Intel x86_64 binary"
     - conda activate eumdac.build.x64
     - pip install .
-    - pyinstaller bin/eumdac --add-data "eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli --target-architecture=x86_64
+    - pyinstaller bin/eumdac --add-data "src/eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli --target-architecture=x86_64
     - mkdir -p dist/x86_64/
     - mv dist/eumdac.cli dist/x86_64/$BINARY_NAME
     - rm -r build *.spec
@@ -218,7 +208,7 @@ build-mac-binary:
     - echo "Building ARM binary"
     - conda activate eumdac.build.arm64
     - pip install .
-    - pyinstaller bin/eumdac --add-data "eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli --target-architecture=arm64
+    - pyinstaller bin/eumdac --add-data "src/eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli --target-architecture=arm64
     - mkdir -p dist/arm64/
     - mv dist/eumdac.cli dist/arm64/$BINARY_NAME
   artifacts:
@@ -234,7 +224,7 @@ build-mac-binary:
 build-val-mac-binary:
   extends: build-mac-binary
   stage: val_distribution
-  variables: 
+  variables:
     TARGET_ENV: "VAL"
   artifacts:
     name: "veumdac-macos"
