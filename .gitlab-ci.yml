@@ -158,7 +158,7 @@ build-linux-exec:
     # Create the EUMDAC executable
     - pyinstaller bin/eumdac --add-data "src/eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli
     # Rename the executable from 'eumdac.cli' to 'eumdac'
-    - mv eumdac eumdac.folder
+    - mv src/eumdac eumdac.folder
     - mv dist/eumdac.cli $BINARY_NAME
     - ls
   artifacts:
