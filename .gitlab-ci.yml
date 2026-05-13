@@ -8,8 +8,6 @@ stages:
   - val_distribution
   - binary_testing
 
-.only-non-draft-mr : &only-non-draft-mr
-
 ## lint
 ruff:
   image: harbor.eumetsat.int/uscdas/astral-sh/uv:python3.14-trixie-slim
