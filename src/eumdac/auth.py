@@ -1,11 +1,3 @@
-# TODO: refactor this
-# /// script
-# requires-python = ">=3.9"
-# dependencies = [
-#     "playwright>=1.59.0",
-#     "requests>=2.32.5",
-# ]
-# ///
 import base64
 import hashlib
 import json
@@ -21,16 +13,6 @@ from urllib.parse import parse_qs, urlencode, urljoin, urlparse
 import requests
 
 from eumdac.errors import EumdacError
-
-# TODO: move to config
-# ======= Configuration =======
-CAS_LOGIN = "https://vuser.eumetsat.int/cas/login"
-CAS_AUTHORIZE = "https://vuser.eumetsat.int/cas/oidc/oidcAuthorize"
-CAS_TOKEN = "https://vuser.eumetsat.int/cas/oauth2.0/accessToken"
-CLIENT_ID = "api-public-auth-code"
-REDIRECT_URI = "https://vapi.eumetsat.int/cli"
-SCOPES = "openid profile email"
-# =============================
 
 
 def rand_b64url(num_bytes: int = 32) -> str:
@@ -51,7 +33,7 @@ def pkce_s256(code_verifier: str) -> str:
     return b64.rstrip("=")
 
 
-def build_auth_url(response_mode="fragment") -> tuple[str, str, str]:
+def build_auth_url(redirect_uri, cas_authorize) -> tuple[str, str, str]:
     """
     Build the authorization URL and return (url, state, code_verifier).
     """
@@ -61,16 +43,16 @@ def build_auth_url(response_mode="fragment") -> tuple[str, str, str]:
 
     query = {
         "response_type": "code",
-        "client_id": CLIENT_ID,
-        "redirect_uri": REDIRECT_URI,
-        "scope": SCOPES,
+        "client_id": "api-public-auth-code",
+        "redirect_uri": redirect_uri,
+        "scope": "openid profile email",
         "state": state,
         "code_challenge": code_challenge,
         "code_challenge_method": "S256",
-        "response_mode": response_mode,
+        "response_mode": "fragment",
     }
 
-    auth_url = f"{CAS_AUTHORIZE}?{urlencode(query)}"
+    auth_url = f"{cas_authorize}?{urlencode(query)}"
     return auth_url, state, code_verifier
 
 
@@ -207,37 +189,44 @@ class AuthTokens(NamedTuple):
         return (self.expires - now).total_seconds() > early_refresh_seconds
 
 
-def auth_via_requests(user, passwd) -> AuthTokens:
-    auth_url, state, code_verifier = build_auth_url("fragment")
+def auth_via_username_and_passwd(user, passwd, urls) -> AuthTokens:
 
-    code = emulate_browser_requests(auth_url, REDIRECT_URI, user, passwd)
+    client_id = "api-public-auth-code"
+    redirect_uri = urls.get("oauthtoken", "redirect_uri")
+    cas_token = urls.get("oauthtoken", "cas_token")
+    cas_authorize = urls.get("oauthtoken", "cas_authorize")
+
+    auth_url, state, code_verifier = build_auth_url(redirect_uri, cas_authorize)
+
+    code = emulate_browser_requests(auth_url, redirect_uri, user, passwd)
 
     data = {
         "grant_type": "authorization_code",
-        "client_id": CLIENT_ID,
-        "redirect_uri": REDIRECT_URI,
+        "client_id": client_id,
+        "redirect_uri": redirect_uri,
         "code": code,
         "code_verifier": code_verifier,
     }
 
     try:
-        resp = requests.post(CAS_TOKEN, data=data, timeout=30)
+        resp = requests.post(cas_token, data=data, timeout=30)
     except Exception as exc:
         raise AuthError(f"Request failed: {exc}") from exc
 
     content_type = resp.headers.get("Content-Type", "")
     if "application/json" in content_type:
-        #  try:
-        r_json = resp.json()
-        return AuthTokens(
-            access_token=r_json["access_token"],
-            refresh_token=r_json["refresh_token"],
-            token_type=r_json["token_type"],
-            expires=datetime.now(tz=timezone.utc) + timedelta(seconds=int(r_json["expires_in"])),
-            scope=r_json["scope"],
-        )
-        #  except Exception as exc:
-        #  raise AuthError(f"Unexpected response: {resp.text}") from exc
+        try:
+            r_json = resp.json()
+            return AuthTokens(
+                access_token=r_json["access_token"],
+                refresh_token=r_json["refresh_token"],
+                token_type=r_json["token_type"],
+                expires=datetime.now(tz=timezone.utc)
+                + timedelta(seconds=int(r_json["expires_in"])),
+                scope=r_json["scope"],
+            )
+        except Exception as exc:
+            raise AuthError(f"Unexpected response: {resp.text}") from exc
     else:
         raise AuthError(f"Unexpected response: {resp.text}")
 
