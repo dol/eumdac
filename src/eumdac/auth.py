@@ -6,17 +6,17 @@
 #     "requests>=2.32.5",
 # ]
 # ///
-import os
 import base64
 import hashlib
 import json
 import logging
+import os
 import re
 import secrets
-import urllib
 from datetime import datetime, timedelta, timezone
-from typing import NamedTuple
-from urllib.parse import parse_qs, urlencode, urlparse
+from pathlib import Path
+from typing import NamedTuple, Union
+from urllib.parse import parse_qs, urlencode, urljoin, urlparse
 
 import requests
 
@@ -108,7 +108,7 @@ def emulate_browser_requests(
         raise Exception("Could not find exectuion in response")
     execution = match.groups(1)[0]
 
-    form_action = urllib.parse.urljoin(resp.url, "login")
+    form_action = urljoin(resp.url, "login")
     form_data = {
         "_eventId": "submit",
         "execution": execution,
@@ -129,7 +129,7 @@ def emulate_browser_requests(
         if not location:
             break
 
-        location = urllib.parse.urljoin(resp.url, location)
+        location = urljoin(resp.url, location)
         logging.debug(location)
 
         parsed = urlparse(location)
@@ -137,7 +137,7 @@ def emulate_browser_requests(
         logging.debug(params)
 
         if "code" in params:
-            return params["code"]
+            return params["code"][0]
 
         # Follow the redirect to the next hop.
         if resp.status_code == 303:
@@ -190,13 +190,13 @@ class AuthTokens(NamedTuple):
         data["expires"] = datetime.fromisoformat(data["expires"])
         return cls(**data)
 
-    def to_file(self, filepath: str) -> None:
+    def to_file(self, filepath: Union[str, Path]) -> None:
         with open(filepath, "w") as f:
             f.write(self.as_json())
         os.chmod(filepath, 0o600)
 
     @classmethod
-    def from_file(cls, filepath: str) -> "AuthTokens":
+    def from_file(cls, filepath: Union[str, Path]) -> "AuthTokens":
         with open(filepath, "r") as f:
             json_str = f.read()
         return cls.from_json(json_str)
@@ -232,7 +232,7 @@ def auth_via_requests(user, passwd) -> AuthTokens:
             scope=r_json["scope"],
         )
         #  except Exception as exc:
-            #  raise AuthError(f"Unexpected response: {resp.text}") from exc
+        #  raise AuthError(f"Unexpected response: {resp.text}") from exc
     else:
         raise AuthError(f"Unexpected response: {resp.text}")
 

@@ -215,7 +215,7 @@ def auth(
         _auth_func = auth_via_requests
 
     if args.interactive:
-        creds = Creds(user=input("Username: "), pw=getpass.getpass("Password: ", echo_char="*"))
+        creds = Creds(user=input("Username: "), pw=getpass.getpass("Password: "))
     else:
         creds = get_auth_credentials_from_env()
 
