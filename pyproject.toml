@@ -26,6 +26,7 @@ dev = [
     "black>=25.11.0",
     "coverage>=7.10.7",
     "isort>=6.1.0",
+    "pyfakefs>=5.10.2",
     "pytest>=8.4.2",
     "pytest-cov>=7.1.0",
     "responses>=0.26.0",

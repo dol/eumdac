@@ -4,33 +4,34 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import getpass
 import itertools
 import os
 import re
 import shlex
 import shutil
 import signal
-import stat
 import sys
 import tempfile
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Callable, NamedTuple
 
 import requests
-import yaml
-import yaml.scanner
 from requests.exceptions import HTTPError
 
 import eumdac
 import eumdac.common
+import yaml
+import yaml.scanner
 from eumdac import DataTailor
 from eumdac.arguments import (
     build_eumdac_parser,
     parse_isoformat_beginning_of_day_default,
     parse_isoformat_end_of_day_default,
 )
+from eumdac.auth import AuthTokens, auth_via_requests, AuthError
 from eumdac.cli_helpers import (
     CredentialsFileNotFoundError,
     _search,
@@ -127,35 +128,6 @@ def parse_size(size_str: str) -> int:
         raise ValueError("Invalid size format")
 
 
-def set_credentials(values: Iterable[str]) -> None:
-    token = eumdac.AccessToken(values)  # type: ignore[arg-type]
-
-    try:
-        logger.info(f"Credentials are correct. Token was generated: {token}")
-    except HTTPError as e:
-        if e.response.status_code == 401:
-            logger.error(
-                "The provided credentials are not valid. "
-                f"Get your consumer key and secret at {key_mgmt_url}",
-            )
-        else:
-            report_request_error(e.response)
-        return
-
-    try:
-        config_dir = get_config_dir()
-        config_dir.mkdir(exist_ok=True)
-        credentials_path = get_credentials_path()
-        credentials_path.touch(mode=(stat.S_IRUSR | stat.S_IWUSR))
-        with credentials_path.open(mode="w") as file:
-            file.write(",".join(values))  # type: ignore[arg-type]
-        logger.info(f"Credentials are written to file {credentials_path}")
-    except Exception:
-        logger.error(
-            f"Credentials could not be written to {credentials_path}. Please review your configuration."
-        )
-
-
 def token(args: argparse.Namespace) -> None:
     """eumdac token entrypoint"""
 
@@ -214,6 +186,43 @@ def token(args: argparse.Namespace) -> None:
                 f"Get your consumer key and secret from {key_mgmt_url}",
             )
         report_request_error(e.response)
+
+
+class Creds(NamedTuple):
+    user: str
+    pw: str
+
+
+def get_auth_credentials_from_env() -> Creds:
+    not_found = []
+    for var in ["EUMDAC_USER", "EUMDAC_PW"]:
+        if var not in os.environ:
+            not_found.append(var)
+    if not_found:
+        logger.warning(
+            "EUMDAC_USER and/or EUMDAC_PW environment variables not defined. "
+            "Please provide them by using 'eumdac auth --interactive' or use 'eumdac auth --browser'."
+        )
+        raise AuthError(f"Env variable {' and '.join(not_found)} not found")
+    return Creds(user=os.environ["EUMDAC_USER"], pw=os.environ["EUMDAC_PW"])
+
+
+def auth(
+    args: argparse.Namespace, _auth_func: Callable[[str, str], AuthTokens] | None = None
+) -> None:
+    # TODO: browser based auth
+    if _auth_func is None:
+        _auth_func = auth_via_requests
+
+    if args.interactive:
+        creds = Creds(user=input("Username: "), pw=getpass.getpass("Password: ", echo_char="*"))
+    else:
+        creds = get_auth_credentials_from_env()
+
+    eumdac_dir = Path("~/.eumdac/").expanduser()
+    eumdac_dir.mkdir(exist_ok=True)
+    tokens = _auth_func(creds.user, creds.pw)
+    tokens.to_file(eumdac_dir / "tokens")
 
 
 def describe(args: argparse.Namespace) -> None:
@@ -1331,7 +1340,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         sys.argv = ["eumdac"] + list(command_line)
 
     parser = build_eumdac_parser(
-        set_credentials,
+        auth,
         token,
         describe,
         search,

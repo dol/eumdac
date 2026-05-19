@@ -12,7 +12,7 @@ from eumdac.token import URLs
 
 
 def build_eumdac_parser(
-    set_credentials: Callable[..., Any],
+    auth: Callable[..., Any],
     token: Callable[..., Any],
     describe: Callable[..., Any],
     search: Callable[..., Any],
@@ -35,19 +35,6 @@ def build_eumdac_parser(
 ) -> argparse.ArgumentParser:
     key_mgmt_url = URLs().get("token", "key_management")
 
-    class SetCredentialsAction(argparse.Action):
-        """eumdac set-credentials entry point"""
-
-        def __call__(
-            self,
-            parser: argparse.ArgumentParser,
-            namespace: argparse.Namespace,
-            values: Union[str, Sequence[Any], None],
-            option_string: Optional[str] = None,
-        ) -> None:
-            set_credentials(values)
-            parser.exit()
-
     # main parser
     parser = argparse.ArgumentParser(description=__doc__, fromfile_prefix_chars="@")
     parser.add_argument(
@@ -58,14 +45,6 @@ def build_eumdac_parser(
         help="increase output verbosity (can be provided multiple times)",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {eumdac.__version__}")
-    parser.add_argument(
-        "--set-credentials",
-        nargs=2,
-        action=SetCredentialsAction,
-        help=argparse.SUPPRESS,
-        metavar=("ConsumerKey", "ConsumerSecret"),
-        dest="credentials",
-    )
     parser.add_argument(
         "-y",
         "--yes",
@@ -118,19 +97,19 @@ def build_eumdac_parser(
 
     subparsers = parser.add_subparsers(dest="command")
 
-    # credentials parser
-    def credentials(args: argparse.Namespace) -> None:
-        set_credentials((args.ConsumerKey, args.ConsumerSecret))
-
-    parser_credentials = subparsers.add_parser(
-        "set-credentials",
-        description=f"Set authentication parameters for the EUMETSAT APIs, see {key_mgmt_url}",
-        help=(f"permanently set consumer key and secret, see {key_mgmt_url}"),
+    # auth parser
+    parser_auth = subparsers.add_parser(
+        "auth",
+        description="Authenticate with the EUMETSAT APIs",
+        help=("Get a new refresh and access token from the EUMETSAT APIs"),
         parents=[common_parser],
     )
-    parser_credentials.add_argument("ConsumerKey", help="consumer key")
-    parser_credentials.add_argument("ConsumerSecret", help="consumer secret")
-    parser_credentials.set_defaults(func=credentials)
+    parser_auth.add_argument(
+        "--interactive",
+        help="provide username and password interactively via the command line",
+        action="store_true",
+    )
+    parser_auth.set_defaults(func=auth)
 
     # token parser
     parser_token = subparsers.add_parser(
