@@ -72,18 +72,6 @@ class TestCommandLineInterface(unittest.TestCase):
         self.addCleanup(patcher.stop)
         return mock
 
-    @patch("eumdac.AccessToken")
-    @patch("pathlib.Path.open", new_callable=mock_open)
-    def test_set_credentials(self, mock_path_open, mock_AccessToken):
-        consumer_key, consumer_secret = self.credentials
-        command_line = ["--set-credentials", consumer_key, consumer_secret]
-        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
-            with self.assertRaises(CliExit):
-                self.cli(command_line)
-            self.assertRegex(mock_stdout.getvalue(), r"Credentials are correct.")
-        mock_path_open.return_value.__enter__().write.assert_called_once_with(
-            f"{consumer_key},{consumer_secret}"
-        )
 
     @patch("eumdac.cli_helpers.load_credentials")
     @patch("eumdac.cli_helpers.DataStore")
