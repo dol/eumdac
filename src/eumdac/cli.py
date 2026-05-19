@@ -49,7 +49,6 @@ from eumdac.cli_mtg_helpers import (
 )
 from eumdac.cli_subscriptions import handle_livefeed, subscription
 from eumdac.collection import SearchResults
-from eumdac.config import get_config_dir, get_credentials_path
 from eumdac.download_app import DownloadApp
 from eumdac.errors import EumdacError
 from eumdac.local_tailor import (

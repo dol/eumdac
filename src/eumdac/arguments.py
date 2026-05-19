@@ -4,11 +4,10 @@ import argparse
 import pathlib
 import re
 from datetime import datetime
-from typing import Any, Callable, Optional, Sequence, Union
+from typing import Any, Callable
 
 import eumdac
 from eumdac.logging import logger
-from eumdac.token import URLs
 
 
 def build_eumdac_parser(
@@ -33,8 +32,6 @@ def build_eumdac_parser(
     subscribe: Callable[..., Any],
     livefeed: Callable[..., Any],
 ) -> argparse.ArgumentParser:
-    key_mgmt_url = URLs().get("token", "key_management")
-
     # main parser
     parser = argparse.ArgumentParser(description=__doc__, fromfile_prefix_chars="@")
     parser.add_argument(
