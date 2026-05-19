@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest import mock
 
 import pytest
+
 from eumdac.auth import AuthError, AuthTokens
 from eumdac.cli import auth, get_auth_credentials_from_env
 

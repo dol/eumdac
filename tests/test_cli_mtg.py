@@ -1,7 +1,6 @@
-import unittest
 import sys
-
-from unittest.mock import patch, mock_open, MagicMock
+import unittest
+from unittest.mock import MagicMock, mock_open, patch
 
 import eumdac
 from eumdac.cli import cli

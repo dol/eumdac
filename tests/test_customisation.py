@@ -1,18 +1,17 @@
 import fnmatch
 import io
-import time
 import shutil
+import time
 import unittest
 from datetime import datetime
 
-
-from eumdac.token import AccessToken
+from eumdac.customisation import AlreadyDeletedCustomisationError, Customisation
 from eumdac.datastore import DataStore
-from eumdac.tailor_models import Chain
 from eumdac.datatailor import DataTailor
-from eumdac.customisation import Customisation, AlreadyDeletedCustomisationError
+from eumdac.tailor_models import Chain
+from eumdac.token import AccessToken
 
-from .base import DataServiceTestCase, INTEGRATION_TESTING
+from .base import INTEGRATION_TESTING, DataServiceTestCase
 
 
 class TestCustomisation(DataServiceTestCase):

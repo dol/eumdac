@@ -1,9 +1,10 @@
+from pathlib import Path
+
 from eumdac.download_app import (
-    _divide_into_chunks,
     _check_chunks,
+    _divide_into_chunks,
     _reassemble_from_chunks,
 )
-from pathlib import Path
 
 
 def test_divide_into_chunks():

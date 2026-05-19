@@ -1,9 +1,10 @@
 from datetime import datetime
 
-from eumdac.token import AccessToken
+from eumdac.collection import Collection
 from eumdac.datastore import DataStore
 from eumdac.product import Product
-from eumdac.collection import Collection
+from eumdac.token import AccessToken
+
 from .base import DataServiceTestCase
 
 

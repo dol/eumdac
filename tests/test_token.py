@@ -1,13 +1,13 @@
-import unittest
 import time
+import unittest
 from datetime import datetime
 
+import requests
 from responses import RequestsMock, _ensure_url_default_path
 
 from eumdac.token import AccessToken
-from .base import DataServiceTestCase, INTEGRATION_TESTING
 
-import requests
+from .base import INTEGRATION_TESTING, DataServiceTestCase
 
 
 class TestAccessToken(DataServiceTestCase):

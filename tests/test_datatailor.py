@@ -1,14 +1,13 @@
-import unittest
 import time
+import unittest
 from unittest import mock
 
-
-from eumdac.token import AccessToken
-from eumdac.datatailor import DataTailor
 from eumdac.customisation import Customisation
-from eumdac.tailor_models import Chain, Filter, RegionOfInterest, Quicklook
+from eumdac.datatailor import DataTailor
+from eumdac.tailor_models import Chain, Filter, Quicklook, RegionOfInterest
+from eumdac.token import AccessToken
 
-from .base import DataServiceTestCase, INTEGRATION_TESTING
+from .base import INTEGRATION_TESTING, DataServiceTestCase
 
 
 # @pytest.mark.skip("Temporarily skipping")

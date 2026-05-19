@@ -1,4 +1,5 @@
 import pytest
+
 from eumdac.job_id import JobIdentifier, JobIdError
 
 

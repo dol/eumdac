@@ -1,4 +1,5 @@
 import pytest
+
 from eumdac.order import Order
 from eumdac.tailor_models import Chain
 from tests.base import FakeProduct

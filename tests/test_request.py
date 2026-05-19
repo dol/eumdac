@@ -1,10 +1,10 @@
-import pytest
-
 import datetime
 import json
+
+import pytest
 import requests
 
-from eumdac.request import get, post, patch, put, delete
+from eumdac.request import delete, get, patch, post, put
 
 
 class MockResponse:

@@ -4,7 +4,7 @@ from eumdac.errors import EumdacError
 
 
 def test_urls(monkeypatch, tmp_path):
-    from eumdac.local_tailor import new_url_filename, all_url_filenames, resolve_url, remove_url
+    from eumdac.local_tailor import all_url_filenames, new_url_filename, remove_url, resolve_url
     from eumdac.token import URLs
 
     test_url_id = "test"
@@ -40,11 +40,11 @@ def test_urls(monkeypatch, tmp_path):
 
 def test_local_tailor(monkeypatch, tmp_path):
     from eumdac.local_tailor import (
-        new_local_tailor,
-        get_local_tailor,
-        remove_local_tailor,
-        is_online,
         get_api_url,
+        get_local_tailor,
+        is_online,
+        new_local_tailor,
+        remove_local_tailor,
     )
 
     tailor_id = "test"

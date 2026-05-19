@@ -1,16 +1,16 @@
-import unittest
-import re
-import pickle
-import os
-import io
 import gzip
-import zlib
+import io
+import os
+import pickle
+import re
+import unittest
 import urllib
+import zlib
 from base64 import b64encode
+from contextlib import contextmanager
 
 import responses
 from responses import matchers
-from contextlib import contextmanager
 
 CONSUMER_KEY = os.getenv("CONSUMER_KEY")
 CONSUMER_SECRET = os.getenv("CONSUMER_SECRET")

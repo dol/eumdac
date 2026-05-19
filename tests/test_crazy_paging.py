@@ -1,9 +1,10 @@
-import unittest
 import copy
-from eumdac.collection import SearchResults
-from .base import FakeCollection, FakeProduct
+import unittest
+from typing import Any, Mapping
 
-from typing import Mapping, Any
+from eumdac.collection import SearchResults
+
+from .base import FakeCollection, FakeProduct
 
 
 class LoadPageMock:

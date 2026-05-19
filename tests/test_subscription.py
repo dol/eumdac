@@ -7,8 +7,9 @@ from datetime import datetime, timedelta
 from multiprocessing import Pipe
 from types import SimpleNamespace
 
-import eumdac.cli_subscriptions as cs
 import pytest
+
+import eumdac.cli_subscriptions as cs
 from eumdac.cli import subscription
 from eumdac.cli_subscriptions import OrderEventHandler, SubscriptionOrder, collectionid_to_topic
 from eumdac.subscription import (

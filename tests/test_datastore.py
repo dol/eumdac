@@ -1,7 +1,8 @@
 import pytest
-from eumdac.token import AccessToken
-from eumdac.datastore import DataStore, Product
+
 from eumdac.collection import Collection
+from eumdac.datastore import DataStore, Product
+from eumdac.token import AccessToken
 
 from .base import DataServiceTestCase
 

@@ -19,19 +19,19 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, NamedTuple
 
 import requests
+import yaml
+import yaml.scanner
 from requests.exceptions import HTTPError
 
 import eumdac
 import eumdac.common
-import yaml
-import yaml.scanner
 from eumdac import DataTailor
 from eumdac.arguments import (
     build_eumdac_parser,
     parse_isoformat_beginning_of_day_default,
     parse_isoformat_end_of_day_default,
 )
-from eumdac.auth import AuthTokens, auth_via_requests, AuthError
+from eumdac.auth import AuthError, AuthTokens, auth_via_requests
 from eumdac.cli_helpers import (
     CredentialsFileNotFoundError,
     _search,
