@@ -15,7 +15,7 @@ class CheckResult(NamedTuple):
 def run_check(name: str, command: list[str]) -> CheckResult:
     """Run a linting check and return the result."""
     print(f"\n{'='*70}")
-    print(f"▶ {name}")
+    print(f"▶ {' '.join(command)}")
     print(f"{'='*70}")
 
     result = subprocess.run(command, capture_output=False)
