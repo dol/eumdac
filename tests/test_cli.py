@@ -72,7 +72,6 @@ class TestCommandLineInterface(unittest.TestCase):
         self.addCleanup(patcher.stop)
         return mock
 
-
     @patch("eumdac.cli_helpers.load_credentials")
     @patch("eumdac.cli_helpers.DataStore")
     def test_describe_list_collections(self, mock_DataStore, mock_load_credentials):
