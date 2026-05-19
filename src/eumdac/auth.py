@@ -173,6 +173,18 @@ class AuthTokens(NamedTuple):
     expires: datetime
     scope: str
 
+    @classmethod
+    def from_json(cls, json_str: str) -> "AuthTokens":
+        data = json.loads(json_str)
+        data["expires"] = datetime.fromisoformat(data["expires"])
+        return cls(**data)
+
+    @classmethod
+    def from_file(cls, filepath: Union[str, Path]) -> "AuthTokens":
+        with open(filepath, "r") as f:
+            json_str = f.read()
+        return cls.from_json(json_str)
+
     def as_json(self) -> str:
         return json.dumps(
             {
@@ -184,22 +196,15 @@ class AuthTokens(NamedTuple):
             }
         )
 
-    @classmethod
-    def from_json(cls, json_str: str) -> "AuthTokens":
-        data = json.loads(json_str)
-        data["expires"] = datetime.fromisoformat(data["expires"])
-        return cls(**data)
-
     def to_file(self, filepath: Union[str, Path]) -> None:
         with open(filepath, "w") as f:
             f.write(self.as_json())
         os.chmod(filepath, 0o600)
 
-    @classmethod
-    def from_file(cls, filepath: Union[str, Path]) -> "AuthTokens":
-        with open(filepath, "r") as f:
-            json_str = f.read()
-        return cls.from_json(json_str)
+    def expired(
+        self, early_refresh_seconds: int = 600, now: datetime = datetime.now(tz=timezone.utc)
+    ) -> bool:
+        return (self.expires - now).total_seconds() > early_refresh_seconds
 
 
 def auth_via_requests(user, passwd) -> AuthTokens:
