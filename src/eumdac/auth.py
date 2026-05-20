@@ -13,6 +13,8 @@ from urllib.parse import parse_qs, urlencode, urljoin, urlparse
 import requests
 
 from eumdac.errors import EumdacError
+from eumdac.request import post
+from eumdac.token import URLs
 
 
 def rand_b64url(num_bytes: int = 32) -> str:
@@ -189,32 +191,50 @@ class AuthTokens(NamedTuple):
         return (self.expires - now).total_seconds() > early_refresh_seconds
 
 
-def auth_via_username_and_passwd(user, passwd, urls) -> AuthTokens:
+class OAuth2Client:
+    def __init__(self, urls: URLs):
+        self.client_id = "api-public-auth-code"
+        self.urls = urls
+        self.cas_token = urls.get("oauthtoken", "cas_token")
+        self.redirect_uri = urls.get("oauthtoken", "redirect_uri")
+        self.cas_authorize = urls.get("oauthtoken", "cas_authorize")
 
-    client_id = "api-public-auth-code"
-    redirect_uri = urls.get("oauthtoken", "redirect_uri")
-    cas_token = urls.get("oauthtoken", "cas_token")
-    cas_authorize = urls.get("oauthtoken", "cas_authorize")
+    def authenticate_with_credentials(self, user: str, passwd: str) -> AuthTokens:
+        """Authenticate using username and password."""
+        auth_url, state, code_verifier = build_auth_url(self.redirect_uri, self.cas_authorize)
+        code = emulate_browser_requests(auth_url, self.redirect_uri, user, passwd)
 
-    auth_url, state, code_verifier = build_auth_url(redirect_uri, cas_authorize)
+        data = {
+            "grant_type": "authorization_code",
+            "client_id": self.client_id,
+            "redirect_uri": self.redirect_uri,
+            "code": code,
+            "code_verifier": code_verifier,
+        }
 
-    code = emulate_browser_requests(auth_url, redirect_uri, user, passwd)
+        return self._request_tokens(data)
 
-    data = {
-        "grant_type": "authorization_code",
-        "client_id": client_id,
-        "redirect_uri": redirect_uri,
-        "code": code,
-        "code_verifier": code_verifier,
-    }
+    def authenticate_with_refresh_token(self, refresh_token: str) -> AuthTokens:
+        """Authenticate using a refresh token."""
+        data = {
+            "grant_type": "refresh_token",
+            "client_id": self.client_id,
+            "refresh_token": refresh_token,
+        }
 
-    try:
-        resp = requests.post(cas_token, data=data, timeout=30)
-    except Exception as exc:
-        raise AuthError(f"Request failed: {exc}") from exc
+        return self._request_tokens(data)
 
-    content_type = resp.headers.get("Content-Type", "")
-    if "application/json" in content_type:
+    def _request_tokens(self, data: dict) -> AuthTokens:
+        """Send token request to OAuth provider and parse response."""
+        try:
+            resp = post(self.cas_token, data=data, timeout=30)
+        except Exception as exc:
+            raise AuthError(f"Request failed: {exc}") from exc
+
+        content_type = resp.headers.get("Content-Type", "")
+        if "application/json" not in content_type:
+            raise AuthError(f"Unexpected response: {resp.text}")
+
         try:
             r_json = resp.json()
             return AuthTokens(
@@ -227,8 +247,6 @@ def auth_via_username_and_passwd(user, passwd, urls) -> AuthTokens:
             )
         except Exception as exc:
             raise AuthError(f"Unexpected response: {resp.text}") from exc
-    else:
-        raise AuthError(f"Unexpected response: {resp.text}")
 
 
 class AuthError(EumdacError):
