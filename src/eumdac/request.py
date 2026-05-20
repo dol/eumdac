@@ -81,7 +81,11 @@ def _get_adapter(max_retries: int, backoff_factor: float) -> HTTPAdapter:
     return HTTPAdapter(max_retries=retry)
 
 
-def _should_retry(response: requests.Response, backoff: int = random.randint(1, 6) * 10) -> bool:
+def _should_retry(
+    response: requests.Response,
+    backoff: float = random.randint(1, 6) * 10,
+    backoff_max_req: float = 1,
+) -> bool:
     """Decide whether the request should be retried considering the received response.
 
     Handles the throttling of requests done by the Data Store API.
@@ -114,8 +118,8 @@ def _should_retry(response: requests.Response, backoff: int = random.randint(1, 
                 return True
             elif rd["message"]["reason"] == "Maximum number of requests exceeded":
                 # Maximum number of requests exceeded
-                logger.warning(f"{message}: throttling for 1s")
-                time.sleep(1)
+                logger.warning(f"{message}: throttling for {backoff_max_req}s")
+                time.sleep(backoff_max_req)
                 return True
 
     return False
