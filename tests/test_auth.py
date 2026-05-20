@@ -44,7 +44,7 @@ class TestEnvironmentInteraction:
             assert "EUMDAC_USER" in str(ctx.value)
 
     def test_auth_creates_tokens_file(self, monkeypatch, fs):
-        def fake_auth(username, password, _urls):
+        def fake_auth(username, password):
             return AuthTokens(
                 access_token="access",
                 refresh_token="refresh",
