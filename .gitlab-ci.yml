@@ -54,7 +54,7 @@ test-old-pythons:
   extends: .unit_test
   parallel:
     matrix:
-      - PYTHON_VERSION: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+      - PYTHON_VERSION: ["3.10", "3.11", "3.12", "3.13"]
   rules:
      - if: '$CI_PIPELINE_SOURCE == "schedule"'
      - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
