@@ -7,14 +7,13 @@ import re
 import secrets
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import NamedTuple, Union
+from typing import Any, NamedTuple, Union
 from urllib.parse import parse_qs, urlencode, urljoin, urlparse
 
 import requests
 
 from eumdac.errors import EumdacError
 from eumdac.request import post
-from eumdac.token import URLs
 
 
 def rand_b64url(num_bytes: int = 32) -> str:
@@ -188,21 +187,31 @@ class AuthTokens(NamedTuple):
     def expired(
         self, early_refresh_seconds: int = 600, now: datetime = datetime.now(tz=timezone.utc)
     ) -> bool:
-        return (self.expires - now).total_seconds() > early_refresh_seconds
+        return (self.expires - now).total_seconds() < early_refresh_seconds
+
+
+class Creds(NamedTuple):
+    user: str
+    pw: str
 
 
 class OAuth2Client:
-    def __init__(self, urls: URLs):
-        self.client_id = "api-public-auth-code"
-        self.urls = urls
-        self.cas_token = urls.get("oauthtoken", "cas_token")
-        self.redirect_uri = urls.get("oauthtoken", "redirect_uri")
-        self.cas_authorize = urls.get("oauthtoken", "cas_authorize")
+    def __init__(
+        self,
+        cas_token_uri: str,
+        cas_authorize_uri: str,
+        redirect_uri: str,
+        client_id: str = "api-public-auth-code",
+    ):
+        self.client_id = client_id
+        self.cas_token_uri = cas_token_uri
+        self.redirect_uri = redirect_uri
+        self.cas_authorize_uri = cas_authorize_uri
 
-    def authenticate_with_credentials(self, user: str, passwd: str) -> AuthTokens:
+    def authenticate_with_credentials(self, creds: Creds) -> AuthTokens:
         """Authenticate using username and password."""
-        auth_url, state, code_verifier = build_auth_url(self.redirect_uri, self.cas_authorize)
-        code = emulate_browser_requests(auth_url, self.redirect_uri, user, passwd)
+        auth_url, state, code_verifier = build_auth_url(self.redirect_uri, self.cas_authorize_uri)
+        code = emulate_browser_requests(auth_url, self.redirect_uri, creds.user, creds.pw)
 
         data = {
             "grant_type": "authorization_code",
@@ -227,7 +236,7 @@ class OAuth2Client:
     def _request_tokens(self, data: dict) -> AuthTokens:
         """Send token request to OAuth provider and parse response."""
         try:
-            resp = post(self.cas_token, data=data, timeout=30)
+            resp = post(self.cas_token_uri, data=data, timeout=30)
         except Exception as exc:
             raise AuthError(f"Request failed: {exc}") from exc
 
@@ -249,5 +258,52 @@ class OAuth2Client:
             raise AuthError(f"Unexpected response: {resp.text}") from exc
 
 
+class OAuth2TokenManager:
+    def __init__(
+        self,
+        client: Any,
+        creds: Creds | None = None,
+        tokens_file: str | Path | None = None,
+    ):
+        self.creds = creds
+        self.client = client
+        self.tokens_file = (
+            Path(tokens_file) if tokens_file else Path("~/.eumdac/token").expanduser()
+        )
+
+    def update_token(self) -> AuthTokens:
+        if self.tokens_file.exists() and self._token_file_valid():
+            current_token = AuthTokens.from_file(self.tokens_file)
+            if current_token.expired():
+                new_token = self.client.authenticate_with_refresh_token(current_token.refresh_token)
+                # TODO: lock
+                new_token.to_file(self.tokens_file)
+                return new_token
+        else:
+            self.creds = self._ensure_credentials()
+            current_token = self.client.authenticate_with_credentials(
+                self.creds.user, self.creds.pw
+            )
+            # TODO: lock
+            current_token.to_file(self.tokens_file)
+        return current_token
+
+    def _ensure_credentials(self) -> Creds:
+        if self.creds is None:
+            raise NoCredentialsProvidedError("No credenetials provided")
+        return self.creds
+
+    def _token_file_valid(self):
+        try:
+            AuthTokens.from_file(self.tokens_file)
+        except json.decoder.JSONDecodeError:
+            return False
+        return True
+
+
 class AuthError(EumdacError):
+    pass
+
+
+class NoCredentialsProvidedError(AuthError):
     pass

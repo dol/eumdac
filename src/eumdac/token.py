@@ -113,6 +113,12 @@ class BaseToken(metaclass=abc.ABCMeta):
         pass
 
 
+class OAuth2Token(BaseToken):
+    def __init__(self, urls: Optional[URLs] = None) -> None:
+        urls = urls or URLs()
+        # TODO implement
+
+
 class AccessToken(BaseToken):
     """EUMETSAT API access token
 

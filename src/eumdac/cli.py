@@ -16,7 +16,7 @@ import tempfile
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, NamedTuple
+from typing import TYPE_CHECKING, Any
 
 import requests
 import yaml
@@ -31,7 +31,7 @@ from eumdac.arguments import (
     parse_isoformat_beginning_of_day_default,
     parse_isoformat_end_of_day_default,
 )
-from eumdac.auth import AuthError, AuthTokens, OAuth2Client
+from eumdac.auth import AuthError, Creds, OAuth2Client, OAuth2TokenManager
 from eumdac.cli_helpers import (
     CredentialsFileNotFoundError,
     _search,
@@ -187,11 +187,6 @@ def token(args: argparse.Namespace) -> None:
         report_request_error(e.response)
 
 
-class Creds(NamedTuple):
-    user: str
-    pw: str
-
-
 def get_auth_credentials_from_env() -> Creds:
     not_found = []
     for var in ["EUMDAC_USER", "EUMDAC_PW"]:
@@ -207,24 +202,31 @@ def get_auth_credentials_from_env() -> Creds:
 
 
 def auth(
-    args: argparse.Namespace, _auth_func: Callable[[str, str], AuthTokens] | None = None
+    args: argparse.Namespace, _client: Any | None = None, _eumdac_dir: str | None = None
 ) -> None:
-    # TODO: browser based auth
-    if _auth_func is None:
-        oauth2_client = OAuth2Client(URLs())
-        _auth_func = oauth2_client.authenticate_with_credentials
+    client = _client
+    if client is None:
+        urls = URLs()
+        client = OAuth2Client(
+            urls.get("oauthtoken", "cas_token_uri"),
+            urls.get("oauthtoken", "cas_authorize_uri"),
+            urls.get("oauthtoken", "redirect_uri"),
+        )
+
+    eumdac_dir = _eumdac_dir
+    if eumdac_dir is None:
+        eumdac_dir = Path("~/.eumdac/").expanduser()
+    eumdac_dir = Path(eumdac_dir)
 
     if args.interactive:
         creds = Creds(user=input("Username: "), pw=getpass.getpass("Password: "))
     else:
         creds = get_auth_credentials_from_env()
 
-    eumdac_dir = Path("~/.eumdac/").expanduser()
     eumdac_dir.mkdir(exist_ok=True)
-    tokens = _auth_func(creds.user, creds.pw)
-    f = eumdac_dir / "tokens"
-    tokens.to_file(f)
-    logger.info(f"Success! Token information written to: {f}")
+    manager = OAuth2TokenManager(client=client, creds=creds, tokens_file=eumdac_dir / "tokens")
+    manager.update_token()
+    logger.info(f"Success! Token information written to: {manager.tokens_file}")
 
 
 def describe(args: argparse.Namespace) -> None:

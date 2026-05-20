@@ -1,12 +1,13 @@
 import argparse
 import os
-from datetime import datetime, timedelta
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
 import pytest
 
-from eumdac.auth import AuthError, AuthTokens
+from eumdac.auth import AuthError, AuthTokens, Creds, NoCredentialsProvidedError, OAuth2TokenManager
 from eumdac.cli import auth, get_auth_credentials_from_env
 
 
@@ -44,14 +45,15 @@ class TestEnvironmentInteraction:
             assert "EUMDAC_USER" in str(ctx.value)
 
     def test_auth_creates_tokens_file(self, monkeypatch, fs):
-        def fake_auth(username, password):
-            return AuthTokens(
-                access_token="access",
-                refresh_token="refresh",
-                token_type="Bearer",
-                expires=datetime.now() + timedelta(seconds=86400),
-                scope="scope",
-            )
+        class FakeClient:
+            def authenticate_with_credentials(self, _u, _p):
+                return AuthTokens(
+                    access_token="access",
+                    refresh_token="refresh",
+                    token_type="-",
+                    expires=datetime.min,
+                    scope="-",
+                )
 
         with mock.patch.dict(os.environ, clear=True):
             monkeypatch.setenv("EUMDAC_USER", "user")
@@ -59,9 +61,75 @@ class TestEnvironmentInteraction:
             monkeypatch.setenv("HOME", "/home/testuser")
 
             fs.create_dir(Path("~").expanduser())
-            auth(argparse.Namespace(interactive=False), _auth_func=fake_auth)
+            auth(argparse.Namespace(interactive=False), _client=FakeClient())
             tokens_file = Path("~/.eumdac/tokens").expanduser()
             assert tokens_file.exists()
             tokens = AuthTokens.from_file(tokens_file)
             assert tokens.access_token == "access"
             assert tokens.refresh_token == "refresh"
+
+
+class TestTokenManager:
+    fake_tokens = AuthTokens(
+        access_token="-",
+        refresh_token="-",
+        token_type="-",
+        expires=datetime.now(tz=timezone.utc) + timedelta(minutes=1),
+        scope="-",
+    )
+
+    class ClientSpy:
+        def __init__(self):
+            self.calls = defaultdict(lambda: 0)
+
+        def authenticate_with_credentials(self, user, passwd):
+            self.calls["authenticate_with_credentials"] += 1
+            return TestTokenManager.fake_tokens
+
+        def authenticate_with_refresh_token(self, refresh_token):
+            self.calls["authenticate_with_refresh_token"] += 1
+            return TestTokenManager.fake_tokens
+
+    def test_tries_to_use_uname_and_pw_if_no_tokens_file(self, fs):
+        client_spy = self.ClientSpy()
+        uut = OAuth2TokenManager(
+            client=client_spy, creds=Creds("user", "pass"), tokens_file="/tmp/tokens"
+        )
+        uut.update_token()
+        assert client_spy.calls["authenticate_with_credentials"] == 1
+
+    def test_errors_out_if_no_tokens_file_and_no_uname_and_pw(self, fs):
+        client_spy = self.ClientSpy()
+        uut = OAuth2TokenManager(client=client_spy, tokens_file="/tmp/tokens")
+        with pytest.raises(NoCredentialsProvidedError):
+            uut.update_token()
+
+    def test_does_not_error_out_if_tokens_file_exists_and_no_uname_and_pw(self, fs):
+        client_spy = self.ClientSpy()
+        self.fake_tokens.to_file("/tmp/tokens")
+        OAuth2TokenManager(client=client_spy, tokens_file="/tmp/tokens")
+
+    def test_tries_to_renew_on_invalid_token_file(self, fs):
+        client_spy = self.ClientSpy()
+        with Path("/tmp/tokens").open("w") as f:
+            f.write("bogus")
+        uut = OAuth2TokenManager(
+            client=client_spy, creds=Creds(user="-", pw="-"), tokens_file="/tmp/tokens"
+        )
+        uut.update_token()
+        assert client_spy.calls["authenticate_with_credentials"] == 1
+
+    def test_tries_to_renew_on_invalid_token_file_but_errors_out_with_no_credentials(self, fs):
+        client_spy = self.ClientSpy()
+        with Path("/tmp/tokens").open("w") as f:
+            f.write("bogus")
+        uut = OAuth2TokenManager(client=client_spy, tokens_file="/tmp/tokens")
+        with pytest.raises(NoCredentialsProvidedError):
+            uut.update_token()
+
+    def test_tries_to_use_refresh_token_when_access_is_expired(self):
+        client_spy = self.ClientSpy()
+        self.fake_tokens.to_file("/tmp/tokens")
+        uut = OAuth2TokenManager(client=client_spy, tokens_file="/tmp/tokens")
+        uut.update_token()
+        assert client_spy.calls["authenticate_with_refresh_token"] == 1
