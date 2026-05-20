@@ -40,7 +40,7 @@ class TestAccessToken(DataServiceTestCase):
         revoke_url = self.token.urls.get("token", "revoke")
         self.token = AccessToken(self.credentials, validity=15)
         str(self.token)
-        time.sleep(0.5)
+        time.sleep(0.01)
         str(self.token)
         # new token requested at least once
         # (can't know how many times it'll be called, depends on server)
