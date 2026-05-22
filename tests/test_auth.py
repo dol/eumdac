@@ -5,9 +5,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
+import pytest
 from requests.exceptions import HTTPError
 
-import pytest
 from eumdac.auth import AuthError, AuthTokens, Creds, NoCredentialsProvidedError, OAuth2TokenManager
 from eumdac.cli import auth, get_auth_credentials_from_env
 from eumdac.logging import init_logger
