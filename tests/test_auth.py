@@ -5,10 +5,14 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
-import pytest
+from requests.exceptions import HTTPError
 
+import pytest
 from eumdac.auth import AuthError, AuthTokens, Creds, NoCredentialsProvidedError, OAuth2TokenManager
 from eumdac.cli import auth, get_auth_credentials_from_env
+from eumdac.logging import init_logger
+
+init_logger("DEBUG")
 
 
 class TestEnvironmentInteraction:
@@ -60,7 +64,8 @@ class TestEnvironmentInteraction:
             monkeypatch.setenv("EUMDAC_PW", "pw")
             monkeypatch.setenv("HOME", "/home/testuser")
 
-            fs.create_dir(Path("~").expanduser())
+            fs.create_dir(Path("~/.eumdac").expanduser())
+            assert Path("~/.eumdac").expanduser().exists()
             auth(argparse.Namespace(interactive=False), _client=FakeClient())
             tokens_file = Path("~/.eumdac/tokens").expanduser()
             assert tokens_file.exists()
@@ -119,6 +124,16 @@ class TestTokenManager:
         uut.update_token()
         assert client_spy.calls["authenticate_with_credentials"] == 1
 
+    def test_tries_to_renew_on_invalid_token_file_valid_json(self, fs):
+        client_spy = self.ClientSpy()
+        with Path("/tmp/tokens").open("w") as f:
+            f.write("{}")
+        uut = OAuth2TokenManager(
+            client=client_spy, creds=Creds(user="-", pw="-"), tokens_file="/tmp/tokens"
+        )
+        uut.update_token()
+        assert client_spy.calls["authenticate_with_credentials"] == 1
+
     def test_tries_to_renew_on_invalid_token_file_but_errors_out_with_no_credentials(self, fs):
         client_spy = self.ClientSpy()
         with Path("/tmp/tokens").open("w") as f:
@@ -133,3 +148,40 @@ class TestTokenManager:
         uut = OAuth2TokenManager(client=client_spy, tokens_file="/tmp/tokens")
         uut.update_token()
         assert client_spy.calls["authenticate_with_refresh_token"] == 1
+
+    class FakeClient401:
+        def __init__(self):
+            self.calls = defaultdict(lambda: 0)
+
+        def authenticate_with_refresh_token(self, _):
+            self.calls["authenticate_with_refresh_token"] += 1
+            response = mock.Mock()
+            response.status_code = 401
+            response.reason = "Unauthorized"
+            response.url = "https://api.example.com/auth"
+
+            error = HTTPError(
+                "401 Client Error: Unauthorized for url: https://api.example.com/auth"
+            )
+            error.response = response
+            raise error
+
+        def authenticate_with_credentials(self, _u, _pw):
+            self.calls["authenticate_with_credentials"] += 1
+            return TestTokenManager.fake_tokens
+
+    def test_tries_to_use_user_and_pw_if_refresh_token_is_expired(self, requests_mock):
+        """
+        resonse we will get when using an expired refresh_token is this:
+        status: 401
+        error: "Unauthorized"
+        path: "/cas/oauth2.0/accessToken"
+        """
+        client_refresh_401 = self.FakeClient401()
+        self.fake_tokens.to_file("/tmp/tokens")
+        uut = OAuth2TokenManager(
+            client=client_refresh_401, creds=Creds(user="-", pw="-"), tokens_file="/tmp/tokens"
+        )
+        uut.update_token(force_refresh=True)
+        assert client_refresh_401.calls["authenticate_with_refresh_token"] == 1
+        assert client_refresh_401.calls["authenticate_with_credentials"] == 1

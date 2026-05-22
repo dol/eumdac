@@ -14,6 +14,7 @@ import requests
 
 from eumdac.errors import EumdacError
 from eumdac.request import post
+from eumdac.logging import logger
 
 
 def rand_b64url(num_bytes: int = 32) -> str:
@@ -210,6 +211,7 @@ class OAuth2Client:
 
     def authenticate_with_credentials(self, creds: Creds) -> AuthTokens:
         """Authenticate using username and password."""
+        logger.debug("authenticate_with_credentials")
         auth_url, state, code_verifier = build_auth_url(self.redirect_uri, self.cas_authorize_uri)
         code = emulate_browser_requests(auth_url, self.redirect_uri, creds.user, creds.pw)
 
@@ -225,6 +227,7 @@ class OAuth2Client:
 
     def authenticate_with_refresh_token(self, refresh_token: str) -> AuthTokens:
         """Authenticate using a refresh token."""
+        logger.debug("authenticate_with_refresh_token")
         data = {
             "grant_type": "refresh_token",
             "client_id": self.client_id,
@@ -235,14 +238,12 @@ class OAuth2Client:
 
     def _request_tokens(self, data: dict) -> AuthTokens:
         """Send token request to OAuth provider and parse response."""
-        try:
-            resp = post(self.cas_token_uri, data=data, timeout=30)
-        except Exception as exc:
-            raise AuthError(f"Request failed: {exc}") from exc
+        resp = post(self.cas_token_uri, data=data, timeout=30)
+        resp.raise_for_status()
 
         content_type = resp.headers.get("Content-Type", "")
         if "application/json" not in content_type:
-            raise AuthError(f"Unexpected response: {resp.text}")
+            raise AuthError(f"Unexpected response [non-json]: {resp.text}")
 
         try:
             r_json = resp.json()
@@ -255,7 +256,7 @@ class OAuth2Client:
                 scope=r_json["scope"],
             )
         except Exception as exc:
-            raise AuthError(f"Unexpected response: {resp.text}") from exc
+            raise AuthError(f"Unexpected response [json decoding]: {resp.text}") from exc
 
 
 class OAuth2TokenManager:
@@ -271,21 +272,34 @@ class OAuth2TokenManager:
             Path(tokens_file) if tokens_file else Path("~/.eumdac/token").expanduser()
         )
 
-    def update_token(self) -> AuthTokens:
-        if self.tokens_file.exists() and self._token_file_valid():
-            current_token = AuthTokens.from_file(self.tokens_file)
-            if current_token.expired():
-                new_token = self.client.authenticate_with_refresh_token(current_token.refresh_token)
-                # TODO: lock
-                new_token.to_file(self.tokens_file)
-                return new_token
+    def update_token(self, force_refresh=False) -> AuthTokens:
+        current_token = self._tokens_or_none()
+        if current_token is not None:
+            if current_token.expired() or self.force_refresh:
+                try:
+                    return self._write_token_file_from_refresh_token(current_token.refresh_token)
+                except requests.HTTPError as exp:
+                    logger.warning(
+                        "Credentials based authentication required as refresh token is invalid"
+                    )
+                    if 401 == exp.response.status_code:
+                        return self._write_token_file_from_credentials()
+                    else:
+                        raise exp
         else:
-            self.creds = self._ensure_credentials()
-            current_token = self.client.authenticate_with_credentials(
-                self.creds.user, self.creds.pw
-            )
-            # TODO: lock
-            current_token.to_file(self.tokens_file)
+            return self._write_token_file_from_credentials()
+
+    def _write_token_file_from_refresh_token(self, refresh_token):
+        new_token = self.client.authenticate_with_refresh_token(refresh_token)
+        # TODO: lock
+        new_token.to_file(self.tokens_file)
+        return new_token
+
+    def _write_token_file_from_credentials(self):
+        self.creds = self._ensure_credentials()
+        current_token = self.client.authenticate_with_credentials(self.creds.user, self.creds.pw)
+        # TODO: lock
+        current_token.to_file(self.tokens_file)
         return current_token
 
     def _ensure_credentials(self) -> Creds:
@@ -293,12 +307,15 @@ class OAuth2TokenManager:
             raise NoCredentialsProvidedError("No credenetials provided")
         return self.creds
 
-    def _token_file_valid(self):
+    def _tokens_or_none(self) -> AuthTokens | None:
+        if not self.tokens_file.exists():
+            return None
         try:
-            AuthTokens.from_file(self.tokens_file)
+            return AuthTokens.from_file(self.tokens_file)
         except json.decoder.JSONDecodeError:
-            return False
-        return True
+            return None
+        except KeyError:
+            return None
 
 
 class AuthError(EumdacError):

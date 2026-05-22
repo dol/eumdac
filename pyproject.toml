@@ -29,6 +29,7 @@ dev = [
     "pyfakefs>=5.10.2",
     "pytest>=8.4.2",
     "pytest-cov>=7.1.0",
+    "requests-mock>=1.12.1",
     "responses>=0.26.0",
     "ruff>=0.15.12",
     "sh>=2.2.2",
