@@ -289,17 +289,17 @@ class OAuth2TokenManager:
         return self._write_token_file_from_credentials()
 
     def _write_token_file_from_refresh_token(self, refresh_token):
-        new_token = self.client.authenticate_with_refresh_token(refresh_token)
+        token = self.client.authenticate_with_refresh_token(refresh_token)
         # TODO: lock
-        new_token.to_file(self.tokens_file)
-        return new_token
+        token.to_file(self.tokens_file)
+        return token
 
     def _write_token_file_from_credentials(self):
         self.creds = self._ensure_credentials()
-        current_token = self.client.authenticate_with_credentials(self.creds.user, self.creds.pw)
+        token = self.client.authenticate_with_credentials(self.creds.user, self.creds.pw)
         # TODO: lock
-        current_token.to_file(self.tokens_file)
-        return current_token
+        token.to_file(self.tokens_file)
+        return token
 
     def _ensure_credentials(self) -> Creds:
         if self.creds is None:
