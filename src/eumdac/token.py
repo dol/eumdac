@@ -107,9 +107,7 @@ class BaseToken(metaclass=abc.ABCMeta):
     urls: URLs
 
     @property
-    def auth(self) -> Optional[AuthBase]:
-        """To be overloaded in subclasses, shall return a configured AuthBase instance."""
-        # overload in subclasses
+    def auth(self) -> AuthBase:
         pass
 
 

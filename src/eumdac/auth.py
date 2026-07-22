@@ -5,6 +5,7 @@ import logging
 import os
 import re
 import secrets
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, NamedTuple, Union
@@ -271,8 +272,14 @@ class OAuth2TokenManager:
         self.tokens_file = (
             Path(tokens_file) if tokens_file else Path("~/.eumdac/token").expanduser()
         )
+        self.lock_file = self.tokens_file.with_suffix(".lock")
 
     def update_token(self, force_refresh=False) -> AuthTokens:
+        if self.lock_file.exists():
+            token = self._wait_for_tokens()
+            if token is not None:
+                return token
+
         current_token = self._tokens_or_none()
         if current_token is not None:
             if current_token.expired() or force_refresh:
@@ -296,7 +303,7 @@ class OAuth2TokenManager:
 
     def _write_token_file_from_credentials(self):
         self.creds = self._ensure_credentials()
-        token = self.client.authenticate_with_credentials(self.creds.user, self.creds.pw)
+        token = self.client.authenticate_with_credentials(self.creds)
         # TODO: lock
         token.to_file(self.tokens_file)
         return token
@@ -315,6 +322,18 @@ class OAuth2TokenManager:
             return None
         except KeyError:
             return None
+
+    def _wait_for_tokens(
+        self, _timeout=timedelta(seconds=3), _check_frequency=timedelta(seconds=0.5)
+    ) -> AuthTokens | None:
+        wait_time = timedelta(0)
+        while wait_time < _timeout:
+            tokens = self._tokens_or_none()
+            if tokens is not None:
+                return tokens
+            time.sleep(_check_frequency.total_seconds())
+            wait_time += _check_frequency
+        return None
 
 
 class AuthError(EumdacError):
