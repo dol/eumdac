@@ -13,7 +13,6 @@ import shutil
 import signal
 import sys
 import tempfile
-import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -21,7 +20,6 @@ from typing import TYPE_CHECKING, Any
 import requests
 import yaml
 import yaml.scanner
-from requests.exceptions import HTTPError
 
 import eumdac
 import eumdac.common
@@ -31,13 +29,12 @@ from eumdac.arguments import (
     parse_isoformat_beginning_of_day_default,
     parse_isoformat_end_of_day_default,
 )
-from eumdac.auth import AuthError, Creds, OAuth2Client, OAuth2TokenManager
+from eumdac.auth import Creds, OAuth2Client, OAuth2TokenManager
 from eumdac.cli_helpers import (
-    CredentialsFileNotFoundError,
     _search,
+    get_auth_credentials_from_env,
     get_datastore,
     get_datatailor,
-    load_credentials,
     parse_arguments_resources,
     parse_time_str,
     safe_run,
@@ -49,6 +46,7 @@ from eumdac.cli_mtg_helpers import (
 )
 from eumdac.cli_subscriptions import handle_livefeed, subscription
 from eumdac.collection import SearchResults
+from eumdac.config import get_config_dir
 from eumdac.download_app import DownloadApp
 from eumdac.errors import EumdacError
 from eumdac.local_tailor import (
@@ -72,7 +70,7 @@ from eumdac.order import (
 )
 from eumdac.product import Product
 from eumdac.tailor_app import TailorApp
-from eumdac.token import AccessToken, URLs
+from eumdac.token import URLs, OAuth2Token
 
 if TYPE_CHECKING:  # pragma: no cover
     from typing import Any, Collection, Dict, Optional, Tuple, Union
@@ -127,22 +125,6 @@ def parse_size(size_str: str) -> int:
         raise ValueError("Invalid size format")
 
 
-
-
-def get_auth_credentials_from_env() -> Creds:
-    not_found = []
-    for var in ["EUMDAC_USER", "EUMDAC_PW"]:
-        if var not in os.environ:
-            not_found.append(var)
-    if not_found:
-        logger.warning(
-            "EUMDAC_USER and/or EUMDAC_PW environment variables not defined. "
-            "Please provide them by using 'eumdac auth --interactive' or use 'eumdac auth --browser'."
-        )
-        raise AuthError(f"Env variable {' and '.join(not_found)} not found")
-    return Creds(user=os.environ["EUMDAC_USER"], pw=os.environ["EUMDAC_PW"])
-
-
 def auth(
     args: argparse.Namespace, _client: Any | None = None, _eumdac_dir: str | None = None
 ) -> None:
@@ -155,9 +137,8 @@ def auth(
             urls.get("oauthtoken", "redirect_uri"),
         )
 
-    eumdac_dir = _eumdac_dir
-    if eumdac_dir is None:
-        eumdac_dir = Path("~/.eumdac/").expanduser()
+    if _eumdac_dir is None:
+        eumdac_dir = get_config_dir()
     eumdac_dir = Path(eumdac_dir)
 
     if args.interactive:
@@ -165,7 +146,6 @@ def auth(
     else:
         creds = get_auth_credentials_from_env()
 
-    eumdac_dir.mkdir(exist_ok=True)
     manager = OAuth2TokenManager(client=client, creds=creds, tokens_file=eumdac_dir / "tokens")
     manager.update_token()
     logger.info(f"Success! Token information written to: {manager.tokens_file}")
@@ -1183,8 +1163,8 @@ def tailor_clear_jobs(args: argparse.Namespace) -> None:
 
 def tailor_download(args: argparse.Namespace) -> None:
     """eumdac tailor download entrypoint"""
-    creds = load_credentials()
-    token = AccessToken(creds)
+    creds = get_auth_credentials_from_env()
+    token = OAuth2Token(creds)
     customisation = eumdac.datatailor.Customisation(args.job_id, datatailor=DataTailor(token))
     results: Iterable[str] = customisation.outputs
     logger.info(f"Output directory: {os.path.abspath(args.output_dir)}")
@@ -1287,7 +1267,6 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     parser = build_eumdac_parser(
         auth,
-        token,
         describe,
         search,
         download,

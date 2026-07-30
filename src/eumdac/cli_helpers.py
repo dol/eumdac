@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 import re
 import signal
 import sys
@@ -8,6 +9,7 @@ from typing import Any, Iterable, List, Optional, Tuple
 
 import yaml
 
+from eumdac.auth import AuthError, Creds
 from eumdac.collection import SearchResults
 from eumdac.config import get_credentials_path
 from eumdac.datastore import DataStore
@@ -20,7 +22,7 @@ from eumdac.logging import logger
 from eumdac.product import ProductError
 from eumdac.signals import signal_registry
 from eumdac.tailor_models import Chain, Filter, Quicklook, RegionOfInterest
-from eumdac.token import AccessToken, AnonymousAccessToken
+from eumdac.token import AccessToken, OAuth2Token
 
 
 def validate_daily_window_args(
@@ -56,22 +58,29 @@ def parse_time_str(input_string: str) -> datetime:
     return datetime.strptime(input_string, "%H:%M:%S")
 
 
+def get_auth_credentials_from_env() -> Creds:
+    not_found = []
+    for var in ["EUMDAC_USER", "EUMDAC_PW"]:
+        if var not in os.environ:
+            not_found.append(var)
+    if not_found:
+        logger.warning(
+            f"{' and '.join(not_found)} environment variable{'s' if len(not_found) > 1 else ''} not defined."
+        )
+        raise AuthError(f"Env variable {' and '.join(not_found)} not found")
+    return Creds(user=os.environ["EUMDAC_USER"], pw=os.environ["EUMDAC_PW"])
+
+
 def get_datastore(args: argparse.Namespace, anonymous_allowed: bool = False) -> Any:
     """get an instance of DataStore"""
     if getattr(args, "test", None):
         return FakeDataStore()
     try:
-        creds = load_credentials()
-    except CredentialsFileNotFoundError as exc:
-        if anonymous_allowed:
-            creds = None
-        else:
-            raise EumdacError("No credentials found! Please set credentials!") from exc
+        creds = get_auth_credentials_from_env()
+    except AuthError:
+        creds = None
 
-    if creds is None:
-        token: Any = AnonymousAccessToken()
-    else:
-        token = AccessToken(creds)
+    token = OAuth2Token(creds)
     return DataStore(token)
 
 

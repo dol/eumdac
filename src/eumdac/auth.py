@@ -14,9 +14,9 @@ from urllib.parse import parse_qs, urlencode, urljoin, urlparse
 import requests
 
 from eumdac.errors import EumdacError
+from eumdac.lockfile import open_locked
 from eumdac.logging import logger
 from eumdac.request import post
-from eumdac.lockfile import open_locked
 
 
 def rand_b64url(num_bytes: int = 32) -> str:
@@ -296,6 +296,8 @@ class OAuth2TokenManager:
         current_token = self._tokens_or_none()
         if current_token is not None:
             if current_token.expired() or force_refresh:
+                logger.debug(f"expired: {current_token.expired()}")
+                logger.debug(f"force refresh: {force_refresh}")
                 try:
                     return self._write_token_file_from_refresh_token(current_token.refresh_token)
                 except requests.HTTPError as exp:
@@ -306,7 +308,8 @@ class OAuth2TokenManager:
                         return self._write_token_file_from_credentials()
                     else:
                         raise exp
-        logger.debug("- write token file from credentials")
+            else:
+                return current_token
         return self._write_token_file_from_credentials()
 
     def _lock_file_too_old(self):
