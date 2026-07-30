@@ -6,7 +6,9 @@ from pathlib import Path
 
 def get_config_dir() -> Path:
     """Path to the configuration directory of eumdac"""
-    return Path(os.getenv("EUMDAC_CONFIG_DIR", (Path.home() / ".eumdac")))
+    eumdac_dir = Path(os.getenv("EUMDAC_CONFIG_DIR", (Path.home() / ".eumdac")))
+    eumdac_dir.mkdir(exist_ok=True)
+    return eumdac_dir
 
 
 def get_credentials_path() -> Path:
