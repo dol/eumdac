@@ -12,7 +12,6 @@ from eumdac.logging import logger
 
 def build_eumdac_parser(
     auth: Callable[..., Any],
-    token: Callable[..., Any],
     describe: Callable[..., Any],
     search: Callable[..., Any],
     download: Callable[..., Any],
@@ -107,28 +106,6 @@ def build_eumdac_parser(
         action="store_true",
     )
     parser_auth.set_defaults(func=auth)
-
-    # token parser
-    parser_token = subparsers.add_parser(
-        "token",
-        description="Generate an access token and exit",
-        help="generate an access token",
-        epilog="example: %(prog)s",
-        parents=[common_parser],
-    )
-    parser_token.add_argument(
-        "--val",
-        "--validity",
-        help="duration of the token, in seconds, default: 86400 seconds (1 day)",
-        dest="validity",
-        type=int,
-    )
-    parser_token.add_argument(
-        "--force",
-        help="revokes current token and forces the generation of a new one. Warning: this will effect other processes using the same credentials",
-        action="store_true",
-    )
-    parser_token.set_defaults(func=token)
 
     # describe parser
     parser_describe = subparsers.add_parser(

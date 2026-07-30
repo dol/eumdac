@@ -127,64 +127,6 @@ def parse_size(size_str: str) -> int:
         raise ValueError("Invalid size format")
 
 
-def token(args: argparse.Namespace) -> None:
-    """eumdac token entrypoint"""
-
-    try:
-        creds = load_credentials()
-    except CredentialsFileNotFoundError as exc:
-        raise EumdacError("No credentials found! Please set credentials!") from exc
-
-    try:
-        old_token = ""
-        validity = 86400 if not args.validity else args.validity
-        token = AccessToken(creds, validity=validity)
-        # Request the token value to fetch an actual token
-        str(token)
-        # Manage previously generated tokens: validity and expiration
-        expires_in = token._expiration - time.time()
-        logger.debug(f"Got token {token}, which expires in {expires_in:.2f} seconds")
-        got_new_token = not (
-            old_token == token._access_token
-            or abs(expires_in - token.validity_period) > token.request_margin
-        )
-
-        if args.force:
-            while not got_new_token:
-                logger.debug(
-                    f"Failed to get new token, got: {token._access_token}, which expires in: {expires_in} seconds"
-                )
-                old_token = token._access_token
-                token._revoke()
-                token._update_token_data()
-                expires_in = token._expiration - time.time()
-                logger.debug(f"Got token {token}, which expires in {expires_in} seconds.")
-                got_new_token = not (
-                    old_token == token._access_token
-                    or abs(expires_in - token.validity_period) > token.request_margin
-                )
-            logger.warning("Existing tokens have been revoked as per the  --force parameter")
-            logger.warning(
-                "Note: this has invalidated any other token already in use, effecting other processes using the same credentials"
-            )
-        if not args.force and args.validity:
-            logger.warning(
-                f"The requested validity of {args.validity} seconds may not be applied if a valid token was already available"
-            )
-            logger.warning(
-                "Use --force to revoke any current token and get a token with the desired validity, but this will effect other processes using the same credentials"
-            )
-        # Report the validity
-        logger.warning(f"The following token is valid until {token.expiration}")
-        # Show the token to the user
-        print(token)
-    except HTTPError as e:
-        if e.response.status_code == 401:
-            logger.error(
-                "A token could not be generated with your current credentials. "
-                f"Get your consumer key and secret from {key_mgmt_url}",
-            )
-        report_request_error(e.response)
 
 
 def get_auth_credentials_from_env() -> Creds:
