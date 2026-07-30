@@ -16,6 +16,8 @@ from requests.auth import AuthBase, HTTPBasicAuth
 from requests.structures import CaseInsensitiveDict
 
 import eumdac.common
+from eumdac.auth import OAuth2Client, OAuth2TokenManager
+from eumdac.config import get_config_dir
 from eumdac.errors import EumdacError
 from eumdac.logging import logger
 from eumdac.request import post
@@ -97,7 +99,7 @@ class HTTPBearerAuth(AuthBase):
         """Returns the given 'request' with the Bearer authentication parameter attached to the headers."""
         if not request.headers:
             request.headers = CaseInsensitiveDict({})
-        request.headers["authorization"] = f"Bearer {self.token}"
+        request.headers["Authorization"] = f"Bearer {self.token}"
         return request
 
 
@@ -112,9 +114,21 @@ class BaseToken(metaclass=abc.ABCMeta):
 
 
 class OAuth2Token(BaseToken):
-    def __init__(self, urls: Optional[URLs] = None) -> None:
-        urls = urls or URLs()
-        # TODO implement
+    def __init__(self, creds: Optional[Credentials] = None, urls: Optional[URLs] = None) -> None:
+        self.urls = URLs()
+        client = OAuth2Client(
+            self.urls.get("oauthtoken", "cas_token_uri"),
+            self.urls.get("oauthtoken", "cas_authorize_uri"),
+            self.urls.get("oauthtoken", "redirect_uri"),
+        )
+        self.manager = OAuth2TokenManager(
+            client=client, creds=creds, tokens_file=get_config_dir() / "tokens"
+        )
+
+    @property
+    def auth(self) -> AuthBase:
+        token = self.manager.update_token()
+        return HTTPBearerAuth(token.access_token)
 
 
 class AccessToken(BaseToken):
