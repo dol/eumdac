@@ -31,7 +31,7 @@ isort:
   image: harbor.eumetsat.int/uscdas/astral-sh/uv:python3.14-trixie-slim
   stage: lint
   script:
-    - uv run isort src/**/*.py
+    - uv run isort --check src/**/*.py
 
 ## ----------------------
 
