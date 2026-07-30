@@ -12,7 +12,6 @@ import pytest
 from eumdac.auth import AuthError, AuthTokens, Creds, NoCredentialsProvidedError, OAuth2TokenManager
 from eumdac.cli import auth, get_auth_credentials_from_env
 from eumdac.logging import init_logger
-from pyfakefs.fake_filesystem_unittest import patchfs
 
 init_logger("DEBUG")
 
