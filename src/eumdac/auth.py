@@ -16,6 +16,7 @@ import requests
 from eumdac.errors import EumdacError
 from eumdac.logging import logger
 from eumdac.request import post
+from eumdac.lockfile import open_locked
 
 
 def rand_b64url(num_bytes: int = 32) -> str:
@@ -266,17 +267,29 @@ class OAuth2TokenManager:
         client: Any,
         creds: Creds | None = None,
         tokens_file: str | Path | None = None,
+        _wait_for_tokens_timeout=timedelta(seconds=3),
+        _wait_for_tokens_check_freq=timedelta(seconds=0.5),
     ):
         self.creds = creds
         self.client = client
         self.tokens_file = (
             Path(tokens_file) if tokens_file else Path("~/.eumdac/token").expanduser()
         )
-        self.lock_file = self.tokens_file.with_suffix(".lock")
+        self._lock_file = self.tokens_file.with_suffix(".lock")
+        self._wait_for_tokens_timeout = _wait_for_tokens_timeout
+        self._wait_for_tokens_check_freq = _wait_for_tokens_check_freq
 
     def update_token(self, force_refresh=False) -> AuthTokens:
-        if self.lock_file.exists():
-            token = self._wait_for_tokens()
+        logger.debug("update_token")
+        if self._lock_file.exists():
+            logger.debug("- lock file exists")
+            if self._lock_file_too_old():
+                logger.debug("- lock file too old, deleting")
+                self._lock_file.unlink()
+
+            token = self._wait_for_tokens(
+                self._wait_for_tokens_timeout, self._wait_for_tokens_check_freq
+            )
             if token is not None:
                 return token
 
@@ -293,19 +306,28 @@ class OAuth2TokenManager:
                         return self._write_token_file_from_credentials()
                     else:
                         raise exp
+        logger.debug("- write token file from credentials")
         return self._write_token_file_from_credentials()
 
+    def _lock_file_too_old(self):
+        file_time = self._lock_file.stat().st_mtime
+        current_time = time.time()
+        age = current_time - file_time
+        return age > 15
+
     def _write_token_file_from_refresh_token(self, refresh_token):
+        logger.debug("- get token from refresh token")
         token = self.client.authenticate_with_refresh_token(refresh_token)
-        # TODO: lock
-        token.to_file(self.tokens_file)
+        with open_locked(lockfile_path=self._lock_file, delete=True):
+            token.to_file(self.tokens_file)
         return token
 
     def _write_token_file_from_credentials(self):
         self.creds = self._ensure_credentials()
+        logger.debug("- get token credentials")
         token = self.client.authenticate_with_credentials(self.creds)
-        # TODO: lock
-        token.to_file(self.tokens_file)
+        with open_locked(lockfile_path=self._lock_file, delete=True):
+            token.to_file(self.tokens_file)
         return token
 
     def _ensure_credentials(self) -> Creds:
@@ -315,24 +337,33 @@ class OAuth2TokenManager:
 
     def _tokens_or_none(self) -> AuthTokens | None:
         if not self.tokens_file.exists():
+            logger.debug("- tokens file doesnt exist")
             return None
         try:
-            return AuthTokens.from_file(self.tokens_file)
+            ret = AuthTokens.from_file(self.tokens_file)
+            logger.debug(f"- Got token from file {self.tokens_file}")
+            return ret
         except json.decoder.JSONDecodeError:
+            logger.debug(f"- JSON Decode Error on {self.tokens_file}")
             return None
         except KeyError:
+            logger.debug(f"- Key Error on {self.tokens_file}")
             return None
 
     def _wait_for_tokens(
         self, _timeout=timedelta(seconds=3), _check_frequency=timedelta(seconds=0.5)
     ) -> AuthTokens | None:
+        logger.debug(f"- wait for tokens (timeout: {_timeout})")
         wait_time = timedelta(0)
         while wait_time < _timeout:
             tokens = self._tokens_or_none()
             if tokens is not None:
+                logger.debug("- return token")
                 return tokens
+            logger.debug(f"- sleeping for {_check_frequency} seconds")
             time.sleep(_check_frequency.total_seconds())
             wait_time += _check_frequency
+        logger.debug("- token lock still present, returning None")
         return None
 
 
