@@ -1,4 +1,3 @@
-import time
 import unittest
 from unittest import mock
 
@@ -14,7 +13,7 @@ from .base import INTEGRATION_TESTING, DataServiceTestCase
 class TestDataTailor(DataServiceTestCase):
     def setUp(self):
         super().setUp()
-        self.token = AccessToken(self.credentials)
+        self.token = AccessToken(self.credentials_v1)
         self.datatailor = DataTailor(self.token)
 
     @unittest.skipIf(INTEGRATION_TESTING, "Tested in unit testing phase")
@@ -67,8 +66,6 @@ class TestDataTailor(DataServiceTestCase):
 
     @unittest.skipIf(INTEGRATION_TESTING, "Only checking the interface.")
     def test_create_customisation(self):
-        self.token._access_token = "b070adda-00c8-36cd-bb8f-4f6a2d6661ce"
-        self.token._expiration = time.time() + 1000
         self.requests_mock.add(
             "POST",
             self.datatailor.urls.get("tailor", "customisations"),
@@ -191,7 +188,7 @@ class TestDataTailor(DataServiceTestCase):
 
     @classmethod
     def prepare_integration_test(cls):
-        prepare_test_datatailor(cls.credentials)
+        prepare_test_datatailor(cls.credentials_v1)
 
 
 def prepare_test_datatailor(credentials):

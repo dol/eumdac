@@ -72,10 +72,10 @@ class TestCommandLineInterface(unittest.TestCase):
         self.addCleanup(patcher.stop)
         return mock
 
-    @patch("eumdac.cli_helpers.load_credentials")
+    @patch("eumdac.cli_helpers.get_auth_credentials_from_env")
     @patch("eumdac.cli_helpers.DataStore")
-    def test_describe_list_collections(self, mock_DataStore, mock_load_credentials):
-        mock_load_credentials.return_value = self.credentials
+    def test_describe_list_collections(self, mock_DataStore, mock_get_auth_credentials_from_env):
+        mock_get_auth_credentials_from_env.return_value = self.credentials
         collection = MagicMock(spec=Collection)
         collection.__str__.return_value = "MockCollection"
         collection.title = "MockTitle"
@@ -113,10 +113,10 @@ class TestCommandLineInterface(unittest.TestCase):
                 self.cli()
             self.assertRegex(mock_stdout.getvalue(), re.escape(eumdac.__version__))
 
-    @patch("eumdac.cli_helpers.load_credentials")
+    @patch("eumdac.cli_helpers.get_auth_credentials_from_env")
     @patch("eumdac.cli_helpers.DataStore")
-    def test_describe_collection(self, mock_DataStore, mock_load_credentials):
-        mock_load_credentials.return_value = self.credentials
+    def test_describe_collection(self, mock_DataStore, mock_get_auth_credentials_from_env):
+        mock_get_auth_credentials_from_env.return_value = self.credentials
         collection = MagicMock(spec=Collection)
         collection.__str__.return_value = "MockCollection"
         collection.title = "MockTitle"
@@ -133,17 +133,17 @@ class TestCommandLineInterface(unittest.TestCase):
             out = mock_stdout.getvalue()
             self.assertRegex(out, regex)
 
-    @patch("eumdac.cli_helpers.load_credentials")
-    def test_describe_product_without_collection(self, mock_load_credentials):
-        mock_load_credentials.return_value = self.credentials
+    @patch("eumdac.cli_helpers.get_auth_credentials_from_env")
+    def test_describe_product_without_collection(self, mock_get_auth_credentials_from_env):
+        mock_get_auth_credentials_from_env.return_value = self.credentials
         command_line = ["describe", "-p", "MockProduct", "--debug"]
         with self.assertRaises(ValueError):
             self.cli(command_line)
 
-    @patch("eumdac.cli_helpers.load_credentials")
+    @patch("eumdac.cli_helpers.get_auth_credentials_from_env")
     @patch("eumdac.cli_helpers.DataStore")
-    def test_describe_product(self, mock_DataStore, mock_load_credentials):
-        mock_load_credentials.return_value = self.credentials
+    def test_describe_product(self, mock_DataStore, mock_get_auth_credentials_from_env):
+        mock_get_auth_credentials_from_env.return_value = self.credentials
         product = MagicMock(spec=Product)
         product.__str__.return_value = "MockProduct"
         product.collection = "MockCollection"
@@ -192,10 +192,10 @@ class TestCommandLineInterface(unittest.TestCase):
             for line in expected_lines:
                 self.assertIn(line, mock_stdout.getvalue())
 
-    @patch("eumdac.cli_helpers.load_credentials")
+    @patch("eumdac.cli_helpers.get_auth_credentials_from_env")
     @patch("eumdac.cli_helpers.DataStore")
-    def test_describe_product_flat(self, mock_DataStore, mock_load_credentials):
-        mock_load_credentials.return_value = self.credentials
+    def test_describe_product_flat(self, mock_DataStore, mock_get_auth_credentials_from_env):
+        mock_get_auth_credentials_from_env.return_value = self.credentials
         product = MagicMock(spec=Product)
         product.__str__.return_value = "MockProduct"
         product.collection = "MockCollection"
@@ -243,41 +243,8 @@ class TestCommandLineInterface(unittest.TestCase):
             for line in expected_lines:
                 self.assertIn(line, mock_stdout.getvalue())
 
-    @patch("eumdac.cli_helpers.AccessToken")
-    @patch("eumdac.cli_helpers.DataStore")
-    @patch("eumdac.cli_helpers.load_credentials")
-    def test_load_credentials(self, mock_load_credentials, mock_DataStore, mock_AccessToken):
-        mock_load_credentials.return_value = ("CONSUMER_KEY", "CONSUMER_SECRET")
-        mock_DataStore.return_value.collections = []
-        command_line = ["describe"]
-        self.cli(command_line)
-        mock_AccessToken.assert_called_once_with(("CONSUMER_KEY", "CONSUMER_SECRET"))
-
-    @patch("pathlib.Path.read_text")
-    @patch("eumdac.cli_helpers.DataStore")
-    def test_load_credentials_file_not_found(self, mock_DataStore, mock_read_text):
-        mock_read_text.side_effect = FileNotFoundError
-        command_line = (
-            "download -c EO:EUM:DAT:MSG:MSG15-RSS "
-            "--time-range 2021-09-20 2022-09-30 --limit 1 --debug"
-        ).split()
-        with self.assertRaises(EumdacError):
-            self.cli(command_line)
-
-    @patch("eumdac.cli_helpers.get_credentials_path")
-    @patch("eumdac.cli.AccessToken")
-    @patch("eumdac.cli_helpers.DataStore")
-    def test_load_credentials_corrupted_file(
-        self, mock_DataStore, mock_AccessToken, mock_get_credentials_path
-    ):
-        mock_get_credentials_path.return_value.read_text.return_value = "corrupted!"
-        mock_DataStore.return_value.collections = []
-        command_line = ["describe", "--debug"]
-        with self.assertRaises(EumdacError):
-            self.cli(command_line)
-
     @patch("eumdac.cli_helpers.get_datastore")
-    @patch("eumdac.cli_helpers.load_credentials")
+    @patch("eumdac.cli_helpers.get_auth_credentials_from_env")
     def test_search(self, _, mock_get_datastore):
         mock_collection = MagicMock(spec=Collection)
         mock_collection.search.return_value = [
@@ -318,7 +285,7 @@ class TestCommandLineInterface(unittest.TestCase):
             self.assertEqual(mock_stdout.getvalue(), expected_output)
 
     @patch("eumdac.cli_helpers.get_datastore")
-    @patch("eumdac.cli_helpers.load_credentials")
+    @patch("eumdac.cli_helpers.get_auth_credentials_from_env")
     def test_search_bbox(self, _, mock_get_datastore):
         mock_collection = MagicMock(spec=Collection)
         mock_collection.search.return_value = [
@@ -347,9 +314,9 @@ class TestCommandLineInterface(unittest.TestCase):
         print(mock_collection.call_count)
         mock_collection.search.assert_called_with(bbox="2.0,10.0,10.0,52.0", set="brief")
 
-    @patch("eumdac.cli_helpers.load_credentials")
-    def test_local_tailor_set(self, mock_load_credentials):
-        mock_load_credentials.return_value = self.credentials
+    @patch("eumdac.cli_helpers.get_auth_credentials_from_env")
+    def test_local_tailor_set(self, mock_get_auth_credentials_from_env):
+        mock_get_auth_credentials_from_env.return_value = self.credentials
         tailor_url = "http://NON_EXISTANT:40000"
         tailor_id = "local"
 
@@ -365,9 +332,9 @@ class TestCommandLineInterface(unittest.TestCase):
         with patch("sys.stdout", new_callable=io.StringIO):
             self.cli(command_line)
 
-    @patch("eumdac.cli_helpers.load_credentials")
-    def test_local_tailor_instances(self, mock_load_credentials):
-        mock_load_credentials.return_value = self.credentials
+    @patch("eumdac.cli_helpers.get_auth_credentials_from_env")
+    def test_local_tailor_instances(self, mock_get_auth_credentials_from_env):
+        mock_get_auth_credentials_from_env.return_value = self.credentials
         tailor_url = "http://NON_EXISTANT:40000"
         tailor_id = "local"
 
@@ -391,9 +358,9 @@ class TestCommandLineInterface(unittest.TestCase):
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
 
-    @patch("eumdac.cli_helpers.load_credentials")
-    def test_local_tailor_show(self, mock_load_credentials):
-        mock_load_credentials.return_value = self.credentials
+    @patch("eumdac.cli_helpers.get_auth_credentials_from_env")
+    def test_local_tailor_show(self, mock_get_auth_credentials_from_env):
+        mock_get_auth_credentials_from_env.return_value = self.credentials
         tailor_url = "http://NON_EXISTANT:40000"
         tailor_id = "local"
 

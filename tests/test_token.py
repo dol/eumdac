@@ -13,7 +13,7 @@ from .base import INTEGRATION_TESTING, DataServiceTestCase
 class TestAccessToken(DataServiceTestCase):
     def setUp(self):
         super().setUp()
-        self.token = AccessToken(self.credentials)
+        self.token = AccessToken(self.credentials_v1)
 
     def test_str_representation(self):
         self.assertEqual(str(self.token), self.token.access_token)
@@ -22,7 +22,7 @@ class TestAccessToken(DataServiceTestCase):
     def test_revoke_not_expired(self):
         token_url = self.token.urls.get("token", "token")
         revoke_url = self.token.urls.get("token", "revoke")
-        self.token = AccessToken(self.credentials)
+        self.token = AccessToken(self.credentials_v1)
         str(self.token)
         # token cached, only 1 request
         str(self.token)
@@ -38,7 +38,7 @@ class TestAccessToken(DataServiceTestCase):
     def test_expired_token(self):
         token_url = self.token.urls.get("token", "token")
         revoke_url = self.token.urls.get("token", "revoke")
-        self.token = AccessToken(self.credentials, validity=15)
+        self.token = AccessToken(self.credentials_v1, validity=15)
         str(self.token)
         time.sleep(0.01)
         str(self.token)

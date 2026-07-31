@@ -17,7 +17,7 @@ from .base import INTEGRATION_TESTING, DataServiceTestCase
 class TestCustomisation(DataServiceTestCase):
     def setUp(self):
         super().setUp()
-        self.token = AccessToken(self.credentials)
+        self.token = AccessToken(self.credentials_v1)
         self.datatailor = DataTailor(self.token)
 
     @unittest.skip("Temporarily skipping")
@@ -154,7 +154,7 @@ class TestCustomisation(DataServiceTestCase):
 
     @classmethod
     def prepare_integration_test(cls):
-        prepare_test_customisation(cls.credentials)
+        prepare_test_customisation(cls.credentials_v1)
 
 
 def prepare_test_customisation(credentials):

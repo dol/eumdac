@@ -3,7 +3,7 @@ from datetime import datetime
 from eumdac.collection import Collection
 from eumdac.datastore import DataStore
 from eumdac.product import Product
-from eumdac.token import AccessToken
+from eumdac.token import OAuth2Token
 
 from .base import DataServiceTestCase
 
@@ -29,7 +29,7 @@ class TestProduct(DataServiceTestCase):
 
     def setUp(self):
         super().setUp()
-        self.token = AccessToken(self.credentials)
+        self.token = OAuth2Token(self.credentials_v2)
         self.datastore = DataStore(token=self.token)
         self.product = Product(self.collection_id, self.product_id, self.datastore)
 
@@ -99,7 +99,7 @@ class TestProduct(DataServiceTestCase):
 class TestGetProductProperties(DataServiceTestCase):
     def setUp(self):
         super().setUp()
-        self.token = AccessToken(self.credentials)
+        self.token = OAuth2Token(self.credentials_v2)
         self.datastore = DataStore(token=self.token)
         self.products_setup_dict = self.products_setup()
 

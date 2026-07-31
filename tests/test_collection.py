@@ -3,7 +3,7 @@ from datetime import datetime
 from eumdac.collection import Collection, CollectionError
 from eumdac.datastore import DataStore
 from eumdac.product import Product
-from eumdac.token import AccessToken
+from eumdac.token import OAuth2Token
 
 from .base import DataServiceTestCase
 
@@ -13,7 +13,7 @@ class TestCollection(DataServiceTestCase):
 
     def setUp(self):
         super().setUp()
-        self.token = AccessToken(self.credentials)
+        self.token = OAuth2Token(self.credentials_v2)
         self.datastore = DataStore(token=self.token)
         self.collection = Collection(self.collection_id, self.datastore)
 
@@ -59,7 +59,7 @@ class TestSearchResults(DataServiceTestCase):
 
     def setUp(self):
         super().setUp()
-        self.token = AccessToken(self.credentials)
+        self.token = OAuth2Token(self.credentials_v2)
         self.datastore = DataStore(token=self.token)
         self.collection = Collection(self.collection_id, self.datastore)
         self.search_results = self.collection.search(

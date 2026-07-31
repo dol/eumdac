@@ -6,19 +6,21 @@ import re
 import unittest
 import urllib
 import zlib
-from base64 import b64encode
 from contextlib import contextmanager
+from base64 import b64encode
 
 import responses
 from responses import matchers
 
+EUMDAC_USER = os.getenv("EUMDAC_USER")
+EUMDAC_PW = os.getenv("EUMDAC_PW")
 CONSUMER_KEY = os.getenv("CONSUMER_KEY")
 CONSUMER_SECRET = os.getenv("CONSUMER_SECRET")
 
 # different modes
 # INTEGRATION_TESTING -> Targets real OPE endpoints + record all calls
 INTEGRATION_TESTING = os.getenv("INTEGRATION_TESTING")
-if INTEGRATION_TESTING and not (CONSUMER_KEY and CONSUMER_SECRET):
+if INTEGRATION_TESTING and not (EUMDAC_USER and EUMDAC_PW and CONSUMER_KEY and CONSUMER_SECRET):
     raise RuntimeError("Integration testing requires credentials!")
 
 http_methods = ["GET", "HEAD", "POST", "PUT", "DELETE", "CONNECT", "OPTIONS", "TRACE", "PATCH"]
@@ -116,22 +118,30 @@ class ReplayResponsesTestCase(unittest.TestCase):
 
 
 class DataServiceTestCase(ReplayResponsesTestCase):
-    credentials = (
-        CONSUMER_KEY or "pewh0CiBQ5Gl8BX7K2i8vww9tsr0",
-        CONSUMER_SECRET or "cP58wJbenKRPaK9RKA8ODPxHmkw1",
+    credentials_v1 = (
+        CONSUMER_KEY,
+        CONSUMER_SECRET,
+    )
+    credentials_v2 = (
+        EUMDAC_USER,
+        EUMDAC_PW,
     )
 
     @classmethod
     def tearDownClass(cls):
         if INTEGRATION_TESTING:
-            key, secret = map(str.encode, cls.credentials)
+            pickled = pickle.dumps(cls._records)
+            key, secret = map(str.encode, cls.credentials_v1)
             sensitive = b64encode(key + b":" + secret)
             xs = len(key) * b"x"
             crossed = b64encode(xs + b":" + xs)
             pickled = pickle.dumps(cls._records)
+            # Hide v1 credentials from request lines 
             sanitized = pickled.replace(sensitive, crossed)
+            # Hide the Bearer Token from request lines
+            sanitized = re.sub(b"Bearer\s.*?([\'\"])", b"Bearer <TOKEN>\g<1>", sanitized)
             with gzip.open(cls.recordpath, mode="wb") as file:
-                file.write(sanitized)
+                file.write(pickled)
 
 
 class FakeProduct:
