@@ -70,7 +70,7 @@ from eumdac.order import (
 )
 from eumdac.product import Product
 from eumdac.tailor_app import TailorApp
-from eumdac.token import URLs, OAuth2Token
+from eumdac.token import OAuth2Token, URLs
 
 if TYPE_CHECKING:  # pragma: no cover
     from typing import Any, Collection, Dict, Optional, Tuple, Union

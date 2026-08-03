@@ -1,14 +1,14 @@
-import time
 import argparse
 import os
+import time
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
+import pytest
 from requests.exceptions import HTTPError
 
-import pytest
 from eumdac.auth import AuthError, AuthTokens, Creds, NoCredentialsProvidedError, OAuth2TokenManager
 from eumdac.cli import auth, get_auth_credentials_from_env
 from eumdac.logging import init_logger
@@ -202,7 +202,11 @@ class TestTokenManager:
         some_time_ago = time.time() - 20
         os.utime(lock_file, (some_time_ago, some_time_ago))
         uut = OAuth2TokenManager(
-            client=mock.MagicMock(), creds=Creds(user="-", pw="-"), tokens_file="/tokens", _wait_for_tokens_timeout=timedelta(seconds=.01), _wait_for_tokens_check_freq=timedelta(seconds=.01)
+            client=mock.MagicMock(),
+            creds=Creds(user="-", pw="-"),
+            tokens_file="/tokens",
+            _wait_for_tokens_timeout=timedelta(seconds=0.01),
+            _wait_for_tokens_check_freq=timedelta(seconds=0.01),
         )
         uut.update_token()
         assert not Path("/tokens.lock").exists()

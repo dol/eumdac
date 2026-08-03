@@ -10,7 +10,6 @@ import pytest
 import eumdac
 from eumdac.cli import cli
 from eumdac.collection import Collection
-from eumdac.errors import EumdacError
 from eumdac.product import Product
 
 

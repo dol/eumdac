@@ -16,7 +16,7 @@ from requests.auth import AuthBase, HTTPBasicAuth
 from requests.structures import CaseInsensitiveDict
 
 import eumdac.common
-from eumdac.auth import OAuth2Client, OAuth2TokenManager
+from eumdac.auth import Creds, OAuth2Client, OAuth2TokenManager
 from eumdac.config import get_config_dir
 from eumdac.errors import EumdacError
 from eumdac.logging import logger
@@ -114,7 +114,7 @@ class BaseToken(metaclass=abc.ABCMeta):
 
 
 class OAuth2Token(BaseToken):
-    def __init__(self, creds: Optional[Credentials] = None, urls: Optional[URLs] = None) -> None:
+    def __init__(self, creds: Optional[Creds] = None, urls: Optional[URLs] = None) -> None:
         self.urls = URLs()
         client = OAuth2Client(
             self.urls.get("oauthtoken", "cas_token_uri"),
@@ -122,7 +122,9 @@ class OAuth2Token(BaseToken):
             self.urls.get("oauthtoken", "redirect_uri"),
         )
         self.manager = OAuth2TokenManager(
-            client=client, creds=creds, tokens_file=get_config_dir() / "tokens"
+            client=client,
+            creds=Creds(*creds) if creds else None,
+            tokens_file=get_config_dir() / "tokens",
         )
 
     @property

@@ -6,8 +6,8 @@ import re
 import unittest
 import urllib
 import zlib
-from contextlib import contextmanager
 from base64 import b64encode
+from contextlib import contextmanager
 
 import responses
 from responses import matchers
@@ -136,10 +136,10 @@ class DataServiceTestCase(ReplayResponsesTestCase):
             xs = len(key) * b"x"
             crossed = b64encode(xs + b":" + xs)
             pickled = pickle.dumps(cls._records)
-            # Hide v1 credentials from request lines 
+            # Hide v1 credentials from request lines
             sanitized = pickled.replace(sensitive, crossed)
             # Hide the Bearer Token from request lines
-            sanitized = re.sub(b"Bearer\s.*?([\'\"])", b"Bearer <TOKEN>\g<1>", sanitized)
+            sanitized = re.sub(b"Bearer\s.*?(['\"])", b"Bearer <TOKEN>\g<1>", sanitized)
             with gzip.open(cls.recordpath, mode="wb") as file:
                 file.write(pickled)
 

@@ -1,17 +1,20 @@
 import argparse
 import json
 import os
+import re
 import signal
 import sys
 from datetime import datetime
-from typing import Any, List, Optional, Tuple
+from typing import Any, Iterable, List, Optional, Tuple
 
 import yaml
 
 from eumdac.auth import AuthError, Creds
 from eumdac.collection import SearchResults
+from eumdac.config import get_credentials_path
 from eumdac.datastore import DataStore
 from eumdac.datatailor import DataTailor
+from eumdac.errors import EumdacError
 from eumdac.fake import FakeDataStore, FakeDataTailor
 from eumdac.futures import FutureAbortedError
 from eumdac.local_tailor import get_local_tailor
@@ -20,10 +23,6 @@ from eumdac.product import ProductError
 from eumdac.signals import signal_registry
 from eumdac.tailor_models import Chain, Filter, Quicklook, RegionOfInterest
 from eumdac.token import OAuth2Token
-import re
-from typing import Iterable
-from eumdac.config import get_credentials_path
-from eumdac.errors import EumdacError
 
 
 def validate_daily_window_args(
@@ -70,6 +69,7 @@ def load_credentials() -> Iterable[str]:
     if match is None:
         raise EumdacError(f'Corrupted file "{credentials_path}"! Please reset credentials!')
     return match.groups()
+
 
 class CredentialsFileNotFoundError(EumdacError):
     """Error that will be raised when no credentials file is found"""

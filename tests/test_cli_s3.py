@@ -5,11 +5,11 @@ from datetime import datetime, timedelta
 from unittest.mock import MagicMock, mock_open, patch
 
 import eumdac
+from eumdac.auth import Creds
 from eumdac.cli import cli
 from eumdac.collection import Collection
-from eumdac.auth import Creds
 
-from .base import INTEGRATION_TESTING, EUMDAC_USER, EUMDAC_PW
+from .base import EUMDAC_PW, EUMDAC_USER, INTEGRATION_TESTING
 
 
 class CliExit(Exception):
@@ -61,7 +61,9 @@ class TestCommandLineInterface(unittest.TestCase):
             "--limit",
             "3",
         ]
-        with patch.object(eumdac.cli_helpers, "get_auth_credentials_from_env") as mock_load_credentials:
+        with patch.object(
+            eumdac.cli_helpers, "get_auth_credentials_from_env"
+        ) as mock_load_credentials:
             mock_load_credentials.return_value = Creds(EUMDAC_USER, EUMDAC_PW)
             with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
                 cli(command_line + ["--timeliness", "NR"])
@@ -93,7 +95,9 @@ class TestCommandLineInterface(unittest.TestCase):
             "100",
         ]
         num_full_query_output_lines: int = 0
-        with patch.object(eumdac.cli_helpers, "get_auth_credentials_from_env") as mock_load_credentials:
+        with patch.object(
+            eumdac.cli_helpers, "get_auth_credentials_from_env"
+        ) as mock_load_credentials:
             mock_load_credentials.return_value = Creds(EUMDAC_USER, EUMDAC_PW)
             with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
                 cli(command_line)
