@@ -142,12 +142,21 @@ def auth(
     eumdac_dir = Path(eumdac_dir)
 
     if args.interactive:
+        fail = False
         creds = Creds(user=input("Username: "), pw=getpass.getpass("Password: "))
+        if not creds.user:
+            logger.error("Please provide a username")
+            fail = True
+        if not creds.pw:
+            logger.error("Please provide a password")
+            fail = True
+        if fail:
+            sys.exit(1)
     else:
         creds = get_auth_credentials_from_env()
 
     manager = OAuth2TokenManager(client=client, creds=creds, tokens_file=eumdac_dir / "tokens")
-    manager.update_token()
+    manager.update_token(force_recreate=True)
     logger.info(f"Success! Token information written to: {manager.tokens_file}")
 
 
