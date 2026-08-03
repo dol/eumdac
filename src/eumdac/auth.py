@@ -1,14 +1,16 @@
 import base64
 import hashlib
+import html
 import json
-import logging
 import os
 import re
 import secrets
+import tempfile
 import time
 from datetime import datetime, timedelta, timezone
+from html.parser import HTMLParser
 from pathlib import Path
-from typing import Any, NamedTuple, Union
+from typing import Any, NamedTuple, Optional, Union
 from urllib.parse import parse_qs, urlencode, urljoin, urlparse
 
 import requests
@@ -24,30 +26,36 @@ def rand_b64url(num_bytes: int = 32) -> str:
     Return a URL-safe base64 string without '=' padding.
     Uses cryptographically secure randomness.
     """
-    # token_urlsafe already returns base64url without '='
     return secrets.token_urlsafe(num_bytes)
 
 
 def pkce_s256(code_verifier: str) -> str:
     """
-    Compute S256 PKCE code_challenge for a given code_verifier.
+    Compute the S256 PKCE code challenge for a code verifier.
     """
     digest = hashlib.sha256(code_verifier.encode("ascii")).digest()
-    b64 = base64.urlsafe_b64encode(digest).decode("ascii")
-    return b64.rstrip("=")
+    encoded_digest = base64.urlsafe_b64encode(digest).decode("ascii")
+    return encoded_digest.rstrip("=")
 
 
-def build_auth_url(redirect_uri, cas_authorize) -> tuple[str, str, str]:
+def build_auth_url(
+    redirect_uri: str,
+    cas_authorize: str,
+    client_id: str = "api-public-auth-code",
+) -> tuple[str, str, str]:
     """
-    Build the authorization URL and return (url, state, code_verifier).
+    Build the authorization URL.
+
+    Returns:
+        A tuple containing ``(url, state, code_verifier)``.
     """
     state = rand_b64url(24)
-    code_verifier = rand_b64url(64)  # 43–128 chars
+    code_verifier = rand_b64url(64)
     code_challenge = pkce_s256(code_verifier)
 
     query = {
         "response_type": "code",
-        "client_id": "api-public-auth-code",
+        "client_id": client_id,
         "redirect_uri": redirect_uri,
         "scope": "openid profile email",
         "state": state,
@@ -56,8 +64,58 @@ def build_auth_url(redirect_uri, cas_authorize) -> tuple[str, str, str]:
         "response_mode": "fragment",
     }
 
-    auth_url = f"{cas_authorize}?{urlencode(query)}"
+    separator = "&" if "?" in cas_authorize else "?"
+    auth_url = f"{cas_authorize}{separator}{urlencode(query)}"
     return auth_url, state, code_verifier
+
+
+class _LoginFormParser(HTMLParser):
+    """Extract the first HTML form action and its hidden input fields."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.form_action: Optional[str] = None
+        self.hidden_fields: dict[str, str] = {}
+        self._inside_form = False
+        self._form_found = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, Optional[str]]]) -> None:
+        attributes = dict(attrs)
+
+        if tag.lower() == "form" and not self._form_found:
+            self._inside_form = True
+            self._form_found = True
+            self.form_action = attributes.get("action")
+
+        if tag.lower() == "input" and self._inside_form:
+            input_type = (attributes.get("type") or "").lower()
+            name = attributes.get("name")
+            value = attributes.get("value") or ""
+            if name and input_type == "hidden":
+                self.hidden_fields[name] = value
+
+
+def _parse_login_form(response: requests.Response) -> tuple[str, dict[str, str]]:
+    parser = _LoginFormParser()
+    parser.feed(response.text)
+    parser.close()
+
+    execution = parser.hidden_fields.get("execution")
+    if not execution:
+        # Keep a fallback for malformed HTML used by some CAS deployments.
+        match = re.search(
+            r"""<input\b[^>]*\bname\s*=\s*["']execution["'][^>]*\bvalue\s*=\s*["']([^"']*)["']""",
+            response.text,
+            flags=re.IGNORECASE,
+        )
+        if match:
+            execution = html.unescape(match.group(1))
+
+    if not execution:
+        raise AuthError("Could not find the CAS execution token in the login form.")
+
+    form_action = urljoin(response.url, parser.form_action or "login")
+    return form_action, parser.hidden_fields
 
 
 def emulate_browser_requests(
@@ -65,90 +123,96 @@ def emulate_browser_requests(
     redirect_uri: str,
     username: str,
     password: str,
+    expected_state: Optional[str] = None,
 ) -> str:
-    """Perform the CAS PKCE login using requests only; return the authorization code.
+    """
+    Perform the CAS PKCE login using requests only.
 
-    1. GET auth_url — CAS responds with a login form (may chain through redirects).
-    2. Parse the hidden form fields (CAS uses an 'execution' CSRF token).
-    3. POST credentials + hidden fields to the form action.
-    4. Manually follow the HTTP redirect chain.
-    5. When the Location header points to redirect_uri, the code is in the
-       URL fragment (e.g. #code=...&state=...) — readable from the header
-       without ever fetching the page.
+    The authorization code is returned from the redirect URL fragment without
+    fetching the redirect URI.
     """
     session = requests.Session()
-
     session.headers["User-Agent"] = (
         "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
         "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
     )
 
-    # Step 1: GET auth URL, following server-side redirects to the login form.
-    resp = session.get(auth_url, timeout=20)
-    if not resp.ok:
-        raise SystemExit(f"CAS auth URL returned HTTP {resp.status_code}.\n" f"URL: {auth_url}")
+    try:
+        response = session.get(auth_url, timeout=20)
+        response.raise_for_status()
+    except requests.RequestException as exc:
+        raise AuthError(f"Unable to retrieve the CAS login page: {exc}") from exc
 
-    # Step 2: Parse the login form.
-    match = re.search(r"<input.*?name=\"execution\".*?value=\"(.*?)\"", resp.text)
-    if not match:
-        raise Exception("Could not find exectuion in response")
-    execution = match.groups(1)[0]
-
-    form_action = urljoin(resp.url, "login")
+    form_action, hidden_fields = _parse_login_form(response)
     form_data = {
+        **hidden_fields,
         "_eventId": "submit",
-        "execution": execution,
+        "execution": hidden_fields.get("execution", ""),
         "username": username,
         "password": password,
     }
 
-    # Step 3: POST credentials; do NOT follow redirects automatically so we can
-    # inspect each Location header before the requests library follows it.
-    resp = session.post(form_action, data=form_data, allow_redirects=False, timeout=20)
+    try:
+        response = session.post(
+            form_action,
+            data=form_data,
+            allow_redirects=False,
+            timeout=20,
+        )
 
-    # Step 4: Walk the redirect chain manually.
-    for _ in range(15):  # safety cap on redirect hops
-        if resp.status_code not in (301, 302, 303, 307, 308):
-            raise Exception("Incorrect Credentials")
+        for _ in range(15):
+            if response.status_code not in (301, 302, 303, 307, 308):
+                break
 
-        location = resp.headers.get("Location", "")
-        if not location:
-            break
+            location_header = response.headers.get("Location")
+            if not location_header:
+                break
 
-        location = urljoin(resp.url, location)
-        logging.debug(location)
+            location = urljoin(response.url, location_header)
+            fragment_params = parse_qs(urlparse(location).fragment)
 
-        parsed = urlparse(location)
-        params = parse_qs(parsed.fragment)
-        logging.debug(params)
+            code_values = fragment_params.get("code")
+            if code_values:
+                if expected_state is not None:
+                    returned_state = fragment_params.get("state", [None])[0]
+                    if returned_state != expected_state:
+                        raise AuthError("CAS returned an invalid OAuth state.")
 
-        if "code" in params:
-            return params["code"][0]
+                return code_values[0]
 
-        # Follow the redirect to the next hop.
-        if resp.status_code == 303:
-            # 303 See Other always uses GET regardless of original method.
-            resp = session.get(location, allow_redirects=False, timeout=20)
-        elif resp.status_code in (301, 302):
-            # Convention (not RFC): browsers reissue as GET; we do the same.
-            resp = session.get(location, allow_redirects=False, timeout=20)
+            if response.status_code in (301, 302, 303):
+                response = session.get(
+                    location,
+                    allow_redirects=False,
+                    timeout=20,
+                )
+            else:
+                response = session.post(
+                    location,
+                    data=form_data,
+                    allow_redirects=False,
+                    timeout=20,
+                )
         else:
-            # 307/308 preserve the method.
-            resp = session.post(location, data=form_data, allow_redirects=False, timeout=20)
+            raise AuthError("Too many redirects while authenticating with CAS.")
 
-    # If we land on a page rather than a redirect, check for a login error message.
-    if resp.status_code == 200 and resp.text:
-        lowered = resp.text.lower()
-        if "invalid credentials" in lowered or "authentication failed" in lowered:
-            raise Exception(
-                "CAS rejected the credentials.\n"
-                "Check eumetsat_username and eumetsat_password in credentials.yaml."
+    except requests.RequestException as exc:
+        raise AuthError(f"Unable to complete the CAS login: {exc}") from exc
+    finally:
+        session.close()
+
+    if response.text:
+        lowered_response = response.text.lower()
+        if "account is not recognised" in lowered_response:
+            raise AuthError(
+                "CAS rejected the credentials, please "
+                "check the username and password. "
+                "Old tokens file was left untouched."
             )
-    raise Exception(
-        "Authorization code not captured after following the redirect chain.\n"
-        f"Last URL: {resp.url}  (HTTP {resp.status_code})\n"
-        "The CAS flow may have changed — try the Playwright version:\n"
-        "  python tools/renew_refresh_token.py --env <ENV> --headed"
+
+    raise AuthError(
+        "Authorization code was not captured after following the redirect chain. "
+        f"Last URL: {response.url} (HTTP {response.status_code})."
     )
 
 
@@ -162,14 +226,16 @@ class AuthTokens(NamedTuple):
     @classmethod
     def from_json(cls, json_str: str) -> "AuthTokens":
         data = json.loads(json_str)
-        data["expires"] = datetime.fromisoformat(data["expires"])
+        expires = datetime.fromisoformat(data["expires"])
+        if expires.tzinfo is None:
+            expires = expires.replace(tzinfo=timezone.utc)
+        data["expires"] = expires
         return cls(**data)
 
     @classmethod
     def from_file(cls, filepath: Union[str, Path]) -> "AuthTokens":
-        with open(filepath, "r") as f:
-            json_str = f.read()
-        return cls.from_json(json_str)
+        with open(filepath, "r", encoding="utf-8") as token_file:
+            return cls.from_json(token_file.read())
 
     def as_json(self) -> str:
         return json.dumps(
@@ -183,14 +249,42 @@ class AuthTokens(NamedTuple):
         )
 
     def to_file(self, filepath: Union[str, Path]) -> None:
-        with open(filepath, "w") as f:
-            f.write(self.as_json())
-        os.chmod(filepath, 0o600)
+        path = Path(filepath)
+        path.parent.mkdir(parents=True, exist_ok=True)
+
+        file_descriptor, temporary_name = tempfile.mkstemp(
+            prefix=f".{path.name}.",
+            dir=path.parent,
+            text=True,
+        )
+
+        try:
+            with os.fdopen(file_descriptor, "w", encoding="utf-8") as token_file:
+                token_file.write(self.as_json())
+                token_file.flush()
+                os.fsync(token_file.fileno())
+
+            os.chmod(temporary_name, 0o600)
+            os.replace(temporary_name, path)
+        except Exception:
+            try:
+                os.unlink(temporary_name)
+            except FileNotFoundError:
+                pass
+            raise
 
     def expired(
-        self, early_refresh_seconds: int = 600, now: datetime = datetime.now(tz=timezone.utc)
+        self,
+        early_refresh_seconds: int = 600,
+        now: Optional[datetime] = None,
     ) -> bool:
-        return (self.expires - now).total_seconds() < early_refresh_seconds
+        if now is None:
+            now = datetime.now(tz=timezone.utc)
+        if self.expires.tzinfo is None:
+            expiry = self.expires.replace(tzinfo=timezone.utc)
+        else:
+            expiry = self.expires
+        return (expiry - now).total_seconds() < early_refresh_seconds
 
 
 class Creds(NamedTuple):
@@ -214,8 +308,18 @@ class OAuth2Client:
     def authenticate_with_credentials(self, creds: Creds) -> AuthTokens:
         """Authenticate using username and password."""
         logger.debug("authenticate_with_credentials")
-        auth_url, state, code_verifier = build_auth_url(self.redirect_uri, self.cas_authorize_uri)
-        code = emulate_browser_requests(auth_url, self.redirect_uri, creds.user, creds.pw)
+        auth_url, state, code_verifier = build_auth_url(
+            self.redirect_uri,
+            self.cas_authorize_uri,
+            self.client_id,
+        )
+        code = emulate_browser_requests(
+            auth_url,
+            self.redirect_uri,
+            creds.user,
+            creds.pw,
+            expected_state=state,
+        )
 
         data = {
             "grant_type": "authorization_code",
@@ -224,7 +328,6 @@ class OAuth2Client:
             "code": code,
             "code_verifier": code_verifier,
         }
-
         return self._request_tokens(data)
 
     def authenticate_with_refresh_token(self, refresh_token: str) -> AuthTokens:
@@ -235,40 +338,42 @@ class OAuth2Client:
             "client_id": self.client_id,
             "refresh_token": refresh_token,
         }
-
         return self._request_tokens(data)
 
-    def _request_tokens(self, data: dict) -> AuthTokens:
-        """Send token request to OAuth provider and parse response."""
-        resp = post(self.cas_token_uri, data=data, timeout=30)
-        resp.raise_for_status()
+    def _request_tokens(self, data: dict[str, str]) -> AuthTokens:
+        """Send a token request to the OAuth provider and parse its response."""
+        response = post(self.cas_token_uri, data=data, timeout=30)
+        try:
+            response.raise_for_status()
+        except requests.HTTPError as exc:
+            raise AuthError(f"Token request failed: {response.text}") from exc
 
-        content_type = resp.headers.get("Content-Type", "")
-        if "application/json" not in content_type:
-            raise AuthError(f"Unexpected response [non-json]: {resp.text}")
+        content_type = response.headers.get("Content-Type", "")
+        if "application/json" not in content_type.lower():
+            raise AuthError(f"Unexpected non-JSON token response: {response.text}")
 
         try:
-            r_json = resp.json()
+            token_data = response.json()
             return AuthTokens(
-                access_token=r_json["access_token"],
-                refresh_token=r_json["refresh_token"],
-                token_type=r_json["token_type"],
+                access_token=token_data["access_token"],
+                refresh_token=token_data["refresh_token"],
+                token_type=token_data["token_type"],
                 expires=datetime.now(tz=timezone.utc)
-                + timedelta(seconds=int(r_json["expires_in"])),
-                scope=r_json["scope"],
+                + timedelta(seconds=int(token_data["expires_in"])),
+                scope=token_data["scope"],
             )
-        except Exception as exc:
-            raise AuthError(f"Unexpected response [json decoding]: {resp.text}") from exc
+        except (TypeError, ValueError, KeyError) as exc:
+            raise AuthError(f"Unexpected JSON token response: {response.text}") from exc
 
 
 class OAuth2TokenManager:
     def __init__(
         self,
         client: Any,
-        creds: Creds | None = None,
-        tokens_file: str | Path | None = None,
-        _wait_for_tokens_timeout=timedelta(seconds=3),
-        _wait_for_tokens_check_freq=timedelta(seconds=0.5),
+        creds: Optional[Creds] = None,
+        tokens_file: Optional[Union[str, Path]] = None,
+        _wait_for_tokens_timeout: timedelta = timedelta(seconds=3),
+        _wait_for_tokens_check_freq: timedelta = timedelta(seconds=0.5),
     ):
         self.creds = creds
         self.client = client
@@ -279,55 +384,71 @@ class OAuth2TokenManager:
         self._wait_for_tokens_timeout = _wait_for_tokens_timeout
         self._wait_for_tokens_check_freq = _wait_for_tokens_check_freq
 
-    def update_token(self, force_refresh=False) -> AuthTokens:
-        logger.debug("update_token")
+    def update_token(self, force_recreate: bool = False, force_refresh: bool = False) -> AuthTokens:
+        logger.debug(f"update_token, force_refresh: {force_refresh}")
+
         if self._lock_file.exists():
             logger.debug("- lock file exists")
             if self._lock_file_too_old():
                 logger.debug("- lock file too old, deleting")
-                self._lock_file.unlink()
+                try:
+                    self._lock_file.unlink()
+                except FileNotFoundError:
+                    pass
+            else:
+                token = self._wait_for_tokens(
+                    self._wait_for_tokens_timeout,
+                    self._wait_for_tokens_check_freq,
+                )
+                if token is not None:
+                    return token
 
-            token = self._wait_for_tokens(
-                self._wait_for_tokens_timeout, self._wait_for_tokens_check_freq
-            )
-            if token is not None:
-                return token
+        if force_recreate:
+            logger.debug("Credentials-based authentication required because of force_recreate set")
+            return self._write_token_file_from_credentials()
 
         current_token = self._tokens_or_none()
+        if current_token is not None and not current_token.expired():
+            logger.debug("Returning token from token file")
+            return current_token
+
         if current_token is not None:
-            if current_token.expired() or force_refresh:
-                logger.debug(f"expired: {current_token.expired()}")
-                logger.debug(f"force refresh: {force_refresh}")
-                try:
-                    return self._write_token_file_from_refresh_token(current_token.refresh_token)
-                except requests.HTTPError as exp:
+            logger.debug(
+                "Refreshing token; expired=%s, force_refresh=%s",
+                current_token.expired(),
+                force_refresh,
+            )
+            try:
+                return self._write_token_file_from_refresh_token(current_token.refresh_token)
+            except requests.HTTPError as exc:
+                response = exc.response
+                if response is not None and response.status_code == 401:
                     logger.warning(
-                        "Credentials based authentication required as refresh token is invalid"
+                        "Credentials-based authentication required because "
+                        "the refresh token is invalid."
                     )
-                    if 401 == exp.response.status_code:
-                        return self._write_token_file_from_credentials()
-                    else:
-                        raise exp
-            else:
-                return current_token
+                    return self._write_token_file_from_credentials()
+                raise
+
         return self._write_token_file_from_credentials()
 
-    def _lock_file_too_old(self):
-        file_time = self._lock_file.stat().st_mtime
-        current_time = time.time()
-        age = current_time - file_time
-        return age > 15
+    def _lock_file_too_old(self) -> bool:
+        try:
+            file_time = self._lock_file.stat().st_mtime
+        except FileNotFoundError:
+            return False
+        return time.time() - file_time > 15
 
-    def _write_token_file_from_refresh_token(self, refresh_token):
+    def _write_token_file_from_refresh_token(self, refresh_token: str) -> AuthTokens:
         logger.debug("- get token from refresh token")
         token = self.client.authenticate_with_refresh_token(refresh_token)
         with open_locked(lockfile_path=self._lock_file, delete=True):
             token.to_file(self.tokens_file)
         return token
 
-    def _write_token_file_from_credentials(self):
+    def _write_token_file_from_credentials(self) -> AuthTokens:
         self.creds = self._ensure_credentials()
-        logger.debug("- get token credentials")
+        logger.debug("- get token from credentials")
         token = self.client.authenticate_with_credentials(self.creds)
         with open_locked(lockfile_path=self._lock_file, delete=True):
             token.to_file(self.tokens_file)
@@ -335,37 +456,44 @@ class OAuth2TokenManager:
 
     def _ensure_credentials(self) -> Creds:
         if self.creds is None:
-            raise NoCredentialsProvidedError("No credenetials provided")
+            raise NoCredentialsProvidedError("No credentials provided")
         return self.creds
 
-    def _tokens_or_none(self) -> AuthTokens | None:
+    def _tokens_or_none(self) -> Optional[AuthTokens]:
         if not self.tokens_file.exists():
-            logger.debug("- tokens file doesnt exist")
+            logger.debug("- token file does not exist")
             return None
+
         try:
-            ret = AuthTokens.from_file(self.tokens_file)
-            logger.debug(f"- Got token from file {self.tokens_file}")
-            return ret
-        except json.decoder.JSONDecodeError:
-            logger.debug(f"- JSON Decode Error on {self.tokens_file}")
-            return None
-        except KeyError:
-            logger.debug(f"- Key Error on {self.tokens_file}")
+            token = AuthTokens.from_file(self.tokens_file)
+            logger.debug("- got token from file %s", self.tokens_file)
+            return token
+        except (json.decoder.JSONDecodeError, KeyError, TypeError, ValueError, OSError):
+            logger.debug("- unable to read token file %s", self.tokens_file)
             return None
 
     def _wait_for_tokens(
-        self, _timeout=timedelta(seconds=3), _check_frequency=timedelta(seconds=0.5)
-    ) -> AuthTokens | None:
-        logger.debug(f"- wait for tokens (timeout: {_timeout})")
-        wait_time = timedelta(0)
-        while wait_time < _timeout:
+        self,
+        _timeout: timedelta = timedelta(seconds=3),
+        _check_frequency: timedelta = timedelta(seconds=0.5),
+    ) -> Optional[AuthTokens]:
+        logger.debug("- wait for tokens (timeout: %s)", _timeout)
+        deadline = time.monotonic() + _timeout.total_seconds()
+
+        while time.monotonic() < deadline:
             tokens = self._tokens_or_none()
             if tokens is not None:
                 logger.debug("- return token")
                 return tokens
-            logger.debug(f"- sleeping for {_check_frequency} seconds")
-            time.sleep(_check_frequency.total_seconds())
-            wait_time += _check_frequency
+
+            sleep_seconds = min(
+                _check_frequency.total_seconds(),
+                max(0, deadline - time.monotonic()),
+            )
+            if sleep_seconds > 0:
+                logger.debug("- sleeping for %s seconds", sleep_seconds)
+                time.sleep(sleep_seconds)
+
         logger.debug("- token lock still present, returning None")
         return None
 
