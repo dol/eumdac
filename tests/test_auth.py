@@ -9,7 +9,13 @@ from unittest import mock
 import pytest
 from requests.exceptions import HTTPError
 
-from eumdac.auth import AuthError, AuthTokens, Creds, NoCredentialsProvidedError, OAuth2TokenManager
+from eumdac.auth import (
+    AuthError,
+    AuthTokens,
+    Creds,
+    NoCredentialsProvidedError,
+    OAuth2TokenManager,
+)
 from eumdac.cli import auth, get_auth_credentials_from_env
 from eumdac.logging import init_logger
 
@@ -53,11 +59,11 @@ class TestEnvironmentInteraction:
         class FakeClient:
             def authenticate_with_credentials(self, _creds):
                 return AuthTokens(
-                    access_token="access",
-                    refresh_token="refresh",
-                    token_type="-",
+                    access_token="access-token-from-credentials",
+                    refresh_token="refresh-token-from-credentials",
+                    token_type="Bearer",
                     expires=datetime.min,
-                    scope="-",
+                    scope="openid profile email",
                 )
 
         with mock.patch.dict(os.environ, clear=True):
@@ -71,22 +77,23 @@ class TestEnvironmentInteraction:
             tokens_file = Path("~/.eumdac/tokens").expanduser()
             assert tokens_file.exists()
             tokens = AuthTokens.from_file(tokens_file)
-            assert tokens.access_token == "access"
-            assert tokens.refresh_token == "refresh"
+            assert tokens.access_token == "access-token-from-credentials"
+            assert tokens.refresh_token == "refresh-token-from-credentials"
 
 
 class TestTokenManager:
     fake_tokens = AuthTokens(
-        access_token="-",
-        refresh_token="-",
-        token_type="-",
+        access_token="refreshed-access-token",
+        refresh_token="refreshed-refresh-token",
+        token_type="Bearer",
         expires=datetime.now(tz=timezone.utc) + timedelta(minutes=1),
-        scope="-",
+        scope="openid profile email",
     )
 
     class ClientSpy:
         def __init__(self):
             self.calls = defaultdict(lambda: 0)
+            self.refresh_tokens = []
 
         def authenticate_with_credentials(self, _creds):
             self.calls["authenticate_with_credentials"] += 1
@@ -94,6 +101,7 @@ class TestTokenManager:
 
         def authenticate_with_refresh_token(self, refresh_token):
             self.calls["authenticate_with_refresh_token"] += 1
+            self.refresh_tokens.append(refresh_token)
             return TestTokenManager.fake_tokens
 
     def test_tries_to_use_uname_and_pw_if_no_tokens_file(self, fs):
@@ -135,7 +143,9 @@ class TestTokenManager:
         uut.update_token()
         assert client_spy.calls["authenticate_with_credentials"] == 1
 
-    def test_tries_to_renew_on_invalid_token_file_but_errors_out_with_no_credentials(self, fs):
+    def test_tries_to_renew_on_invalid_token_file_but_errors_out_with_no_credentials(
+        self, fs
+    ):
         client_spy = self.ClientSpy()
         with Path("/tokens").open("w") as f:
             f.write("bogus")
@@ -149,6 +159,45 @@ class TestTokenManager:
         uut = OAuth2TokenManager(client=client_spy, tokens_file="/tokens")
         uut.update_token()
         assert client_spy.calls["authenticate_with_refresh_token"] == 1
+        assert client_spy.refresh_tokens == ["refreshed-refresh-token"]
+
+    def test_obtains_new_token_using_refresh_token_when_expiry_comes_close(self, fs):
+        client_spy = self.ClientSpy()
+        token_expiring_soon = AuthTokens(
+            access_token="soon-to-expire-access-token",
+            refresh_token="refresh-token-for-expiring-token",
+            token_type="Bearer",
+            expires=datetime.now(tz=timezone.utc) + timedelta(minutes=5),
+            scope="openid profile email",
+        )
+        token_expiring_soon.to_file("/tokens")
+
+        uut = OAuth2TokenManager(client=client_spy, tokens_file="/tokens")
+        refreshed_token = uut.update_token()
+
+        assert client_spy.calls["authenticate_with_refresh_token"] == 1
+        assert client_spy.refresh_tokens == ["refresh-token-for-expiring-token"]
+        assert client_spy.calls["authenticate_with_credentials"] == 0
+        assert refreshed_token == self.fake_tokens
+
+    def test_force_refresh_renews_a_valid_token(self, fs):
+        client_spy = self.ClientSpy()
+        valid_token = AuthTokens(
+            access_token="valid-access-token",
+            refresh_token="refresh-token-for-valid-token",
+            token_type="Bearer",
+            expires=datetime.now(tz=timezone.utc) + timedelta(hours=1),
+            scope="openid profile email",
+        )
+        valid_token.to_file("/tokens")
+
+        uut = OAuth2TokenManager(client=client_spy, tokens_file="/tokens")
+        refreshed_token = uut.update_token(force_refresh=True)
+
+        assert client_spy.calls["authenticate_with_refresh_token"] == 1
+        assert client_spy.refresh_tokens == ["refresh-token-for-valid-token"]
+        assert client_spy.calls["authenticate_with_credentials"] == 0
+        assert refreshed_token == self.fake_tokens
 
     class FakeClient401:
         def __init__(self):
@@ -173,7 +222,7 @@ class TestTokenManager:
 
     def test_tries_to_use_user_and_pw_if_refresh_token_is_expired(self, fs):
         """
-        resonse we will get when using an expired refresh_token is this:
+        Response received when using an expired refresh token:
         status: 401
         error: "Unauthorized"
         path: "/cas/oauth2.0/accessToken"
@@ -181,7 +230,9 @@ class TestTokenManager:
         client_refresh_401 = self.FakeClient401()
         self.fake_tokens.to_file("/tokens")
         uut = OAuth2TokenManager(
-            client=client_refresh_401, creds=Creds(user="-", pw="-"), tokens_file="/tokens"
+            client=client_refresh_401,
+            creds=Creds(user="-", pw="-"),
+            tokens_file="/tokens",
         )
         uut.update_token(force_refresh=True)
         assert client_refresh_401.calls["authenticate_with_refresh_token"] == 1
@@ -190,7 +241,9 @@ class TestTokenManager:
     def test_lock_file_exists_will_cause_wait(self, fs):
         Path("/tokens.lock").touch()
         uut = OAuth2TokenManager(
-            client=mock.MagicMock(), creds=Creds(user="-", pw="-"), tokens_file="/tokens"
+            client=mock.MagicMock(),
+            creds=Creds(user="-", pw="-"),
+            tokens_file="/tokens",
         )
         uut._wait_for_tokens = mock.MagicMock()
         uut.update_token()

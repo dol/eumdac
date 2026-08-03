@@ -384,7 +384,9 @@ class OAuth2TokenManager:
         self._wait_for_tokens_timeout = _wait_for_tokens_timeout
         self._wait_for_tokens_check_freq = _wait_for_tokens_check_freq
 
-    def update_token(self, force_recreate: bool = False, force_refresh: bool = False) -> AuthTokens:
+    def update_token(
+        self, force_recreate: bool = False, force_refresh: bool = False
+    ) -> AuthTokens:
         logger.debug(f"update_token, force_refresh: {force_refresh}")
 
         if self._lock_file.exists():
@@ -404,11 +406,14 @@ class OAuth2TokenManager:
                     return token
 
         if force_recreate:
-            logger.debug("Credentials-based authentication required because of force_recreate set")
+            logger.debug(
+                "Credentials-based authentication required because of "
+                "force_recreate set"
+            )
             return self._write_token_file_from_credentials()
 
         current_token = self._tokens_or_none()
-        if current_token is not None and not current_token.expired():
+        if current_token is not None and not current_token.expired() and not force_refresh:
             logger.debug("Returning token from token file")
             return current_token
 
@@ -419,9 +424,16 @@ class OAuth2TokenManager:
                 force_refresh,
             )
             try:
-                return self._write_token_file_from_refresh_token(current_token.refresh_token)
-            except requests.HTTPError as exc:
-                response = exc.response
+                return self._write_token_file_from_refresh_token(
+                    current_token.refresh_token
+                )
+            except (requests.HTTPError, AuthError) as exc:
+                response = exc.response if isinstance(exc, requests.HTTPError) else None
+                if response is None and exc.__cause__ is not None:
+                    cause = exc.__cause__
+                    if isinstance(cause, requests.HTTPError):
+                        response = cause.response
+
                 if response is not None and response.status_code == 401:
                     logger.warning(
                         "Credentials-based authentication required because "
