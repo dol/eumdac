@@ -3,14 +3,18 @@
 **EUMDAC** is the **EUM**ETSAT **D**ata **A**ccess **C**lientIt provides simple access to the EUMETSAT data of all satellite missions. As a Python library, it comes with many methods and helpers to use EUMETSATs APIs and services, like Data Store and Data Tailor. It also provides a variety of useful command line utilities for data search, translation and processing.
 
 ## Prerequisites
- 
-You will need a python environment to run the library implementation of this code. EUMDAC requires Python 3.7 or higher. We recommend that you install the latest Anaconda Python distribution for your operating system (https://www.anaconda.com/).
+
+You will need a Python environment to run the library. EUMDAC requires Python **3.10** or higher. We recommend that you install the latest Anaconda Python distribution for your operating system (https://www.anaconda.com/) or use uv to run eumdac e.g. `uvx eumdac` (https://docs.astral.sh/uv/).
 
 ## Dependencies
-pyyaml,     License: MIT (LICENSE_MIT.txt),              Copyright 2019 Ingy döt Net,    info: https://anaconda.org/conda-forge/pyyaml/ \
-requests,   License: Apache-2.0 (LICENSE_APACHE_v2.txt), Copyright 2014 Kenneth Reitz,   info: https://anaconda.org/conda-forge/requests  \
-responses,  License: Apache-2.0 (LICENSE_APACHE_v2.txt), Copyright 2015 David Cramer,    info: https://anaconda.org/conda-forge/responses  \
-setuptools, License: MIT (LICENSE_MIT.txt),              Copyright 2020 Jason R. Coombs, info: https://anaconda.org/conda-forge/setuptools  
+
+The project uses modern tooling and its dependencies are declared in `pyproject.toml`. The runtime dependencies are:
+- `paho-mqtt>=2.1.0`
+- `pyyaml>=6.0.3`
+- `requests>=2.32.5`
+- `urllib3>=2.6.3`
+
+Development dependencies (for linting, formatting, testing, type checking) are grouped under the `dev` dependency group and can be installed with `uv`.
 
 ## Installing EUMDAC
 
@@ -35,7 +39,16 @@ To install EUMDAC from the development source, clone the repository and install 
 ```bash
 git clone https://gitlab.eumetsat.int/dso/dso_usr_sup/eumdac.git
 cd eumdac
-pip install .
+# Install runtime dependencies
+uv sync
+# Install the package in development mode
+uv pip install -e .
+```
+
+You can also build a distribution with:
+
+```bash
+uv build
 ```
 
 ## Authors
@@ -48,8 +61,7 @@ Please note that the points in this section are only relevant if you can access 
 
 ### Contributing
 
-If you feel like something is missing, should work differently or you find a bug in **eumdac**, please [open an issue on gitlab](https://gitlab.eumetsat.int/dso/dso_usr_sup/eumdac-/issues/new) and select the 
-respective template for feature requests, change requests, or bug reports and fill out the sections.
+If you feel like something is missing, should work differently or you find a bug in **eumdac**, please [open an issue on gitlab](https://gitlab.eumetsat.int/dso/dso_usr_sup/eumdac-/issues/new) and select the respective template for feature requests, change requests, or bug reports and fill out the sections.
 
 #### Become a developer
 If you would like to propose an implementation for an issue, please get in contact with the project maintainer, [Rafael de la Hoz Sevilla](https://gitlab.eumetsat.int/rafadelahoz), to become a developer on the gitlab project. 
@@ -109,7 +121,7 @@ class MyTest(DataServiceTestCase):
         # this is intended to hit real endpoints
         ...
 
-    @unittest.skipIf(INTEGRATION_TESTING, "Reason for sipping, e.g. irreproducible on demand!")
+    @unittest.skipIf(INTEGRATION_TESTING, "Reason for skipping, e.g. irreproducible on demand!")
     def test_something_else(self):
         # this should never leave the system
         url = "https://www.foo.bar"
@@ -118,23 +130,15 @@ class MyTest(DataServiceTestCase):
         assert response.json() == {"data": "the data"}
 ```
 
-Note, that in order to hit real endpoints, the environment variables `CONSUMER_KEY` and `CONSUMER_SECRET` need to be set in the test environment. For example;
+Note, that in order to hit real endpoints, the environment variables `CONSUMER_KEY`, `CONSUMER_SECRET`, `EUMDAC_USER` and `EUMDAC_PW` need to be set in the test environment. At the moment there is a transition to a new authentication mechanism which requires `EUMDAC_USER` and `EUMDAC_PW` to be set. As the migration is not fully completed at the moment, some tests still require the `CONSUMER_KEY` and `CONSUMER_SECRET` from the old authentication API. This is why to have set all 4 variables when running the integration tests at the moment.
+For example, re-recording the frozen responses would work like this:
 
 ```bash
-CONSUMER_KEY=abc CONSUMER_SECRET=xyz tox -e integration
+INTEGRATION_TESTING= on CONSUMER_KEY=abc CONSUMER_SECRET=xyz EUMDAC_USER=user EUMDAC_PW=pw uv run pytest
 ```
-Or in order to re-record the responses, run
-```bash
-# re-record everything
-INTEGRATION_TESTING=on CONSUMER_KEY=abc CONSUMER_SECRET=xyz pytest
-# re-record responses for a specific test file, e.g. token tests
-INTEGRATION_TESTING=on CONSUMER_KEY=abc CONSUMER_SECRET=xyz pytest tests/test_token.py
-```
-
 More information about the mock object library you can find in the [python documentation](https://docs.python.org/3/library/unittest.mock.html).
 
 ## License
- 
 This code is licensed under an MIT license. See file LICENSE.txt for details on the usage and distribution terms. No dependencies are distributed as part of this package.
 
 All product names, logos, and brands are property of their respective owners. All company, product and service names used in this website are for identification purposes only
