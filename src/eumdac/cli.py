@@ -13,7 +13,7 @@ import shutil
 import signal
 import sys
 import tempfile
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -29,7 +29,7 @@ from eumdac.arguments import (
     parse_isoformat_beginning_of_day_default,
     parse_isoformat_end_of_day_default,
 )
-from eumdac.auth import Creds, OAuth2Client, OAuth2TokenManager
+from eumdac.auth import Creds, OAuth2Client, OAuth2TokenManager, AuthTokens
 from eumdac.cli_helpers import (
     _search,
     get_auth_credentials_from_env,
@@ -128,6 +128,7 @@ def parse_size(size_str: str) -> int:
 def auth(
     args: argparse.Namespace, _client: Any | None = None, _eumdac_dir: str | None = None
 ) -> None:
+    """auth entry point."""
     client = _client
     if client is None:
         urls = URLs()
@@ -158,6 +159,77 @@ def auth(
     manager = OAuth2TokenManager(client=client, creds=creds, tokens_file=eumdac_dir / "tokens")
     manager.update_token(force_recreate=True)
     logger.info(f"Success! Token information written to: {manager.tokens_file}")
+
+
+def token(args: argparse.Namespace) -> None:
+    """
+    token entry point.
+    Displays or refreshes the OAuth2 tokens file.
+
+    Without --refresh, the token file is only read and displayed. With
+    --refresh, the stored refresh token is used to obtain and persist a new
+    token set.
+    """
+    tokens_file = Path(get_config_dir()) / "tokens"
+
+    urls = URLs()
+    client = OAuth2Client(
+        urls.get("oauthtoken", "cas_token_uri"),
+        urls.get("oauthtoken", "cas_authorize_uri"),
+        urls.get("oauthtoken", "redirect_uri"),
+    )
+    manager = OAuth2TokenManager(
+        client=client,
+        tokens_file=tokens_file,
+    )
+    if args.refresh:
+        try:
+            manager.update_token(force_refresh=True)
+            logger.info("Successfully refreshed token!")
+        except Exception as exc:
+            logger.error(f"Unable to refresh the token: {exc}")
+            logger.error("Run 'eumdac auth' to authenticate again.")
+            raise
+
+    _display_tokens(tokens_file)
+
+
+def _display_tokens(tokens_file: Path) -> None:
+    """Display token information"""
+    tokens = AuthTokens.from_file(tokens_file)
+    now = datetime.now(tz=timezone.utc)
+
+    expires = tokens.expires
+    if expires.tzinfo is None:
+        expires = expires.replace(tzinfo=timezone.utc)
+
+    remaining = expires - now
+    is_expired = remaining.total_seconds() <= 0
+
+    if is_expired:
+        status = f"expired {abs(remaining)} ago"
+    else:
+        status = f"valid (expires in {remaining})"
+
+    fields = [
+        ("File", str(tokens_file)),
+        ("Access token", tokens.access_token),
+        ("Refresh token", tokens.refresh_token),
+        ("Token type", tokens.token_type),
+        ("Expires", expires.isoformat(timespec="seconds")),
+        ("Status", status),
+        ("Scope", tokens.scope),
+    ]
+
+    label_width = max(len(label) for label, _ in fields)
+    lines = [
+        "Token information",
+        "-----------------",
+    ]
+
+    lines.extend(f"{label + ':':<{label_width + 1}} {value}" for label, value in fields)
+
+    logger.info("\n".join(lines))
 
 
 def describe(args: argparse.Namespace) -> None:
@@ -1276,6 +1348,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     parser = build_eumdac_parser(
         auth,
+        token,
         describe,
         search,
         download,

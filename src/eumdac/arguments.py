@@ -12,6 +12,7 @@ from eumdac.logging import logger
 
 def build_eumdac_parser(
     auth: Callable[..., Any],
+    token: Callable[..., Any],
     describe: Callable[..., Any],
     search: Callable[..., Any],
     download: Callable[..., Any],
@@ -97,7 +98,7 @@ def build_eumdac_parser(
     parser_auth = subparsers.add_parser(
         "auth",
         description="Authenticate with the EUMETSAT APIs",
-        help=("Get a new refresh and access token from the EUMETSAT APIs"),
+        help=("get a new refresh and access token from the EUMETSAT APIs"),
         parents=[common_parser],
     )
     parser_auth.add_argument(
@@ -106,6 +107,20 @@ def build_eumdac_parser(
         action="store_true",
     )
     parser_auth.set_defaults(func=auth)
+
+    # token parser
+    parser_token = subparsers.add_parser(
+        "token",
+        description="Display OAuth2 token information. Optionally refresh the tokens.",
+        help="display OAuth2 token information. Optionally refresh the tokens.",
+        parents=[common_parser],
+    )
+    parser_token.add_argument(
+        "--refresh",
+        action="store_true",
+        help="refresh the tokens file using its refresh token",
+    )
+    parser_token.set_defaults(func=token)
 
     # describe parser
     parser_describe = subparsers.add_parser(
