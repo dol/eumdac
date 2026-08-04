@@ -143,9 +143,7 @@ class TestTokenManager:
         uut.update_token()
         assert client_spy.calls["authenticate_with_credentials"] == 1
 
-    def test_tries_to_renew_on_invalid_token_file_but_errors_out_with_no_credentials(
-        self, fs
-    ):
+    def test_tries_to_renew_on_invalid_token_file_but_errors_out_with_no_credentials(self, fs):
         client_spy = self.ClientSpy()
         with Path("/tokens").open("w") as f:
             f.write("bogus")

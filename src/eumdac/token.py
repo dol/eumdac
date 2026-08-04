@@ -109,8 +109,9 @@ class BaseToken(metaclass=abc.ABCMeta):
     urls: URLs
 
     @property
+    @abc.abstractmethod
     def auth(self) -> AuthBase:
-        pass
+        raise NotImplementedError
 
 
 class OAuth2Token(BaseToken):

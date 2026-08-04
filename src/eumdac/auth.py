@@ -114,7 +114,7 @@ def _parse_login_form(response: requests.Response) -> tuple[str, dict[str, str]]
     if not execution:
         raise AuthError("Could not find the CAS execution token in the login form.")
 
-    form_action = urljoin(response.url, parser.form_action or "login")
+    form_action = urljoin(response.url or "", parser.form_action or "login")
     return form_action, parser.hidden_fields
 
 
@@ -384,9 +384,7 @@ class OAuth2TokenManager:
         self._wait_for_tokens_timeout = _wait_for_tokens_timeout
         self._wait_for_tokens_check_freq = _wait_for_tokens_check_freq
 
-    def update_token(
-        self, force_recreate: bool = False, force_refresh: bool = False
-    ) -> AuthTokens:
+    def update_token(self, force_recreate: bool = False, force_refresh: bool = False) -> AuthTokens:
         logger.debug(f"update_token, force_refresh: {force_refresh}")
 
         if self._lock_file.exists():
@@ -407,8 +405,7 @@ class OAuth2TokenManager:
 
         if force_recreate:
             logger.debug(
-                "Credentials-based authentication required because of "
-                "force_recreate set"
+                "Credentials-based authentication required because of " "force_recreate set"
             )
             return self._write_token_file_from_credentials()
 
@@ -424,9 +421,7 @@ class OAuth2TokenManager:
                 force_refresh,
             )
             try:
-                return self._write_token_file_from_refresh_token(
-                    current_token.refresh_token
-                )
+                return self._write_token_file_from_refresh_token(current_token.refresh_token)
             except (requests.HTTPError, AuthError) as exc:
                 response = exc.response if isinstance(exc, requests.HTTPError) else None
                 if response is None and exc.__cause__ is not None:
