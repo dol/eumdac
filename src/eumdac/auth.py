@@ -454,8 +454,8 @@ class OAuth2TokenManager:
         return token
 
     def _write_token_file_from_credentials(self) -> AuthTokens:
-        self.creds = self._ensure_credentials()
         logger.debug("- get token from credentials")
+        self.creds = self._ensure_credentials()
         token = self.client.authenticate_with_credentials(self.creds)
         with open_locked(lockfile_path=self._lock_file, delete=True):
             token.to_file(self.tokens_file)

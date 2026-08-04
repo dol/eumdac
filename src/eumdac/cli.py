@@ -29,7 +29,7 @@ from eumdac.arguments import (
     parse_isoformat_beginning_of_day_default,
     parse_isoformat_end_of_day_default,
 )
-from eumdac.auth import Creds, OAuth2Client, OAuth2TokenManager, AuthTokens
+from eumdac.auth import Creds, OAuth2Client, OAuth2TokenManager, AuthTokens, AuthError
 from eumdac.cli_helpers import (
     _search,
     get_auth_credentials_from_env,
@@ -140,7 +140,8 @@ def auth(
 
     if _eumdac_dir is None:
         eumdac_dir = get_config_dir()
-    eumdac_dir = Path(eumdac_dir)
+    else:
+        eumdac_dir = Path(_eumdac_dir)
 
     if args.interactive:
         fail = False
@@ -178,20 +179,38 @@ def token(args: argparse.Namespace) -> None:
         urls.get("oauthtoken", "cas_authorize_uri"),
         urls.get("oauthtoken", "redirect_uri"),
     )
-    manager = OAuth2TokenManager(
-        client=client,
-        tokens_file=tokens_file,
-    )
-    if args.refresh:
+    try:
+        creds = get_auth_credentials_from_env()
+    except AuthError:
+        creds = None
+    manager = OAuth2TokenManager(client=client, tokens_file=tokens_file, creds=creds)
+    expires = _get_expires(tokens_file)
+    remaining_validity = expires - datetime.now(tz=timezone.utc)
+    if args.refresh or remaining_validity.total_seconds() < 300:
         try:
             manager.update_token(force_refresh=True)
-            logger.info("Successfully refreshed token!")
-        except Exception as exc:
-            logger.error(f"Unable to refresh the token: {exc}")
-            logger.error("Run 'eumdac auth' to authenticate again.")
-            raise
+            if args.verbose:
+                logger.info("Successfully refreshed token!")
+        except Exception:
+            logger.warning("Trying to recreate token using username and password")
+            try:
+                manager.update_token(force_recreate=True)
+            except Exception:
+                logger.error("Recreation failed.")
+                logger.error("Run 'eumdac auth' manually to authenticate again.")
+                raise
 
     _display_tokens(tokens_file, args.verbose)
+
+
+def _get_expires(tokens_file: Path):
+    tokens = AuthTokens.from_file(tokens_file)
+
+    expires = tokens.expires
+    if expires.tzinfo is None:
+        expires = expires.replace(tzinfo=timezone.utc)
+
+    return expires
 
 
 def _display_tokens(tokens_file: Path, verbose: bool) -> None:
@@ -200,12 +219,9 @@ def _display_tokens(tokens_file: Path, verbose: bool) -> None:
     if not verbose:
         print(tokens.access_token, end="")
         return
+
     now = datetime.now(tz=timezone.utc)
-
-    expires = tokens.expires
-    if expires.tzinfo is None:
-        expires = expires.replace(tzinfo=timezone.utc)
-
+    expires = _get_expires(tokens_file)
     remaining = expires - now
     is_expired = remaining.total_seconds() <= 0
 
