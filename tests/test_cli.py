@@ -105,6 +105,132 @@ class TestCommandLineInterface(unittest.TestCase):
                 self.cli(command_line)
             self.assertRegex(mock_stdout.getvalue(), re.escape(eumdac.__version__))
 
+
+    @patch("eumdac.cli.OAuth2TokenManager")
+    @patch("eumdac.cli.get_config_dir")
+    @patch("eumdac.cli.AuthTokens.from_file")
+    @patch("eumdac.cli.get_auth_credentials_from_env")
+    def test_token_refreshes_when_requested(
+        self,
+        mock_get_auth_credentials_from_env,
+        mock_tokens_from_file,
+        mock_get_config_dir,
+        mock_token_manager,
+    ):
+        mock_get_auth_credentials_from_env.return_value = self.credentials
+        mock_get_config_dir.return_value = self.tmp_path
+
+        tokens = MagicMock()
+        tokens.access_token = "refreshed-access-token"
+        tokens.expires = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1)
+        mock_tokens_from_file.return_value = tokens
+
+        manager = mock_token_manager.return_value
+
+        command_line = ["token", "--refresh"]
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            self.cli(command_line)
+
+        self.assertEqual(mock_stdout.getvalue(), "refreshed-access-token")
+        manager.update_token.assert_called_once_with(force_refresh=True)
+
+    @patch("eumdac.cli.OAuth2TokenManager")
+    @patch("eumdac.cli.get_config_dir")
+    @patch("eumdac.cli.AuthTokens.from_file")
+    @patch("eumdac.cli.get_auth_credentials_from_env")
+    def test_token_refreshes_when_expiring_soon(
+        self,
+        mock_get_auth_credentials_from_env,
+        mock_tokens_from_file,
+        mock_get_config_dir,
+        mock_token_manager,
+    ):
+        mock_get_auth_credentials_from_env.return_value = self.credentials
+        mock_get_config_dir.return_value = self.tmp_path
+
+        tokens = MagicMock()
+        tokens.access_token = "soon-to-expire-access-token"
+        tokens.expires = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(
+            minutes=4
+        )
+        mock_tokens_from_file.return_value = tokens
+
+        manager = mock_token_manager.return_value
+
+        command_line = ["token"]
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            self.cli(command_line)
+
+        self.assertEqual(mock_stdout.getvalue(), "soon-to-expire-access-token")
+        manager.update_token.assert_called_once_with(force_refresh=True)
+
+    @patch("eumdac.cli.OAuth2TokenManager")
+    @patch("eumdac.cli.get_config_dir")
+    @patch("eumdac.cli.AuthTokens.from_file")
+    @patch("eumdac.cli.get_auth_credentials_from_env")
+    def test_token_recreates_token_when_refresh_fails(
+        self,
+        mock_get_auth_credentials_from_env,
+        mock_tokens_from_file,
+        mock_get_config_dir,
+        mock_token_manager,
+    ):
+        mock_get_auth_credentials_from_env.return_value = self.credentials
+        mock_get_config_dir.return_value = self.tmp_path
+
+        tokens = MagicMock()
+        tokens.access_token = "recreated-access-token"
+        tokens.expires = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1)
+        mock_tokens_from_file.return_value = tokens
+
+        manager = mock_token_manager.return_value
+        manager.update_token.side_effect = [
+            RuntimeError("refresh failed"),
+            tokens,
+        ]
+
+        command_line = ["token", "--refresh"]
+        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+            self.cli(command_line)
+
+        self.assertEqual(mock_stdout.getvalue(), "recreated-access-token")
+        self.assertEqual(manager.update_token.call_count, 2)
+        manager.update_token.assert_any_call(force_refresh=True)
+        manager.update_token.assert_any_call(force_recreate=True)
+
+    @patch("eumdac.cli.OAuth2TokenManager")
+    @patch("eumdac.cli.get_config_dir")
+    @patch("eumdac.cli.AuthTokens.from_file")
+    @patch("eumdac.cli.get_auth_credentials_from_env")
+    def test_token_raises_when_refresh_and_recreation_fail(
+        self,
+        mock_get_auth_credentials_from_env,
+        mock_tokens_from_file,
+        mock_get_config_dir,
+        mock_token_manager,
+    ):
+        mock_get_auth_credentials_from_env.return_value = self.credentials
+        mock_get_config_dir.return_value = self.tmp_path
+
+        tokens = MagicMock()
+        tokens.access_token = "access-token"
+        tokens.expires = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1)
+        mock_tokens_from_file.return_value = tokens
+
+        manager = mock_token_manager.return_value
+        manager.update_token.side_effect = [
+            RuntimeError("refresh failed"),
+            RuntimeError("recreation failed"),
+        ]
+
+        command_line = ["token", "--refresh", "--debug"]
+        with self.assertRaises(RuntimeError):
+            self.cli(command_line)
+
+        self.assertEqual(manager.update_token.call_count, 2)
+        manager.update_token.assert_any_call(force_refresh=True)
+        manager.update_token.assert_any_call(force_recreate=True)
+
     def test_pipe_in(self):
         self.mock_stdin.read.return_value = "--version"
         with patch("eumdac.cli.sys.stdout", new_callable=io.StringIO) as mock_stdout:
