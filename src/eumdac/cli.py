@@ -191,12 +191,15 @@ def token(args: argparse.Namespace) -> None:
             logger.error("Run 'eumdac auth' to authenticate again.")
             raise
 
-    _display_tokens(tokens_file)
+    _display_tokens(tokens_file, args.verbose)
 
 
-def _display_tokens(tokens_file: Path) -> None:
+def _display_tokens(tokens_file: Path, verbose: bool) -> None:
     """Display token information"""
     tokens = AuthTokens.from_file(tokens_file)
+    if not verbose:
+        print(tokens.access_token, end="")
+        return
     now = datetime.now(tz=timezone.utc)
 
     expires = tokens.expires
