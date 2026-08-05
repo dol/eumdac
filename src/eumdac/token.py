@@ -128,6 +128,11 @@ class OAuth2Token(BaseToken):
             tokens_file=get_config_dir() / "tokens",
         )
 
+    def __str__(self) -> str:
+        """Return the current token in str form."""
+        token = self.manager.update_token()
+        return token.access_token
+
     @property
     def auth(self) -> AuthBase:
         token = self.manager.update_token()
