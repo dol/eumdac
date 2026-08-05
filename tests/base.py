@@ -41,6 +41,17 @@ http_methods = [
     "PATCH",
 ]
 
+# Authentication is performed against CAS. It must use the real requests
+# transport so that Set-Cookie headers are processed by requests.Session.
+CAS_URL = "https://user.eumetsat.int"
+
+# Match every URL except the CAS host. CAS requests must not be handled by
+# responses.PassthroughResponse because that can prevent requests.Session from
+# extracting cookies from Set-Cookie headers.
+NON_CAS_URL = re.compile(
+    r"^(?!https?://user\.eumetsat\.int(?:/|$)).*$"
+)
+
 
 class ReplayResponse(responses.Response):
     def __init__(self, request, response):
@@ -101,11 +112,16 @@ class ReplayResponsesTestCase(unittest.TestCase):
 
     def setUp(self):
         if INTEGRATION_TESTING:
-            url = re.compile(".*")
+            # Explicitly allow CAS requests to use the real requests transport.
+            # This preserves normal cookie extraction and redirect handling.
+            self.requests_mock.add_passthru(CAS_URL)
 
+            # Register catch-all passthrough responses only for non-CAS URLs.
+            # The negative lookahead prevents these registrations from
+            # intercepting requests to user.eumetsat.int.
             for method in http_methods:
                 self.requests_mock.add(
-                    responses.PassthroughResponse(method, url)
+                    responses.PassthroughResponse(method, NON_CAS_URL)
                 )
 
             self.requests_mock.assert_all_requests_are_fired = False
