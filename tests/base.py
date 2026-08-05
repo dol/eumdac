@@ -9,8 +9,11 @@ import zlib
 from base64 import b64encode
 from contextlib import contextmanager
 
+from eumdac.auth import Creds
+
 import responses
 from responses import matchers
+
 
 EUMDAC_USER = os.getenv("EUMDAC_USER")
 EUMDAC_PW = os.getenv("EUMDAC_PW")
@@ -20,10 +23,23 @@ CONSUMER_SECRET = os.getenv("CONSUMER_SECRET")
 # different modes
 # INTEGRATION_TESTING -> Targets real OPE endpoints + record all calls
 INTEGRATION_TESTING = os.getenv("INTEGRATION_TESTING")
-if INTEGRATION_TESTING and not (EUMDAC_USER and EUMDAC_PW and CONSUMER_KEY and CONSUMER_SECRET):
+
+if INTEGRATION_TESTING and not (
+    EUMDAC_USER and EUMDAC_PW and CONSUMER_KEY and CONSUMER_SECRET
+):
     raise RuntimeError("Integration testing requires credentials!")
 
-http_methods = ["GET", "HEAD", "POST", "PUT", "DELETE", "CONNECT", "OPTIONS", "TRACE", "PATCH"]
+http_methods = [
+    "GET",
+    "HEAD",
+    "POST",
+    "PUT",
+    "DELETE",
+    "CONNECT",
+    "OPTIONS",
+    "TRACE",
+    "PATCH",
+]
 
 
 class ReplayResponse(responses.Response):
@@ -31,6 +47,7 @@ class ReplayResponse(responses.Response):
         self._request = request
         self._response = response
         parsed_url = urllib.parse.urlparse(request.url)
+
         super().__init__(
             request.method,
             request.url,
@@ -39,6 +56,7 @@ class ReplayResponse(responses.Response):
             headers=response.headers,
             match=[matchers.query_string_matcher(parsed_url.query)],
         )
+
         if "gzip" in response.headers.get("Content-Encoding", ""):
             self.body = self._gzip_compress(self.body)
 
@@ -46,13 +64,18 @@ class ReplayResponse(responses.Response):
     def _gzip_compress(data):
         if hasattr(data, "read"):
             data = data.read()
+
         if isinstance(data, str):
             data = data.encode()
-        # window size flag, +25 to +31 include a basic gzip
-        # header and trailing checksum
+
+        # Window size flag, +25 to +31 include a basic gzip
+        # header and trailing checksum.
         wbits = 28
         compressor = zlib.compressobj(wbits=wbits)
-        compressed_chunks = [compressor.compress(data), compressor.flush()]
+        compressed_chunks = [
+            compressor.compress(data),
+            compressor.flush(),
+        ]
         return b"".join(compressed_chunks)
 
 
@@ -61,10 +84,15 @@ class ReplayResponsesTestCase(unittest.TestCase):
     def setUpClass(cls):
         if INTEGRATION_TESTING:
             cls.prepare_integration_test()
+
         cls.recordpath = "{0}/data/{1}.{2}.pickle.gz".format(
-            os.path.dirname(__file__), cls.__module__.split(".")[-1], cls.__name__
+            os.path.dirname(__file__),
+            cls.__module__.split(".")[-1],
+            cls.__name__,
         )
+
         cls.requests_mock = responses.RequestsMock()
+
         if INTEGRATION_TESTING:
             cls._records = {}
         else:
@@ -74,16 +102,28 @@ class ReplayResponsesTestCase(unittest.TestCase):
     def setUp(self):
         if INTEGRATION_TESTING:
             url = re.compile(".*")
+
             for method in http_methods:
-                self.requests_mock.add(responses.PassthroughResponse(method, url))
+                self.requests_mock.add(
+                    responses.PassthroughResponse(method, url)
+                )
+
             self.requests_mock.assert_all_requests_are_fired = False
-            self.requests_mock.response_callback = self._record_streaming_response_body
+            self.requests_mock.response_callback = (
+                self._record_streaming_response_body
+            )
         else:
-            calls = self._records.get(self.record_key, responses.CallList())
+            calls = self._records.get(
+                self.record_key,
+                responses.CallList(),
+            )
+
             for request, response in calls:
                 replay = ReplayResponse(request, response)
                 self.requests_mock.add(replay)
+
             self.requests_mock.assert_all_requests_are_fired = True
+
         self.addCleanup(self.requests_mock.reset)
         self.requests_mock.start()
         self.addCleanup(self.requests_mock.stop)
@@ -91,6 +131,7 @@ class ReplayResponsesTestCase(unittest.TestCase):
     def tearDown(self):
         if INTEGRATION_TESTING:
             calls = list(self.requests_mock.calls)
+
             if calls:
                 self._records[self.record_key] = calls
 
@@ -109,11 +150,12 @@ class ReplayResponsesTestCase(unittest.TestCase):
         if not response.raw.closed:
             content = response.content
             response.raw = io.BytesIO(content)
+
         return response
 
     @classmethod
     def prepare_integration_test(cls):
-        """This method can be used to check preconditions for integration tests"""
+        """This method can be used to check preconditions for integration tests."""
         pass
 
 
@@ -122,7 +164,8 @@ class DataServiceTestCase(ReplayResponsesTestCase):
         CONSUMER_KEY,
         CONSUMER_SECRET,
     )
-    credentials_v2 = (
+
+    credentials_v2 = Creds(
         EUMDAC_USER,
         EUMDAC_PW,
     )
@@ -131,17 +174,25 @@ class DataServiceTestCase(ReplayResponsesTestCase):
     def tearDownClass(cls):
         if INTEGRATION_TESTING:
             pickled = pickle.dumps(cls._records)
+
             key, secret = map(str.encode, cls.credentials_v1)
             sensitive = b64encode(key + b":" + secret)
+
             xs = len(key) * b"x"
             crossed = b64encode(xs + b":" + xs)
-            pickled = pickle.dumps(cls._records)
-            # Hide v1 credentials from request lines
+
+            # Hide v1 credentials from request lines.
             sanitized = pickled.replace(sensitive, crossed)
-            # Hide the Bearer Token from request lines
-            sanitized = re.sub(b"Bearer\s.*?(['\"])", b"Bearer <TOKEN>\g<1>", sanitized)
+
+            # Hide the Bearer Token from request lines.
+            sanitized = re.sub(
+                rb"Bearer\s.*?(['\"])",
+                rb"Bearer <TOKEN>\g<1>",
+                sanitized,
+            )
+
             with gzip.open(cls.recordpath, mode="wb") as file:
-                file.write(pickled)
+                file.write(sanitized)
 
 
 class FakeProduct:
@@ -206,15 +257,27 @@ class FakeTailor:
         }
 
     def get_customisation(self, id):
-        return FakeCustomisation(["QUEUED", "RUNNING", "DONE"], cid=id)
+        return FakeCustomisation(
+            ["QUEUED", "RUNNING", "DONE"],
+            cid=id,
+        )
 
     def new_customisation(self, product, chain):
-        return FakeCustomisation(["QUEUED", "RUNNING", "DONE"], cid=None)
+        return FakeCustomisation(
+            ["QUEUED", "RUNNING", "DONE"],
+            cid=None,
+        )
 
 
 class FakeStore:
     def get_product(self, col_id, p_id):
-        return FakeProduct(id=p_id, collection=FakeCollection(id=col_id))
+        return FakeProduct(
+            id=p_id,
+            collection=FakeCollection(id=col_id),
+        )
 
     def get_product_from_search_feature(self, col_id, feature):
-        return FakeProduct(id=feature["id"], collection=FakeCollection(id=col_id))
+        return FakeProduct(
+            id=feature["id"],
+            collection=FakeCollection(id=col_id),
+        )
