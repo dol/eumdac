@@ -66,6 +66,17 @@ class TestDataTailor(DataServiceTestCase):
 
     @unittest.skipIf(INTEGRATION_TESTING, "Only checking the interface.")
     def test_create_customisation(self):
+        token_url = self.token.urls.get("token", "token")
+        self.requests_mock.add(
+            "POST",
+            token_url,
+            json={
+                "access_token": "b070adda-00c8-36cd-bb8f-4f6a2d6661ce",
+                "scope": "am_application_scope default",
+                "token_type": "Bearer",
+                "expires_in": 970,
+            },
+        )
         self.requests_mock.add(
             "POST",
             self.datatailor.urls.get("tailor", "customisations"),

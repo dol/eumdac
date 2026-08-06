@@ -21,6 +21,17 @@ class TestAccessToken(DataServiceTestCase):
     @unittest.skipIf(INTEGRATION_TESTING, "Avoid revoking tokens on integration")
     def test_revoke_not_expired(self):
         token_url = self.token.urls.get("token", "token")
+        self.requests_mock.add(
+            "POST",
+            token_url,
+            json={
+                "access_token": "b070adda-00c8-36cd-bb8f-4f6a2d6661ce",
+                "scope": "am_application_scope default",
+                "token_type": "Bearer",
+                "expires_in": 970,
+            },
+        )
+        self.requests_mock.add("POST", "https://api.eumetsat.int/revoke")
         revoke_url = self.token.urls.get("token", "revoke")
         self.token = AccessToken(self.credentials_v1)
         str(self.token)
