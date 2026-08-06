@@ -22,7 +22,7 @@ from eumdac.logging import logger
 from eumdac.product import ProductError
 from eumdac.signals import signal_registry
 from eumdac.tailor_models import Chain, Filter, Quicklook, RegionOfInterest
-from eumdac.token import OAuth2Token
+from eumdac.token import OAuth2Token, AccessToken
 
 
 def validate_daily_window_args(
@@ -101,7 +101,7 @@ def get_datastore(args: argparse.Namespace, anonymous_allowed: bool = False) -> 
     return DataStore(token)
 
 
-def get_datatailor(args: argparse.Namespace, token: Optional[OAuth2Token] = None) -> Any:
+def get_datatailor(args: argparse.Namespace, token: Optional[AccessToken] = None) -> Any:
     """get an instance of DataTailor"""
     if args.test:
         logger.info("Using Fake DataTailor instance")
@@ -111,10 +111,10 @@ def get_datatailor(args: argparse.Namespace, token: Optional[OAuth2Token] = None
         return get_local_tailor(args.local_tailor)
     if not token:
         try:
-            creds = get_auth_credentials_from_env()
-        except AuthError:
-            creds = None
-        token = OAuth2Token(creds)
+            creds = load_credentials()
+        except CredentialsFileNotFoundError as exc:
+            raise EumdacError("No credentials found! Please set credentials!") from exc
+        token = AccessToken(creds)
     logger.info("Using Data Tailor Web Service")
     return DataTailor(token)
 

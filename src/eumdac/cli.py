@@ -644,7 +644,7 @@ def download(args: argparse.Namespace) -> None:
                     )
 
     if args.chain:
-        datatailor = get_datatailor(args, datastore.token)
+        datatailor = get_datatailor(args)
         chain = parse_arguments_resources(args.chain, datatailor, resource="chains")
         order.initialize(
             chain,
@@ -906,7 +906,7 @@ def order(args: argparse.Namespace) -> None:
             logger.info("Order already completed")
             return
         datastore = get_datastore(args)
-        app = TailorApp(order, datastore, get_datatailor(args, datastore.token))
+        app = TailorApp(order, datastore, get_datatailor(args))
 
     else:
         raise Exception(f"Unknown Order Type: {typ}")
@@ -990,7 +990,7 @@ def tailor_post_job(args: argparse.Namespace) -> None:
     """eumdac tailor post entrypoint"""
 
     datastore = get_datastore(args)
-    datatailor = get_datatailor(args, datastore.token)
+    datatailor = get_datatailor(args)
     collection_id = args.collection
     product_ids = args.product
 
