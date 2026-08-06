@@ -29,7 +29,7 @@ from eumdac.arguments import (
     parse_isoformat_beginning_of_day_default,
     parse_isoformat_end_of_day_default,
 )
-from eumdac.auth import Creds, OAuth2Client, OAuth2TokenManager, AuthTokens, AuthError
+from eumdac.auth import AuthError, AuthTokens, Creds, OAuth2Client, OAuth2TokenManager
 from eumdac.cli_helpers import (
     _search,
     get_auth_credentials_from_env,
