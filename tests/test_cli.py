@@ -105,7 +105,6 @@ class TestCommandLineInterface(unittest.TestCase):
                 self.cli(command_line)
             self.assertRegex(mock_stdout.getvalue(), re.escape(eumdac.__version__))
 
-
     @patch("eumdac.cli.OAuth2TokenManager")
     @patch("eumdac.cli.get_config_dir")
     @patch("eumdac.cli.AuthTokens.from_file")
