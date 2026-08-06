@@ -8,12 +8,12 @@ import urllib
 import zlib
 from base64 import b64encode
 from contextlib import contextmanager
-
-from eumdac.auth import Creds
+from typing import Optional
 
 import responses
 from responses import matchers
 
+from eumdac.auth import Creds
 
 EUMDAC_USER = os.getenv("EUMDAC_USER")
 EUMDAC_PW = os.getenv("EUMDAC_PW")
@@ -24,9 +24,7 @@ CONSUMER_SECRET = os.getenv("CONSUMER_SECRET")
 # INTEGRATION_TESTING -> Targets real OPE endpoints + record all calls
 INTEGRATION_TESTING = os.getenv("INTEGRATION_TESTING")
 
-if INTEGRATION_TESTING and not (
-    EUMDAC_USER and EUMDAC_PW and CONSUMER_KEY and CONSUMER_SECRET
-):
+if INTEGRATION_TESTING and not (EUMDAC_USER and EUMDAC_PW and CONSUMER_KEY and CONSUMER_SECRET):
     raise RuntimeError("Integration testing requires credentials!")
 
 http_methods = [
@@ -48,9 +46,51 @@ CAS_URL = "https://user.eumetsat.int"
 # Match every URL except the CAS host. CAS requests must not be handled by
 # responses.PassthroughResponse because that can prevent requests.Session from
 # extracting cookies from Set-Cookie headers.
-NON_CAS_URL = re.compile(
-    r"^(?!https?://user\.eumetsat\.int(?:/|$)).*$"
-)
+NON_CAS_URL = re.compile(r"^(?!https?://user\.eumetsat\.int(?:/|$)).*$")
+
+
+def _same_length_replacement(match: re.Match[bytes]) -> bytes:
+    """Replace a matched secret while preserving the original byte length."""
+    return b"x" * len(match.group(0))
+
+
+def _sanitize_pickled_data(
+    pickled: bytes,
+    credentials: Optional[tuple[Optional[str], Optional[str]]] = None,
+) -> bytes:
+    """
+    Remove secrets from pickled request records without changing their size.
+
+    Pickle opcodes contain length information for strings and bytes. Replacing
+    secrets with values of a different length can make the resulting pickle
+    invalid. Every replacement in this function therefore has exactly the
+    same length as the matched data.
+    """
+    if credentials:
+        consumer_key, consumer_secret = credentials
+
+        if consumer_key and consumer_secret:
+            sensitive = b64encode(f"{consumer_key}:{consumer_secret}".encode())
+            pickled = pickled.replace(
+                sensitive,
+                b"x" * len(sensitive),
+            )
+
+            plain_sensitive = f"{consumer_key}:{consumer_secret}".encode()
+            pickled = pickled.replace(
+                plain_sensitive,
+                b"x" * len(plain_sensitive),
+            )
+
+    # Match the complete Authorization header value, including the token.
+    # The replacement has exactly the same length as the original match.
+    pickled = re.sub(
+        rb"(?i)Bearer[ \t]+[A-Za-z0-9._~+/=-]+",
+        _same_length_replacement,
+        pickled,
+    )
+
+    return pickled
 
 
 class ReplayResponse(responses.Response):
@@ -120,14 +160,10 @@ class ReplayResponsesTestCase(unittest.TestCase):
             # The negative lookahead prevents these registrations from
             # intercepting requests to user.eumetsat.int.
             for method in http_methods:
-                self.requests_mock.add(
-                    responses.PassthroughResponse(method, NON_CAS_URL)
-                )
+                self.requests_mock.add(responses.PassthroughResponse(method, NON_CAS_URL))
 
             self.requests_mock.assert_all_requests_are_fired = False
-            self.requests_mock.response_callback = (
-                self._record_streaming_response_body
-            )
+            self.requests_mock.response_callback = self._record_streaming_response_body
         else:
             calls = self._records.get(
                 self.record_key,
@@ -154,8 +190,13 @@ class ReplayResponsesTestCase(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         if INTEGRATION_TESTING:
+            pickled = pickle.dumps(cls._records)
+
+            credentials = getattr(cls, "credentials_v1", None)
+            pickled = _sanitize_pickled_data(pickled, credentials)
+
             with gzip.open(cls.recordpath, mode="wb") as file:
-                pickle.dump(cls._records, file)
+                file.write(pickled)
 
     @property
     def record_key(self):
@@ -185,30 +226,6 @@ class DataServiceTestCase(ReplayResponsesTestCase):
         EUMDAC_USER,
         EUMDAC_PW,
     )
-
-    @classmethod
-    def tearDownClass(cls):
-        if INTEGRATION_TESTING:
-            pickled = pickle.dumps(cls._records)
-
-            key, secret = map(str.encode, cls.credentials_v1)
-            sensitive = b64encode(key + b":" + secret)
-
-            xs = len(key) * b"x"
-            crossed = b64encode(xs + b":" + xs)
-
-            # Hide v1 credentials from request lines.
-            sanitized = pickled.replace(sensitive, crossed)
-
-            # Hide the Bearer Token from request lines.
-            sanitized = re.sub(
-                rb"Bearer\s.*?(['\"])",
-                rb"Bearer <TOKEN>\g<1>",
-                sanitized,
-            )
-
-            with gzip.open(cls.recordpath, mode="wb") as file:
-                file.write(sanitized)
 
 
 class FakeProduct:
