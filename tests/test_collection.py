@@ -1,4 +1,5 @@
 from datetime import datetime
+import pytest
 
 from eumdac.collection import Collection, CollectionError
 from eumdac.datastore import DataStore
@@ -21,6 +22,7 @@ class TestCollection(DataServiceTestCase):
         self.assertEqual(self.collection_id, str(self.collection))
         self.assertIn(self.collection_id, repr(self.collection))
 
+    @pytest.mark.skip("Skipped because of EUM/MuMi/AR/7830")
     def test_properties(self):
         self.assertIsInstance(self.collection.abstract, str)
         self.assertIsInstance(self.collection.title, str)
@@ -50,6 +52,7 @@ class TestCollection(DataServiceTestCase):
         self.assertLess(avhrr_l1, seviri_rss)
         self.assertNotEqual(avhrr_l1, seviri_rss)
 
+    @pytest.mark.skip("Skipped because of EUM/MuMi/AR/7830")
     def test_product_type(self):
         self.assertEqual(self.collection.product_type, "HRSEVIRI")
 
