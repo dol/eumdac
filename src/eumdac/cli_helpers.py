@@ -22,7 +22,7 @@ from eumdac.logging import logger
 from eumdac.product import ProductError
 from eumdac.signals import signal_registry
 from eumdac.tailor_models import Chain, Filter, Quicklook, RegionOfInterest
-from eumdac.token import OAuth2Token, AccessToken
+from eumdac.token import AccessToken, OAuth2Token
 
 
 def validate_daily_window_args(
