@@ -8,12 +8,15 @@ import urllib
 import zlib
 from base64 import b64encode
 from contextlib import contextmanager
+from types import SimpleNamespace
 from typing import Optional
 
 import responses
+from requests.auth import AuthBase
 from responses import matchers
 
 from eumdac.auth import Creds
+from eumdac.token import OAuth2Token
 
 EUMDAC_USER = os.getenv("EUMDAC_USER")
 EUMDAC_PW = os.getenv("EUMDAC_PW")
@@ -152,8 +155,9 @@ class ReplayResponsesTestCase(unittest.TestCase):
 
     def setUp(self):
         if INTEGRATION_TESTING:
-            # Explicitly allow CAS requests to use the real requests transport.
-            # This preserves normal cookie extraction and redirect handling.
+            self.oauth2token = OAuth2Token(self.credentials_v2)
+
+            # Do not record the oauth2 flow
             self.requests_mock.add_passthru(CAS_URL)
 
             # Register catch-all passthrough responses only for non-CAS URLs.
@@ -165,6 +169,7 @@ class ReplayResponsesTestCase(unittest.TestCase):
             self.requests_mock.assert_all_requests_are_fired = False
             self.requests_mock.response_callback = self._record_streaming_response_body
         else:
+            self.oauth2token = FakeOAuth2Token()
             calls = self._records.get(
                 self.record_key,
                 responses.CallList(),
@@ -314,3 +319,30 @@ class FakeStore:
             id=feature["id"],
             collection=FakeCollection(id=col_id),
         )
+
+
+class _FakeBearerAuth(AuthBase):
+    def __init__(self, token: str):
+        self.token = token
+
+    def __call__(self, request):
+        request.headers["Authorization"] = f"Bearer {self.token}"
+        return request
+
+
+class FakeOAuth2Token:
+    def __init__(self, access_token: str = "fake-access-token", creds=None, urls=None):
+        from eumdac.token import URLs  # real URLs, so token.urls.get(...) works
+
+        self.access_token = access_token
+        self.urls = urls or URLs()
+        self.manager = SimpleNamespace(
+            update_token=lambda: SimpleNamespace(access_token=self.access_token)
+        )
+
+    def __str__(self) -> str:
+        return self.access_token
+
+    @property
+    def auth(self) -> AuthBase:
+        return _FakeBearerAuth(self.access_token)
