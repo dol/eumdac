@@ -2,7 +2,6 @@ import pytest
 
 from eumdac.collection import Collection
 from eumdac.datastore import DataStore, Product
-from eumdac.token import OAuth2Token
 
 from .base import DataServiceTestCase
 
@@ -10,8 +9,7 @@ from .base import DataServiceTestCase
 class TestDataStore(DataServiceTestCase):
     def setUp(self):
         super().setUp()
-        self.token = OAuth2Token(self.credentials_v2)
-        self.datastore = DataStore(token=self.token)
+        self.datastore = DataStore(token=self.oauth2token)
 
     def test_property_collections(self):
         collections = self.datastore.collections

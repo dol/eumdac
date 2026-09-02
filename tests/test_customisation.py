@@ -25,7 +25,7 @@ class TestCustomisation(DataServiceTestCase):
         # format conversion
         chain_config = Chain(product="HRSEVIRI", format="netcdf4", quicklook="hrseviri_png")
         # search for the last product in June 2020
-        datastore = DataStore(self.token)
+        datastore = DataStore(self.oauth2token)
         hrseviri = datastore.get_collection("EO:EUM:DAT:MSG:HRSEVIRI")
         product = hrseviri.search(dtend=datetime(2020, 7, 1)).first()
         # use context manager, to automatically delete customisations at the end even
