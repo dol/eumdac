@@ -533,6 +533,8 @@ def download(args: argparse.Namespace) -> None:
             logger.warning("Ignoring --integrity flag as --entry was provided.")
             args.integrity = False
 
+    # The size-limited iterator below will only be iterable once, keeping a copy for pre-processing needs
+    original_products_set = products
     # Apply --limit argument if provided
     if args.limit and not args.product and products_count > args.limit:
         products = itertools.islice(products, args.limit)  # type: ignore
@@ -595,7 +597,13 @@ def download(args: argparse.Namespace) -> None:
         args.entry, expected = build_entries_from_coverage(args.download_coverage)
         # Check first if all the chunks are in the product
         if args.entry:
-            for product in products:
+            if products_count > 10:
+                logger.info(
+                    "Preparing chunks for all products, downloads will start after this process finishes."
+                )
+                logger.info("Depending on the total number of products this may take a while...")
+            _products = itertools.islice(original_products_set, products_count)
+            for product in _products:
                 matches = []
                 for pattern in args.entry:
                     matches.extend(fnmatch.filter(product.entries, pattern))
