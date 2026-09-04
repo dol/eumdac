@@ -1,13 +1,12 @@
 """Lockfile implementation mindful of OS specifics."""
 
 import sys
-
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 from threading import Lock
 from time import sleep
-from typing import Generator, IO, Optional
+from typing import IO, Generator, Optional
 
 if sys.platform == "win32":
     import msvcrt

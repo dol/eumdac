@@ -1,5 +1,6 @@
 """Module for interfacing with local Data Tailor instances."""
 
+import sys
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -7,8 +8,6 @@ from eumdac.config import get_url_path
 from eumdac.datatailor import DataTailor
 from eumdac.errors import EumdacError
 from eumdac.token import AnonymousAccessToken, URLs
-
-import sys
 
 if sys.version_info < (3, 9):
     from typing import Iterable

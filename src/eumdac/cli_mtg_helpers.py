@@ -1,6 +1,7 @@
 import re
+from typing import List, Tuple
+
 from eumdac.logging import logger
-from typing import Tuple, List
 
 
 def is_collection_valid_for_coverage(collection: str) -> bool:

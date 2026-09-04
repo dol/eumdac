@@ -41,13 +41,26 @@ For all queries on this software package, please contact [ops@eumetsat.int](mail
 
 from .__version__ import (
     __author__,
-    __author_email__,  # noqa
+    __author_email__,
     __description__,
     __license__,
     __title__,
     __url__,
     __version__,
 )
-from .datastore import DataStore  # noqa
-from .datatailor import DataTailor  # noqa
-from .token import AccessToken  # noqa
+from .datastore import DataStore
+from .datatailor import DataTailor
+from .token import AccessToken
+
+__all__ = [
+    "__author__",
+    "__author_email__",
+    "__description__",
+    "__license__",
+    "__title__",
+    "__url__",
+    "__version__",
+    "DataStore",
+    "DataTailor",
+    "AccessToken",
+]

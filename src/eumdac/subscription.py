@@ -12,8 +12,8 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import certifi
-
 import paho.mqtt.client as mqtt
+
 from eumdac.logging import logger
 from eumdac.signals import signal_registry
 
@@ -237,7 +237,7 @@ def extract_payload(message: Any, parse_times: bool = False) -> Dict[str, Any]:
     if parse_times:
         for dt in ["datetime", "start_datetime", "end_datetime", "pubtime"]:
             # Handle notifications without start_datetime or end_datetime, only datetime
-            if not dt in json_data["properties"]:
+            if dt not in json_data["properties"]:
                 continue
             original_dt_str = json_data["properties"][dt]
             # Remove the 'Z' if present

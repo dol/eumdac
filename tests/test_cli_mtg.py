@@ -6,7 +6,6 @@ from unittest.mock import patch, mock_open, MagicMock
 import eumdac
 from eumdac.cli import cli
 from eumdac.collection import Collection
-from eumdac.order import Order
 
 from .base import INTEGRATION_TESTING
 

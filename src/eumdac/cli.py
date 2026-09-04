@@ -13,16 +13,24 @@ import signal
 import stat
 import sys
 import tempfile
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
-import time
 from typing import TYPE_CHECKING, Any
 
 import requests
 import yaml
+import yaml.scanner
 from requests.exceptions import HTTPError
 
 import eumdac
+import eumdac.common
+from eumdac import DataTailor
+from eumdac.arguments import (
+    build_eumdac_parser,
+    parse_isoformat_beginning_of_day_default,
+    parse_isoformat_end_of_day_default,
+)
 from eumdac.cli_helpers import (
     CredentialsFileNotFoundError,
     _search,
@@ -33,28 +41,19 @@ from eumdac.cli_helpers import (
     parse_time_str,
     safe_run,
 )
-from eumdac.cli_subscriptions import subscription, handle_livefeed
-import eumdac.common
-from eumdac import DataTailor
-from eumdac.arguments import (
-    build_eumdac_parser,
-    parse_isoformat_beginning_of_day_default,
-    parse_isoformat_end_of_day_default,
-)
 from eumdac.cli_mtg_helpers import (
     build_entries_from_coverage,
     is_collection_valid_for_coverage,
     pretty_print_entry,
 )
+from eumdac.cli_subscriptions import handle_livefeed, subscription
 from eumdac.collection import SearchResults
 from eumdac.config import get_config_dir, get_credentials_path
 from eumdac.download_app import DownloadApp
 from eumdac.errors import EumdacError
-from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
 from eumdac.local_tailor import (
     all_url_filenames,
     get_api_url,
-    get_local_tailor,
     get_tailor_id,
     get_tailor_path,
     is_online,
@@ -65,19 +64,18 @@ from eumdac.logging import gen_table_printer, init_logger, logger
 from eumdac.order import (
     Order,
     all_order_filenames,
+    generate_order_name,
     get_default_order_archive_dir,
     get_default_order_dir,
-    resolve_order,
     get_default_order_failed_dir,
-    generate_order_name,
+    resolve_order,
 )
-from eumdac.product import Product, ProductError
+from eumdac.product import Product
 from eumdac.tailor_app import TailorApp
-from eumdac.tailor_models import Chain, Filter, RegionOfInterest, Quicklook
-from eumdac.token import AccessToken, AnonymousAccessToken, URLs
+from eumdac.token import AccessToken, URLs
 
 if TYPE_CHECKING:  # pragma: no cover
-    from typing import Any, Callable, Collection, Dict, Iterator, Optional, Tuple, Union
+    from typing import Any, Collection, Dict, Optional, Tuple, Union
 
     if sys.version_info < (3, 9):
         from typing import Iterable, Sequence
@@ -129,7 +127,7 @@ def parse_size(size_str: str) -> int:
         raise ValueError("Invalid size format")
 
 
-def set_credentials(values: Union[str, Sequence[Any], None]) -> None:
+def set_credentials(values: Iterable[str]) -> None:
     token = eumdac.AccessToken(values)  # type: ignore[arg-type]
 
     try:
@@ -152,7 +150,7 @@ def set_credentials(values: Union[str, Sequence[Any], None]) -> None:
         with credentials_path.open(mode="w") as file:
             file.write(",".join(values))  # type: ignore[arg-type]
         logger.info(f"Credentials are written to file {credentials_path}")
-    except Exception as e:
+    except Exception:
         logger.error(
             f"Credentials could not be written to {credentials_path}. Please review your configuration."
         )
@@ -239,6 +237,7 @@ def describe(args: argparse.Namespace) -> None:
         collection = datastore.get_collection(args.collection)
         date = collection.metadata["properties"].get("date", "/")
         match = re.match(r"([^/]*)/([^/]*)", date)
+        assert match is not None
         start_date, end_date = match.groups()  # type: ignore[union-attr]
         start_date = start_date or "-"
         end_date = end_date or "now"
@@ -846,7 +845,7 @@ def order(args: argparse.Namespace) -> None:
                 try:
                     order.delete()
                     logger.info(f"Successfully deleted {printable_order_name}.")
-                except:
+                except Exception:
                     logger.warning(f"Could not delete {printable_order_name}.")
             else:
                 logger.info(f"{printable_order_name.capitalize()} wasn't deleted.")
@@ -889,7 +888,7 @@ def local_tailor(args: argparse.Namespace) -> None:
         try:
             try:
                 old_url = get_api_url(get_tailor_path(args.localtailor_id[0]))
-            except:
+            except Exception:
                 pass
 
             local_tailor_config_path = new_local_tailor(
@@ -954,7 +953,6 @@ def local_tailor(args: argparse.Namespace) -> None:
 
 def tailor_post_job(args: argparse.Namespace) -> None:
     """eumdac tailor post entrypoint"""
-    from eumdac.tailor_models import Chain
 
     datastore = get_datastore(args)
     datatailor = get_datatailor(args, datastore.token)
@@ -1392,8 +1390,8 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
 def log_error(error: Exception) -> None:
     logger.error(str(error))
-    if isinstance(error, EumdacError) and error.extra_info:  # type:ignore
-        extra_info: Dict[str, Any] = error.extra_info  # type: ignore
+    if isinstance(error, EumdacError) and error.extra_info:
+        extra_info: Dict[str, Any] = error.extra_info
 
         extra_msg: str = ""
         if "text" in extra_info:
@@ -1411,6 +1409,6 @@ def log_error(error: Exception) -> None:
         if "exceptions" in extra_info:
             for problem in extra_info["exceptions"]:
                 detail_msg: str = f"{extra_info['status']} - {problem['exceptionText']}"
-                if not ("NoApplicableCode" in problem["exceptionCode"]):
+                if "NoApplicableCode" not in problem["exceptionCode"]:
                     detail_msg += f" - Type: {problem['exceptionCode']}"
                 logger.error(detail_msg)

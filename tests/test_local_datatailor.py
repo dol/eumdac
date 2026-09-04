@@ -46,7 +46,6 @@ def test_local_tailor(monkeypatch, tmp_path):
         is_online,
         get_api_url,
     )
-    from eumdac.token import URLs
 
     tailor_id = "test"
     tailor_url = "http://NON.EXISTANT:40000"
@@ -64,7 +63,7 @@ def test_local_tailor(monkeypatch, tmp_path):
 
     _ = get_local_tailor(tailor_id)
 
-    assert is_online(tailor_path) == False
+    assert not is_online(tailor_path)
     assert get_api_url(tailor_path).startswith(tailor_url)
 
     remove_local_tailor(tailor_id)

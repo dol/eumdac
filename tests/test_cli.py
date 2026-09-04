@@ -1,7 +1,6 @@
 import io
 import unittest
 import re
-import os
 import datetime
 import sys
 from unittest.mock import patch, mock_open, MagicMock
@@ -100,7 +99,7 @@ class TestCommandLineInterface(unittest.TestCase):
             self.assertRegex(mock_stdout.getvalue(), "MockCollection - MockTitle")
 
     def test_print_help(self):
-        regex = re.compile(f"usage: (.*(\r)?\n)+EUMETSAT Data Access Client", re.MULTILINE)
+        regex = re.compile("usage: (.*(\r)?\n)+EUMETSAT Data Access Client", re.MULTILINE)
         command_line = ["--help"]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             with self.assertRaises(CliExit):
@@ -141,7 +140,7 @@ class TestCommandLineInterface(unittest.TestCase):
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
             self.cli(command_line)
             regex = re.compile(
-                f"MockCollection.*MockTitle(.*(\r)?\n)+Date:(.*(\r)?\n)+MockAbstract",
+                "MockCollection.*MockTitle(.*(\r)?\n)+Date:(.*(\r)?\n)+MockAbstract",
                 re.MULTILINE,
             )
             out = mock_stdout.getvalue()
@@ -372,11 +371,11 @@ class TestCommandLineInterface(unittest.TestCase):
 
         self.monkeypatch.setattr("eumdac.local_tailor.get_url_path", mock_get_url_path)
         command_line = ["local-tailor", "set", tailor_id, tailor_url]
-        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+        with patch("sys.stdout", new_callable=io.StringIO):
             self.cli(command_line)
 
         command_line = ["local-tailor", "remove", tailor_id]
-        with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
+        with patch("sys.stdout", new_callable=io.StringIO):
             self.cli(command_line)
 
     @patch("eumdac.cli_helpers.load_credentials")
@@ -399,7 +398,7 @@ class TestCommandLineInterface(unittest.TestCase):
             self.cli(command_line)
             self.assertRegex(mock_stdout.getvalue(), f".*{tailor_url}.*")
             self.assertRegex(mock_stdout.getvalue(), f".*{tailor_id}.*")
-            self.assertRegex(mock_stdout.getvalue(), f".*OFFLINE.*")
+            self.assertRegex(mock_stdout.getvalue(), ".*OFFLINE.*")
 
         command_line = ["local-tailor", "remove", tailor_id]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
@@ -425,7 +424,7 @@ class TestCommandLineInterface(unittest.TestCase):
             self.cli(command_line)
             self.assertRegex(mock_stdout.getvalue(), f".*{tailor_url}.*")
             self.assertRegex(mock_stdout.getvalue(), f".*{tailor_id}.*")
-            self.assertRegex(mock_stdout.getvalue(), f".*OFFLINE.*")
+            self.assertRegex(mock_stdout.getvalue(), ".*OFFLINE.*")
 
         command_line = ["local-tailor", "remove", tailor_id]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:

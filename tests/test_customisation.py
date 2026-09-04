@@ -5,7 +5,6 @@ import shutil
 import unittest
 from datetime import datetime
 
-from pytest import skip
 
 from eumdac.token import AccessToken
 from eumdac.datastore import DataStore
@@ -166,5 +165,5 @@ def prepare_test_customisation(credentials):
     for customisation in datatailor.customisations:
         try:
             customisation.delete()
-        except:
+        except Exception:
             pass

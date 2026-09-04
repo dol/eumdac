@@ -1,0 +1,51 @@
+[project]
+name = "eumdac"
+version = "2.3.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Christopher Saloman", email = "christopher.saloman@eumetsat.int" }
+]
+requires-python = ">=3.9"
+dependencies = [
+    "paho-mqtt>=2.1.0",
+    "pyyaml>=6.0.3",
+    "requests>=2.32.5",
+    "urllib3>=2.6.3",
+]
+
+[project.scripts]
+eumdac = "eumdac.cli:cli"
+
+[build-system]
+requires = ["uv_build>=0.9.26,<0.10.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "black>=25.11.0",
+    "coverage>=7.10.7",
+    "isort>=6.1.0",
+    "pytest>=8.4.2",
+    "pytest-cov>=7.1.0",
+    "responses>=0.26.0",
+    "ruff>=0.15.12",
+    "sh>=2.2.2",
+    "ty>=0.0.34",
+]
+
+[tool.black]
+line-length = 100
+
+[tool.ruff]
+exclude = ["win"]
+
+[tool.ty.src]
+exclude = [
+    "*",
+    "!src/",
+]
+
+[tool.isort]
+profile = "black"
+line_length = 100

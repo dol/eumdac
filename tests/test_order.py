@@ -1,43 +1,21 @@
 import pytest
 
 from pathlib import Path
-from dataclasses import asdict
 
 from eumdac.tailor_models import Chain
 from eumdac.order import (
     Order,
     new_order_filename,
     resolve_order,
-    get_default_order_dir,
 )
 
-from tests.base import FakeProduct, FakeCollection, FakeCustomisation, FakeTailor
+from tests.base import FakeProduct, FakeCollection, FakeTailor
 
 order_test_path = Path("test_order.yml")
 
 fake_chain = Chain()
 fake_chain.id = "id"
 fake_chain.description = "description"
-
-
-@pytest.fixture
-def products():
-    return [FakeProduct()]
-
-
-@pytest.fixture
-def tailor_order(tmp_path, products):
-    order = Order(order_file=tmp_path / "test_tailor_order.yml")
-    order.initialize(
-        fake_chain,
-        products=products,
-        output_dir=tmp_path / "output",
-        file_pattern=None,
-        query=None,
-    )
-    yield order
-
-    order.delete()
 
 
 @pytest.fixture

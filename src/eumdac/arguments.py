@@ -1,11 +1,10 @@
 """EUMETSAT Data Access Client"""
 
 import argparse
-from datetime import datetime
 import pathlib
 import re
-import sys
-from typing import Any, Optional, Tuple, Callable, List, Dict, Union, Sequence
+from datetime import datetime
+from typing import Any, Callable, Optional, Sequence, Union
 
 import eumdac
 from eumdac.logging import logger

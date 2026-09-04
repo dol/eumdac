@@ -4,6 +4,7 @@ eumdac download **with** the --tailor argument."""
 from __future__ import annotations
 
 import concurrent
+import concurrent.futures
 import fnmatch
 import re
 import shutil
@@ -15,15 +16,11 @@ import typing
 from collections import namedtuple
 from datetime import timedelta
 from pathlib import Path
-from queue import Queue, Empty
+from queue import Empty, Queue
 from typing import Any, Callable, Dict, Generator, Iterable, List, Optional, Tuple
 
 import eumdac.config
-from eumdac.customisation import (
-    Customisation,
-    CustomisationError,
-    UnableToGetCustomisationError,
-)
+from eumdac.customisation import Customisation, CustomisationError, UnableToGetCustomisationError
 from eumdac.datastore import DataStore
 from eumdac.datatailor import DataTailor
 from eumdac.errors import EumdacError
@@ -109,7 +106,7 @@ class TailorApp:
         customisation_blackboard: Queue[Customisation] = Queue()
 
         def cleanup_customisations() -> None:
-            logger.info(f"Cleaning up customisations")
+            logger.info("Cleaning up customisations")
             while True:
                 try:
                     c = customisation_blackboard.get(timeout=0.5)
@@ -146,9 +143,9 @@ class TailorApp:
 
         while customisation_futures:
             done_concurrent_futures: List[concurrent.futures.Future[Any]] = []
-            not_done_concurrent_futures: List[
-                concurrent.futures.Future[Any]
-            ] = customisation_futures
+            not_done_concurrent_futures: List[concurrent.futures.Future[Any]] = (
+                customisation_futures
+            )
             try:
                 (
                     done_concurrent_futures,
@@ -175,7 +172,7 @@ class TailorApp:
                 except GracefulAbortError as graceful_abort_error:
                     logger.debug(f"External abort for {done_future}: {graceful_abort_error}")
                     continue
-                except FatalTailorError as fatal_eumdac_error:
+                except FatalTailorError:
                     for future in customisation_futures:
                         future.cancel()
                     self.server_state_monitor_executor.pool_shutdown()
@@ -429,7 +426,7 @@ class StateQueryFutureFunc(EumdacFutureFunc):
                 try:
                     if customisation:
                         customisation.delete()
-                except:
+                except Exception:
                     pass
 
         return success, customisation, product
