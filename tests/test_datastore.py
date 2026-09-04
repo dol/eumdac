@@ -1,6 +1,6 @@
 import pytest
 from eumdac.token import AccessToken
-from eumdac.datastore import DataStore, DataStoreError, Product
+from eumdac.datastore import DataStore, Product
 from eumdac.collection import Collection
 
 from .base import DataServiceTestCase

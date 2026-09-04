@@ -13,7 +13,7 @@ from eumdac.config import get_credentials_path
 from eumdac.datastore import DataStore
 from eumdac.datatailor import DataTailor
 from eumdac.errors import EumdacError
-from eumdac.fake import FakeDataStore, FakeDataTailor  # type: ignore
+from eumdac.fake import FakeDataStore, FakeDataTailor
 from eumdac.futures import FutureAbortedError
 from eumdac.local_tailor import get_local_tailor
 from eumdac.logging import logger
@@ -312,7 +312,7 @@ def parse_arguments_resources(args_res: str, datatailor: Any, resource: str) -> 
                     return Quicklook(**yaml.safe_load(file))
                 else:  # chains
                     return Chain(**yaml.safe_load(file))
-            except:
+            except Exception:
                 logger.error("YAML file is corrupted. Please, check the YAML syntax.")
                 sys.exit()
     elif res_config.endswith(".json"):
@@ -326,7 +326,7 @@ def parse_arguments_resources(args_res: str, datatailor: Any, resource: str) -> 
                     return Quicklook(**json.load(file))
                 else:  # chains
                     return Chain(**json.load(file))
-            except:
+            except Exception:
                 logger.error("JSON file is corrupted. Please, check the JSON syntax.")
                 sys.exit()
     else:
@@ -355,6 +355,6 @@ def parse_arguments_resources(args_res: str, datatailor: Any, resource: str) -> 
                     return Quicklook(**yaml.safe_load(res_config))
                 else:  # chains
                     return Chain(**yaml.safe_load(res_config))
-            except:
+            except Exception:
                 logger.error("YAML string is corrupted. Please, check the YAML syntax.")
                 sys.exit()

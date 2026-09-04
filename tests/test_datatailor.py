@@ -2,9 +2,7 @@ import unittest
 import time
 from unittest import mock
 
-from requests.exceptions import HTTPError
 
-from eumdac.errors import EumdacError
 from eumdac.token import AccessToken
 from eumdac.datatailor import DataTailor
 from eumdac.customisation import Customisation
@@ -210,7 +208,7 @@ def prepare_test_datatailor(credentials):
     for api, resource_id in crud_resources:
         try:
             api.delete(resource_id)
-        except:
+        except Exception:
             # Resources may or may not be there and DTWS won't send 40X error codes
             # when deleting not-found resources, so the fastest way is to try
             # deleting and ignore errors

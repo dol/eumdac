@@ -45,9 +45,11 @@ def eumdac(args):
     test_out = StringIO()
     test_err = StringIO()
 
-    with patch("sys.stdout", test_out), patch("sys.stderr", test_err), patch(
-        "eumdac.cli.sys.stdin", new_callable=mock_open()
-    ) as mock_stdin:
+    with (
+        patch("sys.stdout", test_out),
+        patch("sys.stderr", test_err),
+        patch("eumdac.cli.sys.stdin", new_callable=mock_open()) as mock_stdin,
+    ):
         mock_stdin.isatty.return_value = False
         try:
             cli(args)

@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import *
+from typing import Any, Dict, Generator, Iterable, List, Optional, Tuple
 
 import yaml
 
@@ -122,8 +122,7 @@ class Order:
         return list(set(ret))
 
     def pretty_string(self, print_products: bool = False) -> str:
-        ret_lines: List[str] = []
-        (typ, query, chain, output_dir) = self.get_dict_entries(
+        typ, query, chain, output_dir = self.get_dict_entries(
             "type", "query", "chain", "output_dir"
         )
         ret = [
@@ -245,7 +244,7 @@ class Order:
 
     def _all_done_tailor(self) -> bool:
         for p_info in self.iter_product_info():
-            if not "download_states" in p_info.p_dict:
+            if "download_states" not in p_info.p_dict:
                 return False
             for _fname, state in p_info.p_dict["download_states"].items():
                 if state != "DOWNLOADED":
@@ -260,7 +259,7 @@ def _compute_state(p_dict: Dict[str, Any]) -> str:
     server_state = p_dict["server_state"]
     if server_state != "DONE":
         return server_state
-    if not "download_states" in p_dict:
+    if "download_states" not in p_dict:
         return "DONE (NOT DOWNLOADED)"
     for _fname, state in p_dict["download_states"].items():
         if state != "DOWNLOADED":

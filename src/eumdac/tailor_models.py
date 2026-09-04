@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
-import requests
 from typing import TYPE_CHECKING
 
-from eumdac.request import _request
+import requests
+
 import eumdac.common
+from eumdac.errors import EumdacError, eumdac_raise_for_status
+from eumdac.request import _request
 
 if TYPE_CHECKING:  # pragma: no cover
     import sys
@@ -19,8 +21,6 @@ if TYPE_CHECKING:  # pragma: no cover
     else:
         from collections.abc import MutableMapping, Sequence
     from eumdac.datatailor import DataTailor
-
-from eumdac.errors import EumdacError, eumdac_raise_for_status
 
 
 def _none_filter(*args: Any, **kwargs: Any) -> MutableMapping[str, Any]:
@@ -92,14 +92,15 @@ class Quicklook(AsDictMixin):
     product: Optional[str] = None
     format: Optional[str] = None
     nodatacolor: Optional[str] = None
-    filter: Union[None, dict, Filter] = None  # type: ignore[type-arg]
+    filter: Union[None, dict[str, Any], Filter] = None
     x_size: Optional[int] = None
     y_size: Optional[int] = None
 
     def __post_init__(self) -> None:
         """Prepare `filter` as a Filter instance if given as dict."""
-        if self.filter is not None and isinstance(self.filter, dict):
-            self.filter = Filter(**self.filter)
+        if isinstance(self.filter, dict):
+            args: dict = self.filter
+            self.filter: Filter = Filter(**args)
 
 
 @dataclass

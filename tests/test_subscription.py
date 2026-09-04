@@ -1,23 +1,16 @@
 import argparse
 import json
 import multiprocessing
-import os
-import signal
 import time
 import uuid
 from datetime import datetime, timedelta
-from multiprocessing import Pipe, Process
+from multiprocessing import Pipe
 from types import SimpleNamespace
 
+import eumdac.cli_subscriptions as cs
 import pytest
-from sh import eumdac
-
 from eumdac.cli import subscription
-from eumdac.cli_subscriptions import (
-    OrderEventHandler,
-    SubscriptionOrder,
-    collectionid_to_topic,
-)
+from eumdac.cli_subscriptions import OrderEventHandler, SubscriptionOrder, collectionid_to_topic
 from eumdac.subscription import (
     CorruptedJsonError,
     InsufficientInfoError,
@@ -373,9 +366,6 @@ def test_time_outside_window_right():
     product:   |-----|
     """
     assert not TimeWindow(t(5), t(10)).contains(t(11))  # 11 is outside the window
-
-
-import eumdac.cli_subscriptions as cs
 
 
 def test_extract_payload_just_datetime():
