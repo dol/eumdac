@@ -24,7 +24,6 @@ from eumdac.request import post
 def rand_b64url(num_bytes: int = 32) -> str:
     """
     Return a URL-safe base64 string without '=' padding.
-    Uses cryptographically secure randomness.
     """
     return secrets.token_urlsafe(num_bytes)
 
@@ -217,6 +216,12 @@ def emulate_browser_requests(
 
 
 class AuthTokens(NamedTuple):
+    """OAuth2 token set as returned by the authorization server.
+
+    A NamedTuple holding the access token, refresh token, token type,
+    expiration time and granted scope. Supports serialization to and
+    from JSON, and atomic persistence to a file with restricted permissions.
+    """
     access_token: str
     refresh_token: str
     token_type: str
@@ -225,6 +230,7 @@ class AuthTokens(NamedTuple):
 
     @classmethod
     def from_json(cls, json_str: str) -> "AuthTokens":
+        """Create an AuthTokens instance from a JSON string; naive expiry times are assumed to be UTC."""
         data = json.loads(json_str)
         expires = datetime.fromisoformat(data["expires"])
         if expires.tzinfo is None:
@@ -234,10 +240,12 @@ class AuthTokens(NamedTuple):
 
     @classmethod
     def from_file(cls, filepath: Union[str, Path]) -> "AuthTokens":
+        """Read tokens from a JSON file."""
         with open(filepath, "r", encoding="utf-8") as token_file:
             return cls.from_json(token_file.read())
 
     def as_json(self) -> str:
+        """Serialize to a JSON string; expiry is written in ISO format."""
         return json.dumps(
             {
                 "access_token": self.access_token,
@@ -249,6 +257,7 @@ class AuthTokens(NamedTuple):
         )
 
     def to_file(self, filepath: Union[str, Path]) -> None:
+        """Atomically write the tokens to a file with 0600 permissions, creating parent directories as needed."""
         path = Path(filepath)
         path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -278,6 +287,12 @@ class AuthTokens(NamedTuple):
         early_refresh_seconds: int = 600,
         now: Optional[datetime] = None,
     ) -> bool:
+        """Return True if the token is due for refresh.
+
+        Accounts for the expiration being within `early_refresh_seconds`
+        (default: 600 s) of `now`, i.e. the token is treated as expired
+        shortly *before* its actual expiry to allow timely refresh.
+        """
         if now is None:
             now = datetime.now(tz=timezone.utc)
         if self.expires.tzinfo is None:
@@ -288,11 +303,17 @@ class AuthTokens(NamedTuple):
 
 
 class Creds(NamedTuple):
+    """Username and password pair used for credentials-based authentication."""
     user: str
     pw: str
 
 
 class OAuth2Client:
+    """Client for the EUMETSAT OAuth2 authorization flow (PKCE, authorization-code grant).
+
+    Performs the browser-emulated CAS login for credentials-based
+    authentication and the refresh-token flow, returning AuthTokens.
+    """
     def __init__(
         self,
         cas_token_uri: str,
@@ -300,13 +321,20 @@ class OAuth2Client:
         redirect_uri: str,
         client_id: str = "api-public-auth-code",
     ):
+        """Initializes the client endpoints and client ID."""
         self.client_id = client_id
         self.cas_token_uri = cas_token_uri
         self.redirect_uri = redirect_uri
         self.cas_authorize_uri = cas_authorize_uri
 
     def authenticate_with_credentials(self, creds: Creds) -> AuthTokens:
-        """Authenticate using username and password."""
+        """Authenticate using username and password.
+
+        Performs the full CAS PKCE authorization-code flow: builds the
+        authorization URL, emulates the browser login to capture the
+        authorization code from the redirect fragment, then exchanges the
+        code for tokens.
+        """
         logger.debug("authenticate_with_credentials")
         auth_url, state, code_verifier = build_auth_url(
             self.redirect_uri,
@@ -367,6 +395,13 @@ class OAuth2Client:
 
 
 class OAuth2TokenManager:
+    """Manages retrieval, refresh and persistence of OAuth2 tokens.
+
+    Coordinates concurrent EUMDAC processes through a lock file next to
+    the tokens file: waits briefly for another process to finish its token
+    request, and removes stale locks. Falls back from refresh-token to
+    credentials-based authentication when the refresh token is rejected.
+    """
     def __init__(
         self,
         client: Any,
@@ -375,6 +410,25 @@ class OAuth2TokenManager:
         _wait_for_tokens_timeout: timedelta = timedelta(seconds=3),
         _wait_for_tokens_check_freq: timedelta = timedelta(seconds=0.5),
     ):
+        """Initializes the token manager, but does not request a token.
+
+        Parameters
+        ----------
+        - `client`: *OAuth2Client*
+            Client used to perform the actual token requests
+            (credentials- or refresh-token based).
+        - `creds`: *(user, pw), optional*
+            Username and password pair used to recreate tokens, when neither
+            a valid cached token nor a working refresh token is available.
+        - `tokens_file`: *(str, Path), optional*
+            Path to the file where tokens are persisted and shared between
+            sessions, will be initialized to ``~/.eumdac/token`` if not provided.
+        - `_wait_for_tokens_timeout`: *timedelta, default: 3s*
+            maximum time to wait for another process's token request to
+            finish, when a concurrent token request lock is held
+        - `_wait_for_tokens_check_freq`: *timedelta, default: 0.5s*
+            polling interval while waiting for the lock to clear
+        """
         self.creds = creds
         self.client = client
         self.tokens_file = (
@@ -385,6 +439,21 @@ class OAuth2TokenManager:
         self._wait_for_tokens_check_freq = _wait_for_tokens_check_freq
 
     def update_token(self, force_recreate: bool = False, force_refresh: bool = False) -> AuthTokens:
+        """Return valid tokens, refreshing or recreating them as necessary.
+
+        Parameters
+        ----------
+        - `force_recreate`: *bool*
+            bypass cached tokens and refresh flow, authenticate from credentials
+        - `force_refresh`: *bool*
+            request a new token via the refresh token even if still valid
+
+        Returns tokens from the tokens file if present and not due for
+        refresh; otherwise attempts a refresh-token flow, falling back to
+        credentials-based authentication when the refresh token is invalid
+        (HTTP 401). Raises NoCredentialsProvidedError if credentials are
+        needed but were not supplied.
+        """
         logger.debug(f"update_token, force_refresh: {force_refresh}")
 
         if self._lock_file.exists():
@@ -506,8 +575,8 @@ class OAuth2TokenManager:
 
 
 class AuthError(EumdacError):
-    pass
+    """Raised when the OAuth2 authorization or token flow fails."""
 
 
 class NoCredentialsProvidedError(AuthError):
-    pass
+    """Raised when credentials-based authentication is required but no credentials are available."""

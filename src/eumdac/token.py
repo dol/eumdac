@@ -115,7 +115,28 @@ class BaseToken(metaclass=abc.ABCMeta):
 
 
 class OAuth2Token(BaseToken):
+    """EUMETSAT API OAuth2 token
+
+    Handles the OAuth2 authorization flow, including automatic token
+    refresh, recreation and persistence of tokens between sessions.
+    The str representation of OAuth2Token instances will be the current
+    access token value.
+
+    Wraps an OAuth2TokenManager which performs the actual token requests,
+    storing and sharing tokens with other EUMDAC sessions through a tokens
+    file in eumdac's configuration directory.
+    """
     def __init__(self, creds: Optional[Creds] = None, urls: Optional[URLs] = None) -> None:
+        """Initializes the OAuth2Token, but does not request a token.
+
+        Parameters
+        ----------
+        - `creds`: *(user, pw), optional*
+            Authentication credentials in the form of a username and password
+            pair, used to recreate tokens when refreshing is no longer possible.
+        - `urls`: *URLs, optional*
+            URLs instance to be used, will be initialized to the default if not provided.
+        """
         self.urls = URLs()
         client = OAuth2Client(
             self.urls.get("oauthtoken", "cas_token_uri"),
@@ -135,6 +156,7 @@ class OAuth2Token(BaseToken):
 
     @property
     def auth(self) -> AuthBase:
+        """Authentication object using the current token"""
         token = self.manager.update_token()
         return HTTPBearerAuth(token.access_token)
 
