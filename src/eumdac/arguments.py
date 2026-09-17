@@ -58,6 +58,11 @@ def build_eumdac_parser(
         help="show additional debugging info and detailed traces",
         action="store_true",
     )
+    parser.add_argument(
+        "--v1",
+        help="use v1 authentication",
+        action="store_true",
+    )
 
     common_parser = argparse.ArgumentParser(add_help=False)
     common_parser.add_argument("--test", action="store_true", help=argparse.SUPPRESS)

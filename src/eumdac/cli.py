@@ -23,7 +23,6 @@ import yaml.scanner
 
 import eumdac
 import eumdac.common
-from eumdac import DataTailor
 from eumdac.arguments import (
     build_eumdac_parser,
     parse_isoformat_beginning_of_day_default,
@@ -70,7 +69,7 @@ from eumdac.order import (
 )
 from eumdac.product import Product
 from eumdac.tailor_app import TailorApp
-from eumdac.token import OAuth2Token, URLs
+from eumdac.token import URLs
 
 if TYPE_CHECKING:  # pragma: no cover
     from typing import Any, Collection, Dict, Optional, Tuple, Union
