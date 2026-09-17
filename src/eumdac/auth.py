@@ -222,6 +222,7 @@ class AuthTokens(NamedTuple):
     expiration time and granted scope. Supports serialization to and
     from JSON, and atomic persistence to a file with restricted permissions.
     """
+
     access_token: str
     refresh_token: str
     token_type: str
@@ -304,6 +305,7 @@ class AuthTokens(NamedTuple):
 
 class Creds(NamedTuple):
     """Username and password pair used for credentials-based authentication."""
+
     user: str
     pw: str
 
@@ -314,6 +316,7 @@ class OAuth2Client:
     Performs the browser-emulated CAS login for credentials-based
     authentication and the refresh-token flow, returning AuthTokens.
     """
+
     def __init__(
         self,
         cas_token_uri: str,
@@ -402,6 +405,7 @@ class OAuth2TokenManager:
     request, and removes stale locks. Falls back from refresh-token to
     credentials-based authentication when the refresh token is rejected.
     """
+
     def __init__(
         self,
         client: Any,

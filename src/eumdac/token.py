@@ -126,6 +126,7 @@ class OAuth2Token(BaseToken):
     storing and sharing tokens with other EUMDAC sessions through a tokens
     file in eumdac's configuration directory.
     """
+
     def __init__(self, creds: Optional[Creds] = None, urls: Optional[URLs] = None) -> None:
         """Initializes the OAuth2Token, but does not request a token.
 
