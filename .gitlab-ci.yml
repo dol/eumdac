@@ -48,9 +48,10 @@ isort:
   stage: unit_testing
   needs: []
   script:
-    - uv run -p$PYTHON_VERSION pytest --cov=eumdac --cov-report=xml
+    - uv run -p$PYTHON_VERSION pytest --cov=eumdac --cov-report=xml --junitxml=results.xml
   artifacts:
     reports:
+      junit: results.xml
       coverage_report:
         coverage_format: cobertura
         path: coverage.xml
