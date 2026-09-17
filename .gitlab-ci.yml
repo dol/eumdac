@@ -291,9 +291,8 @@ test-linux-binary:
     - pytest --version
     - git clone
       https://$EUMDAC_TESTING_READ_ONLY_USERNAME:$EUMDAC_TESTING_READ_ONLY_TOKEN@gitlab.eumetsat.int/dso/dso_test_scripts/eumdac-testing.git
-    - cp eumdac-linux eumdac-testing/cli-testing/eumdac_OPE
+    - cp eumdac eumdac-testing/cli-testing/eumdac_OPE
       # TODO: what is this achieving? disabling for now
-    - echo "mv eumdac-linux eumdac"
       # TODO: where are we?
     - pwd
     - cd eumdac-testing/cli-testing/
