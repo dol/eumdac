@@ -222,6 +222,8 @@ build-mac-binary:
     - echo "Building ARM binary"
     - conda activate eumdac.build.arm64
     - pip install .
+    - pip install pyinstaller
+    - pyinstaller --version
     - pyinstaller bin/eumdac --add-data "src/eumdac/endpoints.ini:eumdac"
       --onefile --name eumdac.cli --target-architecture=arm64
     - mkdir -p dist/arm64/
