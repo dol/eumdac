@@ -10,10 +10,6 @@ stages:
 
 ## lint
 .lint:
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      when: always
-    - when: always
   needs: []
 
 ruff:
@@ -71,7 +67,7 @@ test-all-pythons:
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
     - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
 
-test-python:
+test-current-python:
   extends: .unit_test
   parallel:
     matrix:
