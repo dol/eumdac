@@ -8,13 +8,39 @@ stages:
   - val_distribution
   - binary_testing
 
+## Deduplicate: when a branch has an open MR, pushes only produce the MR pipeline
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+
+## Shared rule set: automatic on ready (non-Draft/WIP) MRs, manual otherwise
+.ready_mr:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TITLE =~ /^(Draft:|WIP:)/
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: always
+    - when: manual
+      allow_failure: true
+
+## Manual-only rule set (VAL builds)
+.manual_only:
+  rules:
+    - when: manual
+      allow_failure: true
+
+## ----------------------
+
 ## lint
 .lint:
   needs: []
   rules:
     - when: always
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      when: never
 
 ruff:
   image: harbor.eumetsat.int/uscdas/astral-sh/uv:python3.14-trixie-slim
@@ -59,10 +85,6 @@ isort:
       coverage_report:
         coverage_format: cobertura
         path: coverage.xml
-  parallel:
-    matrix:
-      - PYTHON_VERSION: []
-  
 
 test-all-pythons:
   extends: .unit_test
@@ -81,8 +103,6 @@ test-current-python:
       - PYTHON_VERSION: ["3.10", "3.14"]
   rules:
     - when: always
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      when: never
 ## ----------------------
 
 ## integration_testing
@@ -94,13 +114,15 @@ test-integration:
   script:
     - INTEGRATION_TESTING=on uv run --python 3.14 pytest --full-trace
   rules:
-    # Optional manual run on ready-for-review merge requests
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TITLE !~ /^(Draft:|WIP:)/
-      when: always
-      # Forced run when the INTEGRATION variable is set (e.g. pre-release verification)
+    # Forced run when the INTEGRATION variable is set (e.g. pre-release verification)
     - if: $INTEGRATION
       when: always
-    - when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TITLE =~ /^(Draft:|WIP:)/
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: always
+    - when: manual
+      allow_failure: true
 ## ----------------------
 
 build-win-exec:
@@ -108,7 +130,7 @@ build-win-exec:
   tags:
     - Windows
   # This Job must be executed by a Windows Gitlab Runner, and that explains the 'Windows' tag below.
-  needs: 
+  needs:
     - job: test-current-python
       optional: true
   script:
@@ -117,7 +139,7 @@ build-win-exec:
     - conda info --envs
     - conda activate eumdac.build
     - conda info --envs
-    - python --version    
+    - python --version
     - pip install pyinstaller
     - pyinstaller --version
     # Handle VAL version
@@ -139,12 +161,7 @@ build-win-exec:
   artifacts:
     name: "eumdac-win"
     paths: [eumdac.exe]
-  rules:
-     # Optional manual run on ready-for-review merge requests
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TITLE !~ /^(Draft:|WIP:)/
-      when: always
-    - when: manual
-      allow_failure: true
+  extends: .ready_mr
 
 build-val-win-exec:
   extends: build-win-exec
@@ -154,12 +171,15 @@ build-val-win-exec:
   artifacts:
     name: "veumdac-win"
     paths: [veumdac.exe]
+  rules:
+    - when: manual
+      allow_failure: true
 
 build-linux-exec:
   stage: distribution
   tags:
     - linux
-  needs: 
+  needs:
     - job: test-current-python
       optional: true
   script:
@@ -190,11 +210,7 @@ build-linux-exec:
   artifacts:
     name: "eumdac"
     paths: [eumdac]
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TITLE !~ /^(Draft:|WIP:)/
-      when: always
-    - when: manual
-      allow_failure: true
+  extends: .ready_mr
 
 build-val-linux-exec:
   extends: build-linux-exec
@@ -204,12 +220,15 @@ build-val-linux-exec:
   artifacts:
     name: "veumdac-linux"
     paths: [veumdac]
+  rules:
+    - when: manual
+      allow_failure: true
 
 build-mac-binary:
   stage: distribution
   tags:
     - macos
-  needs: 
+  needs:
     - job: test-current-python
       optional: true
   script:
@@ -247,11 +266,7 @@ build-mac-binary:
   artifacts:
     name: "eumdac-macos"
     paths: [dist/x86_64/eumdac, dist/arm64/eumdac]
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TITLE !~ /^(Draft:|WIP:)/
-      when: always
-    - when: manual
-      allow_failure: true
+  extends: .ready_mr
 
 build-val-mac-binary:
   extends: build-mac-binary
@@ -261,6 +276,9 @@ build-val-mac-binary:
   artifacts:
     name: "veumdac-macos"
     paths: [dist/x86_64/veumdac, dist/arm64/veumdac]
+  rules:
+    - when: manual
+      allow_failure: true
 
 test-mac-binary:
   stage: binary_testing
@@ -286,11 +304,7 @@ test-mac-binary:
     - export ENV_VARIABLE=OPE ; export consumer_key_OPE=$MAC_KEY ; export
       consumer_secret_OPE=$MAC_SECRET ; pytest eumdac_cli_tests.py -v -s -rA
       --junitxml=test-mac-binary-report.xml
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TITLE !~ /^(Draft:|WIP:)/
-      when: always
-    - when: manual
-      allow_failure: true
+  extends: .ready_mr
 
 test-linux-binary:
   stage: binary_testing
@@ -316,11 +330,7 @@ test-linux-binary:
     - export ENV_VARIABLE=OPE ; export consumer_key_OPE=$LINUX_KEY ; export
       consumer_secret_OPE=$LINUX_SECRET ; pytest eumdac_cli_tests.py -v
       --junitxml=test-linux-binary-report.xml
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TITLE !~ /^(Draft:|WIP:)/
-      when: always
-    - when: manual
-      allow_failure: true
+  extends: .ready_mr
 
 test-win10-binary:
   stage: binary_testing
@@ -350,11 +360,7 @@ test-win10-binary:
     - $Env:ENV_VARIABLE
     - dir
     - pytest eumdac_cli_tests.py -v -s -rA --junitxml=test-win10-binary-report.xml
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TITLE !~ /^(Draft:|WIP:)/
-      when: always
-    - when: manual
-      allow_failure: true
+  extends: .ready_mr
 
 test-win11-binary:
   stage: binary_testing
@@ -385,11 +391,7 @@ test-win11-binary:
     - $Env:ENV_VARIABLE
     - dir
     - pytest eumdac_cli_tests.py -v -s -rA --junitxml=test-win11-binary-report.xml
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TITLE !~ /^(Draft:|WIP:)/
-      when: always
-    - when: manual
-      allow_failure: true
+  extends: .ready_mr
 
 generate-docs:
   stage: documentation
@@ -583,6 +585,8 @@ create-release:
   stage: deployment
   image: harbor.eumetsat.int/uscdas/continuumio/miniconda3
   needs:
+    - job: generate-docs
+      optional: true
     - job: build-win-exec
       optional: true
     - job: build-linux-exec
@@ -594,7 +598,6 @@ create-release:
     - ty
     - isort
     - test-current-python
-    - generate-docs
   script:
     - conda install -yq zip curl
     - if [ -z $TAG ]; then TAG=$CI_COMMIT_TAG; fi
