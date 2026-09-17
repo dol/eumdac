@@ -1263,9 +1263,7 @@ def tailor_clear_jobs(args: argparse.Namespace) -> None:
 
 def tailor_download(args: argparse.Namespace) -> None:
     """eumdac tailor download entrypoint"""
-    creds = get_auth_credentials_from_env()
-    token = OAuth2Token(creds)
-    customisation = eumdac.datatailor.Customisation(args.job_id, datatailor=DataTailor(token))
+    customisation = eumdac.datatailor.Customisation(args.job_id, datatailor=get_datatailor(args))
     results: Iterable[str] = customisation.outputs
     logger.info(f"Output directory: {os.path.abspath(args.output_dir)}")
     if not os.path.exists(args.output_dir):
