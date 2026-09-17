@@ -11,6 +11,8 @@ stages:
 ## lint
 .lint:
   needs: []
+  rules:
+    - when: always
 
 ruff:
   image: harbor.eumetsat.int/uscdas/astral-sh/uv:python3.14-trixie-slim
