@@ -75,6 +75,8 @@ test-current-python:
   parallel:
     matrix:
       - PYTHON_VERSION: ["3.10", "3.14"]
+  rules:
+    - when: always
 ## ----------------------
 
 ## integration_testing
