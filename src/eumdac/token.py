@@ -207,10 +207,10 @@ class AccessToken(BaseToken):
         self.validity_period = validity
         if urls is None:
             urls = URLs()
+            # update endpoints to target v1 API
             for opt in ("version_os", "version_browse", "version_download"):
                 urls.set("DEFAULT", opt, "1.0.0")
         self.urls = urls
-        print(self.urls.get("datastore", "search"))
         self.cache = cache
 
     def __str__(self) -> str:
