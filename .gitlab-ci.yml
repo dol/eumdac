@@ -10,10 +10,6 @@ stages:
 
 ## lint
 .lint:
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      when: always
-    - when: always
   needs: []
 
 ruff:
@@ -62,11 +58,11 @@ isort:
     matrix:
       - PYTHON_VERSION: []
 
-test-old-pythons:
+test-all-pythons:
   extends: .unit_test
   parallel:
     matrix:
-      - PYTHON_VERSION: ["3.10", "3.11", "3.12", "3.13"]
+      - PYTHON_VERSION: ["3.11", "3.12", "3.13"]
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
     - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
@@ -75,7 +71,7 @@ test-current-python:
   extends: .unit_test
   parallel:
     matrix:
-      - PYTHON_VERSION: ["3.14"]
+      - PYTHON_VERSION: ["3.10", "3.14"]
 ## ----------------------
 
 ## integration_testing
@@ -89,8 +85,7 @@ test-integration:
   rules:
     # Optional manual run on ready-for-review merge requests
     - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TITLE !~ /^(Draft:|WIP:)/
-      when: manual
-      allow_failure: true
+      when: always
       # Forced run when the INTEGRATION variable is set (e.g. pre-release verification)
     - if: $INTEGRATION
       when: always
@@ -129,9 +124,8 @@ build-win-exec:
     name: "eumdac-win"
     paths: [eumdac.exe]
   rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      when: never
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+     # Optional manual run on ready-for-review merge requests
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TITLE !~ /^(Draft:|WIP:)/
       when: always
     - when: manual
       allow_failure: true
@@ -166,23 +160,19 @@ build-linux-exec:
         sed -i 's/"credentials"/"vcredentials"/g' src/eumdac/config.py
         sed -i "s#/credentials#/vcredentials#g" src/eumdac/cli_subscriptions.py
       else
-        BINARY_NAME="eumdac-linux"
+        BINARY_NAME="eumdac"
       fi
       # Install EUMDAC
     - pip install .
     # Create the EUMDAC executable
-    - pyinstaller bin/eumdac --add-data "src/eumdac/endpoints.ini:eumdac" --onefile --name eumdac.cli
-    # Rename the executable from 'eumdac.cli' to 'eumdac'
-    - mv src/eumdac eumdac.folder
-    - mv dist/eumdac.cli $BINARY_NAME
-    - ls
+    - pyinstaller bin/eumdac --add-data "src/eumdac/endpoints.ini:eumdac" --onefile --name eumdac
+    # Rename the executable to the target binary name
+    - mv dist/eumdac $BINARY_NAME
   artifacts:
-    name: "eumdac-linux"
-    paths: [eumdac-linux]
+    name: "eumdac"
+    paths: [eumdac]
   rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      when: never
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TITLE !~ /^(Draft:|WIP:)/
       when: always
     - when: manual
       allow_failure: true
@@ -231,9 +221,7 @@ build-mac-binary:
     name: "eumdac-macos"
     paths: [dist/x86_64/eumdac, dist/arm64/eumdac]
   rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      when: never
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TITLE !~ /^(Draft:|WIP:)/
       when: always
     - when: manual
       allow_failure: true
@@ -269,9 +257,7 @@ test-mac-binary:
       consumer_secret_OPE=$MAC_SECRET ; pytest eumdac_cli_tests.py -v -s -rA
       --junitxml=test-mac-binary-report.xml
   rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      when: never
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TITLE !~ /^(Draft:|WIP:)/
       when: always
     - when: manual
       allow_failure: true
@@ -301,9 +287,7 @@ test-linux-binary:
       consumer_secret_OPE=$LINUX_SECRET ; pytest eumdac_cli_tests.py -v
       --junitxml=test-linux-binary-report.xml
   rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      when: never
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TITLE !~ /^(Draft:|WIP:)/
       when: always
     - when: manual
       allow_failure: true
@@ -334,9 +318,7 @@ test-win10-binary:
     - dir
     - pytest eumdac_cli_tests.py -v -s -rA --junitxml=test-win10-binary-report.xml
   rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      when: never
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TITLE !~ /^(Draft:|WIP:)/
       when: always
     - when: manual
       allow_failure: true
@@ -368,9 +350,7 @@ test-win11-binary:
     - dir
     - pytest eumdac_cli_tests.py -v -s -rA --junitxml=test-win11-binary-report.xml
   rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      when: never
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TITLE !~ /^(Draft:|WIP:)/
       when: always
     - when: manual
       allow_failure: true
@@ -498,8 +478,6 @@ generate-docs:
     paths:
       - docs/
   rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: always
     - when: manual
       allow_failure: true
 
@@ -511,11 +489,7 @@ deploy-docs:
     - echo
     - bash $EUMDAC_DOCS_DEPLOY
   rules:
-    - if: $CI_COMMIT_TAG
-      when: manual
-      allow_failure: true
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: manual
+    - when: manual
       allow_failure: true
 
 .deploy-to-pypi-recipe:
@@ -530,11 +504,7 @@ deploy-docs:
     - python -m build
     - twine upload dist/* -u $TWINE_USER -p $TWINE_TOKEN $TWINE_OPTIONS --verbose
   rules:
-    - if: $CI_COMMIT_TAG
-      when: manual
-      allow_failure: true
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: manual
+    - when: manual
       allow_failure: true
   needs:
     - job: test-current-python
@@ -568,11 +538,7 @@ deploy-to-pypi:
     TWINE_TOKEN: "$TOKEN_PYPI"
     TWINE_USER: "__token__"
   rules:
-    - if: $CI_COMMIT_BRANCH == "main"
-      when: manual
-      allow_failure: true
-    - if: $CI_COMMIT_BRANCH == "public"
-      when: manual
+    - when: manual
       allow_failure: true
 
 create-release:
