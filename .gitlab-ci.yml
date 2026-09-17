@@ -94,6 +94,8 @@ test-integration:
 
 build-win-exec:
   stage: distribution
+  tags:
+    - Windows
   # This Job must be executed by a Windows Gitlab Runner, and that explains the 'Windows' tag below.
   needs: [ruff, black, ty, isort, test-current-python]
   script:
@@ -141,8 +143,9 @@ build-val-win-exec:
 
 build-linux-exec:
   stage: distribution
+  tags:
+    - linux
   needs: [ruff, black, ty, isort, test-current-python]
-  image: python:3.9
   script:
     - echo "Manual Job to create a Linux executable of EUMDAC"
       # Installation of the missing dependencies and verirfication of the version of all relevant dependencies
@@ -188,6 +191,8 @@ build-val-linux-exec:
 
 build-mac-binary:
   stage: distribution
+  tags:
+    - macos
   needs: [ruff, black, ty, isort, test-current-python]
   script:
     - echo "Manual Job to create a MacOS executable of EUMDAC"
@@ -237,6 +242,9 @@ build-val-mac-binary:
 
 test-mac-binary:
   stage: binary_testing
+  retry: 1
+  tags:
+    - macos
   needs: [build-mac-binary]
   script:
     - ls
@@ -264,6 +272,9 @@ test-mac-binary:
 
 test-linux-binary:
   stage: binary_testing
+  retry: 1
+  tags:
+    - linux
   needs: [build-linux-exec]
   script:
     - ls
@@ -294,6 +305,9 @@ test-linux-binary:
 
 test-win10-binary:
   stage: binary_testing
+  retry: 1
+  tags:
+    - Windows
   needs: [build-win-exec]
   script:
     - ls
@@ -325,6 +339,9 @@ test-win10-binary:
 
 test-win11-binary:
   stage: binary_testing
+  retry: 1
+  tags:
+    - Windows11
   needs: [build-win-exec]
   script:
     #- whoami
@@ -483,6 +500,8 @@ generate-docs:
 
 deploy-docs:
   stage: documentation
+  tags:
+     - linux
   needs: [generate-docs]
   script:
     - cat $EUMDAC_DOCS_DEPLOY
