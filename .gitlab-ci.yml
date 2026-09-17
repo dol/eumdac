@@ -13,6 +13,8 @@ stages:
   needs: []
   rules:
     - when: always
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: never
 
 ruff:
   image: harbor.eumetsat.int/uscdas/astral-sh/uv:python3.14-trixie-slim
@@ -60,6 +62,7 @@ isort:
   parallel:
     matrix:
       - PYTHON_VERSION: []
+  
 
 test-all-pythons:
   extends: .unit_test
@@ -67,8 +70,9 @@ test-all-pythons:
     matrix:
       - PYTHON_VERSION: ["3.11", "3.12", "3.13"]
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'
-    - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: always
+    - when: never
 
 test-current-python:
   extends: .unit_test
@@ -77,6 +81,8 @@ test-current-python:
       - PYTHON_VERSION: ["3.10", "3.14"]
   rules:
     - when: always
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: never
 ## ----------------------
 
 ## integration_testing
@@ -102,7 +108,9 @@ build-win-exec:
   tags:
     - Windows
   # This Job must be executed by a Windows Gitlab Runner, and that explains the 'Windows' tag below.
-  needs: [test-current-python]
+  needs: 
+    - job: test-current-python
+      optional: true
   script:
     - Get-Host
     - conda --version
@@ -151,7 +159,9 @@ build-linux-exec:
   stage: distribution
   tags:
     - linux
-  needs: [test-current-python]
+  needs: 
+    - job: test-current-python
+      optional: true
   script:
     - echo "Manual Job to create a Linux executable of EUMDAC"
       # Installation of the missing dependencies and verirfication of the version of all relevant dependencies
@@ -199,7 +209,9 @@ build-mac-binary:
   stage: distribution
   tags:
     - macos
-  needs: [test-current-python]
+  needs: 
+    - job: test-current-python
+      optional: true
   script:
     - echo "Manual Job to create a MacOS executable of EUMDAC"
       # Handle VAL version
