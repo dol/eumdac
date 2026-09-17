@@ -125,6 +125,19 @@ def build_eumdac_parser(
         action="store_true",
         help="refresh the tokens file using its refresh token",
     )
+    parser_token.add_argument(
+        "--val",
+        "--validity",
+        help="[v1 only] duration of the token, in seconds, default: 86400 seconds (1 day)",
+        dest="validity",
+        type=int,
+    )
+    parser_token.add_argument(
+        "--force",
+        help="[v1 only] revokes current token and forces the generation of a new one. Warning: this will effect other processes using the same credentials",
+        action="store_true",
+    )
+
     parser_token.set_defaults(func=token)
 
     # describe parser
