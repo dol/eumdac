@@ -104,7 +104,8 @@ build-win-exec:
     - conda info --envs
     - conda activate EUMDAC-py39
     - conda info --envs
-    - python --version
+    - python --version    
+    - pip install pyinstaller
     - pyinstaller --version
     # Handle VAL version
     - >
@@ -209,6 +210,8 @@ build-mac-binary:
     - echo "Building Intel x86_64 binary"
     - conda activate eumdac.build.x64
     - pip install .
+    - pip install pyinstaller
+    - pyinstaller --version
     - pyinstaller bin/eumdac --add-data "src/eumdac/endpoints.ini:eumdac"
       --onefile --name eumdac.cli --target-architecture=x86_64
     - mkdir -p dist/x86_64/
