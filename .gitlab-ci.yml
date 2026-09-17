@@ -103,7 +103,7 @@ build-win-exec:
     - Get-Host
     - conda --version
     - conda info --envs
-    - conda activate EUMDAC-py39
+    - conda activate eumdac.build
     - conda info --envs
     - python --version    
     - pip install pyinstaller
