@@ -53,6 +53,7 @@ class TestCommandLineInterface(unittest.TestCase):
         mock_DataStore.get_collection.return_value = mock_collection
 
         command_line = [
+            "--v1",
             "download",
             "-c",
             "EO:EUM:DAT:0665",
