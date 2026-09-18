@@ -305,6 +305,9 @@ test-mac-binary:
       consumer_secret_OPE=$MAC_SECRET ; pytest eumdac_cli_tests.py -v -s -rA
       --junitxml=test-mac-binary-report.xml
   extends: .ready_mr
+  artifacts:
+    reports:
+      junit: test-mac-binary-report.xml
 
 test-linux-binary:
   stage: binary_testing
@@ -331,6 +334,9 @@ test-linux-binary:
       consumer_secret_OPE=$LINUX_SECRET ; pytest eumdac_cli_tests.py -v
       --junitxml=test-linux-binary-report.xml
   extends: .ready_mr
+  artifacts:
+    reports:
+      junit: test-linux-binary-report.xml
 
 test-win10-binary:
   stage: binary_testing
@@ -361,6 +367,9 @@ test-win10-binary:
     - dir
     - pytest eumdac_cli_tests.py -v -s -rA --junitxml=test-win10-binary-report.xml
   extends: .ready_mr
+  artifacts:
+    reports:
+      junit: test-win10-binary-report.xml
 
 test-win11-binary:
   stage: binary_testing
@@ -392,6 +401,9 @@ test-win11-binary:
     - dir
     - pytest eumdac_cli_tests.py -v -s -rA --junitxml=test-win11-binary-report.xml
   extends: .ready_mr
+  artifacts:
+    reports:
+      junit: test-win11-binary-report.xml
 
 generate-docs:
   stage: documentation
