@@ -75,15 +75,16 @@ class CredentialsFileNotFoundError(EumdacError):
     """Error that will be raised when no credentials file is found"""
 
 
-def get_auth_credentials_from_env() -> Creds:
+def get_auth_credentials_from_env(emit_warning=True) -> Creds:
     not_found = []
     for var in ["EUMDAC_USER", "EUMDAC_PW"]:
         if var not in os.environ:
             not_found.append(var)
     if not_found:
-        logger.warning(
-            f"{' and '.join(not_found)} environment variable{'s' if len(not_found) > 1 else ''} not defined."
-        )
+        if emit_warning:
+            logger.warning(
+                f"{' and '.join(not_found)} environment variable{'s' if len(not_found) > 1 else ''} not defined."
+            )
         raise AuthError(f"Env variable {' and '.join(not_found)} not found")
     return Creds(user=os.environ["EUMDAC_USER"], pw=os.environ["EUMDAC_PW"])
 
@@ -92,10 +93,6 @@ def get_datastore(args: argparse.Namespace, anonymous_allowed: bool = False) -> 
     """get an instance of DataStore"""
     if getattr(args, "test", None):
         return FakeDataStore()
-    try:
-        creds = get_auth_credentials_from_env()
-    except AuthError:
-        creds = None
 
     if getattr(args, "v1", None):
         try:
@@ -111,7 +108,18 @@ def get_datastore(args: argparse.Namespace, anonymous_allowed: bool = False) -> 
         else:
             token = AccessToken(creds)
     else:
-        token = OAuth2Token(creds)
+        try:
+            creds = get_auth_credentials_from_env(emit_warning=False)
+        except AuthError as e:
+            if anonymous_allowed:
+                creds = None
+            else:
+                raise EumdacError(f"Username and password is required but {e}") from e
+
+        if creds is None:
+            token: Any = AnonymousAccessToken()
+        else:
+            token = OAuth2Token(creds)
     return DataStore(token)
 
 
