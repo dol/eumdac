@@ -30,7 +30,14 @@ from eumdac.arguments import (
     parse_isoformat_beginning_of_day_default,
     parse_isoformat_end_of_day_default,
 )
-from eumdac.auth import AuthError, AuthTokens, Creds, OAuth2Client, OAuth2TokenManager
+from eumdac.auth import (
+    AuthError,
+    AuthTokens,
+    Creds,
+    NoCredentialsProvidedError,
+    OAuth2Client,
+    OAuth2TokenManager,
+)
 from eumdac.cli_helpers import (
     CredentialsFileNotFoundError,
     _search,
@@ -246,13 +253,23 @@ def token(args: argparse.Namespace) -> None:
     except AuthError:
         creds = None
     manager = OAuth2TokenManager(client=client, tokens_file=tokens_file, creds=creds)
-    expires = _get_expires(tokens_file)
-    remaining_validity = expires - datetime.now(tz=timezone.utc)
+    if not tokens_file.exists():
+        remaining_validity = timedelta(0)
+    else:
+        expires = _get_expires(tokens_file)
+        remaining_validity = expires - datetime.now(tz=timezone.utc)
     if args.refresh or remaining_validity.total_seconds() < 300:
         try:
             manager.update_token(force_refresh=True)
             if args.verbose:
                 logger.info("Successfully refreshed token!")
+        except NoCredentialsProvidedError:
+            logger.error(
+                "Cannot create token: no credentials. "
+                "Run 'eumdac auth --interactive' or set EUMDAC_USER and EUMDAC_PW environment variables."
+            )
+            exit(1)
+
         except Exception:
             logger.warning("Trying to recreate token using username and password")
             try:
