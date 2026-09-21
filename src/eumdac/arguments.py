@@ -4,13 +4,15 @@ import argparse
 import pathlib
 import re
 from datetime import datetime
-from typing import Any, Callable
+from typing import Any, Callable, Optional, Sequence, Union
 
 import eumdac
 from eumdac.logging import logger
+from eumdac.token import URLs
 
 
 def build_eumdac_parser(
+    set_credentials: Callable[..., Any],
     auth: Callable[..., Any],
     token: Callable[..., Any],
     describe: Callable[..., Any],
@@ -32,6 +34,20 @@ def build_eumdac_parser(
     subscribe: Callable[..., Any],
     livefeed: Callable[..., Any],
 ) -> argparse.ArgumentParser:
+
+    class SetCredentialsAction(argparse.Action):
+        """eumdac set-credentials entry point"""
+
+        def __call__(
+            self,
+            parser: argparse.ArgumentParser,
+            namespace: argparse.Namespace,
+            values: Union[str, Sequence[Any], None],
+            option_string: Optional[str] = None,
+        ) -> None:
+            set_credentials(values)
+            parser.exit()
+
     # main parser
     parser = argparse.ArgumentParser(description=__doc__, fromfile_prefix_chars="@")
     parser.add_argument(
@@ -98,6 +114,21 @@ def build_eumdac_parser(
     common_parser.set_defaults(func=subscribe)
 
     subparsers = parser.add_subparsers(dest="command")
+
+    # credentials parser
+    def credentials(args: argparse.Namespace) -> None:
+        set_credentials((args.ConsumerKey, args.ConsumerSecret))
+
+    key_mgmt_url = URLs().get("token", "key_management")
+    parser_credentials = subparsers.add_parser(
+        "set-credentials",
+        description=f"Set authentication parameters for the EUMETSAT APIs, see {key_mgmt_url}",
+        help=(f"permanently set consumer key and secret, see {key_mgmt_url}"),
+        parents=[common_parser],
+    )
+    parser_credentials.add_argument("ConsumerKey", help="consumer key")
+    parser_credentials.add_argument("ConsumerSecret", help="consumer secret")
+    parser_credentials.set_defaults(func=credentials)
 
     # auth parser
     parser_auth = subparsers.add_parser(

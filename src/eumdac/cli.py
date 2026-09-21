@@ -11,6 +11,7 @@ import re
 import shlex
 import shutil
 import signal
+import stat
 import sys
 import tempfile
 import time
@@ -56,7 +57,7 @@ from eumdac.cli_mtg_helpers import (
 )
 from eumdac.cli_subscriptions import handle_livefeed, subscription
 from eumdac.collection import SearchResults
-from eumdac.config import get_config_dir
+from eumdac.config import get_config_dir, get_credentials_path
 from eumdac.download_app import DownloadApp
 from eumdac.errors import EumdacError
 from eumdac.local_tailor import (
@@ -133,6 +134,35 @@ def parse_size(size_str: str) -> int:
         return int(float(number) * units[unit])
     else:
         raise ValueError("Invalid size format")
+
+
+def set_credentials(values: Iterable[str]) -> None:
+    token = eumdac.AccessToken(values)  # type: ignore[arg-type]
+
+    try:
+        logger.info(f"Credentials are correct. Token was generated: {token}")
+    except HTTPError as e:
+        if e.response.status_code == 401:
+            logger.error(
+                "The provided credentials are not valid. "
+                f"Get your consumer key and secret at {key_mgmt_url}",
+            )
+        else:
+            report_request_error(e.response)
+        return
+
+    try:
+        config_dir = get_config_dir()
+        config_dir.mkdir(exist_ok=True)
+        credentials_path = get_credentials_path()
+        credentials_path.touch(mode=(stat.S_IRUSR | stat.S_IWUSR))
+        with credentials_path.open(mode="w") as file:
+            file.write(",".join(values))  # type: ignore[arg-type]
+        logger.info(f"Credentials are written to file {credentials_path}")
+    except Exception:
+        logger.error(
+            f"Credentials could not be written to {credentials_path}. Please review your configuration."
+        )
 
 
 def auth(
@@ -1443,6 +1473,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
         sys.argv = ["eumdac"] + list(command_line)
 
     parser = build_eumdac_parser(
+        set_credentials,
         auth,
         token,
         describe,
