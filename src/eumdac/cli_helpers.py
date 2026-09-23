@@ -95,33 +95,26 @@ def get_datastore(args: argparse.Namespace, anonymous_allowed: bool = False) -> 
         return FakeDataStore()
 
     if getattr(args, "v1", None):
+        # v1
         try:
             creds = load_credentials()
         except CredentialsFileNotFoundError as exc:
             if anonymous_allowed:
-                creds = None
+                return DataStore(AnonymousAccessToken())
             else:
                 raise EumdacError("No credentials found! Please set credentials!") from exc
 
-        if creds is None:
-            token: Any = AnonymousAccessToken()
-        else:
-            token = AccessToken(creds)
+        return DataStore(AccessToken(creds))
     else:
-        # TODO: fix case when there is an auth file, but creds are not provided
+        # v2
         try:
             creds = get_auth_credentials_from_env(emit_warning=False)
-        except AuthError as e:
+        except AuthError:
             if anonymous_allowed:
-                creds = None
+                return DataStore(AnonymousAccessToken())
             else:
-                raise EumdacError(f"Username and password is required but {e}") from e
-
-        if creds is None:
-            token: Any = AnonymousAccessToken()
-        else:
-            token = OAuth2Token().set_credentials(creds)
-    return DataStore(token)
+                return DataStore(OAuth2Token())
+    return DataStore(OAuth2Token().set_credentials(creds))
 
 
 def get_datatailor(args: argparse.Namespace, token: Optional[AccessToken] = None) -> Any:
