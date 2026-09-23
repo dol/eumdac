@@ -385,7 +385,7 @@ class DownloadRunFutureFunc(EumdacFutureFunc):
 
 def check_invalid_state_transition_changelog(error: FailedStateTransitionError) -> None:
     fatal_error_logs = {
-        "ERROR": ["INTERNAL ERROR", "incompatible"],
+        "ERROR": ["INTERNAL ERROR"],
     }
     # find messages containing errors
     for severity, filters in fatal_error_logs.items():
@@ -587,9 +587,8 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
             finally:
                 self.state_timer.cancel()
                 if retries >= self.max_retries:
-                    raise FatalTailorError(
-                        EumdacError(f"{self.job_id}: All attempts failed for {product}")
-                    )
+                    logger.warning(f"{self.job_id}: All attempts failed for {product}")
+                    raise GracefulAbortError("All attempts failed.")
 
         return customisation, product
 
