@@ -107,14 +107,17 @@ def get_datastore(args: argparse.Namespace, anonymous_allowed: bool = False) -> 
         return DataStore(AccessToken(creds))
     else:
         # v2
+        token = OAuth2Token()
         try:
             creds = get_auth_credentials_from_env(emit_warning=False)
         except AuthError:
-            if anonymous_allowed:
+            if token.manager.tokens_file.exists():
+                return DataStore(token)
+            elif anonymous_allowed:
                 return DataStore(AnonymousAccessToken())
-            else:
-                return DataStore(OAuth2Token())
-    return DataStore(OAuth2Token().set_credentials(creds))
+            raise
+
+    return DataStore(token.set_credentials(creds))
 
 
 def get_datatailor(args: argparse.Namespace, token: Optional[AccessToken] = None) -> Any:
