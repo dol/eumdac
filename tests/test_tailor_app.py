@@ -9,6 +9,7 @@ from eumdac.job_id import JobIdentifier
 from eumdac.tailor_app import (
     ExceedingNumberOfCustomisationsEumdacError,
     FatalTailorError,
+    GracefulAbortError,
     InvalidStateTransitionError,
     StateQueryFutureFunc,
     TailorApp,
@@ -224,12 +225,18 @@ eumdac_error_logs = [
 ]
 
 
-@pytest.mark.parametrize("log", eumdac_error_logs)
-def test_wait_for_done_fail(log):
+@pytest.mark.parametrize(
+    "log, expected_error",
+    [
+        (eumdac_error_logs[0], GracefulAbortError),
+        (eumdac_error_logs[1], FatalTailorError),
+    ],
+)
+def test_wait_for_done_fail(log, expected_error):
     def mock_add_func(product):
         return FakeFailCustomisation(logfile=log)
 
-    with pytest.raises(FatalTailorError):
+    with pytest.raises(expected_error):
         WaitForDoneCustomisationFutureFunc(
             order=MockOrder(),
             customization_add_func=mock_add_func,
