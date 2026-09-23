@@ -15,10 +15,13 @@ from urllib.parse import parse_qs, urlencode, urljoin, urlparse
 
 import requests
 
+from eumdac.config import get_config_dir
 from eumdac.errors import EumdacError
 from eumdac.lockfile import open_locked
 from eumdac.logging import logger
 from eumdac.request import post
+
+TOKENS_FILE_STD_PATH = get_config_dir() / "tokens"
 
 
 def rand_b64url(num_bytes: int = 32) -> str:
@@ -409,7 +412,6 @@ class OAuth2TokenManager:
     def __init__(
         self,
         client: Any,
-        creds: Optional[Creds] = None,
         tokens_file: Optional[Union[str, Path]] = None,
         _wait_for_tokens_timeout: timedelta = timedelta(seconds=3),
         _wait_for_tokens_check_freq: timedelta = timedelta(seconds=0.5),
@@ -421,9 +423,6 @@ class OAuth2TokenManager:
         - `client`: *OAuth2Client*
             Client used to perform the actual token requests
             (credentials- or refresh-token based).
-        - `creds`: *(user, pw), optional*
-            Username and password pair used to recreate tokens, when neither
-            a valid cached token nor a working refresh token is available.
         - `tokens_file`: *(str, Path), optional*
             Path to the file where tokens are persisted and shared between
             sessions, will be initialized to ``~/.eumdac/token`` if not provided.
@@ -433,14 +432,27 @@ class OAuth2TokenManager:
         - `_wait_for_tokens_check_freq`: *timedelta, default: 0.5s*
             polling interval while waiting for the lock to clear
         """
-        self.creds = creds
+        self.creds = None
         self.client = client
-        self.tokens_file = (
-            Path(tokens_file) if tokens_file else Path("~/.eumdac/token").expanduser()
-        )
+        self.tokens_file = Path(tokens_file) if tokens_file else TOKENS_FILE_STD_PATH
         self._lock_file = self.tokens_file.with_suffix(".lock")
         self._wait_for_tokens_timeout = _wait_for_tokens_timeout
         self._wait_for_tokens_check_freq = _wait_for_tokens_check_freq
+
+    def set_credentials(self, creds: Creds):
+        """Set the credentials used to request new tokens.
+
+        Needed when no valid cached or refresh token is available.
+        Returns the manager instance to allow chaining, e.g.:
+        ``mgr = OAuth2TokenManager(client).set_credentials(creds)``.
+
+        Parameters
+        ----------
+        - `creds`: *Creds*
+            Username and password pair.
+        """
+        self.creds = creds
+        return self
 
     def update_token(self, force_recreate: bool = False, force_refresh: bool = False) -> AuthTokens:
         """Return valid tokens, refreshing or recreating them as necessary.

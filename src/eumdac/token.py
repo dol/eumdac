@@ -16,8 +16,7 @@ from requests.auth import AuthBase, HTTPBasicAuth
 from requests.structures import CaseInsensitiveDict
 
 import eumdac.common
-from eumdac.auth import Creds, OAuth2Client, OAuth2TokenManager
-from eumdac.config import get_config_dir
+from eumdac.auth import TOKENS_FILE_STD_PATH, Creds, OAuth2Client, OAuth2TokenManager
 from eumdac.errors import EumdacError
 from eumdac.logging import logger
 from eumdac.request import post
@@ -127,14 +126,11 @@ class OAuth2Token(BaseToken):
     file in eumdac's configuration directory.
     """
 
-    def __init__(self, creds: Optional[Creds] = None, urls: Optional[URLs] = None) -> None:
+    def __init__(self, urls: Optional[URLs] = None) -> None:
         """Initializes the OAuth2Token, but does not request a token.
 
         Parameters
         ----------
-        - `creds`: *(user, pw), optional*
-            Authentication credentials in the form of a username and password
-            pair, used to recreate tokens when refreshing is no longer possible.
         - `urls`: *URLs, optional*
             URLs instance to be used, will be initialized to the default if not provided.
         """
@@ -146,9 +142,13 @@ class OAuth2Token(BaseToken):
         )
         self.manager = OAuth2TokenManager(
             client=client,
-            creds=Creds(*creds) if creds else None,
-            tokens_file=get_config_dir() / "tokens",
+            tokens_file=TOKENS_FILE_STD_PATH,
         )
+
+    def set_credentials(self, creds: Creds):
+        """Set the credentials to be used."""
+        self.manager = self.manager.set_credentials(creds)
+        return self
 
     def __str__(self) -> str:
         """Return the current token in str form."""

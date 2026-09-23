@@ -106,8 +106,8 @@ class TestTokenManager:
 
     def test_tries_to_use_uname_and_pw_if_no_tokens_file(self, fs):
         client_spy = self.ClientSpy()
-        uut = OAuth2TokenManager(
-            client=client_spy, creds=Creds("user", "pass"), tokens_file="/tokens"
+        uut = OAuth2TokenManager(client=client_spy, tokens_file="/tokens").set_credentials(
+            Creds("user", "pass")
         )
         uut.update_token()
         assert client_spy.calls["authenticate_with_credentials"] == 1
@@ -127,8 +127,8 @@ class TestTokenManager:
         client_spy = self.ClientSpy()
         with Path("/tokens").open("w") as f:
             f.write("bogus")
-        uut = OAuth2TokenManager(
-            client=client_spy, creds=Creds(user="-", pw="-"), tokens_file="/tokens"
+        uut = OAuth2TokenManager(client=client_spy, tokens_file="/tokens").set_credentials(
+            Creds(user="-", pw="-")
         )
         uut.update_token()
         assert client_spy.calls["authenticate_with_credentials"] == 1
@@ -137,8 +137,8 @@ class TestTokenManager:
         client_spy = self.ClientSpy()
         with Path("/tokens").open("w") as f:
             f.write("{}")
-        uut = OAuth2TokenManager(
-            client=client_spy, creds=Creds(user="-", pw="-"), tokens_file="/tokens"
+        uut = OAuth2TokenManager(client=client_spy, tokens_file="/tokens").set_credentials(
+            Creds(user="-", pw="-")
         )
         uut.update_token()
         assert client_spy.calls["authenticate_with_credentials"] == 1
@@ -229,9 +229,8 @@ class TestTokenManager:
         self.fake_tokens.to_file("/tokens")
         uut = OAuth2TokenManager(
             client=client_refresh_401,
-            creds=Creds(user="-", pw="-"),
             tokens_file="/tokens",
-        )
+        ).set_credentials(Creds(user="-", pw="-"))
         uut.update_token(force_refresh=True)
         assert client_refresh_401.calls["authenticate_with_refresh_token"] == 1
         assert client_refresh_401.calls["authenticate_with_credentials"] == 1
@@ -240,9 +239,8 @@ class TestTokenManager:
         Path("/tokens.lock").touch()
         uut = OAuth2TokenManager(
             client=mock.MagicMock(),
-            creds=Creds(user="-", pw="-"),
             tokens_file="/tokens",
-        )
+        ).set_credentials(Creds(user="-", pw="-"))
         uut._wait_for_tokens = mock.MagicMock()
         uut.update_token()
         uut._wait_for_tokens.assert_called_once()
@@ -254,10 +252,9 @@ class TestTokenManager:
         os.utime(lock_file, (some_time_ago, some_time_ago))
         uut = OAuth2TokenManager(
             client=mock.MagicMock(),
-            creds=Creds(user="-", pw="-"),
             tokens_file="/tokens",
             _wait_for_tokens_timeout=timedelta(seconds=0.01),
             _wait_for_tokens_check_freq=timedelta(seconds=0.01),
-        )
+        ).set_credentials(Creds(user="-", pw="-"))
         uut.update_token()
         assert not Path("/tokens.lock").exists()

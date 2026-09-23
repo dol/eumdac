@@ -108,6 +108,7 @@ def get_datastore(args: argparse.Namespace, anonymous_allowed: bool = False) -> 
         else:
             token = AccessToken(creds)
     else:
+        # TODO: fix case when there is an auth file, but creds are not provided
         try:
             creds = get_auth_credentials_from_env(emit_warning=False)
         except AuthError as e:
@@ -119,7 +120,7 @@ def get_datastore(args: argparse.Namespace, anonymous_allowed: bool = False) -> 
         if creds is None:
             token: Any = AnonymousAccessToken()
         else:
-            token = OAuth2Token(creds)
+            token = OAuth2Token().set_credentials(creds)
     return DataStore(token)
 
 

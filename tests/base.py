@@ -155,7 +155,7 @@ class ReplayResponsesTestCase(unittest.TestCase):
 
     def setUp(self):
         if INTEGRATION_TESTING:
-            self.oauth2token = OAuth2Token(self.credentials_v2)
+            self.oauth2token = OAuth2Token().set_credentials(self.credentials_v2)
 
             # Do not record the oauth2 flow
             self.requests_mock.add_passthru(CAS_URL)

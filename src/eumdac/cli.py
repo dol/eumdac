@@ -197,7 +197,9 @@ def auth(
     else:
         creds = get_auth_credentials_from_env()
 
-    manager = OAuth2TokenManager(client=client, creds=creds, tokens_file=eumdac_dir / "tokens")
+    manager = OAuth2TokenManager(client=client, tokens_file=eumdac_dir / "tokens").set_credentials(
+        creds
+    )
     manager.update_token(force_recreate=True)
     logger.info(f"Success! Token information written to: {manager.tokens_file}")
 
@@ -278,11 +280,11 @@ def token(args: argparse.Namespace) -> None:
         urls.get("oauthtoken", "cas_authorize_uri"),
         urls.get("oauthtoken", "redirect_uri"),
     )
+    manager = OAuth2TokenManager(client=client, tokens_file=tokens_file)
     try:
-        creds = get_auth_credentials_from_env()
+        manager.set_credentials(get_auth_credentials_from_env())
     except AuthError:
-        creds = None
-    manager = OAuth2TokenManager(client=client, tokens_file=tokens_file, creds=creds)
+        pass
     if not tokens_file.exists():
         remaining_validity = timedelta(0)
     else:
