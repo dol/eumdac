@@ -313,7 +313,7 @@ test-mac-binary:
   extends: .ready_mr
   artifacts:
     reports:
-      junit: test-mac-binary-report.xml
+      junit: eumdac-testing/cli-testing/test-mac-binary-report.xml
 
 test-linux-binary:
   stage: binary_testing
@@ -342,7 +342,7 @@ test-linux-binary:
   extends: .ready_mr
   artifacts:
     reports:
-      junit: test-linux-binary-report.xml
+      junit: eumdac-testing/cli-testing/test-linux-binary-report.xml
 
 test-win10-binary:
   stage: binary_testing
@@ -376,7 +376,7 @@ test-win10-binary:
   extends: .ready_mr
   artifacts:
     reports:
-      junit: test-win10-binary-report.xml
+      junit: eumdac-testing/cli-testing/test-win10-binary-report.xml
 
 test-win11-binary:
   stage: binary_testing
@@ -411,7 +411,7 @@ test-win11-binary:
   extends: .ready_mr
   artifacts:
     reports:
-      junit: test-win11-binary-report.xml
+      junit: eumdac-testing/cli-testing/test-win11-binary-report.xml
 
 generate-docs:
   stage: documentation
