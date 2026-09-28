@@ -284,8 +284,10 @@ class Product:
         with self.open(chunk=(0, 1)) as fsrc:
             if not hasattr(fsrc, "getheader"):
                 return None
-            if fsrc.getheader("Content-Range"):
-                content_size_header = fsrc.getheader("Content-Range").split("/")[1]
+
+            content_range = fsrc.getheader("Content-Range")
+            if content_range is not None:
+                content_size_header = content_range.split("/")[1]
             else:
                 content_size_header = fsrc.getheader("Content-Length")
             if not content_size_header:
