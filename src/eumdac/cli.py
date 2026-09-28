@@ -572,7 +572,7 @@ def _parse_timerange(args: argparse.Namespace) -> Tuple[datetime, datetime]:
 
 def search(args: argparse.Namespace) -> None:
     """eumdac search entrypoint"""
-    products_query, products_count = _search(args)
+    products_query, products_count = _search(args, use_full_search=args.metadata)
 
     limit = args.limit
     products = itertools.islice(products_query, limit)
@@ -596,13 +596,42 @@ def search(args: argparse.Namespace) -> None:
             and product.sensing_start.time() <= daily_window_end.time()
         )
 
+    # Handle --metadata
+    metadata_request = args.metadata
+    metadata_fields = []
+    if metadata_request:
+        # Parse metadata_request
+        if metadata_request == "DEFAULT":
+            metadata_request = "product_id;sensing_start;sensing_end;ingested;md5;satellite;size;instrument;acronym"
+            # Add extra default options for LEO products
+            if "orbit" in products_query.collection.search_options:
+                metadata_request += ";orbit_number;orbit_direction;relative_orbit;cycle_number"
+        metadata_fields = metadata_request.split(";")
+        metadata_fields = list(filter(None, metadata_fields))
+        header = ";".join(metadata_fields)
+        logger.info(header)
+
+    def attr(value: Any) -> str:
+        return f';"{value}"'
+
     num_filtered_products = 0
     for product in products:
         if not args.daily_window or is_product_within_daily_window(
             product, daily_window_start, daily_window_end
         ):
             num_filtered_products += 1
-            logger.info(str(product).replace("\r\n", "-"))
+            line = ""
+            if args.metadata:
+                metadata = ""
+                for field in metadata_fields:
+                    if field == "product_id":
+                        metadata += attr(str(product))
+                    else:
+                        metadata += attr(getattr(product, field, None))
+                line = metadata.lstrip(";")
+            else:
+                line = str(product)
+            logger.info(line)
 
     if num_filtered_products == 0:
         logger.error("No products were found for the given search parameters")
