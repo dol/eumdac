@@ -207,7 +207,7 @@ def safe_run(
             logger.warning(f"\t$ eumdac order restart --failed {app.order}")
 
 
-def _search(args: argparse.Namespace) -> Tuple[SearchResults, int]:
+def _search(args: argparse.Namespace, use_full_search: bool = False) -> Tuple[SearchResults, int]:
     """given search query arguments will return the list of matching products"""
     datastore = get_datastore(args, anonymous_allowed=True)
     products: SearchResults
