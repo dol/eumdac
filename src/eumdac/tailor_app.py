@@ -382,7 +382,7 @@ class DownloadRunFutureFunc(EumdacFutureFunc):
 
 def check_invalid_state_transition_changelog(error: FailedStateTransitionError) -> None:
     fatal_error_logs = {
-        "ERROR": ["INTERNAL ERROR", "incompatible"],
+        "ERROR": ["INTERNAL ERROR"],
     }
     # find messages containing errors
     for severity, filters in fatal_error_logs.items():
@@ -584,9 +584,8 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
             finally:
                 self.state_timer.cancel()
                 if retries >= self.max_retries:
-                    raise FatalTailorError(
-                        EumdacError(f"{self.job_id}: All attempts failed for {product}")
-                    )
+                    logger.warning(f"{self.job_id}: All attempts failed for {product}")
+                    raise GracefulAbortError("All attempts failed.")
 
         return customisation, product
 
@@ -595,6 +594,13 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
 
         self.terminated = self.state.name == "DONE"
         self.failed = self.state.name in ["FAILED", "INACTIVE", "KILLED"]
+
+        # The following log messages are ignored by the retry mechanism
+        # Job fails, but other customisations in the order will continue
+        ignore_messages = [
+            "the input product falls outside the input ROI",
+        ]
+
         if self.terminated:
             return
         if self.failed:
@@ -602,11 +608,13 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
             if not getattr(self.order, "_no_warning_logs", None):
                 log_message = logs.split("\n\n")
                 logger.warning(f"{self.job_id}: {log_message[-1]}")
-            raise FailedStateTransitionError(
-                f"{self.job_id}: Server state is: {self.state.name}",
-                faillog=logs,
-            )
-
+            if not any(message in logs for message in ignore_messages):
+                raise FailedStateTransitionError(
+                    f"{self.job_id}: Server state is: {self.state.name}",
+                    faillog=logs,
+                )
+            else:
+                self.aborted = True
         if self.state.name not in self.state_transitions.keys():
             raise InvalidStateTransitionError(
                 "{self.job_id}: Unexpected State: {self.state.name})",
