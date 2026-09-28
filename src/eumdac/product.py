@@ -272,11 +272,25 @@ class Product:
 
     @property
     def size(self) -> int:
-        """Size of the product"""
+        """Size of the product as reported by its metadata"""
         self._ensure_properties()
         if self._browse_properties:
             return self._browse_properties["productInformation"]["size"]
         return -1
+
+    @property
+    def file_size(self) -> Optional[int]:
+        """Size of the product as reported by the downloaded file size, in bytes"""
+        with self.open(chunk=(0, 1)) as fsrc:
+            if not hasattr(fsrc, "getheader"):
+                return None
+            if fsrc.getheader("Content-Range"):
+                content_size_header = fsrc.getheader("Content-Range").split("/")[1]
+            else:
+                content_size_header = fsrc.getheader("Content-Length")
+            if not content_size_header:
+                return None
+            return int(content_size_header)
 
     @property
     def acronym(self) -> str:
