@@ -1,7 +1,8 @@
-import pytest
 import os
-
 from datetime import timedelta
+
+import pytest
+
 from eumdac.lockfile import open_locked
 
 

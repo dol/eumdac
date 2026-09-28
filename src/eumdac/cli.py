@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import getpass
 import itertools
 import os
 import re
@@ -14,7 +15,7 @@ import stat
 import sys
 import tempfile
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -25,15 +26,23 @@ from requests.exceptions import HTTPError
 
 import eumdac
 import eumdac.common
-from eumdac import DataTailor
 from eumdac.arguments import (
     build_eumdac_parser,
     parse_isoformat_beginning_of_day_default,
     parse_isoformat_end_of_day_default,
 )
+from eumdac.auth import (
+    AuthError,
+    AuthTokens,
+    Creds,
+    NoCredentialsProvidedError,
+    OAuth2Client,
+    OAuth2TokenManager,
+)
 from eumdac.cli_helpers import (
     CredentialsFileNotFoundError,
     _search,
+    get_auth_credentials_from_env,
     get_datastore,
     get_datatailor,
     load_credentials,
@@ -156,64 +165,201 @@ def set_credentials(values: Iterable[str]) -> None:
         )
 
 
-def token(args: argparse.Namespace) -> None:
-    """eumdac token entrypoint"""
-
-    try:
-        creds = load_credentials()
-    except CredentialsFileNotFoundError as exc:
-        raise EumdacError("No credentials found! Please set credentials!") from exc
-
-    try:
-        old_token = ""
-        validity = 86400 if not args.validity else args.validity
-        token = AccessToken(creds, validity=validity)
-        # Request the token value to fetch an actual token
-        str(token)
-        # Manage previously generated tokens: validity and expiration
-        expires_in = token._expiration - time.time()
-        logger.debug(f"Got token {token}, which expires in {expires_in:.2f} seconds")
-        got_new_token = not (
-            old_token == token._access_token
-            or abs(expires_in - token.validity_period) > token.request_margin
+def auth(
+    args: argparse.Namespace, _client: Any | None = None, _eumdac_dir: str | None = None
+) -> None:
+    """auth entry point."""
+    client = _client
+    if client is None:
+        urls = URLs()
+        client = OAuth2Client(
+            urls.get("oauthtoken", "cas_token_uri"),
+            urls.get("oauthtoken", "cas_authorize_uri"),
+            urls.get("oauthtoken", "redirect_uri"),
         )
 
-        if args.force:
-            while not got_new_token:
-                logger.debug(
-                    f"Failed to get new token, got: {token._access_token}, which expires in: {expires_in} seconds"
+    if _eumdac_dir is None:
+        eumdac_dir = get_config_dir()
+    else:
+        eumdac_dir = Path(_eumdac_dir)
+
+    if args.interactive:
+        fail = False
+        creds = Creds(user=input("Username: "), pw=getpass.getpass("Password: "))
+        if not creds.user:
+            logger.error("Please provide a username")
+            fail = True
+        if not creds.pw:
+            logger.error("Please provide a password")
+            fail = True
+        if fail:
+            sys.exit(1)
+    else:
+        creds = get_auth_credentials_from_env()
+
+    manager = OAuth2TokenManager(client=client, tokens_file=eumdac_dir / "tokens").set_credentials(
+        creds
+    )
+    manager.update_token(force_recreate=True)
+    logger.info(f"Success! Token information written to: {manager.tokens_file}")
+
+
+def token(args: argparse.Namespace) -> None:
+    """
+    token entry point.
+    Displays or refreshes the OAuth2 tokens file.
+
+    Without --refresh, the token file is only read and displayed. With
+    --refresh, the stored refresh token is used to obtain and persist a new
+    token set.
+    """
+    if args.v1:
+        try:
+            creds = load_credentials()
+        except CredentialsFileNotFoundError as exc:
+            raise EumdacError("No credentials found! Please set credentials!") from exc
+
+        try:
+            old_token = ""
+            validity = 86400 if not args.validity else args.validity
+            token = AccessToken(creds, validity=validity)
+            # Request the token value to fetch an actual token
+            str(token)
+            # Manage previously generated tokens: validity and expiration
+            expires_in = token._expiration - time.time()
+            logger.debug(f"Got token {token}, which expires in {expires_in:.2f} seconds")
+            got_new_token = not (
+                old_token == token._access_token
+                or abs(expires_in - token.validity_period) > token.request_margin
+            )
+
+            if args.force:
+                while not got_new_token:
+                    logger.debug(
+                        f"Failed to get new token, got: {token._access_token}, which expires in: {expires_in} seconds"
+                    )
+                    old_token = token._access_token
+                    token._revoke()
+                    token._update_token_data()
+                    expires_in = token._expiration - time.time()
+                    logger.debug(f"Got token {token}, which expires in {expires_in} seconds.")
+                    got_new_token = not (
+                        old_token == token._access_token
+                        or abs(expires_in - token.validity_period) > token.request_margin
+                    )
+                logger.warning("Existing tokens have been revoked as per the  --force parameter")
+                logger.warning(
+                    "Note: this has invalidated any other token already in use, effecting other processes using the same credentials"
                 )
-                old_token = token._access_token
-                token._revoke()
-                token._update_token_data()
-                expires_in = token._expiration - time.time()
-                logger.debug(f"Got token {token}, which expires in {expires_in} seconds.")
-                got_new_token = not (
-                    old_token == token._access_token
-                    or abs(expires_in - token.validity_period) > token.request_margin
+            if not args.force and args.validity:
+                logger.warning(
+                    f"The requested validity of {args.validity} seconds may not be applied if a valid token was already available"
                 )
-            logger.warning("Existing tokens have been revoked as per the  --force parameter")
-            logger.warning(
-                "Note: this has invalidated any other token already in use, effecting other processes using the same credentials"
-            )
-        if not args.force and args.validity:
-            logger.warning(
-                f"The requested validity of {args.validity} seconds may not be applied if a valid token was already available"
-            )
-            logger.warning(
-                "Use --force to revoke any current token and get a token with the desired validity, but this will effect other processes using the same credentials"
-            )
-        # Report the validity
-        logger.warning(f"The following token is valid until {token.expiration}")
-        # Show the token to the user
-        print(token)
-    except HTTPError as e:
-        if e.response.status_code == 401:
+                logger.warning(
+                    "Use --force to revoke any current token and get a token with the desired validity, but this will effect other processes using the same credentials"
+                )
+            # Report the validity
+            logger.warning(f"The following token is valid until {token.expiration}")
+            # Show the token to the user
+            print(token)
+        except HTTPError as e:
+            if e.response.status_code == 401:
+                logger.error(
+                    "A token could not be generated with your current credentials. "
+                    f"Get your consumer key and secret from {key_mgmt_url}",
+                )
+            report_request_error(e.response)
+
+        return
+
+    tokens_file = Path(get_config_dir()) / "tokens"
+
+    urls = URLs()
+    client = OAuth2Client(
+        urls.get("oauthtoken", "cas_token_uri"),
+        urls.get("oauthtoken", "cas_authorize_uri"),
+        urls.get("oauthtoken", "redirect_uri"),
+    )
+    manager = OAuth2TokenManager(client=client, tokens_file=tokens_file)
+    try:
+        manager.set_credentials(get_auth_credentials_from_env())
+    except AuthError:
+        pass
+    if not tokens_file.exists():
+        remaining_validity = timedelta(0)
+    else:
+        expires = _get_expires(tokens_file)
+        remaining_validity = expires - datetime.now(tz=timezone.utc)
+    if args.refresh or remaining_validity.total_seconds() < 300:
+        try:
+            manager.update_token(force_refresh=True)
+            if args.verbose:
+                logger.info("Successfully refreshed token!")
+        except NoCredentialsProvidedError:
             logger.error(
-                "A token could not be generated with your current credentials. "
-                f"Get your consumer key and secret from {key_mgmt_url}",
+                "Cannot create token: no credentials. "
+                "Run 'eumdac auth --interactive' or set EUMDAC_USER and EUMDAC_PW environment variables."
             )
-        report_request_error(e.response)
+            exit(1)
+
+        except Exception:
+            logger.warning("Trying to recreate token using username and password")
+            try:
+                manager.update_token(force_recreate=True)
+            except Exception:
+                logger.error("Recreation failed.")
+                logger.error("Run 'eumdac auth' manually to authenticate again.")
+                raise
+
+    _display_tokens(tokens_file, args.verbose)
+
+
+def _get_expires(tokens_file: Path):
+    tokens = AuthTokens.from_file(tokens_file)
+
+    expires = tokens.expires
+    if expires.tzinfo is None:
+        expires = expires.replace(tzinfo=timezone.utc)
+
+    return expires
+
+
+def _display_tokens(tokens_file: Path, verbose: bool) -> None:
+    """Display token information"""
+    tokens = AuthTokens.from_file(tokens_file)
+    if not verbose:
+        print(tokens.access_token, end="")
+        return
+
+    now = datetime.now(tz=timezone.utc)
+    expires = _get_expires(tokens_file)
+    remaining = expires - now
+    is_expired = remaining.total_seconds() <= 0
+
+    if is_expired:
+        status = f"expired {abs(remaining)} ago"
+    else:
+        status = f"valid (expires in {remaining})"
+
+    fields = [
+        ("File", str(tokens_file)),
+        ("Access token", tokens.access_token),
+        ("Refresh token", tokens.refresh_token),
+        ("Token type", tokens.token_type),
+        ("Expires", expires.isoformat(timespec="seconds")),
+        ("Status", status),
+        ("Scope", tokens.scope),
+    ]
+
+    label_width = max(len(label) for label, _ in fields)
+    lines = [
+        "Token information",
+        "-----------------",
+    ]
+
+    lines.extend(f"{label + ':':<{label_width + 1}} {value}" for label, value in fields)
+
+    logger.info("\n".join(lines))
 
 
 def describe(args: argparse.Namespace) -> None:
@@ -609,7 +755,7 @@ def download(args: argparse.Namespace) -> None:
                     )
 
     if args.chain:
-        datatailor = get_datatailor(args, datastore.token)
+        datatailor = get_datatailor(args)
         chain = parse_arguments_resources(args.chain, datatailor, resource="chains")
         order.initialize(
             chain,
@@ -871,7 +1017,7 @@ def order(args: argparse.Namespace) -> None:
             logger.info("Order already completed")
             return
         datastore = get_datastore(args)
-        app = TailorApp(order, datastore, get_datatailor(args, datastore.token))
+        app = TailorApp(order, datastore, get_datatailor(args))
 
     else:
         raise Exception(f"Unknown Order Type: {typ}")
@@ -955,7 +1101,7 @@ def tailor_post_job(args: argparse.Namespace) -> None:
     """eumdac tailor post entrypoint"""
 
     datastore = get_datastore(args)
-    datatailor = get_datatailor(args, datastore.token)
+    datatailor = get_datatailor(args)
     collection_id = args.collection
     product_ids = args.product
 
@@ -1228,9 +1374,7 @@ def tailor_clear_jobs(args: argparse.Namespace) -> None:
 
 def tailor_download(args: argparse.Namespace) -> None:
     """eumdac tailor download entrypoint"""
-    creds = load_credentials()
-    token = AccessToken(creds)
-    customisation = eumdac.datatailor.Customisation(args.job_id, datatailor=DataTailor(token))
+    customisation = eumdac.datatailor.Customisation(args.job_id, datatailor=get_datatailor(args))
     results: Iterable[str] = customisation.outputs
     logger.info(f"Output directory: {os.path.abspath(args.output_dir)}")
     if not os.path.exists(args.output_dir):
@@ -1332,6 +1476,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 
     parser = build_eumdac_parser(
         set_credentials,
+        auth,
         token,
         describe,
         search,

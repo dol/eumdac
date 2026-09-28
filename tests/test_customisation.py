@@ -1,24 +1,23 @@
 import fnmatch
 import io
-import time
 import shutil
+import time
 import unittest
 from datetime import datetime
 
-
-from eumdac.token import AccessToken
+from eumdac.customisation import AlreadyDeletedCustomisationError, Customisation
 from eumdac.datastore import DataStore
-from eumdac.tailor_models import Chain
 from eumdac.datatailor import DataTailor
-from eumdac.customisation import Customisation, AlreadyDeletedCustomisationError
+from eumdac.tailor_models import Chain
+from eumdac.token import AccessToken
 
-from .base import DataServiceTestCase, INTEGRATION_TESTING
+from .base import INTEGRATION_TESTING, DataServiceTestCase
 
 
 class TestCustomisation(DataServiceTestCase):
     def setUp(self):
         super().setUp()
-        self.token = AccessToken(self.credentials)
+        self.token = AccessToken(self.credentials_v1)
         self.datatailor = DataTailor(self.token)
 
     @unittest.skip("Temporarily skipping")
@@ -26,7 +25,7 @@ class TestCustomisation(DataServiceTestCase):
         # format conversion
         chain_config = Chain(product="HRSEVIRI", format="netcdf4", quicklook="hrseviri_png")
         # search for the last product in June 2020
-        datastore = DataStore(self.token)
+        datastore = DataStore(self.oauth2token)
         hrseviri = datastore.get_collection("EO:EUM:DAT:MSG:HRSEVIRI")
         product = hrseviri.search(dtend=datetime(2020, 7, 1)).first()
         # use context manager, to automatically delete customisations at the end even
@@ -155,7 +154,7 @@ class TestCustomisation(DataServiceTestCase):
 
     @classmethod
     def prepare_integration_test(cls):
-        prepare_test_customisation(cls.credentials)
+        prepare_test_customisation(cls.credentials_v1)
 
 
 def prepare_test_customisation(credentials):

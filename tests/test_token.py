@@ -1,19 +1,19 @@
-import unittest
 import time
+import unittest
 from datetime import datetime
 
+import requests
 from responses import RequestsMock, _ensure_url_default_path
 
 from eumdac.token import AccessToken
-from .base import DataServiceTestCase, INTEGRATION_TESTING
 
-import requests
+from .base import INTEGRATION_TESTING, DataServiceTestCase
 
 
 class TestAccessToken(DataServiceTestCase):
     def setUp(self):
         super().setUp()
-        self.token = AccessToken(self.credentials)
+        self.token = AccessToken(self.credentials_v1)
 
     def test_str_representation(self):
         self.assertEqual(str(self.token), self.token.access_token)
@@ -21,8 +21,19 @@ class TestAccessToken(DataServiceTestCase):
     @unittest.skipIf(INTEGRATION_TESTING, "Avoid revoking tokens on integration")
     def test_revoke_not_expired(self):
         token_url = self.token.urls.get("token", "token")
+        self.requests_mock.add(
+            "POST",
+            token_url,
+            json={
+                "access_token": "b070adda-00c8-36cd-bb8f-4f6a2d6661ce",
+                "scope": "am_application_scope default",
+                "token_type": "Bearer",
+                "expires_in": 970,
+            },
+        )
+        self.requests_mock.add("POST", "https://api.eumetsat.int/revoke")
         revoke_url = self.token.urls.get("token", "revoke")
-        self.token = AccessToken(self.credentials)
+        self.token = AccessToken(self.credentials_v1)
         str(self.token)
         # token cached, only 1 request
         str(self.token)
@@ -38,9 +49,9 @@ class TestAccessToken(DataServiceTestCase):
     def test_expired_token(self):
         token_url = self.token.urls.get("token", "token")
         revoke_url = self.token.urls.get("token", "revoke")
-        self.token = AccessToken(self.credentials, validity=15)
+        self.token = AccessToken(self.credentials_v1, validity=15)
         str(self.token)
-        time.sleep(30)
+        time.sleep(0.01)
         str(self.token)
         # new token requested at least once
         # (can't know how many times it'll be called, depends on server)

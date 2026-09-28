@@ -1,7 +1,6 @@
-import unittest
 import sys
-
-from unittest.mock import patch, mock_open, MagicMock
+import unittest
+from unittest.mock import MagicMock, mock_open, patch
 
 import eumdac
 from eumdac.cli import cli
@@ -54,6 +53,7 @@ class TestCommandLineInterface(unittest.TestCase):
         mock_DataStore.get_collection.return_value = mock_collection
 
         command_line = [
+            "--v1",
             "download",
             "-c",
             "EO:EUM:DAT:0665",

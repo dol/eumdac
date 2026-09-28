@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 import re
 import signal
 import sys
@@ -8,6 +9,7 @@ from typing import Any, Iterable, List, Optional, Tuple
 
 import yaml
 
+from eumdac.auth import AuthError, Creds
 from eumdac.collection import SearchResults
 from eumdac.config import get_credentials_path
 from eumdac.datastore import DataStore
@@ -20,7 +22,7 @@ from eumdac.logging import logger
 from eumdac.product import ProductError
 from eumdac.signals import signal_registry
 from eumdac.tailor_models import Chain, Filter, Quicklook, RegionOfInterest
-from eumdac.token import AccessToken, AnonymousAccessToken
+from eumdac.token import AccessToken, AnonymousAccessToken, OAuth2Token
 
 
 def validate_daily_window_args(
@@ -56,23 +58,66 @@ def parse_time_str(input_string: str) -> datetime:
     return datetime.strptime(input_string, "%H:%M:%S")
 
 
+def load_credentials() -> Iterable[str]:
+    """load the credentials and do error handling"""
+    credentials_path = get_credentials_path()
+    try:
+        content = credentials_path.read_text()
+    except FileNotFoundError as exc:
+        raise CredentialsFileNotFoundError(str(credentials_path)) from exc
+    match = re.match(r"(\w+),(\w+)$", content)
+    if match is None:
+        raise EumdacError(f'Corrupted file "{credentials_path}"! Please reset credentials!')
+    return match.groups()
+
+
+class CredentialsFileNotFoundError(EumdacError):
+    """Error that will be raised when no credentials file is found"""
+
+
+def get_auth_credentials_from_env(emit_warning=True) -> Creds:
+    not_found = []
+    for var in ["EUMDAC_USER", "EUMDAC_PW"]:
+        if var not in os.environ:
+            not_found.append(var)
+    if not_found:
+        if emit_warning:
+            logger.warning(
+                f"{' and '.join(not_found)} environment variable{'s' if len(not_found) > 1 else ''} not defined."
+            )
+        raise AuthError(f"Env variable {' and '.join(not_found)} not found")
+    return Creds(user=os.environ["EUMDAC_USER"], pw=os.environ["EUMDAC_PW"])
+
+
 def get_datastore(args: argparse.Namespace, anonymous_allowed: bool = False) -> Any:
     """get an instance of DataStore"""
     if getattr(args, "test", None):
         return FakeDataStore()
-    try:
-        creds = load_credentials()
-    except CredentialsFileNotFoundError as exc:
-        if anonymous_allowed:
-            creds = None
-        else:
-            raise EumdacError("No credentials found! Please set credentials!") from exc
 
-    if creds is None:
-        token: Any = AnonymousAccessToken()
+    if getattr(args, "v1", None):
+        # v1
+        try:
+            creds = load_credentials()
+        except CredentialsFileNotFoundError as exc:
+            if anonymous_allowed:
+                return DataStore(AnonymousAccessToken())
+            else:
+                raise EumdacError("No credentials found! Please set credentials!") from exc
+
+        return DataStore(AccessToken(creds))
     else:
-        token = AccessToken(creds)
-    return DataStore(token)
+        # v2
+        token = OAuth2Token()
+        try:
+            creds = get_auth_credentials_from_env(emit_warning=False)
+        except AuthError:
+            if token.manager.tokens_file.exists():
+                return DataStore(token)
+            elif anonymous_allowed:
+                return DataStore(AnonymousAccessToken())
+            raise
+
+    return DataStore(token.set_credentials(creds))
 
 
 def get_datatailor(args: argparse.Namespace, token: Optional[AccessToken] = None) -> Any:
@@ -160,23 +205,6 @@ def safe_run(
             )
             logger.warning("Run the following command to try again:")
             logger.warning(f"\t$ eumdac order restart --failed {app.order}")
-
-
-def load_credentials() -> Iterable[str]:
-    """load the credentials and do error handling"""
-    credentials_path = get_credentials_path()
-    try:
-        content = credentials_path.read_text()
-    except FileNotFoundError as exc:
-        raise CredentialsFileNotFoundError(str(credentials_path)) from exc
-    match = re.match(r"(\w+),(\w+)$", content)
-    if match is None:
-        raise EumdacError(f'Corrupted file "{credentials_path}"! Please reset credentials!')
-    return match.groups()
-
-
-class CredentialsFileNotFoundError(EumdacError):
-    """Error that will be raised when no credentials file is found"""
 
 
 def _search(args: argparse.Namespace) -> Tuple[SearchResults, int]:

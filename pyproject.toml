@@ -1,18 +1,38 @@
 [project]
 name = "eumdac"
-version = "2.3.0"
-description = "Add your description here"
+version = "4.0.0.dev0"
+description = "EUMETSAT Data Access Client"
 readme = "README.md"
-authors = [
-    { name = "Christopher Saloman", email = "christopher.saloman@eumetsat.int" }
+authors = [{ name = "EUMETSAT", email = "ops@eumetsat.int" }]
+license = "MIT"
+requires-python = ">=3.10"
+keywords = ["EUMETSAT", "satellite data", "data access", "eumdac"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Topic :: Scientific/Engineering :: Atmospheric Science",
 ]
-requires-python = ">=3.9"
 dependencies = [
     "paho-mqtt>=2.1.0",
     "pyyaml>=6.0.3",
     "requests>=2.32.5",
     "urllib3>=2.6.3",
 ]
+
+[project.urls]
+Homepage = "https://gitlab.eumetsat.int/eumetlab/data-services/eumdac"
+Documentation = "https://user.eumetsat.int/resources/user-guides/eumetsat-data-access-client-eumdac-guide"
+"API Reference" = "https://usc.tools.eumetsat.int/docs/eumdac/"
 
 [project.scripts]
 eumdac = "eumdac.cli:cli"
@@ -26,8 +46,10 @@ dev = [
     "black>=25.11.0",
     "coverage>=7.10.7",
     "isort>=6.1.0",
+    "pyfakefs>=5.10.2",
     "pytest>=8.4.2",
     "pytest-cov>=7.1.0",
+    "requests-mock>=1.12.1",
     "responses>=0.26.0",
     "ruff>=0.15.12",
     "sh>=2.2.2",

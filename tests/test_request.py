@@ -1,10 +1,10 @@
-import pytest
-
 import datetime
 import json
+
+import pytest
 import requests
 
-from eumdac.request import get, post, patch, put, delete
+from eumdac.request import delete, get, patch, post, put
 
 
 class MockResponse:
@@ -35,7 +35,9 @@ def test_request_should_retry(message):
     jsons = [
         {
             "message": {
-                "retryAfter": (datetime.timedelta(seconds=5) + datetime.datetime.now()).timestamp()
+                "retryAfter": (
+                    datetime.timedelta(seconds=0.01) + datetime.datetime.now()
+                ).timestamp()
                 * 1000,
                 "reason": "test",
             }
@@ -54,7 +56,7 @@ def test_request_should_retry(message):
     from eumdac.request import _should_retry
 
     r = MockResponse(429, json.dumps(jsons[message]))
-    assert _should_retry(r, 1)
+    assert _should_retry(r, 0.01, 0.01)
 
 
 @pytest.mark.parametrize("status_code", [200, 400, 500])

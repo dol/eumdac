@@ -1,21 +1,19 @@
 import unittest
-import time
 from unittest import mock
 
-
-from eumdac.token import AccessToken
-from eumdac.datatailor import DataTailor
 from eumdac.customisation import Customisation
-from eumdac.tailor_models import Chain, Filter, RegionOfInterest, Quicklook
+from eumdac.datatailor import DataTailor
+from eumdac.tailor_models import Chain, Filter, Quicklook, RegionOfInterest
+from eumdac.token import AccessToken
 
-from .base import DataServiceTestCase, INTEGRATION_TESTING
+from .base import INTEGRATION_TESTING, DataServiceTestCase
 
 
 # @pytest.mark.skip("Temporarily skipping")
 class TestDataTailor(DataServiceTestCase):
     def setUp(self):
         super().setUp()
-        self.token = AccessToken(self.credentials)
+        self.token = AccessToken(self.credentials_v1)
         self.datatailor = DataTailor(self.token)
 
     @unittest.skipIf(INTEGRATION_TESTING, "Tested in unit testing phase")
@@ -68,8 +66,17 @@ class TestDataTailor(DataServiceTestCase):
 
     @unittest.skipIf(INTEGRATION_TESTING, "Only checking the interface.")
     def test_create_customisation(self):
-        self.token._access_token = "b070adda-00c8-36cd-bb8f-4f6a2d6661ce"
-        self.token._expiration = time.time() + 1000
+        token_url = self.token.urls.get("token", "token")
+        self.requests_mock.add(
+            "POST",
+            token_url,
+            json={
+                "access_token": "b070adda-00c8-36cd-bb8f-4f6a2d6661ce",
+                "scope": "am_application_scope default",
+                "token_type": "Bearer",
+                "expires_in": 970,
+            },
+        )
         self.requests_mock.add(
             "POST",
             self.datatailor.urls.get("tailor", "customisations"),
@@ -192,7 +199,7 @@ class TestDataTailor(DataServiceTestCase):
 
     @classmethod
     def prepare_integration_test(cls):
-        prepare_test_datatailor(cls.credentials)
+        prepare_test_datatailor(cls.credentials_v1)
 
 
 def prepare_test_datatailor(credentials):

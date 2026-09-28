@@ -1,9 +1,9 @@
 from datetime import datetime
 
-from eumdac.token import AccessToken
+from eumdac.collection import Collection
 from eumdac.datastore import DataStore
 from eumdac.product import Product
-from eumdac.collection import Collection
+
 from .base import DataServiceTestCase
 
 
@@ -28,8 +28,7 @@ class TestProduct(DataServiceTestCase):
 
     def setUp(self):
         super().setUp()
-        self.token = AccessToken(self.credentials)
-        self.datastore = DataStore(token=self.token)
+        self.datastore = DataStore(token=self.oauth2token)
         self.product = Product(self.collection_id, self.product_id, self.datastore)
 
     def test_string_representation(self):
@@ -98,8 +97,7 @@ class TestProduct(DataServiceTestCase):
 class TestGetProductProperties(DataServiceTestCase):
     def setUp(self):
         super().setUp()
-        self.token = AccessToken(self.credentials)
-        self.datastore = DataStore(token=self.token)
+        self.datastore = DataStore(token=self.oauth2token)
         self.products_setup_dict = self.products_setup()
 
     # Helpers

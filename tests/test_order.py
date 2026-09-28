@@ -1,15 +1,14 @@
-import pytest
-
 from pathlib import Path
 
-from eumdac.tailor_models import Chain
+import pytest
+
 from eumdac.order import (
     Order,
     new_order_filename,
     resolve_order,
 )
-
-from tests.base import FakeProduct, FakeCollection, FakeTailor
+from eumdac.tailor_models import Chain
+from tests.base import FakeCollection, FakeProduct, FakeTailor
 
 order_test_path = Path("test_order.yml")
 

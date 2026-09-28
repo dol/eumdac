@@ -109,17 +109,6 @@ def test_assert_list_contains_with_indifferent_order():
 
 
 @unittest.skipIf(INTEGRATION_TESTING, "Covered by unit testing")
-def test_set_credentials(temp_config_dir):
-    args = "--set-credentials user password".split()
-    expected = (
-        "Credentials are correct. Token was generated:",
-        "Credentials are written to file",
-    )
-    with patch("eumdac.token.AccessToken.access_token", "TOKEN"):
-        assert_eumdac_output(args, expected)
-
-
-@unittest.skipIf(INTEGRATION_TESTING, "Covered by unit testing")
 def test_download_product(temp_credentials, temp_output_dir):
     args = f"download -c MockCollection -p MockProduct -o {temp_output_dir} --test".split()
     expected = (

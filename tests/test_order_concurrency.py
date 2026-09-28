@@ -1,10 +1,10 @@
+import concurrent.futures
 from pathlib import Path
+
 from eumdac.order import (
     Order,
 )
-import concurrent.futures
-
-from tests.base import FakeProduct, FakeCollection
+from tests.base import FakeCollection, FakeProduct
 
 
 def update_order(order, cid, pid, status, download_state):

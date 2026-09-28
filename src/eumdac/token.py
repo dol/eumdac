@@ -16,6 +16,7 @@ from requests.auth import AuthBase, HTTPBasicAuth
 from requests.structures import CaseInsensitiveDict
 
 import eumdac.common
+from eumdac.auth import TOKENS_FILE_STD_PATH, Creds, OAuth2Client, OAuth2TokenManager
 from eumdac.errors import EumdacError
 from eumdac.logging import logger
 from eumdac.request import post
@@ -97,7 +98,7 @@ class HTTPBearerAuth(AuthBase):
         """Returns the given 'request' with the Bearer authentication parameter attached to the headers."""
         if not request.headers:
             request.headers = CaseInsensitiveDict({})
-        request.headers["authorization"] = f"Bearer {self.token}"
+        request.headers["Authorization"] = f"Bearer {self.token}"
         return request
 
 
@@ -107,10 +108,58 @@ class BaseToken(metaclass=abc.ABCMeta):
     urls: URLs
 
     @property
-    def auth(self) -> Optional[AuthBase]:
-        """To be overloaded in subclasses, shall return a configured AuthBase instance."""
-        # overload in subclasses
-        pass
+    @abc.abstractmethod
+    def auth(self) -> AuthBase:
+        raise NotImplementedError
+
+
+class OAuth2Token(BaseToken):
+    """EUMETSAT API OAuth2 token
+
+    Handles the OAuth2 authorization flow, including automatic token
+    refresh, recreation and persistence of tokens between sessions.
+    The str representation of OAuth2Token instances will be the current
+    access token value.
+
+    Wraps an OAuth2TokenManager which performs the actual token requests,
+    storing and sharing tokens with other EUMDAC sessions through a tokens
+    file in eumdac's configuration directory.
+    """
+
+    def __init__(self, urls: Optional[URLs] = None) -> None:
+        """Initializes the OAuth2Token, but does not request a token.
+
+        Parameters
+        ----------
+        - `urls`: *URLs, optional*
+            URLs instance to be used, will be initialized to the default if not provided.
+        """
+        self.urls = URLs()
+        client = OAuth2Client(
+            self.urls.get("oauthtoken", "cas_token_uri"),
+            self.urls.get("oauthtoken", "cas_authorize_uri"),
+            self.urls.get("oauthtoken", "redirect_uri"),
+        )
+        self.manager = OAuth2TokenManager(
+            client=client,
+            tokens_file=TOKENS_FILE_STD_PATH,
+        )
+
+    def set_credentials(self, creds: Creds):
+        """Set the credentials to be used."""
+        self.manager = self.manager.set_credentials(creds)
+        return self
+
+    def __str__(self) -> str:
+        """Return the current token in str form."""
+        token = self.manager.update_token()
+        return token.access_token
+
+    @property
+    def auth(self) -> AuthBase:
+        """Authentication object using the current token"""
+        token = self.manager.update_token()
+        return HTTPBearerAuth(token.access_token)
 
 
 class AccessToken(BaseToken):
@@ -156,7 +205,12 @@ class AccessToken(BaseToken):
         """
         self.credentials = Credentials(*credentials)
         self.validity_period = validity
-        self.urls = urls or URLs()
+        if urls is None:
+            urls = URLs()
+            # update endpoints to target v1 API
+            for opt in ("version_os", "version_browse", "version_download"):
+                urls.set("DEFAULT", opt, "1.0.0")
+        self.urls = urls
         self.cache = cache
 
     def __str__(self) -> str:
