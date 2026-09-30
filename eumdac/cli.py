@@ -455,7 +455,7 @@ def search(args: argparse.Namespace) -> None:
     metadata_request = args.metadata
     metadata_fields = []
     if metadata_request:
-        metadata_request = metadata_request.strip("'\"") # Windows compatibility
+        metadata_request = metadata_request.strip("'\"")  # Windows compatibility
         # Parse metadata_request
         if metadata_request == "DEFAULT":
             metadata_request = "product_id;sensing_start;sensing_end;ingested;md5;satellite;size;instrument;acronym"
