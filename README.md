@@ -138,6 +138,51 @@ INTEGRATION_TESTING= on CONSUMER_KEY=abc CONSUMER_SECRET=xyz EUMDAC_USER=user EU
 ```
 More information about the mock object library you can find in the [python documentation](https://docs.python.org/3/library/unittest.mock.html).
 
+### Version Management
+
+**Single source of truth:** `pyproject.toml`. Never edit `_meta.py` manually.
+
+```bash
+# View
+uv version
+
+# Bump
+uv version patch     # 4.0.0 → 4.0.1
+uv version minor     # 4.0.0 → 4.1.0
+uv version major     # 4.0.0 → 5.0.0
+
+# Exact (including dev suffixes)
+uv version 4.0.1.dev0
+```
+
+#### Release flow
+
+```bash
+# 1. Set release version
+uv version 4.2.1
+
+# 2. Commit and tag
+git add pyproject.toml
+git commit -m "Bump to 4.2.1"
+git tag v4.2.1
+git push --follow-tags
+```
+
+#### Dev versions
+
+Use explicit PEP 440 strings:
+
+```bash
+uv version 4.0.1.dev0   # development build
+uv version 4.0.1        # strip suffix for release
+```
+
+#### Runtime
+
+```python
+import eumdac; print(eumdac.__version__)
+```
+
 ## License
 This code is licensed under an MIT license. See file LICENSE.txt for details on the usage and distribution terms. No dependencies are distributed as part of this package.
 
