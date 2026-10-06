@@ -159,7 +159,7 @@ build-win-exec:
     - cd win
     - python update-version.py
     - cd ..
-    - pyinstaller win\eumdac-win --add-data "src\eumdac\endpoints.ini;eumdac" --onefile --name eumdac --version-file=win\eumdac-win-version.py --icon win\eumdac-logo.png
+    - pyinstaller win\eumdac-win --add-data "src\eumdac\endpoints.ini;eumdac" --onefile --name eumdac --version-file=win\eumdac-win-version.py --icon win\eumdac-logo.png --copy-metadata eumdac
     - copy .\dist\eumdac.exe $BINARY_NAME
   artifacts:
     name: "eumdac-win"
@@ -207,7 +207,7 @@ build-linux-exec:
       # Install EUMDAC
     - pip install .
     # Create the EUMDAC executable
-    - pyinstaller bin/eumdac --add-data "src/eumdac/endpoints.ini:eumdac" --onefile --name eumdac
+    - pyinstaller bin/eumdac --add-data "src/eumdac/endpoints.ini:eumdac" --onefile --name eumdac --copy-metadata eumdac
     # Rename the executable to the target binary name
     - mv dist/eumdac $BINARY_NAME
   artifacts:
@@ -252,7 +252,7 @@ build-mac-binary:
     - pip install .
     - pip install pyinstaller
     - pyinstaller --version
-    - pyinstaller bin/eumdac --add-data "src/eumdac/endpoints.ini:eumdac"
+    - pyinstaller bin/eumdac --add-data "src/eumdac/endpoints.ini:eumdac" --copy-metadata eumdac
       --onefile --name eumdac.cli --target-architecture=x86_64
     - mkdir -p dist/x86_64/
     - mv dist/eumdac.cli dist/x86_64/$BINARY_NAME
@@ -264,7 +264,7 @@ build-mac-binary:
     - pip install .
     - pip install pyinstaller
     - pyinstaller --version
-    - pyinstaller bin/eumdac --add-data "src/eumdac/endpoints.ini:eumdac"
+    - pyinstaller bin/eumdac --add-data "src/eumdac/endpoints.ini:eumdac" --copy-metadata eumdac
       --onefile --name eumdac.cli --target-architecture=arm64
     - mkdir -p dist/arm64/
     - mv dist/eumdac.cli dist/arm64/$BINARY_NAME
