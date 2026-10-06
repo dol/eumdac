@@ -10,7 +10,7 @@ from xml.etree import ElementTree
 
 import requests
 
-import eumdac.common
+import eumdac
 from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.request import get
 
@@ -261,10 +261,10 @@ class SearchResults:
                 url,
                 params=params,
                 auth=auth,
-                headers=eumdac.common.headers,
+                headers=eumdac.headers,
             )
         else:
-            response = session.get(url, params=params, auth=auth, headers=eumdac.common.headers)
+            response = session.get(url, params=params, auth=auth, headers=eumdac.headers)
         eumdac_raise_for_status(
             f"Search query load page failed for {self.collection} with {self._query}",
             response,
@@ -383,7 +383,7 @@ class Collection:
             url,
             params={"format": "json"},
             auth=auth,
-            headers=eumdac.common.headers,
+            headers=eumdac.headers,
         )
         eumdac_raise_for_status(
             f"Could not get properties of {self._id}", response, CollectionError
@@ -431,7 +431,7 @@ class Collection:
         response = get(
             url,
             auth=auth,
-            headers=eumdac.common.headers,
+            headers=eumdac.headers,
         )
         eumdac_raise_for_status("Could not get search product type", response, CollectionError)
         api_response = json.loads(response.text)
@@ -470,7 +470,7 @@ class Collection:
             response = get(
                 url,
                 auth=auth,
-                headers=eumdac.common.headers,
+                headers=eumdac.headers,
             )
             eumdac_raise_for_status(
                 f"Could not get search options for {self._id}", response, CollectionError

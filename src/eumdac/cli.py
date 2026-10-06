@@ -25,7 +25,6 @@ import yaml.scanner
 from requests.exceptions import HTTPError
 
 import eumdac
-import eumdac.common
 from eumdac.arguments import (
     build_eumdac_parser,
     parse_isoformat_beginning_of_day_default,
@@ -1498,7 +1497,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
     init_logger("INFO")
 
     # Change referer to mark CLI usage
-    eumdac.common.headers["referer"] = "EUMDAC.CLI"
+    eumdac.headers["referer"] = "EUMDAC.CLI"
 
     # append piped args
     if not sys.stdin.isatty():

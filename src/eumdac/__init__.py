@@ -39,36 +39,23 @@ For all queries on this software package, please contact [ops@eumetsat.int](mail
 
 """
 
-from importlib.metadata import PackageNotFoundError
-from importlib.metadata import metadata as _package_metadata
-from importlib.metadata import version as _package_version
-
+from ._meta import (
+    __author__,
+    __author_email__,
+    __description__,
+    __license__,
+    __title__,
+    __url__,
+    __version__,
+)
 from .datastore import DataStore
 from .datatailor import DataTailor
 from .token import AccessToken
 
-try:
-    _metadata = _package_metadata("eumdac")
-    __version__ = _package_version("eumdac")
-except PackageNotFoundError:  # running from uninstalled source tree
-    _metadata = None
-    __version__ = "0.0.0.dev0"
-
-if _metadata is not None:
-    __title__ = _metadata["Name"]
-    __description__ = _metadata["Summary"]
-    __author_email__ = _metadata["Author-email"]
-    __license__ = _metadata["License"]
-    __url__ = _metadata.get_all("Project-URL")[0].split(", ", 1)[1]
-    __author__ = _metadata["Author-email"].rsplit(" <", 1)[0]
-else:
-    # Defaults
-    __title__ = "eumdac"
-    __description__ = "EUMETSAT Data Access Client"
-    __author_email__ = "ops@eumetsat.int"
-    __license__ = "MIT"
-    __url__ = "https://gitlab.eumetsat.int/eumetlab/data-services/eumdac"
-    __author__ = "EUMETSAT"
+headers = {
+    "referer": "EUMDAC.LIB",
+    "User-Agent": f"{__title__}/{__version__}",
+}
 
 __all__ = [
     "__author__",

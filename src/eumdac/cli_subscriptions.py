@@ -25,7 +25,6 @@ import yaml
 from paho.mqtt.client import Client, MQTTMessage, Properties
 
 import eumdac
-import eumdac.common
 from eumdac import cli
 from eumdac.cli_helpers import (
     _search,
@@ -92,7 +91,7 @@ def subscription(
 ) -> None:
     """eumdac subscription entrypoint"""
 
-    eumdac.common.headers["referer"] += " DSN"
+    eumdac.headers["referer"] += " DSN"
 
     if args.subscription_command == "list":
         subscription_list(args)

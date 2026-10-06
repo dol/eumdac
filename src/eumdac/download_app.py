@@ -17,7 +17,7 @@ from hashlib import md5
 from pathlib import Path
 from typing import Any, Generator, List, Mapping, Optional, Protocol, Set, Tuple
 
-import eumdac.common
+import eumdac
 import eumdac.config
 import eumdac.product
 from eumdac.futures import EumdacFutureFunc, EumdacThreadPoolExecutor, FutureAbortedError
@@ -465,7 +465,7 @@ class DownloadChunkFunc(EumdacFutureFunc):
                 if self.aborted:
                     raise FutureAbortedError()
                 try:
-                    modified_referer = f"{eumdac.common.headers['referer']} JobID: {job_id[1]}"
+                    modified_referer = f"{eumdac.headers['referer']} JobID: {job_id[1]}"
                     with product.open(
                         entry=entry,
                         chunk=chunk_range,
