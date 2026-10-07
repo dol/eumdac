@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Any, Callable, Optional, Sequence, Union
 
 import eumdac
+import eumdac.config
 from eumdac.logging import logger
 from eumdac.token import URLs
 

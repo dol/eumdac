@@ -6,6 +6,7 @@ import json
 from typing import TYPE_CHECKING
 
 import eumdac
+import eumdac.config
 from eumdac.customisation import Customisation
 from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.request import get, post
@@ -57,7 +58,7 @@ class DataTailor:
         response = get(
             url,
             auth=self.token.auth,
-            headers=eumdac.headers,
+            headers=eumdac.config.headers,
         )
         eumdac_raise_for_status("Could not get customisations", response, DataTailorError)
         customisations = response.json()["data"]
@@ -72,7 +73,7 @@ class DataTailor:
             response = get(
                 url,
                 auth=auth,
-                headers=eumdac.headers,
+                headers=eumdac.config.headers,
             )
             eumdac_raise_for_status("Could not get info", response, DataTailorError)
             self._info = response.json()
@@ -87,7 +88,7 @@ class DataTailor:
             response = get(
                 url,
                 auth=auth,
-                headers=eumdac.headers,
+                headers=eumdac.config.headers,
             )
             eumdac_raise_for_status("Could not get user_info", response, DataTailorError)
             self._user_info = response.json()
@@ -101,7 +102,7 @@ class DataTailor:
         response = get(
             url,
             auth=auth,
-            headers=eumdac.headers,
+            headers=eumdac.config.headers,
         )
         eumdac_raise_for_status("Could not get quota", response, DataTailorError)
         return response.json()
@@ -181,7 +182,7 @@ class DataTailor:
             auth=self.token.auth,
             params=params,
             files=data,
-            headers=eumdac.headers,
+            headers=eumdac.config.headers,
         )
 
         eumdac_raise_for_status("Could not add customizations", response, DataTailorError)

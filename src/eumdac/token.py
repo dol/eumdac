@@ -16,6 +16,7 @@ from requests.auth import AuthBase, HTTPBasicAuth
 from requests.structures import CaseInsensitiveDict
 
 import eumdac
+import eumdac.config
 from eumdac.auth import TOKENS_FILE_STD_PATH, Creds, OAuth2Client, OAuth2TokenManager
 from eumdac.errors import EumdacError
 from eumdac.logging import logger
@@ -276,7 +277,7 @@ class AccessToken(BaseToken):
             self.urls.get("token", "token"),
             auth=auth,
             data={"grant_type": "client_credentials", "validity_period": self.validity_period},
-            headers=eumdac.headers,
+            headers=eumdac.config.headers,
         )
         response.raise_for_status()
         token_data = response.json()
@@ -290,7 +291,7 @@ class AccessToken(BaseToken):
             self.urls.get("token", "revoke"),
             auth=auth,
             data={"grant_type": "client_credentials", "token": self._access_token},
-            headers=eumdac.headers,
+            headers=eumdac.config.headers,
         )
         response.raise_for_status()
         self._expiration = 0

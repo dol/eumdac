@@ -52,11 +52,6 @@ from .datastore import DataStore
 from .datatailor import DataTailor
 from .token import AccessToken
 
-headers = {
-    "referer": "EUMDAC.LIB",
-    "User-Agent": f"{__title__}/{__version__}",
-}
-
 __all__ = [
     "__author__",
     "__author_email__",

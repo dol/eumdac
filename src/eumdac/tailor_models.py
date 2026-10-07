@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 import requests
 
 import eumdac
+import eumdac.config
 from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.request import _request
 
@@ -193,6 +194,6 @@ class DataTailorCRUD:
 
     def _request(self, method: str, url: str, **options: Any) -> requests.Response:
         """Perform a 'method' request to 'url' with 'options'."""
-        response = _request(method, url, headers=eumdac.headers, **options)
+        response = _request(method, url, headers=eumdac.config.headers, **options)
         eumdac_raise_for_status(f"Request for {self.Model} failed.", response, EumdacError)
         return response

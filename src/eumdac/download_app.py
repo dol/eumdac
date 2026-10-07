@@ -465,7 +465,7 @@ class DownloadChunkFunc(EumdacFutureFunc):
                 if self.aborted:
                     raise FutureAbortedError()
                 try:
-                    modified_referer = f"{eumdac.headers['referer']} JobID: {job_id[1]}"
+                    modified_referer = f"{eumdac.config.headers['referer']} JobID: {job_id[1]}"
                     with product.open(
                         entry=entry,
                         chunk=chunk_range,

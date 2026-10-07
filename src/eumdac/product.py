@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Dict, Tuple
 from urllib3 import HTTPResponse
 
 import eumdac
+import eumdac.config
 from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.logging import logger
 from eumdac.request import get
@@ -138,7 +139,7 @@ class Product:
             url,
             params={"format": "json"},
             auth=auth,
-            headers=eumdac.headers,
+            headers=eumdac.config.headers,
         )
         eumdac_raise_for_status(
             f"Product {self._id} not found in {self.collection._id}",
@@ -176,7 +177,7 @@ class Product:
             url,
             params={"format": "json"},
             auth=auth,
-            headers=eumdac.headers,
+            headers=eumdac.config.headers,
         )
         eumdac_raise_for_status(
             f"Product {self._id} not found in {self.collection._id}",
@@ -613,7 +614,7 @@ class Product:
             url += "/entry"
             params = {"name": entry}
 
-        headers = eumdac.headers.copy()
+        headers = eumdac.config.headers.copy()
         if chunk:
             headers = {**headers, "Range": f"bytes={chunk[0]}-{chunk[1]-1}"}
         if custom_headers:

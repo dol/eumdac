@@ -3,6 +3,8 @@
 import os
 from pathlib import Path
 
+import eumdac
+
 
 def get_config_dir() -> Path:
     """Path to the configuration directory of eumdac"""
@@ -22,6 +24,11 @@ def get_url_path() -> Path:
     r.mkdir(parents=True, exist_ok=True)
     return r
 
+
+headers = {
+    "referer": "EUMDAC.LIB",
+    "User-Agent": f"{eumdac.__title__}/{eumdac.__version__}",
+}
 
 # Configuration for download_app.py
 download_app_max_chunk_download_attempts = 5
