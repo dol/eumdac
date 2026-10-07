@@ -18,7 +18,7 @@ import uuid
 from collections import defaultdict
 from collections.abc import Iterable
 from datetime import datetime, timedelta
-from multiprocessing import Process
+from multiprocessing import Process, freeze_support, get_context
 from pathlib import Path
 from typing import Any
 
@@ -1006,9 +1006,48 @@ class SubscriptionOrder(Order):
         return order_fn
 
 
+def _get_mp_context():
+    """Platform-appropriate multiprocessing context.
+    Windows and macOS only support 'spawn'; on Linux 'fork' is supported
+    """
+    if sys.platform.startswith("win") or sys.platform.startswith("darwin"):
+        return get_context("spawn")
+    return get_context("fork")
+
+
+def _wait_for_startup(process: "Process", name: str, timeout: float = 15.0) -> bool:
+    """Poll until a freshly started process is confirmed alive (or dead)."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if process.is_alive():
+            # Give it a moment to die from a bad exit path (arg parsing etc.)
+            time.sleep(0.2)
+            if process.is_alive():
+                return True
+        if process.exitcode is not None:
+            break
+        time.sleep(0.1)
+    if not process.is_alive():
+        logger.debug(f"{name} process terminated with code {process.exitcode}")
+        return False
+    return True
+
+
+def _stop_processes(*processes) -> None:
+    """Terminate processes, ignoring double-shutdown."""
+    for p in processes:
+        try:
+            if p.is_alive():
+                p.terminate()
+            p.join(timeout=5)
+        except Exception as e:
+            logger.debug(f"Failed to stop process {getattr(p, 'pid', '?')}: {e}")
+
+
 def handle_livefeed(args: argparse.Namespace) -> Any:
     from eumdac import cli  # deferred: breaks the cli <-> cli_subscriptions import cycle
 
+    freeze_support()
     tag = str(uuid.uuid4())
 
     def wire_arg(
@@ -1089,31 +1128,25 @@ def handle_livefeed(args: argparse.Namespace) -> Any:
         listener_args.append("--trace")
         downloader_args.append("--trace")
 
+    ctx = _get_mp_context()
+
     logger.debug("Spawning subprocesses")
-    p_listener = Process(target=cli.cli, args=(listener_args,))
+    p_listener = ctx.Process(target=cli.cli, args=(listener_args,))
     p_listener.start()
-    # Wait two seconds for the listener to start and check before starting the downloader
-    time.sleep(2)
-    if not p_listener.is_alive():
-        logger.debug(f"Listener process terminated with code {p_listener.exitcode}")
+    if not _wait_for_startup(p_listener, "Listener"):
         logger.error("Failed to start listener process, please review your input.")
-        p_listener.join()
+        _stop_processes(p_listener)
         sys.exit(1)
 
-    p_downloader = Process(target=cli.cli, args=(downloader_args,))
+    p_downloader = ctx.Process(target=cli.cli, args=(downloader_args,))
     p_downloader.start()
-    time.sleep(0.5)
-    if not p_downloader.is_alive():
-        logger.debug(f"Downloader process terminated with code {p_listener.exitcode}")
+    if not _wait_for_startup(p_downloader, "Downloader"):
         logger.error("Failed to start downloader process, please review your input.")
-        p_listener.terminate()
-        p_listener.join()
-        p_downloader.join()
+        _stop_processes(p_listener, p_downloader)
         sys.exit(1)
 
-    done = False
     try:
-        while not done:
+        while True:
             logger.trace("Checking status of subprocesses...")
             if not p_listener.is_alive():
                 logger.debug(f"Listener process terminated with code {p_listener.exitcode}")
@@ -1121,8 +1154,8 @@ def handle_livefeed(args: argparse.Namespace) -> Any:
                     f"Listener process with PID {p_listener.pid} is no longer running, restarting..."
                 )
                 p_listener.join()
-                delete_process_file(p_listener.pid)  # type: ignore
-                p_listener = Process(target=cli.cli, args=(listener_args,))
+                delete_process_file(p_listener.pid)
+                p_listener = ctx.Process(target=cli.cli, args=(listener_args,))
                 p_listener.start()
             if not p_downloader.is_alive():
                 logger.debug(f"Downloader process terminated with code {p_downloader.exitcode}")
@@ -1130,31 +1163,40 @@ def handle_livefeed(args: argparse.Namespace) -> Any:
                     f"Downloader process with PID {p_downloader.pid} is no longer running, restarting..."
                 )
                 p_downloader.join()
-                delete_process_file(p_downloader.pid)  # type: ignore
-                p_downloader = Process(target=cli.cli, args=(downloader_args,))
+                delete_process_file(p_downloader.pid)
+                p_downloader = ctx.Process(target=cli.cli, args=(downloader_args,))
                 p_downloader.start()
             # Wait before trying to revive the processes again
             time.sleep(5)
     except KeyboardInterrupt:
         logger.info("Shutting down")
     finally:
-        # Wait for the processes to finish one last time
-        p_listener.join()
-        p_downloader.join()
+        _stop_processes(p_listener, p_downloader)
 
 
 def delete_process_file(pid: int) -> None:
+    process_file_deleted = False
     try:
         hostname = socket.gethostname()
         process_dir = config.eumdac_home / "subscriptions/processes"
-        processes = [(fn, load_json(fn)) for fn in process_dir.glob("*.process")]
-        for process in processes:
-            if int(process[1]["pid"]) == pid and process[1]["host"] == hostname:
-                logger.warning(
-                    f"Manually deleting leftover process file {(process_dir / process[0])}"
-                )
-                # Remnant process, delete file
-                (process_dir / process[0]).unlink(missing_ok=True)
-                return
+        for process_file in process_dir.glob("*.process"):
+            p = load_json(process_file)
+            if int(p["pid"]) == pid and p["host"] == hostname:
+                logger.warning(f"Manually deleting leftover process file {process_file}")
+                process_file.unlink(missing_ok=True)
+                process_file_deleted = True
+                break
     except Exception as e:
-        logger.debug(f"Failed to delete process file for {pid}", e)
+        logger.debug(f"Failed to delete process file for {pid}: {e}")
+
+    # Cleanup on Windows: process file deletion does not
+    # imply the process is gone; kill leftovers to avoid zombie processes.
+    if sys.platform.startswith("win") and process_file_deleted:
+        try:
+            subprocess.run(
+                ["TASKKILL", "/F", "/T", "/PID", str(pid)],
+                capture_output=True,
+                timeout=5,
+            )
+        except Exception as e:
+            logger.debug(f"Failed to kill leftover process {pid}: {e}")
