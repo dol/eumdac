@@ -65,7 +65,11 @@ def apply_env_overrides(parser: ConfigParser) -> None:
     (e.g. 'download product'). Unknown variables are ignored with a warning.
     """
     for name, value in sorted(os.environ.items()):
-        if not name.startswith(EUMDAC_ENV_PREFIX) or name in _RESERVED:
+        if (
+            not name.startswith(EUMDAC_ENV_PREFIX)
+            or name.startswith("EUMDAC_TESTING_")
+            or name in _RESERVED
+        ):
             continue
         parts = name[len(EUMDAC_ENV_PREFIX) :].lower().split("_", 1)
         section = parser.default_section if len(parts) == 1 else parts[0]
