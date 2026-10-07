@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import abc
-import sys
 import time
+from collections.abc import Iterable
 from configparser import ConfigParser
 from datetime import datetime
 from importlib import resources as importlib_resources
-from typing import TYPE_CHECKING, NamedTuple
+from typing import Mapping, NamedTuple, Optional
 from urllib.parse import quote as url_quote
 
 import requests
@@ -22,38 +22,31 @@ from eumdac.errors import EumdacError
 from eumdac.logging import logger
 from eumdac.request import post
 
-if TYPE_CHECKING:  # pragma: no cover
-    from typing import Optional
-
-    if sys.version_info < (3, 9):
-        from typing import Iterable, Mapping
-    else:
-        from collections.abc import Iterable, Mapping
-
 
 class URLs(ConfigParser):
     """Dictionary-like ConfigParser based storage of EUMDAC related URLs"""
 
-    def __init__(self, inifile: Optional[str] = None) -> None:
+    def __init__(self, inifile: str | None = None) -> None:
         super().__init__()
         if inifile:
             self.read(inifile)
         else:
-            if sys.version_info >= (3, 9):
+            if endpoints := eumdac.config.get_endpoints_file_override():
+                self.read(endpoints)
+            else:
                 with importlib_resources.as_file(
                     importlib_resources.files("eumdac") / "endpoints.ini"
                 ) as path:
                     self.read(path)
-            else:  # python < 3.9
-                with importlib_resources.path("eumdac", "endpoints.ini") as path:
-                    self.read(path)
 
-    def get(  # type: ignore[override]
+        eumdac.config.apply_env_overrides(self)
+
+    def get(
         self,
         section: str,
         option: str,
         raw: bool = False,
-        vars: Optional[Mapping[str, str]] = None,
+        vars: Mapping[str, str] | None = None,
         fallback: str = "",
     ) -> str:
         """Get an option value for the given section"""
