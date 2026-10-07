@@ -51,6 +51,30 @@ You can also build a distribution with:
 uv build
 ```
 
+### Configuration via Environment Variables
+
+All eumdac settings can be configured via `$EUMDAC_*` environment variables:
+
+| Variable | Purpose |
+|----------|---------|
+| `$EUMDAC_CONFIG_DIR` | Override `~/.eumdac` base directory |
+| `$EUMDAC_ENDPOINTS` | Path to custom `endpoints.ini` file |
+| `$EUMDAC_<SECTION>_<KEY>` | Override any endpoint (e.g., `$EUMDAC_API`, `$EUMDAC_TAILOR_EPCS`) |
+
+Reserved variables (`$EUMDAC_USER`, `$EUMDAC_PW`) are handled separately for authentication.
+
+**Example:**
+```bash
+# Point at a dev/proxy instance
+export EUMDAC_API="http://localhost:8080"
+export EUMDAC_USERP="http://localhost:8081"
+
+python -c "from eumdac.token import URLs; print(URLs().get('token', 'token'))"
+# → http://localhost:8080/token
+```
+**Precedence:** env vars > config file > defaults.
+
+
 ## Authors
 
 Please see the AUTHORS.txt file for more information.
