@@ -25,11 +25,11 @@ def temp_output_dir(request):
 @unittest.skipIf(INTEGRATION_TESTING, "Covered by integration testing")
 def temp_config_dir(request):
     config_dir_name = Path(f"config_dir_{request.node.name}")
-    os.environ["EUMDAC_CONFIG_DIR"] = str(config_dir_name)
+    os.environ["EUMDAC_HOME"] = str(config_dir_name)
     config_dir_name.mkdir(exist_ok=True)
     yield config_dir_name
     rmtree(config_dir_name)
-    del os.environ["EUMDAC_CONFIG_DIR"]
+    del os.environ["EUMDAC_HOME"]
 
 
 @pytest.fixture

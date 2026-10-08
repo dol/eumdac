@@ -12,7 +12,7 @@ EUMDAC_ENV_PREFIX = "EUMDAC_"
 # reserved env vars that are handled specially (not endpoint overrides)
 _RESERVED = frozenset(
     {
-        "EUMDAC_CONFIG_DIR",
+        "EUMDAC_HOME",
         "EUMDAC_ENDPOINTS",
         "EUMDAC_USER",
         "EUMDAC_PW",
@@ -35,7 +35,7 @@ headers = {
 
 def get_config_dir() -> Path:
     """Path to the configuration directory of eumdac"""
-    eumdac_dir = Path(os.getenv("EUMDAC_CONFIG_DIR", (Path.home() / ".eumdac")))
+    eumdac_dir = Path(os.getenv("EUMDAC_HOME", (Path.home() / ".eumdac")))
     eumdac_dir.mkdir(exist_ok=True)
     return eumdac_dir
 

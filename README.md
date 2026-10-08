@@ -57,7 +57,7 @@ All eumdac settings can be configured via `$EUMDAC_*` environment variables:
 
 | Variable | Purpose |
 |----------|---------|
-| `$EUMDAC_CONFIG_DIR` | Override `~/.eumdac` base directory |
+| `$EUMDAC_HOME` | Override `~/.eumdac` base directory |
 | `$EUMDAC_ENDPOINTS` | Path to custom `endpoints.ini` file |
 | `$EUMDAC_<SECTION>_<KEY>` | Override any endpoint (e.g., `$EUMDAC_API`, `$EUMDAC_TAILOR_EPCS`) |
 
