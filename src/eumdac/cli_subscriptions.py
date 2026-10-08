@@ -108,7 +108,9 @@ def subscription(
 
 def set_subs_credentials(args: argparse.Namespace, config_dir: Path) -> None:
     config_dir.mkdir(exist_ok=True)
-    credentials_path = config_dir / "subscriptions/credentials"
+    subscriptions_path = config_dir / "subscriptions"
+    subscriptions_path.mkdir(exist_ok=True)
+    credentials_path = subscriptions_path / "credentials"
     credentials_path.touch(mode=(stat.S_IRUSR | stat.S_IWUSR))
 
     try:
