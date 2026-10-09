@@ -19,10 +19,10 @@ def update_order(order, cid, pid, status, download_state):
 
 def test_order_concurrency(tmp_path):
     products = []
-    for i in range(0, 2):
+    for i in range(2):
         products.append(FakeProduct(id=str(i), collection=FakeCollection(str(i))))
 
-    for repetitions in range(0, 100):
+    for repetitions in range(100):
         o = Order(tmp_path / str(repetitions))
         o.initialize(
             chain=None, products=products, output_dir=Path("."), file_pattern=None, query=None

@@ -14,7 +14,7 @@ Usage:
 
 import concurrent.futures
 import sys
-from typing import Any, List, Optional
+from typing import Any
 
 from eumdac.logging import logger
 
@@ -64,7 +64,7 @@ class EumdacThreadPoolExecutor(concurrent.futures.ThreadPoolExecutor):
         Attributes:
         - functors (List[EumdacFutureFunc]): List to store EumdacFutureFunc instances.
         """
-        self.functors: List[EumdacFutureFunc] = []
+        self.functors: list[EumdacFutureFunc] = []
         self.shutdown_requested = False
         super().__init__(*args, **kwargs)
 
@@ -84,7 +84,7 @@ class EumdacThreadPoolExecutor(concurrent.futures.ThreadPoolExecutor):
 
     def pool_submit(
         self, fn: EumdacFutureFunc, *args: Any, **kwargs: Any
-    ) -> "Optional[concurrent.futures.Future[Any]]":
+    ) -> "concurrent.futures.Future[Any] | None":
         """
         Submit a function to the thread pool executor and add it to the 'functors' list.
 

@@ -9,7 +9,6 @@ import zlib
 from base64 import b64encode
 from contextlib import contextmanager
 from types import SimpleNamespace
-from typing import Optional
 
 import responses
 from requests.auth import AuthBase
@@ -59,7 +58,7 @@ def _same_length_replacement(match: re.Match[bytes]) -> bytes:
 
 def _sanitize_pickled_data(
     pickled: bytes,
-    credentials: Optional[tuple[Optional[str], Optional[str]]] = None,
+    credentials: tuple[str | None, str | None] | None = None,
 ) -> bytes:
     """
     Remove secrets from pickled request records without changing their size.
@@ -218,7 +217,6 @@ class ReplayResponsesTestCase(unittest.TestCase):
     @classmethod
     def prepare_integration_test(cls):
         """This method can be used to check preconditions for integration tests."""
-        pass
 
 
 class DataServiceTestCase(ReplayResponsesTestCase):

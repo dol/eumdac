@@ -3,8 +3,9 @@
 import argparse
 import pathlib
 import re
+from collections.abc import Callable, Sequence
 from datetime import datetime
-from typing import Any, Callable, Optional, Sequence, Union
+from typing import Any
 
 import eumdac
 import eumdac.config
@@ -43,8 +44,8 @@ def build_eumdac_parser(
             self,
             parser: argparse.ArgumentParser,
             namespace: argparse.Namespace,
-            values: Union[str, Sequence[Any], None],
-            option_string: Optional[str] = None,
+            values: str | Sequence[Any] | None,
+            option_string: str | None = None,
         ) -> None:
             set_credentials(values)
             parser.exit()

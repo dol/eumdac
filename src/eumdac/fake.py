@@ -2,7 +2,7 @@
 option in favour of the real implementations. Only useful for unittests."""
 
 import io
-from typing import Any, List
+from typing import Any
 
 
 class FakeDataStore:
@@ -92,11 +92,9 @@ class FakeCollection:
 class FakeDataTailor:
     """Fake DataTailor for testing."""
 
-    pass
-
 
 class FakeInnerClient:
-    def __init__(self, callbacks: List[Any], data: Any):
+    def __init__(self, callbacks: list[Any], data: Any):
         self.data = data
         self.callbacks = callbacks
 
@@ -116,13 +114,13 @@ class FakeMQTTClient:
     def __init__(self) -> None:
         self.data = [
             FakeMessage(
-                '{"id": "9cd08674-38c6-4ec1-9ebc-5ba6fa5a6a5c", "version": "v04", "type": "Feature", "geometry": null, "properties": {"pubtime": "2025-03-24T17:35:48.345Z", "data_id": "EXTERNAL-MONITOR-INGEST-PRIORITY-0100-0100-20210401164500", "start_datetime": "2021-04-01T16:45:00Z", "end_datetime": "2021-04-01T16:45:00Z"}, "links": [{"href": "https://user.eumetsat.int/api-definitions/data-store-download-api", "rel": "canonical", "type": "text/html"}, {"href": "https://api.edl.ope.dac.eumetsat.int/data/download/1.0.0/collections/EO%3AEUM%3ADAT%3A0655/products/EXTERNAL-MONITOR-INGEST-PRIORITY-0100-0100-20210401164500", "rel": "service", "type": "application/zip", "length": 119}, {"href": "https://api.edl.ope.dac.eumetsat.int/data/browse/1.0.0/collections/EO%3AEUM%3ADAT%3A0655/products/EXTERNAL-MONITOR-INGEST-PRIORITY-0100-0100-20210401164500?format=json", "rel": "related", "type": "application/json"}], "_eumetsat_product_information": {"parentIdentifier": "EO:EUM:DAT:0655", "platform": "MSG3", "productType": "MSGCLMK"}}'.encode()
+                b'{"id": "9cd08674-38c6-4ec1-9ebc-5ba6fa5a6a5c", "version": "v04", "type": "Feature", "geometry": null, "properties": {"pubtime": "2025-03-24T17:35:48.345Z", "data_id": "EXTERNAL-MONITOR-INGEST-PRIORITY-0100-0100-20210401164500", "start_datetime": "2021-04-01T16:45:00Z", "end_datetime": "2021-04-01T16:45:00Z"}, "links": [{"href": "https://user.eumetsat.int/api-definitions/data-store-download-api", "rel": "canonical", "type": "text/html"}, {"href": "https://api.edl.ope.dac.eumetsat.int/data/download/1.0.0/collections/EO%3AEUM%3ADAT%3A0655/products/EXTERNAL-MONITOR-INGEST-PRIORITY-0100-0100-20210401164500", "rel": "service", "type": "application/zip", "length": 119}, {"href": "https://api.edl.ope.dac.eumetsat.int/data/browse/1.0.0/collections/EO%3AEUM%3ADAT%3A0655/products/EXTERNAL-MONITOR-INGEST-PRIORITY-0100-0100-20210401164500?format=json", "rel": "related", "type": "application/json"}], "_eumetsat_product_information": {"parentIdentifier": "EO:EUM:DAT:0655", "platform": "MSG3", "productType": "MSGCLMK"}}'
             ),
             FakeMessage(
-                '{"id": "c805c030-5f7b-4e3d-ade2-5ff831353d69", "version": "v04", "type": "Feature", "geometry": null, "properties": {"pubtime": "2025-03-24T17:35:48.462Z", "data_id": "EXTERNAL-MONITOR-INGEST-NORMAL-0100-0100-20210401164500", "start_datetime": "2021-04-01T16:45:00Z", "end_datetime": "2021-04-01T16:45:00Z"}, "links": [{"href": "https://user.eumetsat.int/api-definitions/data-store-download-api", "rel": "canonical", "type": "text/html"}, {"href": "https://api.edl.ope.dac.eumetsat.int/data/download/1.0.0/collections/EO%3AEUM%3ADAT%3A0655/products/EXTERNAL-MONITOR-INGEST-NORMAL-0100-0100-20210401164500", "rel": "service", "type": "application/zip", "length": 119}, {"href": "https://api.edl.ope.dac.eumetsat.int/data/browse/1.0.0/collections/EO%3AEUM%3ADAT%3A0655/products/EXTERNAL-MONITOR-INGEST-NORMAL-0100-0100-20210401164500?format=json", "rel": "related", "type": "application/json"}], "_eumetsat_product_information": {"parentIdentifier": "EO:EUM:DAT:0655", "platform": "MSG3", "productType": "MSGCLMK"}}'.encode()
+                b'{"id": "c805c030-5f7b-4e3d-ade2-5ff831353d69", "version": "v04", "type": "Feature", "geometry": null, "properties": {"pubtime": "2025-03-24T17:35:48.462Z", "data_id": "EXTERNAL-MONITOR-INGEST-NORMAL-0100-0100-20210401164500", "start_datetime": "2021-04-01T16:45:00Z", "end_datetime": "2021-04-01T16:45:00Z"}, "links": [{"href": "https://user.eumetsat.int/api-definitions/data-store-download-api", "rel": "canonical", "type": "text/html"}, {"href": "https://api.edl.ope.dac.eumetsat.int/data/download/1.0.0/collections/EO%3AEUM%3ADAT%3A0655/products/EXTERNAL-MONITOR-INGEST-NORMAL-0100-0100-20210401164500", "rel": "service", "type": "application/zip", "length": 119}, {"href": "https://api.edl.ope.dac.eumetsat.int/data/browse/1.0.0/collections/EO%3AEUM%3ADAT%3A0655/products/EXTERNAL-MONITOR-INGEST-NORMAL-0100-0100-20210401164500?format=json", "rel": "related", "type": "application/json"}], "_eumetsat_product_information": {"parentIdentifier": "EO:EUM:DAT:0655", "platform": "MSG3", "productType": "MSGCLMK"}}'
             ),
         ]
-        self.callbacks: List[Any] = []
+        self.callbacks: list[Any] = []
 
     def add_subscription(self, topic: str, qos: int) -> None:
         print(f"FakeMQTTClient add_subscription({topic}, {qos})")

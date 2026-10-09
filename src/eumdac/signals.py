@@ -4,7 +4,7 @@ import sys
 from collections import defaultdict
 from collections.abc import Callable
 from pprint import pformat
-from typing import Any, DefaultDict, List, Set, Tuple
+from typing import Any
 
 from eumdac.logging import logger
 
@@ -12,11 +12,11 @@ __all__ = ["signal_registry"]
 
 
 class _SignalHandlerRegistry:
-    handled_signals: Set[Tuple[int, int]] = set()
+    handled_signals: set[tuple[int, int]] = set()
 
     def __init__(self) -> None:
         logger.trace("[SIGNAL] Initializing new registry")
-        self._handlers: DefaultDict[int, List[Tuple[int, Callable[[], None]]]] = defaultdict(list)
+        self._handlers: defaultdict[int, list[tuple[int, Callable[[], None]]]] = defaultdict(list)
 
     def register(self, signum: int, func: Callable) -> None:
         try:

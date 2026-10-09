@@ -21,7 +21,6 @@ from tests.base import FakeCustomisation, FakeProduct, FakeStore, FakeTailor
 class MockOrder:
     def __init__(self):
         self._no_warning_logs = True
-        pass
 
     def initialize(self, chain, products, output_dir, no_warning_logs):
         pass

@@ -7,9 +7,10 @@ import ssl
 import sys
 import time
 import uuid
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any
 
 import certifi
 import paho.mqtt.client as mqtt
@@ -30,9 +31,7 @@ class EumdacMQTTClient:
     EUMDAC MQTTClient implementation. Wraps a mqtt.Client instance.
     """
 
-    def __init__(
-        self, endpoint: str, username: Optional[str] = None, password: Optional[str] = None
-    ):
+    def __init__(self, endpoint: str, username: str | None = None, password: str | None = None):
         """Initialize the client for an endpoint with optional authentication."""
         self.client = mqtt.Client(
             client_id=str(uuid.uuid4()),
@@ -41,14 +40,14 @@ class EumdacMQTTClient:
             protocol=mqtt.MQTTv5,
         )
         self.endpoint = endpoint
-        self.topic_list: List[Tuple[str, int]] = []
+        self.topic_list: list[tuple[str, int]] = []
         self.download_dir = Path(".")
         self.downloadProducts = False
         self.setup_tls()
         self.setup_callbacks()
         if username or password:
             self.client.username_pw_set(username, password)
-        self.on_msg_callbacks: List[Callable[[Any, Any, Any, Any], None]] = []
+        self.on_msg_callbacks: list[Callable[[Any, Any, Any, Any], None]] = []
 
     def setup_tls(self) -> None:
         """Configure network encryption settings."""
@@ -129,7 +128,7 @@ class EumdacMQTTClient:
         userdata: Any,
         disconnect_flags: mqtt.DisconnectFlags,
         reasoncode: mqtt.ReasonCode,
-        properties: Optional[mqtt.Properties],
+        properties: mqtt.Properties | None,
     ) -> None:
         """Handler for disconnection event, will try to re-establish the connection."""
         logger.debug(f"Disconnected with result code: {reasoncode}")
@@ -179,8 +178,8 @@ class EumdacMQTTClient:
         client: mqtt.Client,
         userdata: Any,
         mid: int,
-        reason_code_list: List[mqtt.ReasonCode],
-        properties: Optional[mqtt.Properties],
+        reason_code_list: list[mqtt.ReasonCode],
+        properties: mqtt.Properties | None,
     ) -> None:
         """Handler for the subscription event."""
         logger.debug(f"{datetime.now()} Subscription started")
@@ -190,7 +189,7 @@ class EumdacMQTTClient:
         return
 
 
-def subscription_json_to_args_dict(d: Dict[str, Any]) -> Dict[str, str]:
+def subscription_json_to_args_dict(d: dict[str, Any]) -> dict[str, str]:
     """Returns relevant subscription event data in dict format."""
     ret = {}
     try:
@@ -206,22 +205,16 @@ def subscription_json_to_args_dict(d: Dict[str, Any]) -> Dict[str, str]:
 class MQTTConnectionError(Exception):
     """Error raised on MQTT connection failures."""
 
-    pass
-
 
 class CorruptedJsonError(Exception):
     """Error raised on Json parsing errors."""
-
-    pass
 
 
 class InsufficientInfoError(Exception):
     """Error raised when messages miss important values."""
 
-    pass
 
-
-def extract_payload(message: Any, parse_times: bool = False) -> Dict[str, Any]:
+def extract_payload(message: Any, parse_times: bool = False) -> dict[str, Any]:
     """Returns the payload from the received message, ready for processing."""
     try:
         payload = message.payload.decode("utf-8") if message.payload else ""

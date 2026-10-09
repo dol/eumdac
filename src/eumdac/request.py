@@ -4,7 +4,7 @@ import json
 import random
 import time
 from datetime import datetime, timezone
-from typing import Any, Dict
+from typing import Any
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -16,8 +16,6 @@ from eumdac.logging import logger
 
 class RequestError(EumdacError):
     """Error related to requests."""
-
-    pass
 
 
 class RetryAndLog(Retry):
@@ -281,10 +279,10 @@ def delete(url: str, **kwargs: Any) -> requests.Response:
     return _request("delete", url, **kwargs)
 
 
-def _pretty_print(method: str, url: str, kwargs: Dict[str, Any]) -> str:
+def _pretty_print(method: str, url: str, kwargs: dict[str, Any]) -> str:
     """Returns a readable str of the given request."""
     pargs = {}
-    for key in kwargs.keys():
+    for key in kwargs:
         if key == "headers":
             headers = {}
             for header in kwargs[key]:
@@ -294,7 +292,7 @@ def _pretty_print(method: str, url: str, kwargs: Dict[str, Any]) -> str:
                 pargs[key] = headers
         elif key == "auth":
             if hasattr(kwargs[key], "token"):
-                pargs[key] = f"Bearer {str(kwargs[key].token)}"
+                pargs[key] = f"Bearer {kwargs[key].token!s}"
             else:
                 pargs[key] = f"{type(kwargs[key]).__name__}"
         else:
