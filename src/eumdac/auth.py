@@ -10,18 +10,16 @@ import time
 from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Any, NamedTuple, Optional, Union
+from typing import Any, NamedTuple
 from urllib.parse import parse_qs, urlencode, urljoin, urlparse
 
 import requests
 
-from eumdac.config import get_config_dir
+from eumdac.config import config
 from eumdac.errors import EumdacError
 from eumdac.lockfile import open_locked
 from eumdac.logging import logger
 from eumdac.request import post
-
-TOKENS_FILE_STD_PATH = get_config_dir() / "tokens"
 
 
 def rand_b64url(num_bytes: int = 32) -> str:
@@ -76,12 +74,12 @@ class _LoginFormParser(HTMLParser):
 
     def __init__(self) -> None:
         super().__init__()
-        self.form_action: Optional[str] = None
+        self.form_action: str | None = None
         self.hidden_fields: dict[str, str] = {}
         self._inside_form = False
         self._form_found = False
 
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, Optional[str]]]) -> None:
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attributes = dict(attrs)
 
         if tag.lower() == "form" and not self._form_found:
@@ -125,7 +123,7 @@ def emulate_browser_requests(
     redirect_uri: str,
     username: str,
     password: str,
-    expected_state: Optional[str] = None,
+    expected_state: str | None = None,
 ) -> str:
     """
     Perform the CAS PKCE login using requests only.
@@ -243,7 +241,7 @@ class AuthTokens(NamedTuple):
         return cls(**data)
 
     @classmethod
-    def from_file(cls, filepath: Union[str, Path]) -> "AuthTokens":
+    def from_file(cls, filepath: str | Path) -> "AuthTokens":
         """Read tokens from a JSON file."""
         with open(filepath, "r", encoding="utf-8") as token_file:
             return cls.from_json(token_file.read())
@@ -260,7 +258,7 @@ class AuthTokens(NamedTuple):
             }
         )
 
-    def to_file(self, filepath: Union[str, Path]) -> None:
+    def to_file(self, filepath: str | Path) -> None:
         """Atomically write the tokens to a file with 0600 permissions, creating parent directories as needed."""
         path = Path(filepath)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -289,7 +287,7 @@ class AuthTokens(NamedTuple):
     def expired(
         self,
         early_refresh_seconds: int = 600,
-        now: Optional[datetime] = None,
+        now: datetime | None = None,
     ) -> bool:
         """Return True if the token is due for refresh.
 
@@ -412,7 +410,7 @@ class OAuth2TokenManager:
     def __init__(
         self,
         client: Any,
-        tokens_file: Optional[Union[str, Path]] = None,
+        tokens_file: str | Path | None = None,
         _wait_for_tokens_timeout: timedelta = timedelta(seconds=3),
         _wait_for_tokens_check_freq: timedelta = timedelta(seconds=0.5),
     ):
@@ -434,7 +432,7 @@ class OAuth2TokenManager:
         """
         self.creds = None
         self.client = client
-        self.tokens_file = Path(tokens_file) if tokens_file else TOKENS_FILE_STD_PATH
+        self.tokens_file = Path(tokens_file) if tokens_file else config.eumdac_home / "tokens"
         self._lock_file = self.tokens_file.with_suffix(".lock")
         self._wait_for_tokens_timeout = _wait_for_tokens_timeout
         self._wait_for_tokens_check_freq = _wait_for_tokens_check_freq
@@ -551,7 +549,7 @@ class OAuth2TokenManager:
             raise NoCredentialsProvidedError("No credentials provided")
         return self.creds
 
-    def _tokens_or_none(self) -> Optional[AuthTokens]:
+    def _tokens_or_none(self) -> AuthTokens | None:
         if not self.tokens_file.exists():
             logger.debug("- token file does not exist")
             return None
@@ -568,7 +566,7 @@ class OAuth2TokenManager:
         self,
         _timeout: timedelta = timedelta(seconds=3),
         _check_frequency: timedelta = timedelta(seconds=0.5),
-    ) -> Optional[AuthTokens]:
+    ) -> AuthTokens | None:
         logger.debug("- wait for tokens (timeout: %s)", _timeout)
         deadline = time.monotonic() + _timeout.total_seconds()
 

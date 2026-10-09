@@ -6,15 +6,16 @@ import re
 import shutil
 import string
 import threading
+from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, Generator, Iterable, List, Optional, Tuple
+from typing import Any
 
 import yaml
 
-from eumdac.config import get_config_dir
+from eumdac.config import config
 from eumdac.datatailor import DataTailor
 from eumdac.errors import EumdacError
 from eumdac.logging import gen_table_printer
@@ -25,11 +26,11 @@ from eumdac.tailor_models import Chain
 @dataclass
 class ProductInfo:
     p_id: str
-    p_dict: Dict[str, Any]
+    p_dict: dict[str, Any]
 
 
 class Order:
-    def __init__(self, order_file: Optional[Path] = None, order_dir: Optional[Path] = None):
+    def __init__(self, order_file: Path | None = None, order_dir: Path | None = None):
         if order_dir is None:
             order_dir = get_default_order_dir()
         self._order_file = order_file or new_order_filename(order_dir)
@@ -38,11 +39,11 @@ class Order:
 
     def initialize(
         self,
-        chain: Optional[Chain],
+        chain: Chain | None,
         products: Iterable[Product],
         output_dir: Path,
-        file_pattern: Optional[Iterable[str]],
-        query: Optional[Dict[str, str]],
+        file_pattern: Iterable[str] | None,
+        query: dict[str, str] | None,
         dirs: bool = False,
         onedir: bool = False,
         no_warning_logs: bool = True,
@@ -52,7 +53,7 @@ class Order:
         self._file_patterns = file_pattern
         self._no_warning_logs = no_warning_logs
 
-        order_info: Dict[str, Any] = {
+        order_info: dict[str, Any] = {
             "file_patterns": file_pattern,
             "output_dir": str(output_dir.resolve()),
             "query": query,
@@ -81,18 +82,17 @@ class Order:
                 for p in products
             }
 
-        with self._lock:
-            with self._order_file.open("w") as orf:
-                yaml.dump(
-                    order_info,
-                    orf,
-                )
+        with self._lock, self._order_file.open("w") as orf:
+            yaml.dump(
+                order_info,
+                orf,
+            )
 
     def __str__(self) -> str:
         return Path(self._order_file).stem
 
-    def get_dict_entries(self, *args: str) -> Tuple[Optional[str], ...]:
-        ret: List[Optional[str]] = []
+    def get_dict_entries(self, *args: str) -> tuple[str | None, ...]:
+        ret: list[str | None] = []
         with self.dict_from_file() as order_d:
             for name in args:
                 try:
@@ -115,7 +115,7 @@ class Order:
     def move_to_failed(self) -> None:
         shutil.move(str(self._order_file), get_default_order_failed_dir() / self._order_file.name)
 
-    def collections(self) -> List[str]:
+    def collections(self) -> list[str]:
         ret = []
         for p_info in self.iter_product_info():
             ret.append(p_info.p_dict["col_id"])
@@ -126,7 +126,7 @@ class Order:
             "type", "query", "chain", "output_dir"
         )
         ret = [
-            f"Order {str(self)}",
+            f"Order {self!s}",
             f"Status: {self.status()}",
             f"Collection: {self.collections()}",
             "Query:",
@@ -157,18 +157,17 @@ class Order:
                 raise NotImplementedError(typ)
         return "\n".join(ret)
 
-    def _locked_serialize(self, order_dict: Dict[str, Any]) -> None:
-        with self._lock:
-            with self._order_file.open("w") as orf:
-                yaml.dump(order_dict, orf)
+    def _locked_serialize(self, order_dict: dict[str, Any]) -> None:
+        with self._lock, self._order_file.open("w") as orf:
+            yaml.dump(order_dict, orf)
 
     @contextmanager
-    def dict_from_file(self) -> Generator[Dict[str, Any], None, None]:
+    def dict_from_file(self) -> Generator[dict[str, Any], None, None]:
         with self._lock:
             ret_dict = self._deserialize()
         yield ret_dict
 
-    def _deserialize(self) -> Dict[str, Any]:
+    def _deserialize(self) -> dict[str, Any]:
         with self._order_file.open("r") as orf:
             ret_val = yaml.safe_load(orf)
         if ret_val is None:
@@ -188,7 +187,7 @@ class Order:
                     except EumdacError:
                         continue
 
-    def resolve_product_num(self, product_id: str) -> Tuple[int, int]:
+    def resolve_product_num(self, product_id: str) -> tuple[int, int]:
         num_products = len(list(self.iter_product_info()))
         for num, p_info in enumerate(self.iter_product_info(), 1):
             if p_info.p_id == product_id:
@@ -197,10 +196,10 @@ class Order:
 
     def update(
         self,
-        customisation_id: Optional[str],
+        customisation_id: str | None,
         product_id: str,
-        status: Optional[str] = None,
-        download_states: Optional[Dict[str, str]] = None,
+        status: str | None = None,
+        download_states: dict[str, str] | None = None,
     ) -> None:
         with self._update_lock:
             with self.dict_from_file() as order:
@@ -255,7 +254,7 @@ class Order:
         return all([pi.p_dict["server_state"] == "DONE" for pi in self.iter_product_info()])
 
 
-def _compute_state(p_dict: Dict[str, Any]) -> str:
+def _compute_state(p_dict: dict[str, Any]) -> str:
     server_state = p_dict["server_state"]
     if server_state != "DONE":
         return server_state
@@ -268,19 +267,19 @@ def _compute_state(p_dict: Dict[str, Any]) -> str:
 
 
 def get_default_order_dir() -> Path:
-    order_dir = get_config_dir() / "orders" / "active"
+    order_dir = config.eumdac_home / "orders" / "active"
     order_dir.mkdir(exist_ok=True, parents=True)
     return order_dir
 
 
 def get_default_order_failed_dir() -> Path:
-    failed_dir = get_config_dir() / "orders" / "failed"
+    failed_dir = config.eumdac_home / "orders" / "failed"
     failed_dir.mkdir(exist_ok=True, parents=True)
     return failed_dir
 
 
 def get_default_order_archive_dir() -> Path:
-    archive_dir = get_config_dir() / "orders" / "archived"
+    archive_dir = config.eumdac_home / "orders" / "archived"
     archive_dir.mkdir(exist_ok=True, parents=True)
     return archive_dir
 
@@ -288,7 +287,7 @@ def get_default_order_archive_dir() -> Path:
 def all_order_filenames(
     order_dir: Path,
     prefix: str = "",
-) -> List[Path]:
+) -> list[Path]:
     glob = "*.yml"
     if len(prefix) > 0:
         glob = f"{prefix}#*.yml"

@@ -14,13 +14,18 @@ import threading
 import time
 import typing
 from collections import namedtuple
+from collections.abc import Callable, Generator, Iterable
 from datetime import timedelta
 from pathlib import Path
 from queue import Empty, Queue
-from typing import Any, Callable, Dict, Generator, Iterable, List, Optional, Tuple
+from typing import Any
 
-import eumdac.config
-from eumdac.customisation import Customisation, CustomisationError, UnableToGetCustomisationError
+from eumdac.config import config
+from eumdac.customisation import (
+    Customisation,
+    CustomisationError,
+    UnableToGetCustomisationError,
+)
 from eumdac.datastore import DataStore
 from eumdac.datatailor import DataTailor
 from eumdac.errors import EumdacError
@@ -95,7 +100,7 @@ class TailorApp:
         customization_add_func: Callable[[Product], Customisation],
         timeout: float = 600,
     ) -> None:
-        customisation_futures: List[concurrent.futures.Future[Any]] = []
+        customisation_futures: list[concurrent.futures.Future[Any]] = []
         download_futures = []
 
         failed_customisations = []
@@ -142,8 +147,8 @@ class TailorApp:
                 customisation_futures.append(f)
 
         while customisation_futures:
-            done_concurrent_futures: List[concurrent.futures.Future[Any]] = []
-            not_done_concurrent_futures: List[concurrent.futures.Future[Any]] = (
+            done_concurrent_futures: list[concurrent.futures.Future[Any]] = []
+            not_done_concurrent_futures: list[concurrent.futures.Future[Any]] = (
                 customisation_futures
             )
             try:
@@ -221,9 +226,8 @@ class TailorApp:
         try:
             user_name = self.datatailor.user_info["username"]
             quota_info = self.datatailor.quota["data"][user_name]
-            if (
-                quota_info["space_usage_percentage"]
-                > eumdac.config.tailor_app_quota_percentage_warning
+            if quota_info["space_usage_percentage"] > float(
+                config.tailor_app_quota_percentage_warning
             ):
                 logger.warning(f"Reaching maximum quota: {quota_info['space_usage_percentage']}%")
             elif quota_info["space_usage_percentage"] > 100:
@@ -397,10 +401,10 @@ class StateQueryFutureFunc(EumdacFutureFunc):
     def __call__(
         self,
         p_id: str,
-        p_info: Dict[str, Any],
+        p_info: dict[str, Any],
         datatailor: DataTailor,
         datastore: DataStore,
-    ) -> Tuple[bool, Optional[Customisation], Optional[Product]]:
+    ) -> tuple[bool, Customisation | None, Product | None]:
         if self.aborted:
             return False, None, None
         product = datastore.get_product(p_info["col_id"], p_id)
@@ -433,7 +437,7 @@ class StateQueryFutureFunc(EumdacFutureFunc):
 
 
 class GetCustomisation:
-    def __init__(self, customisations: List[Customisation]):
+    def __init__(self, customisations: list[Customisation]):
         self.cnt = 0
         self.customisations = customisations
         self.lock = threading.Lock()
@@ -470,7 +474,7 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
         self.timeout = timeout
         self.polling_interval = polling_interval
         if max_retries < 0:
-            max_retries = eumdac.config.tailor_app_max_retries
+            max_retries = int(config.tailor_app_max_retries)
         self.max_retries = max_retries
         self.max_timeouts = max_timeouts
         self.wait_timedelta = wait_timedelta
@@ -478,7 +482,7 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
         self.terminated = False
         self.failed = False
         self.state = State("UNSUBMITTED", "")
-        self.state_transitions: Dict[str, List[str]] = {
+        self.state_transitions: dict[str, list[str]] = {
             "UNSUBMITTED": ["QUEUED", "RUNNING", "DONE", "FAILED", "INACTIVE", "KILLED"],
             "QUEUED": ["QUEUED", "RUNNING", "DONE", "FAILED", "INACTIVE", "KILLED"],
             "RUNNING": ["RUNNING", "DONE", "FAILED", "INACTIVE", "KILLED"],
@@ -495,7 +499,7 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
     def __call__(
         self,
         product: Product,
-    ) -> Optional[Customisation]:
+    ) -> Customisation | None:
         if self.aborted:
             return
 
@@ -512,7 +516,7 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
         self.customisation_blackboard.put(customisation)
         return self.wait_for_success(customisation, product)
 
-    def try_to_add_customisation(self, product: Product) -> Optional[Customisation]:
+    def try_to_add_customisation(self, product: Product) -> Customisation | None:
         retries = 0
         while True:
             if self.aborted:
@@ -538,7 +542,7 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
 
     def wait_for_success(
         self, customisation: Customisation, product: Product
-    ) -> Tuple[Customisation, Product]:
+    ) -> tuple[Customisation, Product]:
         retries = 0
         timeouts = 0
         while retries < self.max_retries:
@@ -665,13 +669,13 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
                 )
 
     def windup_timer(self) -> threading.Timer:
-        logger.debug(f"{self.job_id}: {repr(self)} windup_timer")
+        logger.debug(f"{self.job_id}: {self!r} windup_timer")
         timer = threading.Timer(self.timeout, self.on_timeout)
         timer.start()
         return timer
 
     def on_timeout(self) -> None:
-        logger.debug(f"{self.job_id}: {repr(self)} on_timeout")
+        logger.debug(f"{self.job_id}: {self!r} on_timeout")
         self.timed_out = True
 
     def get_latest_log(self, customisation: Customisation) -> str:
@@ -718,7 +722,7 @@ class FatalTailorError(EumdacError):
     def __init__(self, eumdac_error: EumdacError):
         msg = "Unrecoverable Data Tailor error"
         if not eumdac_error.extra_info:
-            msg += f" - {str(eumdac_error)}"
+            msg += f" - {eumdac_error!s}"
         super().__init__(msg, eumdac_error.extra_info)
 
 

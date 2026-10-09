@@ -4,14 +4,15 @@ import os
 import re
 import signal
 import sys
+from collections.abc import Iterable
 from datetime import datetime
-from typing import Any, Iterable, List, Optional, Tuple
+from typing import Any
 
 import yaml
 
 from eumdac.auth import AuthError, Creds
 from eumdac.collection import SearchResults
-from eumdac.config import get_credentials_path
+from eumdac.config import config
 from eumdac.datastore import DataStore
 from eumdac.datatailor import DataTailor
 from eumdac.errors import EumdacError
@@ -26,8 +27,8 @@ from eumdac.token import AccessToken, AnonymousAccessToken, OAuth2Token
 
 
 def validate_daily_window_args(
-    daily_window_arg: List[str],
-) -> Tuple[datetime, datetime]:
+    daily_window_arg: list[str],
+) -> tuple[datetime, datetime]:
     daily_window_start: datetime = parse_time_str(daily_window_arg[0])
     daily_window_end: datetime = parse_time_str(daily_window_arg[1])
     if daily_window_start > daily_window_end:
@@ -60,7 +61,7 @@ def parse_time_str(input_string: str) -> datetime:
 
 def load_credentials() -> Iterable[str]:
     """load the credentials and do error handling"""
-    credentials_path = get_credentials_path()
+    credentials_path = config.eumdac_home / "credentials"
     try:
         content = credentials_path.read_text()
     except FileNotFoundError as exc:
@@ -120,7 +121,7 @@ def get_datastore(args: argparse.Namespace, anonymous_allowed: bool = False) -> 
     return DataStore(token.set_credentials(creds))
 
 
-def get_datatailor(args: argparse.Namespace, token: Optional[AccessToken] = None) -> Any:
+def get_datatailor(args: argparse.Namespace, token: AccessToken | None = None) -> Any:
     """get an instance of DataTailor"""
     if args.test:
         logger.info("Using Fake DataTailor instance")
@@ -140,7 +141,7 @@ def get_datatailor(args: argparse.Namespace, token: Optional[AccessToken] = None
 
 def safe_run(
     app: Any,
-    collection: Optional[str] = None,
+    collection: str | None = None,
     num_products: int = -1,
     keep_order: bool = False,
     avoid_order_management: bool = False,
@@ -193,7 +194,7 @@ def safe_run(
             import traceback
 
             traceback.print_exc()
-        logger.critical(f"Unexpected exception ({type(e)}): {str(e)}")
+        logger.critical(f"Unexpected exception ({type(e)}): {e!s}")
         raise
     finally:
         signal_registry.unregister(signal.SIGINT, shutdown)
@@ -207,7 +208,7 @@ def safe_run(
             logger.warning(f"\t$ eumdac order restart --failed {app.order}")
 
 
-def _search(args: argparse.Namespace, use_full_search: bool = False) -> Tuple[SearchResults, int]:
+def _search(args: argparse.Namespace, use_full_search: bool = False) -> tuple[SearchResults, int]:
     """given search query arguments will return the list of matching products"""
     datastore = get_datastore(args, anonymous_allowed=True)
     products: SearchResults
@@ -295,7 +296,7 @@ def _search(args: argparse.Namespace, use_full_search: bool = False) -> Tuple[Se
     return products, num_products
 
 
-def _get_args_search_params(args: argparse.Namespace) -> List[str]:
+def _get_args_search_params(args: argparse.Namespace) -> list[str]:
     search_params_in_args = []
     vargs = vars(args)
     for param in [
@@ -315,12 +316,12 @@ def _get_args_search_params(args: argparse.Namespace) -> List[str]:
         "title",
         "timeliness",
     ]:
-        if param in vargs and vargs[param]:
+        if vargs.get(param):
             search_params_in_args.append(param)
     return search_params_in_args
 
 
-def _get_query_paging_params(query: str) -> List[str]:
+def _get_query_paging_params(query: str) -> list[str]:
     return [
         member
         for member in query.split("&")

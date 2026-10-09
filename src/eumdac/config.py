@@ -1,88 +1,210 @@
 """Module containing helper functions related to eumdac configuration files"""
 
 import os
+import re
+from collections.abc import Iterator
 from configparser import ConfigParser
+from importlib import resources as importlib_resources
 from pathlib import Path
+from typing import Any
 
 import eumdac
 from eumdac.logging import logger
 
-EUMDAC_ENV_PREFIX = "EUMDAC_"
+ENV_PREFIX = "EUMDAC_"
 
-# reserved env vars that are handled specially (not endpoint overrides)
-_RESERVED = frozenset(
-    {
-        "EUMDAC_HOME",
-        "EUMDAC_ENDPOINTS",
-        "EUMDAC_USER",
-        "EUMDAC_PW",
-    }
-)
+# reserved env vars: exposed as Config properties, not config keys
+_RESERVED = frozenset({"EUMDAC_HOME", "EUMDAC_ENDPOINTS", "EUMDAC_USER", "EUMDAC_PW"})
 
-# Configuration for download_app.py
-download_app_max_chunk_download_attempts = 5
-
-# Configuration for tailor_app.py
-tailor_app_quota_percentage_warning = 90
-tailor_app_max_retries = 5
-
-# Standard headers that will be used by eumdac requests
-headers = {
-    "referer": "EUMDAC.LIB",
-    "User-Agent": f"{eumdac.__title__}/{eumdac.__version__}",
+DEFAULTS: dict[str, str] = {
+    "download_app_max_chunk_download_attempts": "5",
+    "tailor_app_quota_percentage_warning": "90",
+    "tailor_app_max_retries": "5",
+    "headers_referer": "EUMDAC.LIB",
+    "headers_user_agent": f"{eumdac.__title__}/{eumdac.__version__}",
 }
 
-
-def get_config_dir() -> Path:
-    """Path to the configuration directory of eumdac"""
-    eumdac_dir = Path(os.getenv("EUMDAC_HOME", (Path.home() / ".eumdac")))
-    eumdac_dir.mkdir(exist_ok=True)
-    return eumdac_dir
+_INTERP = re.compile(r"%\(([^)]*)\)s")
 
 
-def get_credentials_path() -> Path:
-    """Path to the credentials of eumdac"""
-    return get_config_dir() / "credentials"
+class Config:
+    """Effective eumdac configuration.
 
+    Lookup is by flat option name: [download_app] max_attempts becomes
+    download_app_max_attempts, overridable via
+    $EUMDAC_DOWNLOAD_APP_MAX_ATTEMPTS.
 
-def get_url_path() -> Path:
-    """Path to the tailor configurations of eumdac"""
-    r = get_config_dir() / "url"
-    r.mkdir(parents=True, exist_ok=True)
-    return r
-
-
-def get_endpoints_file_override() -> Path | None:
-    """Optional override for the endpoints.ini location via $EUMDAC_ENDPOINTS."""
-    return Path(os.environ["EUMDAC_ENDPOINTS"]) if "EUMDAC_ENDPOINTS" in os.environ else None
-
-
-def apply_env_overrides(parser: ConfigParser) -> None:
-    """Apply $EUMDAC_* environment variables onto a loaded ConfigParser.
-
-    Env vars map as EUMDAC_<SECTION>_<KEY> (only KEY and no SECTION = DEFAULT section).
-    Keys are matched case-insensitively; '_' in a key may also match ' '
-    (e.g. 'download product'). Unknown variables are ignored with a warning.
+    Precedence: DEFAULTS <- endpoints.ini <- $EUMDAC_* env overrides,
+    with %(name)s references resolved afterwards (unknown names are left
+    in place as call-site placeholders, e.g. %(collection_id)s).
     """
-    for name, value in sorted(os.environ.items()):
-        if (
-            not name.startswith(EUMDAC_ENV_PREFIX)
-            or name.startswith("EUMDAC_TESTING_")
-            or name in _RESERVED
-        ):
-            continue
-        parts = name[len(EUMDAC_ENV_PREFIX) :].lower().split("_", 1)
-        section = parser.default_section if len(parts) == 1 else parts[0]
-        candidate = parts[-1]
 
-        if not parser.has_section(section) and section != parser.default_section:
-            logger.warning("%s ignored: unknown section [%s]", name, section)
-            continue
-        # tolerate keys spelled with spaces in the ini
-        if not parser.has_option(section, candidate):
-            candidate = candidate.replace("_", " ")
-        if not parser.has_option(section, candidate):
-            logger.warning("%s ignored: no matching option in [%s]", name, section)
-            continue
-        parser.set(section, candidate, value)
-        logger.debug("config override from %s: [%s] %s", name, section, candidate)
+    def __init__(self, env: dict[str, str] | None = None) -> None:
+        self._env = os.environ if env is None else env
+        self._raw: dict[str, tuple[str, str]] = {k: ("", v) for k, v in DEFAULTS.items()}
+        self._raw.update(self._read_endpoints_file())
+        values = {k: v[1] for k, v in self._raw.items()}
+        overrides = self._read_env_overrides(values)
+        self._raw.update({k: ("", v) for k, v in overrides.items()})
+        self._values = {
+            k: self._resolve(section, value, ()) for k, (section, value) in self._raw.items()
+        }
+
+    # --- lookups ---------------------------------------------------------
+
+    def __getitem__(self, name: str) -> str:
+        try:
+            return self._values[name.lower()]
+        except KeyError:
+            raise KeyError(
+                f"unknown config key '{name}', available: {sorted(self._values)}"
+            ) from None
+
+    def __setitem__(self, name: str, value: str) -> None:
+        key = name.lower()
+        if key not in self._values:
+            raise KeyError(f"cannot set unknown config key '{key}'")
+        self._values[key] = value
+
+    def __contains__(self, name: str) -> bool:
+        return name.lower() in self._values
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._values)
+
+    def __getattr__(self, name: str) -> str:
+        if name.startswith("__"):
+            raise AttributeError(name)
+        try:
+            return self[name]
+        except KeyError:
+            raise AttributeError(f"unknown config key '{name}'") from None
+
+    def get(self, name: str, fallback: Any = None) -> Any:
+        return self._values.get(name.lower(), fallback)
+
+    # --- properties ------------------------------------------------------
+
+    @property
+    def eumdac_home(self) -> Path:
+        """Configuration directory of eumdac ($EUMDAC_HOME override)"""
+        path = Path(self._env.get("EUMDAC_HOME", Path.home() / ".eumdac"))
+        path.mkdir(exist_ok=True)
+        return path
+
+    @property
+    def endpoints_path(self) -> Path:
+        """Location of the endpoints.ini: $EUMDAC_ENDPOINTS override,
+        otherwise the packaged default."""
+        override = self._env.get("EUMDAC_ENDPOINTS")
+        if override:
+            return Path(override)
+        with importlib_resources.as_file(
+            importlib_resources.files("eumdac") / "endpoints.ini"
+        ) as packaged:
+            return packaged
+
+    @property
+    def headers(self) -> dict[str, str]:
+        """Standard headers that will be used by eumdac requests.
+
+        Read-only view: a fresh dict is built on every access from the
+        `headers_referer` and `headers_user_agent` config keys, so mutating
+        the returned dict is a silent no-op -- it has no effect on future
+        requests.
+
+        To change a header, write the underlying key instead:
+
+            config["headers_referer"] = "EUMDAC.CLI"
+        """
+        return {
+            "referer": self["headers_referer"],
+            "User-Agent": self["headers_user_agent"],
+        }
+
+    # --- internals -------------------------------------------------------
+    def _read_endpoints_file(self) -> dict[str, tuple[str, str]]:
+        parser = ConfigParser(interpolation=None)
+        parser.read(self.endpoints_path)
+        raw: dict[str, tuple[str, str]] = {}
+        defaults = dict(parser.defaults())
+        for key, value in defaults.items():
+            raw[key.replace(" ", "_")] = ("", value)
+        for section in parser.sections():
+            for key, value in parser.items(section):
+                if key in defaults and defaults[key] == value:
+                    continue
+                raw[f"{section}_{key.replace(' ', '_')}"] = (section, value)
+        return raw
+
+    def _resolve(self, section: str, value: str, stack: tuple[str, ...]) -> str:
+        """Resolve %(name)s references against other config keys.
+
+        Same-section option first, then a bare (DEFAULT) key. Unknown
+        names are left in place (call-site placeholders for URLs).
+        """
+
+        def repl(match: re.Match[str]) -> str:
+            name = match.group(1).replace(" ", "_").lower()
+            for candidate in (f"{section}_{name}", name):
+                if candidate in self._raw:
+                    if candidate in stack:
+                        raise ValueError(f"circular reference: {' -> '.join(stack + (candidate,))}")
+                    inner_section, inner_value = self._raw[candidate]
+                    return self._resolve(inner_section, inner_value, stack + (candidate,))
+            return match.group(0)
+
+        return _INTERP.sub(repl, value)
+
+    def _read_env_overrides(self, values: dict[str, str]) -> dict[str, str]:
+        overrides: dict[str, str] = {}
+        for name, value in sorted(self._env.items()):
+            if (
+                not name.startswith(ENV_PREFIX)
+                or name.startswith("EUMDAC_TESTING_")
+                or name in _RESERVED
+            ):
+                continue
+            key = name[len(ENV_PREFIX) :].lower()
+            if key not in values:
+                logger.warning("%s ignored: no matching config key '%s'", name, key)
+                continue
+            overrides[key] = value
+            logger.debug("config override from %s", name)
+        return overrides
+
+
+class _ConfigProxy:
+    """Lazy stand-in for the shared Config instance."""
+
+    @property
+    def _cfg(self) -> Config:
+        global _config_instance
+        if _config_instance is None:
+            _config_instance = Config()
+        return _config_instance
+
+    def __getitem__(self, name: str) -> str:
+        return self._cfg[name]
+
+    def __setitem__(self, name: str, value: str) -> None:
+        self._cfg[name] = value
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._cfg, name)
+
+    def __call__(self) -> Config:
+        return self._cfg
+
+    def __contains__(self, name: str) -> bool:
+        return name in self._cfg
+
+
+_config_instance: Config | None = None
+config = _ConfigProxy()
+
+
+def reset_config() -> None:
+    """Discard the cached Config; next access rebuilds from env/files."""
+    global _config_instance
+    _config_instance = None

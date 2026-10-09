@@ -1,18 +1,23 @@
 """Module for interfacing with local Data Tailor instances."""
 
 import sys
+from configparser import ConfigParser
 from pathlib import Path
 from urllib.parse import urlparse
 
-from eumdac.config import get_url_path
+from eumdac.config import config
 from eumdac.datatailor import DataTailor
 from eumdac.errors import EumdacError
 from eumdac.token import AnonymousAccessToken, URLs
 
 if sys.version_info < (3, 9):
-    from typing import Iterable
+    from collections.abc import Iterable
 else:
     from collections.abc import Iterable
+
+
+def url_dir():
+    return config.eumdac_home / "url"
 
 
 def get_tailor_id(filepath: Path) -> str:
@@ -36,32 +41,31 @@ def get_urls(filepath: Path) -> URLs:
 
 def all_url_filenames(prefix: str = "") -> Iterable[Path]:
     """retrieve file Paths of configured URL files"""
-    url_dir = get_url_path()
     glob = "*.ini"
     if len(prefix) > 0:
         glob = f"{prefix}#*.ini"
-    return sorted(url_dir.glob(glob))
+    return sorted(url_dir().glob(glob))
 
 
 def new_url_filename(tailor_id: str) -> Path:
     """create a Path pointing to a URLs configuration INI file that can be created subsequently"""
-    return get_url_path() / Path(f"{tailor_id}.ini")
+    return url_dir() / Path(f"{tailor_id}.ini")
 
 
 def remove_url(url_name: str) -> None:
     """remove a URLs configuration INI from configuration directory"""
-    p = get_url_path() / Path(f"{url_name}.ini")
+    p = url_dir() / Path(f"{url_name}.ini")
     if p.exists():
         p.unlink()
 
 
 def resolve_url(url_name: str) -> URLs:
     """retrieve a URLs instance from an identifier"""
-    p = get_url_path() / Path(f"{url_name}.ini")
+    p = url_dir() / Path(f"{url_name}.ini")
     if p.exists():
         return URLs(str(p))
     else:
-        raise EumdacError(f"{url_name} not found at {str(p)}.")
+        raise EumdacError(f"{url_name} not found at {p!s}.")
 
 
 def get_local_tailor(tailor_id: str) -> DataTailor:
@@ -82,11 +86,14 @@ def new_local_tailor(tailor_id: str, tailor_url: str) -> Path:
     if not parsed_url.port:
         raise EumdacError("No port provided")
 
+    parser = ConfigParser(interpolation=None)
+    parser.read(config.endpoints_path)
+    if not parser.has_section("tailor"):
+        parser.add_section("tailor")
+    parser.set("tailor", "epcs", f"{tailor_url}/api/v1")
     filepath = new_url_filename(tailor_id)
     with filepath.open("w") as f:
-        new_url = URLs()
-        new_url.set("tailor", "epcs", f"{tailor_url}/api/v1")
-        new_url.write(f)
+        parser.write(f)
     return filepath
 
 

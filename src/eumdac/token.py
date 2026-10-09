@@ -3,56 +3,55 @@
 from __future__ import annotations
 
 import abc
+import os
 import time
-from collections.abc import Iterable
-from configparser import ConfigParser
+from collections.abc import Iterable, Mapping
 from datetime import datetime
-from importlib import resources as importlib_resources
-from typing import Mapping, NamedTuple, Optional
+from pathlib import Path
+from typing import NamedTuple
 from urllib.parse import quote as url_quote
 
 import requests
 from requests.auth import AuthBase, HTTPBasicAuth
 from requests.structures import CaseInsensitiveDict
 
-import eumdac
-import eumdac.config
-from eumdac.auth import TOKENS_FILE_STD_PATH, Creds, OAuth2Client, OAuth2TokenManager
+from eumdac.auth import Creds, OAuth2Client, OAuth2TokenManager
+from eumdac.config import Config, config
 from eumdac.errors import EumdacError
 from eumdac.logging import logger
 from eumdac.request import post
 
 
-class URLs(ConfigParser):
-    """Dictionary-like ConfigParser based storage of EUMDAC related URLs"""
+class URLs:
+    """Dictionary-like storage of EUMDAC related URLs"""
 
-    def __init__(self, inifile: str | None = None) -> None:
-        super().__init__()
-        if inifile:
-            self.read(inifile)
+    def __init__(self, source: Config | Path | str | None = None) -> None:
+        if source is None:
+            self._config = config()
+        elif isinstance(source, (Path, str)):
+            env = {**os.environ, "EUMDAC_ENDPOINTS": str(source)}
+            self._config = Config(env=env)
         else:
-            if endpoints := eumdac.config.get_endpoints_file_override():
-                self.read(endpoints)
-            else:
-                with importlib_resources.as_file(
-                    importlib_resources.files("eumdac") / "endpoints.ini"
-                ) as path:
-                    self.read(path)
+            self._config = source
+        # per-instance overlay for runtime overrides via set()
+        self._overrides: dict[str, str] = {}
 
-        eumdac.config.apply_env_overrides(self)
+    def set(self, section: str, option: str, value: str) -> None:
+        """Override a URL value for this instance only. Does not persist."""
+        key = f"{section}_{option}".replace(" ", "_")
+        self._overrides[key] = value
 
-    def get(
-        self,
-        section: str,
-        option: str,
-        raw: bool = False,
-        vars: Mapping[str, str] | None = None,
-        fallback: str = "",
-    ) -> str:
-        """Get an option value for the given section"""
-        if vars is not None:
-            vars = {k: url_quote(str(v).encode()).replace("%", "%%") for k, v in vars.items()}
-        return super().get(section, option, raw=raw, vars=vars, fallback=fallback)
+    def get(self, section: str, option: str, vars: Mapping[str, str] | None = None) -> str:
+        """Get a URL for the given section and option, filling in vars"""
+        key = f"{section}_{option}".replace(" ", "_")
+        url = self._overrides.get(key) or self._config[key]
+        if vars:
+            for k, v in vars.items():
+                url = url.replace(f"%({k})s", url_quote(str(v).encode()))
+        return url
+
+    def __repr__(self) -> str:
+        return f"URLs({self._config!r})"
 
 
 class Credentials(NamedTuple):
@@ -120,7 +119,7 @@ class OAuth2Token(BaseToken):
     file in eumdac's configuration directory.
     """
 
-    def __init__(self, urls: Optional[URLs] = None) -> None:
+    def __init__(self, urls: URLs | None = None) -> None:
         """Initializes the OAuth2Token, but does not request a token.
 
         Parameters
@@ -136,7 +135,7 @@ class OAuth2Token(BaseToken):
         )
         self.manager = OAuth2TokenManager(
             client=client,
-            tokens_file=TOKENS_FILE_STD_PATH,
+            tokens_file=config.eumdac_home / "tokens",
         )
 
     def set_credentials(self, creds: Creds):
@@ -182,7 +181,7 @@ class AccessToken(BaseToken):
         credentials: Iterable[str],
         validity: int = 86400,
         cache: bool = True,  # does nothing
-        urls: Optional[URLs] = None,
+        urls: URLs | None = None,
     ) -> None:
         """Initializes the AccessToken, but does not request a token.
 
@@ -270,7 +269,7 @@ class AccessToken(BaseToken):
             self.urls.get("token", "token"),
             auth=auth,
             data={"grant_type": "client_credentials", "validity_period": self.validity_period},
-            headers=eumdac.config.headers,
+            headers=config.headers,
         )
         response.raise_for_status()
         token_data = response.json()
@@ -284,7 +283,7 @@ class AccessToken(BaseToken):
             self.urls.get("token", "revoke"),
             auth=auth,
             data={"grant_type": "client_credentials", "token": self._access_token},
-            headers=eumdac.config.headers,
+            headers=config.headers,
         )
         response.raise_for_status()
         self._expiration = 0
@@ -294,11 +293,11 @@ class AccessToken(BaseToken):
 class AnonymousAccessToken(BaseToken):
     """Token class for anonymous access, provides no authentication parameters."""
 
-    def __init__(self, urls: Optional[URLs] = None):
+    def __init__(self, urls: URLs | None = None):
         """Init the token."""
         self.urls = urls or URLs()
 
     @property
-    def auth(self) -> Optional[AuthBase]:
+    def auth(self) -> AuthBase | None:
         """Return None"""
         return None

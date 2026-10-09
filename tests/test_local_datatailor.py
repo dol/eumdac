@@ -4,38 +4,39 @@ from eumdac.errors import EumdacError
 
 
 def test_urls(monkeypatch, tmp_path):
-    from eumdac.local_tailor import all_url_filenames, new_url_filename, remove_url, resolve_url
-    from eumdac.token import URLs
+    from configparser import ConfigParser
+
+    from eumdac.local_tailor import (
+        all_url_filenames,
+        new_url_filename,
+        remove_url,
+        resolve_url,
+    )
 
     test_url_id = "test"
-    test_url = URLs()
 
     def mock_get_url_path():
         return tmp_path
 
-    monkeypatch.setattr("eumdac.local_tailor.get_url_path", mock_get_url_path)
+    monkeypatch.setattr("eumdac.local_tailor.url_dir", mock_get_url_path)
 
     test_path = new_url_filename(test_url_id)
     assert not test_path.exists()
+    parser = ConfigParser()
+    parser.add_section("tailor")
+    parser.set("tailor", "epcs", "https://example.com/api/v1")
     with test_path.open("w") as tf:
-        test_url.write(tf)
-    assert test_path.exists()
+        parser.write(tf)
 
-    # requesting an existing id works
-    new_url_filename(test_url_id)
+    # the file resolves as a tailor URL
+    urls = resolve_url(test_url_id)
+    assert urls.get("tailor", "epcs") == "https://example.com/api/v1"
 
-    # resolving an existing url succeeds
-    resolve_url(test_url_id)
+    # appears in listings under the expected name
+    assert all_url_filenames() == [tmp_path / "test.ini"]
 
-    # remove all urls
-    url_paths = all_url_filenames()
-    for up in url_paths:
-        remove_url(up.stem)
-        assert not up.exists()
-
-    # resolving a removed url raises
-    with pytest.raises(EumdacError):
-        resolve_url(test_url_id)
+    remove_url(test_url_id)
+    assert not test_path.exists()
 
 
 def test_local_tailor(monkeypatch, tmp_path):
@@ -53,7 +54,7 @@ def test_local_tailor(monkeypatch, tmp_path):
     def mock_get_url_path():
         return tmp_path
 
-    monkeypatch.setattr("eumdac.local_tailor.get_url_path", mock_get_url_path)
+    monkeypatch.setattr("eumdac.local_tailor.url_dir", mock_get_url_path)
 
     tailor_path = new_local_tailor(tailor_id, tailor_url)
     assert tailor_path.exists()

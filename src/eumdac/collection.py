@@ -5,13 +5,12 @@ from __future__ import annotations
 import json
 import re
 from functools import total_ordering
-from typing import TYPE_CHECKING, Dict, Optional
+from typing import TYPE_CHECKING
 from xml.etree import ElementTree
 
 import requests
 
-import eumdac
-import eumdac.config
+from eumdac.config import config
 from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.request import get
 
@@ -20,9 +19,10 @@ if TYPE_CHECKING:  # pragma: no cover
     from typing import Any
 
     if sys.version_info < (3, 9):
-        from typing import Generator, Mapping, MutableMapping, Pattern
+        from collections.abc import Generator, Mapping, MutableMapping
+        from re import Pattern
     else:
-        from collections.abc import Mapping, MutableMapping, Generator
+        from collections.abc import Generator, Mapping, MutableMapping
         from re import Pattern
     from eumdac.datastore import DataStore
     from eumdac.product import Product
@@ -57,7 +57,7 @@ class SearchResults:
     """
 
     collection: Collection
-    _query: MutableMapping[str, Optional[str]]
+    _query: MutableMapping[str, str | None]
     _total_results: int = -1
     _items_per_page: int = 100
     _max_items_per_search: int = 10000
@@ -97,7 +97,7 @@ class SearchResults:
         return False
 
     def get_for_range(
-        self, range_results: range, params: MutableMapping["str", Any]
+        self, range_results: range, params: MutableMapping[str, Any]
     ) -> Generator[Product, None, None]:
         """
         Retrieves products for a given range of results with pagination handling.
@@ -170,13 +170,13 @@ class SearchResults:
             # recursively call get_for_range again
             yield from self.get_for_range(new_range, params)
 
-    def _get_sensing_time(self, product: Dict[str, Any]) -> Optional[Dict[str, str]]:
+    def _get_sensing_time(self, product: dict[str, Any]) -> dict[str, str] | None:
         match = self._extract_sensing_time.search(product["properties"]["date"])
         if match:
             return match.groupdict()
         return None
 
-    def _get_ingestion_time(self, product: Dict[str, Any]) -> Optional[Dict[str, str]]:
+    def _get_ingestion_time(self, product: dict[str, Any]) -> dict[str, str] | None:
         match = self._extract_ingestion_time.search(product["properties"]["updated"])
         if match:
             return match.groupdict()
@@ -215,7 +215,7 @@ class SearchResults:
         return self._total_results
 
     @property
-    def query(self) -> MutableMapping[str, Optional[str]]:
+    def query(self) -> MutableMapping[str, str | None]:
         """Query performed to get the search results."""
         return {**self._query}
 
@@ -235,7 +235,7 @@ class SearchResults:
         if hasattr(query.get("dtend"), "isoformat"):
             self._query["dtend"] = query["dtend"].isoformat()
 
-    def first(self) -> Optional[Product]:
+    def first(self) -> Product | None:
         """Return the first product of the search."""
         params = self._get_request_params()
         params["c"] = 1
@@ -251,7 +251,7 @@ class SearchResults:
         return SearchResults(self.collection, new_query)
 
     def _load_page(
-        self, params: Mapping[str, Any], session: Optional[requests.Session] = None
+        self, params: Mapping[str, Any], session: requests.Session | None = None
     ) -> MutableMapping[str, Any]:
         """Fetch the next page of the search."""
         auth = self.collection.datastore.token.auth
@@ -262,10 +262,10 @@ class SearchResults:
                 url,
                 params=params,
                 auth=auth,
-                headers=eumdac.config.headers,
+                headers=config.headers,
             )
         else:
-            response = session.get(url, params=params, auth=auth, headers=eumdac.config.headers)
+            response = session.get(url, params=params, auth=auth, headers=config.headers)
         eumdac_raise_for_status(
             f"Search query load page failed for {self.collection} with {self._query}",
             response,
@@ -332,18 +332,16 @@ class Collection:
     """
 
     _id: str
-    _title: Optional[str]
+    _title: str | None
     datastore: DataStore
-    _geometry: Optional[Dict[str, Any]] = None
-    _properties: Optional[Dict[str, Any]] = None
-    _search_options: Optional[Dict[str, Any]] = None
+    _geometry: dict[str, Any] | None = None
+    _properties: dict[str, Any] | None = None
+    _search_options: dict[str, Any] | None = None
     # Title and abstract come with squences of whitespace in the text.
     # We use this regex to substitue them with a normal space.
     _whitespaces: Pattern[str] = re.compile(r"\s+")
 
-    def __init__(
-        self, collection_id: str, datastore: DataStore, title: Optional[str] = None
-    ) -> None:
+    def __init__(self, collection_id: str, datastore: DataStore, title: str | None = None) -> None:
         """Init the collection.
 
         Arguments
@@ -366,7 +364,7 @@ class Collection:
     def __repr__(self) -> str:
         return f"{self.__class__}({self._id})"
 
-    def __eq__(self, other: Any) -> bool:
+    def __eq__(self, other: object) -> bool:
         return isinstance(other, self.__class__) and self._id == other._id
 
     def __lt__(self, other: Collection) -> bool:
@@ -384,7 +382,7 @@ class Collection:
             url,
             params={"format": "json"},
             auth=auth,
-            headers=eumdac.config.headers,
+            headers=config.headers,
         )
         eumdac_raise_for_status(
             f"Could not get properties of {self._id}", response, CollectionError
@@ -424,7 +422,7 @@ class Collection:
         }
 
     @property
-    def product_type(self) -> Optional[str]:
+    def product_type(self) -> str | None:
         """Product type."""
         self._ensure_properties()
         auth = self.datastore.token.auth
@@ -432,7 +430,7 @@ class Collection:
         response = get(
             url,
             auth=auth,
-            headers=eumdac.config.headers,
+            headers=config.headers,
         )
         eumdac_raise_for_status("Could not get search product type", response, CollectionError)
         api_response = json.loads(response.text)
@@ -471,7 +469,7 @@ class Collection:
             response = get(
                 url,
                 auth=auth,
-                headers=eumdac.config.headers,
+                headers=config.headers,
             )
             eumdac_raise_for_status(
                 f"Could not get search options for {self._id}", response, CollectionError
