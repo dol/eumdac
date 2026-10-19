@@ -1,5 +1,4 @@
 import re
-from typing import List, Tuple
 
 from eumdac.logging import logger
 
@@ -16,7 +15,7 @@ def is_collection_valid_for_coverage(collection: str) -> bool:
     return False
 
 
-def build_entries_from_coverage(coverage: str) -> Tuple[List[str], int]:
+def build_entries_from_coverage(coverage: str) -> tuple[list[str], int]:
     entries = []
     expected = -1
 

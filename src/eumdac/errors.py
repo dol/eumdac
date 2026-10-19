@@ -3,14 +3,14 @@ This module defines errors and error handling functions for eumdac.
 """
 
 import json
-from typing import Any, Dict, Optional, Type
+from typing import Any
 from urllib.parse import urlparse
 
 import requests
 
 
 def eumdac_raise_for_status(
-    msg: str, response: requests.Response, exc_cls: Type[Exception]
+    msg: str, response: requests.Response, exc_cls: type[Exception]
 ) -> None:
     """Raises an EumdacError with the given message wrapping an HTTPError, if one occurred.
 
@@ -57,7 +57,7 @@ class EumdacError(Exception):
         The title and description entries are embedded into the msg attribute, if present
     """
 
-    def __init__(self, msg: str, extra_info: Optional[Dict[str, Any]] = None):
+    def __init__(self, msg: str, extra_info: dict[str, Any] | None = None):
         """Init the error, putting common extra_info members into the message."""
         self.extra_info = extra_info
         if extra_info:

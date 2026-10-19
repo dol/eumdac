@@ -10,18 +10,17 @@ from typing import TYPE_CHECKING
 
 import requests
 
-import eumdac
-import eumdac.config
+from eumdac.config import config
 from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.request import get, patch, put
 
 if TYPE_CHECKING:  # pragma: no cover
     if sys.version_info < (3, 9):
-        from typing import Generator, Iterable, Mapping, MutableMapping
+        from collections.abc import Generator, Iterable, Mapping, MutableMapping
     else:
-        from collections.abc import MutableMapping, Mapping, Iterable, Generator
+        from collections.abc import Generator, Iterable, Mapping, MutableMapping
     from types import TracebackType
-    from typing import IO, Any, Optional, Type
+    from typing import IO, Any
 
     from eumdac.datatailor import DataTailor
 
@@ -69,7 +68,7 @@ class Customisation:
     _id: str
     datatailor: DataTailor
     update_margin: float = 0.5  # seconds
-    _properties: Optional[MutableMapping[str, Any]] = None
+    _properties: MutableMapping[str, Any] | None = None
     _deleted: bool = False
     _killed: bool = False
     _last_update: float = 0
@@ -112,9 +111,9 @@ class Customisation:
 
     def __exit__(
         self,
-        exc_type: Optional[Type[BaseException]],
-        exc_value: Optional[BaseException],
-        exc_traceback: Optional[TracebackType],
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        exc_traceback: TracebackType | None,
     ) -> None:
         self.delete()
 
@@ -134,7 +133,7 @@ class Customisation:
             url = self.datatailor.urls.get(
                 "tailor", "customisation", vars={"customisation_id": self._id}
             )
-            response = get(url, auth=self.datatailor.token.auth, headers=eumdac.config.headers)
+            response = get(url, auth=self.datatailor.token.auth, headers=config.headers)
             eumdac_raise_for_status(
                 "Failed to get customisation", response, UnableToGetCustomisationError
             )
@@ -223,7 +222,7 @@ class Customisation:
         response = get(
             url,
             auth=self.datatailor.token.auth,
-            headers=eumdac.config.headers,
+            headers=config.headers,
         )
         eumdac_raise_for_status("Failed to get customisation log", response, CustomisationError)
         return response.json()["log_content"]
@@ -250,7 +249,7 @@ class Customisation:
             auth=auth,
             params=params,
             stream=True,
-            headers=eumdac.config.headers,
+            headers=config.headers,
         ) as response:
             eumdac_raise_for_status("Failed to get tailor download", response, CustomisationError)
             response.raw.name = output.split("/")[-1]
@@ -284,7 +283,7 @@ class Customisation:
             url = self.datatailor.urls.get("tailor", "delete")
             payload = {"uuids": [self._id]}
             auth = self.datatailor.token.auth
-            response = patch(url, auth=auth, json=payload, headers=eumdac.config.headers)
+            response = patch(url, auth=auth, json=payload, headers=config.headers)
             eumdac_raise_for_status("Failed to patch tailor delete", response, CustomisationError)
             self._deleted = True
 
@@ -301,7 +300,7 @@ class Customisation:
                 "tailor", "customisation", vars={"customisation_id": self._id}
             )
             auth = self.datatailor.token.auth
-            response = put(url, json={"status": "killed"}, auth=auth, headers=eumdac.config.headers)
+            response = put(url, json={"status": "killed"}, auth=auth, headers=config.headers)
             eumdac_raise_for_status(
                 "Failed to cancel tailor customisation", response, CustomisationError
             )

@@ -2,7 +2,7 @@
 
 import uuid
 from threading import Lock
-from typing import Any, Dict, Tuple
+from typing import Any
 
 from eumdac.errors import EumdacError
 
@@ -15,7 +15,7 @@ class JobIdentifier:
         self.current_count = 0
         self.total_jobs = total_jobs
         self._lock = Lock()
-        self.registered_objects: Dict[Any, Tuple[int, str]] = {}
+        self.registered_objects: dict[Any, tuple[int, str]] = {}
 
     def register(self, obj: Any) -> None:
         """Register a new job from `obj`."""
@@ -23,7 +23,7 @@ class JobIdentifier:
             raise JobIdError(f"Object '{obj}' already registered.")
         self.registered_objects[obj] = (self._make_new_job_id(), str(uuid.uuid4()))
 
-    def job_id_tuple(self, obj: Any) -> Tuple[int, str]:
+    def job_id_tuple(self, obj: Any) -> tuple[int, str]:
         """Return a tuple that identifies the job for `obj`, if any."""
         try:
             return self.registered_objects[obj]
@@ -49,5 +49,3 @@ class JobIdentifier:
 
 class JobIdError(EumdacError):
     """JobIdentifier related errors."""
-
-    pass

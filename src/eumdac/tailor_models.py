@@ -8,17 +8,16 @@ from typing import TYPE_CHECKING
 
 import requests
 
-import eumdac
-import eumdac.config
+from eumdac.config import config
 from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.request import _request
 
 if TYPE_CHECKING:  # pragma: no cover
     import sys
-    from typing import Any, Optional, Type, Union
+    from typing import Any, Union
 
     if sys.version_info < (3, 9):
-        from typing import MutableMapping, Sequence
+        from collections.abc import MutableMapping, Sequence
     else:
         from collections.abc import MutableMapping, Sequence
     from eumdac.datatailor import DataTailor
@@ -53,10 +52,10 @@ class Filter(AsDictMixin):
     """
 
     __endpoint = "filters"
-    id: Optional[str] = None
-    bands: Optional[list] = None  # type: ignore[type-arg]
-    name: Optional[str] = None
-    product: Optional[str] = None
+    id: str | None = None
+    bands: list | None = None  # type: ignore[type-arg]
+    name: str | None = None
+    product: str | None = None
 
 
 @dataclass
@@ -75,10 +74,10 @@ class RegionOfInterest(AsDictMixin):
     """
 
     __endpoint = "rois"
-    id: Optional[str] = None
-    name: Optional[str] = None
-    NSWE: Optional[str] = None
-    description: Optional[str] = None
+    id: str | None = None
+    name: str | None = None
+    NSWE: str | None = None
+    description: str | None = None
 
 
 @dataclass
@@ -86,16 +85,16 @@ class Quicklook(AsDictMixin):
     """Configuration for generating quicklooks."""
 
     __endpoint = "quicklooks"
-    id: Optional[str] = None
-    name: Optional[str] = None
-    resample_method: Optional[str] = None
-    stretch_method: Optional[str] = None
-    product: Optional[str] = None
-    format: Optional[str] = None
-    nodatacolor: Optional[str] = None
-    filter: Union[None, dict[str, Any], Filter] = None
-    x_size: Optional[int] = None
-    y_size: Optional[int] = None
+    id: str | None = None
+    name: str | None = None
+    resample_method: str | None = None
+    stretch_method: str | None = None
+    product: str | None = None
+    format: str | None = None
+    nodatacolor: str | None = None
+    filter: None | dict[str, Any] | Filter = None
+    x_size: int | None = None
+    y_size: int | None = None
 
     def __post_init__(self) -> None:
         """Prepare `filter` as a Filter instance if given as dict."""
@@ -110,20 +109,20 @@ class Chain(AsDictMixin):
 
     __endpoint = "chains"
     __submodels = {"filter": Filter, "roi": RegionOfInterest, "quicklook": Quicklook}
-    id: Optional[str] = None
-    product: Optional[str] = None
-    format: Optional[str] = None
-    name: Optional[str] = None
-    description: Optional[str] = None
-    aggregation: Optional[str] = None
-    projection: Optional[str] = None
-    roi: Union[None, dict, RegionOfInterest] = None  # type: ignore[type-arg]
-    filter: Union[None, dict, Filter] = None  # type: ignore[type-arg]
-    quicklook: Union[None, dict, Quicklook] = None  # type: ignore[type-arg]
-    resample_method: Optional[str] = None
-    resample_resolution: Optional[list] = None  # type: ignore[type-arg]
-    compression: Optional[dict] = None  # type: ignore[type-arg]
-    xrit_segments: Optional[list] = None  # type: ignore[type-arg]
+    id: str | None = None
+    product: str | None = None
+    format: str | None = None
+    name: str | None = None
+    description: str | None = None
+    aggregation: str | None = None
+    projection: str | None = None
+    roi: None | dict | RegionOfInterest = None  # type: ignore[type-arg]
+    filter: None | dict | Filter = None  # type: ignore[type-arg]
+    quicklook: None | dict | Quicklook = None  # type: ignore[type-arg]
+    resample_method: str | None = None
+    resample_resolution: list | None = None  # type: ignore[type-arg]
+    compression: dict | None = None  # type: ignore[type-arg]
+    xrit_segments: list | None = None  # type: ignore[type-arg]
 
     def __post_init__(self) -> None:
         """Prepare attributes as an instance of their class if given as dict."""
@@ -134,7 +133,7 @@ class Chain(AsDictMixin):
 
 
 if TYPE_CHECKING:  # pragma: no cover
-    CrudModelClass = Union[Type[Filter], Type[RegionOfInterest], Type[Quicklook], Type[Chain]]
+    CrudModelClass = type[Filter | RegionOfInterest | Quicklook | Chain]
     CrudModel = Union[Filter, RegionOfInterest, Quicklook, Chain]
 
 
@@ -153,9 +152,7 @@ class DataTailorCRUD:
         endpoint = getattr(Model, f"_{Model.__name__}__endpoint")
         self.url = datatailor.urls.get("tailor", endpoint)
 
-    def search(
-        self, product: Optional[str] = None, format: Optional[str] = None
-    ) -> Sequence[CrudModel]:
+    def search(self, product: str | None = None, format: str | None = None) -> Sequence[CrudModel]:
         """Search resources by 'format' and 'product'."""
         params = _none_filter(product=product, format=format)
         auth = self.datatailor.token.auth
@@ -182,7 +179,7 @@ class DataTailorCRUD:
         auth = self.datatailor.token.auth
         self._request("put", url, auth=auth, json=data)
 
-    def delete(self, model: Union[str, CrudModel]) -> None:
+    def delete(self, model: str | CrudModel) -> None:
         """Remove the resource 'model' from Data Tailor."""
         if isinstance(model, str):
             model_id = model
@@ -194,6 +191,6 @@ class DataTailorCRUD:
 
     def _request(self, method: str, url: str, **options: Any) -> requests.Response:
         """Perform a 'method' request to 'url' with 'options'."""
-        response = _request(method, url, headers=eumdac.config.headers, **options)
+        response = _request(method, url, headers=config.headers, **options)
         eumdac_raise_for_status(f"Request for {self.Model} failed.", response, EumdacError)
         return response

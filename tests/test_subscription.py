@@ -11,7 +11,11 @@ import pytest
 
 import eumdac.cli_subscriptions as cs
 from eumdac.cli import subscription
-from eumdac.cli_subscriptions import OrderEventHandler, SubscriptionOrder, collectionid_to_topic
+from eumdac.cli_subscriptions import (
+    OrderEventHandler,
+    SubscriptionOrder,
+    collectionid_to_topic,
+)
 from eumdac.subscription import (
     CorruptedJsonError,
     InsufficientInfoError,

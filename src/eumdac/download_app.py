@@ -13,14 +13,18 @@ import sys
 import tempfile
 import threading
 import time
+from collections.abc import Generator, Mapping
 from hashlib import md5
 from pathlib import Path
-from typing import Any, Generator, List, Mapping, Optional, Protocol, Set, Tuple
+from typing import Any, Protocol
 
-import eumdac
-import eumdac.config
 import eumdac.product
-from eumdac.futures import EumdacFutureFunc, EumdacThreadPoolExecutor, FutureAbortedError
+from eumdac.config import config
+from eumdac.futures import (
+    EumdacFutureFunc,
+    EumdacThreadPoolExecutor,
+    FutureAbortedError,
+)
 from eumdac.job_id import JobIdentifier
 from eumdac.logging import EumdacLogger, logger
 from eumdac.order import Order
@@ -30,7 +34,7 @@ from eumdac.signals import signal_registry
 
 def _divide_into_chunks(
     basedir: str, content_length: int, chunk_size: int
-) -> Mapping[Path, Tuple[int, int]]:
+) -> Mapping[Path, tuple[int, int]]:
     """
     Divides a products content into chunks and returns a mapping of file paths to chunk ranges.
 
@@ -56,7 +60,7 @@ def _divide_into_chunks(
     return ret
 
 
-def _chunk_ranges(content_length: int, chunk_size: int) -> Generator[Tuple[int, int], None, None]:
+def _chunk_ranges(content_length: int, chunk_size: int) -> Generator[tuple[int, int], None, None]:
     cur = 0
     while True:
         if cur + chunk_size > content_length:
@@ -124,7 +128,7 @@ class DownloadSpeedTracker:
 
         self.last_line_was_progress = True
         logger.progress(
-            f"Elapsed time: {str(datetime.timedelta(seconds=round(elapsed_time)))}, {mb_downloaded} MB downloaded, current speed: {self.get_current_speed():.2f} MB/s"
+            f"Elapsed time: {datetime.timedelta(seconds=round(elapsed_time))!s}, {mb_downloaded} MB downloaded, current speed: {self.get_current_speed():.2f} MB/s"
         )
 
     def get_current_speed(self) -> float:
@@ -145,7 +149,7 @@ class DownloadApp:
         datastore: Any,
         integrity: bool = False,
         download_threads: int = 3,
-        chunk_size: Optional[int] = None,
+        chunk_size: int | None = None,
     ) -> None:
         self.download_executor = EumdacThreadPoolExecutor(max_workers=download_threads)
         self.reassembling_executor = EumdacThreadPoolExecutor(max_workers=None)
@@ -183,7 +187,7 @@ class DownloadApp:
         _download_speed_tracker.start()
 
         reassembling_futures = []
-        tempdirs: Set[Path] = set()
+        tempdirs: set[Path] = set()
 
         def remove_tmp_dirs() -> None:
             for tempdir in tempdirs:
@@ -282,17 +286,17 @@ class DownloadApp:
 
 def get_download_funcs(
     product: Product,
-    entry: Optional[str],
+    entry: str | None,
     output: Path,
-    content_size: Optional[int],
-    job_id: Tuple[int, str],
+    content_size: int | None,
+    job_id: tuple[int, str],
     num_threads: int,
-    chunk_size: Optional[int],
-) -> Tuple[List[Any], Mapping[Path, Optional[Tuple[int, int]]]]:
+    chunk_size: int | None,
+) -> tuple[list[Any], Mapping[Path, tuple[int, int] | None]]:
     # Choose a tempdir name, but don't create the folder just yet
     # It will be created once the first download function starts
     tempdir = tempfile.TemporaryDirectory(dir=output.parent, suffix=".tmp").name
-    chunk_dict: Mapping[Path, Optional[Tuple[int, int]]]
+    chunk_dict: Mapping[Path, tuple[int, int] | None]
     if content_size is None:
         chunk_dict = {Path(tempdir) / "chunk.0": None}
     else:
@@ -311,7 +315,7 @@ def get_download_funcs(
         log(logging.INFO, log_str)
 
         download_funcs = []
-        chunk_range: Optional[Tuple[int, int]]
+        chunk_range: tuple[int, int] | None
         for chunk_name, chunk_range in chunk_dict.items():
             if len(chunk_dict) == 1:
                 chunk_range = None
@@ -332,12 +336,12 @@ def get_download_funcs(
 class ReassembleChunkFunc(EumdacFutureFunc):
     def __call__(
         self,
-        download_futures: List[concurrent.futures.Future],
-        chunk_dict: Mapping[Path, Tuple[int, int]],
+        download_futures: list[concurrent.futures.Future],
+        chunk_dict: Mapping[Path, tuple[int, int]],
         product: Product,
         output: Path,
         check_integrity: bool,
-        job_id: Tuple[int, str],
+        job_id: tuple[int, str],
         order: Order,
     ) -> bool:
         success = False
@@ -368,13 +372,13 @@ class ReassembleChunkFunc(EumdacFutureFunc):
             else:
                 if product.md5 is None:
                     log(
-                        logging.WARN,
+                        logging.WARNING,
                         f"{_print_job_id_info(job_id)} Skipping integrity check: no MD5 metadata found for {_print_product(product, output)}",
                     )
                     success = True
                 elif not _md5_check(output, product.md5):
                     log(
-                        logging.WARN,
+                        logging.WARNING,
                         f"{_print_job_id_info(job_id)} Integrity check failed for {_print_product(product, output)} with MD5:  {product.md5}",
                     )
                     success = False
@@ -406,10 +410,10 @@ class ReassembleChunkFunc(EumdacFutureFunc):
 
 
 class HasGetHeader(Protocol):
-    def getheader(self, name: str) -> Optional[str]: ...
+    def getheader(self, name: str) -> str | None: ...
 
 
-def _get_content_size(fsrc: HasGetHeader) -> Optional[int]:
+def _get_content_size(fsrc: HasGetHeader) -> int | None:
     if not hasattr(fsrc, "getheader"):
         return None
     content_range = fsrc.getheader("Content-Range")
@@ -428,11 +432,11 @@ def _get_content_size(fsrc: HasGetHeader) -> Optional[int]:
 class DownloadChunkFunc(EumdacFutureFunc):
     def __call__(
         self,
-        job_id: Tuple[int, str],
+        job_id: tuple[int, str],
         product: Product,
-        entry: Optional[str],
+        entry: str | None,
         output: Path,
-        chunk_range: Optional[Tuple[int, int]],
+        chunk_range: tuple[int, int] | None,
     ) -> None:
         # Create parent path now that it is needed
         output.parent.mkdir(parents=True, exist_ok=True)
@@ -455,7 +459,7 @@ class DownloadChunkFunc(EumdacFutureFunc):
                 EumdacLogger.LOGLEVEL_TRACE,
                 f"{job_id_debug_label} Downloading {output} [full-file]",
             )
-        max_download_attempts = eumdac.config.download_app_max_chunk_download_attempts
+        max_download_attempts = int(config.download_app_max_chunk_download_attempts)
         download_attempts = 0
         done = False
         while not done:
@@ -465,7 +469,7 @@ class DownloadChunkFunc(EumdacFutureFunc):
                 if self.aborted:
                     raise FutureAbortedError()
                 try:
-                    modified_referer = f"{eumdac.config.headers['referer']} JobID: {job_id[1]}"
+                    modified_referer = f"{config.headers['referer']} JobID: {job_id[1]}"
                     with product.open(
                         entry=entry,
                         chunk=chunk_range,
@@ -529,7 +533,7 @@ class DownloadChunkFunc(EumdacFutureFunc):
         log(EumdacLogger.LOGLEVEL_TRACE, f"{job_id_label} Final size:   {output.stat().st_size}")
 
 
-def _check_chunks(chunks: Mapping[Path, Tuple[int, int]], job_id: Optional[str] = "") -> bool:
+def _check_chunks(chunks: Mapping[Path, tuple[int, int]], job_id: str | None = "") -> bool:
     for fname, chunk_range in chunks.items():
         if not fname.exists():
             log(
@@ -548,7 +552,7 @@ def _check_chunks(chunks: Mapping[Path, Tuple[int, int]], job_id: Optional[str] 
     return True
 
 
-def _reassemble_from_chunks(chunks: Mapping[Path, Tuple[int, int]], output_fname: Path) -> Path:
+def _reassemble_from_chunks(chunks: Mapping[Path, tuple[int, int]], output_fname: Path) -> Path:
     output_fname = Path(output_fname)
     chunkdir = list(chunks)[0].parent
     with output_fname.open("wb") as binfile:
@@ -572,7 +576,7 @@ def _compute_output_path(
     fsrc_name: str,
     dirs: bool,
     onedir: bool,
-    entry: Optional[str],
+    entry: str | None,
     output_dir: Path,
 ) -> Path:
     fsrc_name = _win_safe_name(fsrc_name)
@@ -591,7 +595,7 @@ def _compute_output_path(
 def _already_present(
     product: Product,
     output: Path,
-    job_id: Tuple[int, str],
+    job_id: tuple[int, str],
     check_integrity: bool,
 ) -> bool:
     if output.is_file():
@@ -616,7 +620,7 @@ def _already_present(
         else:
             if check_integrity:
                 log(
-                    logging.WARN,
+                    logging.WARNING,
                     f"{_print_job_id_info(job_id)} Skipping integrity check: no MD5 metadata found for {output.name}",
                 )
             log(
@@ -637,7 +641,7 @@ def _print_product(product: Product, output: Path) -> str:
     )
 
 
-def _print_job_id_info(job_id: Tuple[int, str]) -> str:
+def _print_job_id_info(job_id: tuple[int, str]) -> str:
     """Formats the Job Id for human reading"""
     return f"Job {job_id[0]}:"
 

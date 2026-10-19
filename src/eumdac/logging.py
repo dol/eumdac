@@ -3,13 +3,14 @@
 import logging
 import platform
 import sys
+from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import Any, Callable, Iterable, Optional, Tuple
+from typing import Any
 
 
 def gen_table_printer(
     print_func: Callable[[str], None],
-    columns: Iterable[Tuple[str, int]],
+    columns: Iterable[tuple[str, int]],
     header_sep: str = "-",
     column_sep: str = " ",
 ) -> Callable[[Iterable[str]], None]:
@@ -92,7 +93,7 @@ class EumdacLogger(logging.Logger):
 
     def __init__(self, name: str, level: int = logging.NOTSET):
         super().__init__(name, level)
-        self._progress_handler: Optional[ProgressBarHandler] = None
+        self._progress_handler: ProgressBarHandler | None = None
 
     def set_progress_handler(self, handler: ProgressBarHandler) -> None:
         self._progress_handler = handler

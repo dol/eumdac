@@ -57,7 +57,7 @@ from eumdac.cli_mtg_helpers import (
 )
 from eumdac.cli_subscriptions import handle_livefeed, subscription
 from eumdac.collection import SearchResults
-from eumdac.config import get_config_dir, get_credentials_path
+from eumdac.config import config
 from eumdac.download_app import DownloadApp
 from eumdac.errors import EumdacError
 from eumdac.local_tailor import (
@@ -84,10 +84,11 @@ from eumdac.tailor_app import TailorApp
 from eumdac.token import AccessToken, URLs
 
 if TYPE_CHECKING:  # pragma: no cover
-    from typing import Any, Collection, Dict, Optional, Tuple, Union
+    from collections.abc import Collection
+    from typing import Any
 
     if sys.version_info < (3, 9):
-        from typing import Iterable, Sequence
+        from collections.abc import Iterable, Sequence
     else:
         from collections.abc import Iterable, Sequence
 
@@ -152,9 +153,9 @@ def set_credentials(values: Iterable[str]) -> None:
         return
 
     try:
-        config_dir = get_config_dir()
+        config_dir = config.eumdac_home
         config_dir.mkdir(exist_ok=True)
-        credentials_path = get_credentials_path()
+        credentials_path = config.eumdac_home / "credentials"
         credentials_path.touch(mode=(stat.S_IRUSR | stat.S_IWUSR))
         with credentials_path.open(mode="w") as file:
             file.write(",".join(values))  # type: ignore[arg-type]
@@ -179,7 +180,7 @@ def auth(
         )
 
     if _eumdac_dir is None:
-        eumdac_dir = get_config_dir()
+        eumdac_dir = config.eumdac_home
     else:
         eumdac_dir = Path(_eumdac_dir)
 
@@ -272,7 +273,7 @@ def token(args: argparse.Namespace) -> None:
 
         return
 
-    tokens_file = Path(get_config_dir()) / "tokens"
+    tokens_file = config.eumdac_home / "tokens"
 
     urls = URLs()
     client = OAuth2Client(
@@ -535,7 +536,7 @@ def get_cli_parameter(option: str) -> str:
         return ""
 
 
-def _parse_timerange(args: argparse.Namespace) -> Tuple[datetime, datetime]:
+def _parse_timerange(args: argparse.Namespace) -> tuple[datetime, datetime]:
     """
     Parses the time range provided as arguments.
 
@@ -640,7 +641,7 @@ def search(args: argparse.Namespace) -> None:
 def download(args: argparse.Namespace) -> None:
     """eumdac download entrypoint"""
     datastore = get_datastore(args)
-    products: Union[SearchResults, Collection[Product]]
+    products: SearchResults | Collection[Product]
     collection: str
     products_count: int
 
@@ -1435,8 +1436,8 @@ def tailor_download(args: argparse.Namespace) -> None:
 
 def report_request_error(
     response: requests.Response,
-    cust_id: Optional[str] = None,
-    messages: Optional[Dict[int, str]] = None,
+    cust_id: str | None = None,
+    messages: dict[int, str] | None = None,
 ) -> None:
     """helper function report requests errors to the user"""
     if messages is not None:
@@ -1451,7 +1452,7 @@ def report_request_error(
         if cust_id is not None:
             _messages[400] = f"{cust_id} does not seem to be a valid job id. See below:"
 
-    def _message_func(status_code: Optional[int] = None) -> str:
+    def _message_func(status_code: int | None = None) -> str:
         try:
             if not status_code:
                 return _messages[-1]
@@ -1493,12 +1494,12 @@ def get_piped_args() -> str:
         return ""
 
 
-def cli(command_line: Optional[Sequence[str]] = None) -> None:
+def cli(command_line: Sequence[str] | None = None) -> None:
     """eumdac CLI entrypoint"""
     init_logger("INFO")
 
     # Change referer to mark CLI usage
-    eumdac.config.headers["referer"] = "EUMDAC.CLI"
+    config["headers_referer"] = "EUMDAC.CLI"
 
     # append piped args
     if not sys.stdin.isatty():
@@ -1573,7 +1574,7 @@ def cli(command_line: Optional[Sequence[str]] = None) -> None:
 def log_error(error: Exception) -> None:
     logger.error(str(error))
     if isinstance(error, EumdacError) and error.extra_info:
-        extra_info: Dict[str, Any] = error.extra_info
+        extra_info: dict[str, Any] = error.extra_info
 
         extra_msg: str = ""
         if "text" in extra_info:

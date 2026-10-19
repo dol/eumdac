@@ -5,9 +5,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 from urllib.parse import unquote
 
-import eumdac
-import eumdac.config
 from eumdac.collection import Collection, SearchResults
+from eumdac.config import config
 from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.logging import logger
 from eumdac.product import Product
@@ -18,7 +17,7 @@ if TYPE_CHECKING:  # pragma: no cover
     import sys
 
     if sys.version_info < (3, 9):
-        from typing import Iterable, Mapping
+        from collections.abc import Iterable, Mapping
     else:
         from collections.abc import Iterable, Mapping
 
@@ -48,7 +47,7 @@ class DataStore:
             url,
             params={"format": "json"},
             auth=self.token.auth,
-            headers=eumdac.config.headers,
+            headers=config.headers,
         )
         eumdac_raise_for_status("Load collections failed", response, DataStoreError)
         collection_ids_titles = [
@@ -81,7 +80,7 @@ class DataStore:
         url = self.urls.get("datastore", "browse collection", vars={"collection_id": collection_id})
         response = None
         try:
-            response = get(url, auth=self.token.auth, headers=eumdac.config.headers)
+            response = get(url, auth=self.token.auth, headers=config.headers)
         except Exception as err:
             logger.warning(f"Could not verify collection id due to {err}")
 

@@ -6,24 +6,24 @@ import re
 from contextlib import contextmanager
 from datetime import datetime
 from functools import total_ordering
-from typing import TYPE_CHECKING, Dict, Tuple
+from typing import TYPE_CHECKING
 
 from urllib3 import HTTPResponse
 
-import eumdac
-import eumdac.config
+from eumdac.config import config
 from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.logging import logger
 from eumdac.request import get
 
 if TYPE_CHECKING:  # pragma: no cover
     import sys
-    from typing import Any, Optional
+    from typing import Any
 
     if sys.version_info < (3, 9):
-        from typing import Generator, MutableMapping, Pattern, Sequence
+        from collections.abc import Generator, MutableMapping, Sequence
+        from re import Pattern
     else:
-        from collections.abc import MutableMapping, Generator, Sequence
+        from collections.abc import Generator, MutableMapping, Sequence
         from re import Pattern
     from eumdac.collection import Collection
     from eumdac.datastore import DataStore
@@ -53,13 +53,13 @@ class Product:
     _id: str
     datastore: DataStore
     collection: Collection
-    _sensing_start: Optional[datetime] = None
-    _sensing_end: Optional[datetime] = None
-    _publication_time: Optional[datetime] = None
-    _browse_properties: Optional[Dict[str, Any]] = None
-    _download_properties: Optional[Dict[str, Any]] = None
-    _geometry: Optional[Dict[str, Any]] = None
-    _entries: Optional[Sequence[str]] = None
+    _sensing_start: datetime | None = None
+    _sensing_end: datetime | None = None
+    _publication_time: datetime | None = None
+    _browse_properties: dict[str, Any] | None = None
+    _download_properties: dict[str, Any] | None = None
+    _geometry: dict[str, Any] | None = None
+    _entries: Sequence[str] | None = None
     _extract_filename: Pattern[str] = re.compile(r'filename="(.*?)"')
     _extract_sensing_time: Pattern[str] = re.compile(
         r"(?P<start>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?)?"
@@ -85,7 +85,7 @@ class Product:
     def __repr__(self) -> str:
         return f"{self.__class__}({self.collection._id}, {self._id})"
 
-    def __eq__(self, other: Any) -> bool:
+    def __eq__(self, other: object) -> bool:
         """Compare products based on Collection and Product id"""
         return isinstance(other, self.__class__) and (
             self.collection._id,
@@ -104,7 +104,7 @@ class Product:
         return hash(repr(self))
 
     def _parse_browse_properties(
-        self, properties: Dict[str, Any], geometry: Optional[Dict[str, Any]]
+        self, properties: dict[str, Any], geometry: dict[str, Any] | None
     ) -> None:
         # Remove collection ID
         properties.pop("parentIdentifier")
@@ -139,7 +139,7 @@ class Product:
             url,
             params={"format": "json"},
             auth=auth,
-            headers=eumdac.config.headers,
+            headers=config.headers,
         )
         eumdac_raise_for_status(
             f"Product {self._id} not found in {self.collection._id}",
@@ -158,7 +158,7 @@ class Product:
             ) from decode_error
 
         properties = response_json["properties"]
-        geometry: Optional[dict[str, Any]] = None
+        geometry: dict[str, Any] | None = None
         if "geometry" in response_json:
             geometry = response_json["geometry"]
 
@@ -177,7 +177,7 @@ class Product:
             url,
             params={"format": "json"},
             auth=auth,
-            headers=eumdac.config.headers,
+            headers=config.headers,
         )
         eumdac_raise_for_status(
             f"Product {self._id} not found in {self.collection._id}",
@@ -280,7 +280,7 @@ class Product:
         return -1
 
     @property
-    def file_size(self) -> Optional[int]:
+    def file_size(self) -> int | None:
         """Size of the product as reported by the downloaded file size, in bytes"""
         with self.open(chunk=(0, 1)) as fsrc:
             if not hasattr(fsrc, "getheader"):
@@ -309,7 +309,7 @@ class Product:
         return self.acronym
 
     @property
-    def timeliness(self) -> Optional[str]:
+    def timeliness(self) -> str | None:
         """Timeliness of the product"""
         self._ensure_properties()
         if (
@@ -328,7 +328,7 @@ class Product:
         return None
 
     @property
-    def md5(self) -> Optional[str]:
+    def md5(self) -> str | None:
         """MD5 checksum of the product SIP"""
         self._ensure_properties()
         if self._browse_properties:
@@ -336,7 +336,7 @@ class Product:
         return None
 
     @property
-    def processingTime(self) -> Optional[str]:
+    def processingTime(self) -> str | None:
         """Processing time"""
         self._ensure_download_properties()
         if (
@@ -350,7 +350,7 @@ class Product:
         return None
 
     @property
-    def processorVersion(self) -> Optional[str]:
+    def processorVersion(self) -> str | None:
         """Processor version"""
         self._ensure_download_properties()
         if (
@@ -364,7 +364,7 @@ class Product:
         return None
 
     @property
-    def format(self) -> Optional[str]:
+    def format(self) -> str | None:
         """Format"""
         self._ensure_download_properties()
         if (
@@ -377,7 +377,7 @@ class Product:
         return None
 
     @property
-    def qualityStatus(self) -> Optional[str]:
+    def qualityStatus(self) -> str | None:
         """Quality status"""
         self._ensure_download_properties()
         if (
@@ -391,13 +391,13 @@ class Product:
         return None
 
     @property
-    def ingested(self) -> Optional[datetime]:
+    def ingested(self) -> datetime | None:
         """Publication time for the product"""
         self._ensure_sensing_publication_dates()
         return self._publication_time
 
     @property
-    def orbit_type(self) -> Optional[str]:
+    def orbit_type(self) -> str | None:
         """Orbit Type (GEO/LEO)"""
         self._ensure_download_properties()
         if (
@@ -414,7 +414,7 @@ class Product:
         return self.orbit_type == "LEO"
 
     @property
-    def orbit_number(self) -> Optional[int]:
+    def orbit_number(self) -> int | None:
         """Orbit Number of LEO product"""
         self._ensure_properties()
         if (
@@ -428,7 +428,7 @@ class Product:
         return None
 
     @property
-    def orbit_direction(self) -> Optional[str]:
+    def orbit_direction(self) -> str | None:
         """Orbit Direction of LEO product"""
         self._ensure_properties()
         if (
@@ -442,7 +442,7 @@ class Product:
         return None
 
     @property
-    def relative_orbit(self) -> Optional[int]:
+    def relative_orbit(self) -> int | None:
         """Relative Orbit Number of LEO product"""
         self._ensure_properties()
         if (
@@ -465,7 +465,7 @@ class Product:
             return None
 
     @property
-    def cycle_number(self) -> Optional[int]:
+    def cycle_number(self) -> int | None:
         """Cycle Number of LEO product"""
         self._ensure_properties()
         if (
@@ -490,7 +490,7 @@ class Product:
         return False
 
     @property
-    def repeat_cycle(self) -> Optional[str]:
+    def repeat_cycle(self) -> str | None:
         """Repeat cycle number (only for MTG products)"""
         self._ensure_download_properties()
         if (
@@ -507,7 +507,7 @@ class Product:
         return None
 
     @property
-    def region_coverage(self) -> Optional[str]:
+    def region_coverage(self) -> str | None:
         """Region Coverage (only for MTG products)"""
         self._ensure_download_properties()
         if (
@@ -524,7 +524,7 @@ class Product:
         return None
 
     @property
-    def subregion_identifier(self) -> Optional[str]:
+    def subregion_identifier(self) -> str | None:
         """Sub-Region (only for MTG products)"""
         self._ensure_download_properties()
         if (
@@ -583,9 +583,9 @@ class Product:
     @contextmanager
     def open(
         self,
-        entry: Optional[str] = None,
-        chunk: Optional[Tuple[int, int]] = None,
-        custom_headers: Optional[Dict[str, str]] = None,
+        entry: str | None = None,
+        chunk: tuple[int, int] | None = None,
+        custom_headers: dict[str, str] | None = None,
     ) -> Generator[ProductResponse, None, None]:
         """Opens a stream to download the product content.
 
@@ -614,7 +614,7 @@ class Product:
             url += "/entry"
             params = {"name": entry}
 
-        headers = eumdac.config.headers.copy()
+        headers = config.headers.copy()
         if chunk:
             headers = {**headers, "Range": f"bytes={chunk[0]}-{chunk[1]-1}"}
         if custom_headers:

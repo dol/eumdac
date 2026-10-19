@@ -106,7 +106,7 @@ class TestCommandLineInterface(unittest.TestCase):
             self.assertRegex(mock_stdout.getvalue(), re.escape(eumdac.__version__))
 
     @patch("eumdac.cli.OAuth2TokenManager")
-    @patch("eumdac.cli.get_config_dir")
+    @patch("eumdac.config.Config.eumdac_home")
     @patch("eumdac.cli.AuthTokens.from_file")
     @patch("eumdac.cli.get_auth_credentials_from_env")
     def test_token_refreshes_when_requested(
@@ -134,7 +134,7 @@ class TestCommandLineInterface(unittest.TestCase):
         manager.update_token.assert_called_once_with(force_refresh=True)
 
     @patch("eumdac.cli.OAuth2TokenManager")
-    @patch("eumdac.cli.get_config_dir")
+    @patch("eumdac.config.Config.eumdac_home")
     @patch("eumdac.cli.AuthTokens.from_file")
     @patch("eumdac.cli.get_auth_credentials_from_env")
     def test_token_refreshes_when_expiring_soon(
@@ -164,7 +164,7 @@ class TestCommandLineInterface(unittest.TestCase):
         manager.update_token.assert_called_once_with(force_refresh=True)
 
     @patch("eumdac.cli.OAuth2TokenManager")
-    @patch("eumdac.cli.get_config_dir")
+    @patch("eumdac.config.Config.eumdac_home")
     @patch("eumdac.cli.AuthTokens.from_file")
     @patch("eumdac.cli.get_auth_credentials_from_env")
     def test_token_recreates_token_when_refresh_fails(
@@ -198,7 +198,7 @@ class TestCommandLineInterface(unittest.TestCase):
         manager.update_token.assert_any_call(force_recreate=True)
 
     @patch("eumdac.cli.OAuth2TokenManager")
-    @patch("eumdac.cli.get_config_dir")
+    @patch("eumdac.config.Config.eumdac_home")
     @patch("eumdac.cli.AuthTokens.from_file")
     @patch("eumdac.cli.get_auth_credentials_from_env")
     def test_token_raises_when_refresh_and_recreation_fail(
@@ -447,7 +447,7 @@ class TestCommandLineInterface(unittest.TestCase):
         def mock_get_url_path():
             return self.tmp_path
 
-        self.monkeypatch.setattr("eumdac.local_tailor.get_url_path", mock_get_url_path)
+        self.monkeypatch.setattr("eumdac.local_tailor.url_dir", mock_get_url_path)
         command_line = ["local-tailor", "set", tailor_id, tailor_url]
         with patch("sys.stdout", new_callable=io.StringIO):
             self.cli(command_line)
@@ -465,7 +465,7 @@ class TestCommandLineInterface(unittest.TestCase):
         def mock_get_url_path():
             return self.tmp_path
 
-        self.monkeypatch.setattr("eumdac.local_tailor.get_url_path", mock_get_url_path)
+        self.monkeypatch.setattr("eumdac.local_tailor.url_dir", mock_get_url_path)
 
         command_line = ["local-tailor", "set", tailor_id, tailor_url]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
@@ -491,7 +491,7 @@ class TestCommandLineInterface(unittest.TestCase):
         def mock_get_url_path():
             return self.tmp_path
 
-        self.monkeypatch.setattr("eumdac.local_tailor.get_url_path", mock_get_url_path)
+        self.monkeypatch.setattr("eumdac.local_tailor.url_dir", mock_get_url_path)
 
         command_line = ["local-tailor", "set", tailor_id, tailor_url]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:

@@ -16,17 +16,15 @@ import threading
 import time
 import uuid
 from collections import defaultdict
+from collections.abc import Iterable
 from datetime import datetime, timedelta
 from multiprocessing import Process
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any
 
 import yaml
 from paho.mqtt.client import Client, MQTTMessage, Properties
 
-import eumdac
-import eumdac.config
-from eumdac import cli
 from eumdac.cli_helpers import (
     _search,
     check_daily_window,
@@ -36,8 +34,11 @@ from eumdac.cli_helpers import (
     safe_run,
     validate_daily_window_args,
 )
-from eumdac.cli_mtg_helpers import build_entries_from_coverage, is_collection_valid_for_coverage
-from eumdac.config import get_config_dir
+from eumdac.cli_mtg_helpers import (
+    build_entries_from_coverage,
+    is_collection_valid_for_coverage,
+)
+from eumdac.config import config
 from eumdac.download_app import DownloadApp
 from eumdac.errors import EumdacError
 from eumdac.fake import FakeMQTTClient
@@ -61,8 +62,8 @@ class OrderEventHandler:
         self,
         datastore: Any,
         datatailor: Any,
-        tags: List[str],
-        download_params: Dict[str, Any],
+        tags: list[str],
+        download_params: dict[str, Any],
         process_file: ProcessFile,
     ):
         self.datastore = datastore
@@ -86,14 +87,15 @@ class OrderEventHandler:
 
 def subscription(
     args: argparse.Namespace,
-    mqtt_client: Optional[Any] = None,  # used in tests
-    config_dir: Path = get_config_dir(),  # used in tests
-    event_handler: Optional[OrderEventHandler] = None,  # used in tests
+    mqtt_client: Any | None = None,  # used in tests
+    config_dir: Path | None = None,  # used in tests
+    event_handler: OrderEventHandler | None = None,  # used in tests
 ) -> None:
     """eumdac subscription entrypoint"""
+    if config_dir is None:
+        config_dir = config.eumdac_home
 
-    eumdac.config.headers["referer"] += " DSN"
-
+    config["headers_referer"] += " DSN"
     if args.subscription_command == "list":
         subscription_list(args)
     elif args.subscription_command == "add":
@@ -123,7 +125,7 @@ def set_subs_credentials(args: argparse.Namespace, config_dir: Path) -> None:
         )
 
 
-def get_mqtt_client_auth(config_dir: Path) -> Tuple[str, str]:
+def get_mqtt_client_auth(config_dir: Path) -> tuple[str, str]:
     config_dir.mkdir(exist_ok=True)
     credentials_path = config_dir / "subscriptions/credentials"
     try:
@@ -199,8 +201,11 @@ def cleanup_processes_win(config_dir: Path) -> None:
 
 def subscription_list(
     args: argparse.Namespace,
-    config_dir: Path = get_config_dir(),
+    config_dir: Path | None = None,  # used in tests
 ) -> None:
+    if config_dir is None:
+        config_dir = config.eumdac_home
+
     cleanup_processes(config_dir)
 
     logger.info("Subscriptions")
@@ -212,8 +217,7 @@ def subscription_list(
 
     host_length: int = 4
     for d in subscription_processes:
-        if len(d["host"]) > host_length:
-            host_length = len(d["host"])
+        host_length = max(host_length, len(d["host"]))
 
     table_printer = gen_table_printer(
         logger.info,
@@ -253,8 +257,7 @@ def subscription_list(
 
     host_length = 4
     for d in download_processes:
-        if len(d["host"]) > host_length:
-            host_length = len(d["host"])
+        host_length = max(host_length, len(d["host"]))
 
     logger.info("Downloaders")
     logger.info("=" * len("Downloaders"))
@@ -300,12 +303,12 @@ def subscription_list(
         )
 
 
-def load_json(fn: Path) -> Dict[str, str]:
+def load_json(fn: Path) -> dict[str, str]:
     with fn.open("r") as f:
         return json.load(f)
 
 
-def search_is_needed(requested: Dict[str, Any]) -> bool:
+def search_is_needed(requested: dict[str, Any]) -> bool:
     for attr in [
         "query",
         "dtstart",
@@ -320,7 +323,7 @@ def search_is_needed(requested: Dict[str, Any]) -> bool:
     return False
 
 
-def check_filters_via_mqtt_metadata(payload: Dict[str, Any], requested: Dict[str, Any]) -> bool:
+def check_filters_via_mqtt_metadata(payload: dict[str, Any], requested: dict[str, Any]) -> bool:
     """
     Check if the given payload meets the specified filters in the requested dictionary.
     Returns:
@@ -370,7 +373,7 @@ def check_filters_via_mqtt_metadata(payload: Dict[str, Any], requested: Dict[str
     return all(checks_passed)
 
 
-def check_filters_via_search(product_name: str, requested: Dict[str, Any]) -> bool:
+def check_filters_via_search(product_name: str, requested: dict[str, Any]) -> bool:
     # The product filename will be used for faster searches, so "--filename" and "&title="
     # will be replaced, this forces us to check the filename through fnmatch before
     if requested["filename"]:
@@ -393,7 +396,7 @@ def check_filters_via_search(product_name: str, requested: Dict[str, Any]) -> bo
 _urls = URLs()
 
 
-def collectionid_to_topic(collection_id: str, satellite: Optional[str] = None) -> str:
+def collectionid_to_topic(collection_id: str, satellite: str | None = None) -> str:
     base_topic = _urls.get("datastore", "subscription_topic")
     if satellite is None:
         satellite = "+"
@@ -407,9 +410,12 @@ def topic_to_collectionid(topic: str) -> str:
 
 def subscription_add(
     args: argparse.Namespace,
-    mqtt_client: Optional[Any] = None,  # used in tests
-    config_dir: Path = get_config_dir(),  # used in tests
+    mqtt_client: Any | None = None,  # used in tests
+    config_dir: Path | None = None,  # used in tests
 ) -> None:
+    if config_dir is None:
+        config_dir = config.eumdac_home
+
     if args.tag is None:
         raise ValueError("--tag is required")
 
@@ -441,9 +447,9 @@ def subscription_add(
 
     def create_order(
         client: Client,
-        userdata: Optional[Any],
+        userdata: Any | None,
         message: MQTTMessage,
-        properties: Optional[Properties] = None,
+        properties: Properties | None = None,
     ) -> None:
         payload = extract_payload(message, parse_times=True)
         args_dict = subscription_json_to_args_dict(payload)
@@ -511,9 +517,9 @@ def subscription_add(
 
     def callback(
         client: Client,
-        userdata: Optional[Any],
+        userdata: Any | None,
         message: MQTTMessage,
-        properties: Optional[Properties] = None,
+        properties: Properties | None = None,
     ) -> None:
         payload = extract_payload(message, parse_times=True)
 
@@ -579,7 +585,7 @@ def subscription_add(
     mqtt_client.client.loop_forever()
 
 
-def query_dict_from_args(args: argparse.Namespace) -> Dict[str, str]:
+def query_dict_from_args(args: argparse.Namespace) -> dict[str, str]:
     # See https://docs.opengeospatial.org/is/13-026r9/13-026r9.html#20 for the mathematical notation expected by the publication filter
     if getattr(args, "publication_after", None) and getattr(args, "publication_before", None):
         publication = f"[{args.publication_after.isoformat(timespec='milliseconds')}Z,{args.publication_before.isoformat(timespec='milliseconds')}Z]"
@@ -657,7 +663,6 @@ class RollingBuffer:
         except Exception as e:
             # Writing to the rolling buffer is a best effort action that can fail
             logger.debug(f"Could not write to {filename} due to {e}")
-            pass
 
 
 def download_order(
@@ -719,9 +724,12 @@ def download_order(
 
 def subscription_download(
     args: argparse.Namespace,
-    config_dir: Path = get_config_dir(),  # used in tests
-    event_handler: Optional[OrderEventHandler] = None,  # used in tests
+    config_dir: Path | None = None,  # used in tests
+    event_handler: OrderEventHandler | None = None,  # used in tests
 ) -> None:
+    if config_dir is None:
+        config_dir = config.eumdac_home
+
     t = datetime.now().strftime("%Y%m%d%H%M%S")
     random_suffix = "".join(random.choices(string.ascii_letters + string.digits, k=3))
     subscription_name = f"download_{t}_{random_suffix}"
@@ -848,7 +856,7 @@ class Observer(threading.Thread):
     _delay_delta: timedelta
 
     def __init__(self, delay_delta: timedelta = timedelta(minutes=0)) -> None:
-        self.observed_dirs: List[Dict[str, Any]] = []
+        self.observed_dirs: list[dict[str, Any]] = []
         self.stopped = False
         self._delay_delta = delay_delta
         super().__init__()
@@ -935,20 +943,20 @@ class SubscriptionOrder(Order):
 
     def initialize(
         self,
-        chain: Optional[Chain],
+        chain: Chain | None,
         products: Iterable[Product],
-        output_dir: Optional[Path],
-        file_pattern: Optional[Iterable[str]],
-        query: Optional[Dict[str, str]],
+        output_dir: Path | None,
+        file_pattern: Iterable[str] | None,
+        query: dict[str, str] | None,
         dirs: bool = False,
         onedir: bool = False,
         no_warning_logs: bool = True,
-        tag: Optional[str] = None,
+        tag: str | None = None,
     ) -> None:
         self._order_file.touch(exist_ok=False)
         self._file_patterns = file_pattern
         self._no_warning_logs = no_warning_logs
-        order_info: Dict[str, Any] = {
+        order_info: dict[str, Any] = {
             "file_patterns": file_pattern,
             "query": query,
             "tag": tag,
@@ -964,16 +972,15 @@ class SubscriptionOrder(Order):
             },
         }
 
-        with self._lock:
-            with self._order_file.open("w") as orf:
-                yaml.dump(
-                    order_info,
-                    orf,
-                )
+        with self._lock, self._order_file.open("w") as orf:
+            yaml.dump(
+                order_info,
+                orf,
+            )
         final_order_name = self._order_file.name.lstrip("_")
         self._order_file.rename(self._order_file.with_name(final_order_name))
 
-    def update_download_params(self, download_params: Dict[str, Any], datatailor: Any) -> None:
+    def update_download_params(self, download_params: dict[str, Any], datatailor: Any) -> None:
         with self.dict_from_file() as d:
             d["output_dir"] = str(download_params["output_dir"].resolve())
             d["dirs"] = download_params["dirs"]
@@ -1000,13 +1007,15 @@ class SubscriptionOrder(Order):
 
 
 def handle_livefeed(args: argparse.Namespace) -> Any:
+    from eumdac import cli  # deferred: breaks the cli <-> cli_subscriptions import cycle
+
     tag = str(uuid.uuid4())
 
     def wire_arg(
         args: argparse.Namespace,
-        arg_list: List[str],
+        arg_list: list[str],
         arg_name: str,
-        arg_cli_name: Optional[str] = None,
+        arg_cli_name: str | None = None,
     ) -> None:
         if getattr(args, arg_name, None):
             name = arg_cli_name if arg_cli_name else arg_name
@@ -1030,11 +1039,11 @@ def handle_livefeed(args: argparse.Namespace) -> Any:
     wire_arg(args, listener_args, "dtend", "end")
     wire_arg(args, listener_args, "publication_before", "publication-before")
     wire_arg(args, listener_args, "publication_after", "publication-after")
-    if getattr(args, "daily_window"):
+    if args.daily_window:
         listener_args += ["--daily-window"]
         listener_args += [d for d in args.daily_window]
     wire_arg(args, listener_args, "sat")
-    if getattr(args, "bbox"):
+    if args.bbox:
         listener_args += ["--bbox"]
         listener_args += [str(b) for b in args.bbox]
     wire_arg(args, listener_args, "geo", "geometry")
@@ -1054,23 +1063,23 @@ def handle_livefeed(args: argparse.Namespace) -> Any:
         str(args.output_dir),
         "--quiet",
     ]
-    if getattr(args, "entry"):
+    if args.entry:
         downloader_args += ["--entry"]
         downloader_args += [str(e) for e in args.entry]
     wire_arg(args, downloader_args, "download_coverage", "download-coverage")
-    if getattr(args, "onedir"):
+    if args.onedir:
         downloader_args += ["--onedir"]
-    if getattr(args, "dirs"):
+    if args.dirs:
         downloader_args += ["--dirs"]
     wire_arg(args, downloader_args, "download_threads", "threads")
-    if getattr(args, "no_progress_bars"):
+    if args.no_progress_bars:
         downloader_args += ["--no-progress-bars"]
     wire_arg(args, downloader_args, "chain")
     wire_arg(args, downloader_args, "delay")
 
     if args.verbose:
-        listener_args += ["-v" for _ in range(0, args.verbose)]
-        downloader_args += ["-v" for _ in range(0, args.verbose)]
+        listener_args += ["-v" for _ in range(args.verbose)]
+        downloader_args += ["-v" for _ in range(args.verbose)]
 
     if args.debug:
         listener_args.append("--debug")
@@ -1137,7 +1146,7 @@ def handle_livefeed(args: argparse.Namespace) -> Any:
 def delete_process_file(pid: int) -> None:
     try:
         hostname = socket.gethostname()
-        process_dir = get_config_dir() / "subscriptions/processes"
+        process_dir = config.eumdac_home / "subscriptions/processes"
         processes = [(fn, load_json(fn)) for fn in process_dir.glob("*.process")]
         for process in processes:
             if int(process[1]["pid"]) == pid and process[1]["host"] == hostname:
@@ -1149,4 +1158,3 @@ def delete_process_file(pid: int) -> None:
                 return
     except Exception as e:
         logger.debug(f"Failed to delete process file for {pid}", e)
-        pass
