@@ -17,10 +17,28 @@ ENV_PREFIX = "EUMDAC_"
 _RESERVED = frozenset({"EUMDAC_HOME", "EUMDAC_ENDPOINTS", "EUMDAC_USER", "EUMDAC_PW"})
 
 DEFAULTS: dict[str, str] = {
+    # --- Download ---
+    # Max attempts to fetch a single chunk before giving up
     "download_app_max_chunk_download_attempts": "5",
+    # --- Tailoring ---
+    # Percentage of quota used that triggers a warning
     "tailor_app_quota_percentage_warning": "90",
+    # Max retry attempts for tailor requests
     "tailor_app_max_retries": "5",
+    # --- Throttling (application-level, 429 handling) ---
+    # Seconds to sleep when the API reports "Maximum number of connections exceeded"
+    "throttle_max_connections_wait_seconds": "20",
+    # Seconds to sleep when the API reports "Maximum number of requests exceeded"
+    "throttle_max_requests_wait_seconds": "1",
+    # --- Requests (transport-level, connection handling) ---
+    # Total retry attempts for connection errors
+    "request_max_retries": "3",
+    # Multiplier for urllib3 exponential backoff (e.g., 0.3s, 0.6s...)
+    "request_backoff_factor": "0.3",
+    # --- Headers ---
+    # Referer sent with library requests
     "headers_referer": "EUMDAC.LIB",
+    # User-Agent identifying the library version
     "headers_user_agent": f"{eumdac.__title__}/{eumdac.__version__}",
 }
 

@@ -1,7 +1,6 @@
 """This module contains the eumdac requests wrapper that includes automatic retries and management of throttling."""
 
 import json
-import random
 import time
 from datetime import datetime, timezone
 from typing import Any
@@ -10,6 +9,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
+from eumdac.config import config
 from eumdac.errors import EumdacError
 from eumdac.logging import logger
 
@@ -81,8 +81,8 @@ def _get_adapter(max_retries: int, backoff_factor: float) -> HTTPAdapter:
 
 def _should_retry(
     response: requests.Response,
-    backoff: float = random.randint(1, 6) * 10,
-    backoff_max_req: float = 1,
+    backoff: float | None = None,
+    backoff_max_req: float | None = None,
 ) -> bool:
     """Decide whether the request should be retried considering the received response.
 
@@ -92,9 +92,17 @@ def _should_retry(
     ---------
     - `response` : *requests.Response*
         Response received from the server.
-    - `backoff` : *int, optional*
-        Backoff, in seconds, to apply between attempts, defaults to a random value smaller than 1 minute.
+    - `backoff` : *float, optional*
+        Backoff, in seconds, to apply between attempts on max connections
+    - `backoff_max_req` : *float, optional*
+        Backoff, in seconds, to apply between attempts on max requests
     """
+    if backoff is None:
+        backoff = float(config.throttle_max_connections_wait_seconds)
+
+    if backoff_max_req is None:
+        backoff_max_req = float(config.throttle_max_requests_wait_seconds)
+
     if response.status_code == 429:
         rd = json.loads(response.text)
         # handle throttling
@@ -126,8 +134,8 @@ def _should_retry(
 def _request(
     method: str,
     url: str,
-    max_retries: int = 3,
-    backoff_factor: float = 0.3,
+    max_retries: int | None = None,
+    backoff_factor: float | None = None,
     **kwargs: Any,
 ) -> requests.Response:
     """Perform a request with the given `method`, `url` and parameters with automatic retries and throttling management.
@@ -150,6 +158,10 @@ def _request(
     - `requests.Response`:
         Response received from the server.
     """
+    if max_retries is None:
+        max_retries = int(config.request_max_retries)
+    if backoff_factor is None:
+        backoff_factor = float(config.request_backoff_factor)
 
     adapter = _get_adapter(max_retries, backoff_factor)
     session = requests.Session()
