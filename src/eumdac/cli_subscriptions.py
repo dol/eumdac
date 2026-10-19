@@ -737,7 +737,7 @@ def subscription_download(
     datastore = get_datastore(args, anonymous_allowed=True)
     datatailor = None
     if getattr(args, "chain", None):
-        datatailor = get_datatailor(args, datastore.token)
+        datatailor = get_datatailor(args)
 
     tag = args.tag
     delay = getattr(args, "delay", 0)
