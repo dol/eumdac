@@ -8,7 +8,6 @@ stages:
   - distribution
   - documentation
   - deployment
-  - val_distribution
   - binary_testing
 
 ## Deduplicate: when a branch has an open MR, pushes only produce the MR pipeline
@@ -25,15 +24,10 @@ workflow:
 .ready_mr:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TITLE =~ /^(Draft:|WIP:)/
-      when: never
+      when: manual
+      allow_failure: true
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       when: always
-    - when: manual
-      allow_failure: true
-
-## Manual-only rule set (VAL builds)
-.manual_only:
-  rules:
     - when: manual
       allow_failure: true
 
@@ -168,7 +162,7 @@ build-win-exec:
 
 build-val-win-exec:
   extends: build-win-exec
-  stage: val_distribution
+  stage: distribution
   variables:
     TARGET_ENV: VAL
   artifacts:
@@ -217,7 +211,7 @@ build-linux-exec:
 
 build-val-linux-exec:
   extends: build-linux-exec
-  stage: val_distribution
+  stage: distribution
   variables:
     TARGET_ENV: VAL
   artifacts:
@@ -275,7 +269,7 @@ build-mac-binary:
 
 build-val-mac-binary:
   extends: build-mac-binary
-  stage: val_distribution
+  stage: distribution
   variables:
     TARGET_ENV: VAL
   artifacts:
