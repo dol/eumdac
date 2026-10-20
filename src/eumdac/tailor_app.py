@@ -104,7 +104,7 @@ class TailorApp:
         download_futures = []
 
         failed_customisations = []
-        done_customistations = []
+        done_customisations = []
 
         num_jobs = len(list(self.order.iter_product_info()))
         job_identificator = JobIdentifier(num_jobs)
@@ -181,8 +181,8 @@ class TailorApp:
             # now check if they failed and submit a task to download the result if success
             for done_future in done_concurrent_futures:
                 try:
-                    completed_customistation, product = done_future.result()
-                    done_customistations.append(completed_customistation)
+                    completed_customisation, product = done_future.result()
+                    done_customisations.append(completed_customistation)
                 except GracefulAbortError as graceful_abort_error:
                     logger.debug(f"External abort for {done_future}: {graceful_abort_error}")
                     continue
@@ -192,8 +192,8 @@ class TailorApp:
                     self.server_state_monitor_executor.pool_shutdown()
                     raise
                 except CustomisationTimeoutError as te:
-                    logger.error(f"{completed_customistation} timed out: {te}")
-                    failed_customisations.append(completed_customistation)
+                    logger.error(f"{completed_customisation} timed out: {te}")
+                    failed_customisations.append(completed_customisation)
                     continue
                 except CustomisationError as ce:
                     logger.error(f"Failed: {ce}")
@@ -203,7 +203,7 @@ class TailorApp:
                     failed_customisations.append(done_future)
                     continue
 
-                logger.debug(f"{completed_customistation} processed and ready to download.")
+                logger.debug(f"{completed_customisation} processed and ready to download.")
 
                 f = self.download_executor.pool_submit(
                     DownloadRunFutureFunc(
@@ -211,7 +211,7 @@ class TailorApp:
                         output_dir,
                         job_identificator.job_id_str(product),
                     ),
-                    completed_customistation,
+                    completed_customisation,
                     product,
                 )
                 if f is not None:
