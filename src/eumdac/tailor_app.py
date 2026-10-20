@@ -112,12 +112,8 @@ class TailorApp:
 
         def cleanup_customisations() -> None:
             logger.info("Cleaning up customisations")
-            while True:
-                try:
-                    c = customisation_blackboard.get(timeout=0.5)
-                except Empty:
-                    break
 
+            def _cleanup_one(c: Customisation) -> None:
                 logger.debug(f"Trying to clean up {c}")
                 try:
                     if c.status not in ["DONE", "FAILED", "KILLED"]:
@@ -130,6 +126,19 @@ class TailorApp:
                     c.delete()
                 except Exception as e:
                     logger.debug(f"Clean up {c} failed: {e}")
+
+            threads = []
+            while True:
+                try:
+                    c = customisation_blackboard.get_nowait()
+                except Empty:
+                    break
+                t = threading.Thread(target=_cleanup_one, args=(c,), daemon=True)
+                t.start()
+                threads.append(t)
+
+            for t in threads:
+                t.join()
 
         signal_registry.register(signal.SIGINT, cleanup_customisations)
 
