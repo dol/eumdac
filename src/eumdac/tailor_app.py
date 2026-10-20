@@ -210,9 +210,13 @@ class TailorApp:
 
         # Allow interruptions to be processed while futures are running
         while True:
-            if all([not x.running() for x in download_futures]):
+            done_downloads, pending = concurrent.futures.wait(
+                download_futures,
+                timeout=0.1,
+                return_when=concurrent.futures.ALL_COMPLETED,
+            )
+            if not pending:
                 break
-            time.sleep(0.1)
 
     def resume(self) -> bool:
         # handle existing customisations
