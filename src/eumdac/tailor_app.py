@@ -182,7 +182,7 @@ class TailorApp:
             for done_future in done_concurrent_futures:
                 try:
                     completed_customisation, product = done_future.result()
-                    done_customisations.append(completed_customistation)
+                    done_customisations.append(completed_customisation)
                 except GracefulAbortError as graceful_abort_error:
                     logger.debug(f"External abort for {done_future}: {graceful_abort_error}")
                     continue
@@ -425,7 +425,7 @@ class StateQueryFutureFunc(EumdacFutureFunc):
         try:
             _ = customisation.status
             success = True
-        except (CustomisationError) as ce:
+        except CustomisationError as ce:
             download_states = {}
             if "download_states" in p_info:
                 download_states = p_info["download_states"]
@@ -453,9 +453,10 @@ class GetCustomisation:
 
     def __call__(self, _product: Product) -> Customisation:
         with self.lock:
+            if self.cnt >= len(self.customisations):
+                raise IndexError("No more customisations available")
             result = self.customisations[self.cnt]
-            if self.cnt < len(self.customisations):
-                self.cnt += 1
+            self.cnt += 1
             return result
 
 
@@ -630,7 +631,7 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
                 self.aborted = True
         if self.state.name not in self.state_transitions.keys():
             raise InvalidStateTransitionError(
-                "{self.job_id}: Unexpected State: {self.state.name})",
+                f"{self.job_id}: Unexpected State: {self.state.name})",
                 old_state=self.state,
                 new_state=State(self.state.name, self.get_latest_log(customisation)),
             )
