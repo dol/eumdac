@@ -104,7 +104,7 @@ class TailorApp:
         download_futures = []
 
         failed_customisations = []
-        done_customistations = []
+        done_customisations = []
 
         num_jobs = len(list(self.order.iter_product_info()))
         job_identificator = JobIdentifier(num_jobs)
@@ -112,12 +112,8 @@ class TailorApp:
 
         def cleanup_customisations() -> None:
             logger.info("Cleaning up customisations")
-            while True:
-                try:
-                    c = customisation_blackboard.get(timeout=0.5)
-                except Empty:
-                    break
 
+            def _cleanup_one(c: Customisation) -> None:
                 logger.debug(f"Trying to clean up {c}")
                 try:
                     if c.status not in ["DONE", "FAILED", "KILLED"]:
@@ -130,6 +126,19 @@ class TailorApp:
                     c.delete()
                 except Exception as e:
                     logger.debug(f"Clean up {c} failed: {e}")
+
+            threads = []
+            while True:
+                try:
+                    c = customisation_blackboard.get_nowait()
+                except Empty:
+                    break
+                t = threading.Thread(target=_cleanup_one, args=(c,), daemon=True)
+                t.start()
+                threads.append(t)
+
+            for t in threads:
+                t.join()
 
         signal_registry.register(signal.SIGINT, cleanup_customisations)
 
@@ -172,8 +181,8 @@ class TailorApp:
             # now check if they failed and submit a task to download the result if success
             for done_future in done_concurrent_futures:
                 try:
-                    completed_customistation, product = done_future.result()
-                    done_customistations.append(completed_customistation)
+                    completed_customisation, product = done_future.result()
+                    done_customisations.append(completed_customisation)
                 except GracefulAbortError as graceful_abort_error:
                     logger.debug(f"External abort for {done_future}: {graceful_abort_error}")
                     continue
@@ -182,10 +191,6 @@ class TailorApp:
                         future.cancel()
                     self.server_state_monitor_executor.pool_shutdown()
                     raise
-                except CustomisationTimeoutError as te:
-                    logger.error(f"{completed_customistation} timed out: {te}")
-                    failed_customisations.append(completed_customistation)
-                    continue
                 except CustomisationError as ce:
                     logger.error(f"Failed: {ce}")
                     continue
@@ -194,7 +199,7 @@ class TailorApp:
                     failed_customisations.append(done_future)
                     continue
 
-                logger.debug(f"{completed_customistation} processed and ready to download.")
+                logger.debug(f"{completed_customisation} processed and ready to download.")
 
                 f = self.download_executor.pool_submit(
                     DownloadRunFutureFunc(
@@ -202,7 +207,7 @@ class TailorApp:
                         output_dir,
                         job_identificator.job_id_str(product),
                     ),
-                    completed_customistation,
+                    completed_customisation,
                     product,
                 )
                 if f is not None:
@@ -210,9 +215,13 @@ class TailorApp:
 
         # Allow interruptions to be processed while futures are running
         while True:
-            if all([not x.running() for x in download_futures]):
+            done_downloads, pending = concurrent.futures.wait(
+                download_futures,
+                timeout=0.1,
+                return_when=concurrent.futures.ALL_COMPLETED,
+            )
+            if not pending:
                 break
-            time.sleep(0.1)
 
     def resume(self) -> bool:
         # handle existing customisations
@@ -416,7 +425,7 @@ class StateQueryFutureFunc(EumdacFutureFunc):
         try:
             _ = customisation.status
             success = True
-        except (CustomisationError, CustomisationTimeoutError) as ce:
+        except CustomisationError as ce:
             download_states = {}
             if "download_states" in p_info:
                 download_states = p_info["download_states"]
@@ -444,9 +453,10 @@ class GetCustomisation:
 
     def __call__(self, _product: Product) -> Customisation:
         with self.lock:
+            if self.cnt >= len(self.customisations):
+                raise IndexError("No more customisations available")
             result = self.customisations[self.cnt]
-            if self.cnt < len(self.customisations):
-                self.cnt += 1
+            self.cnt += 1
             return result
 
 
@@ -621,7 +631,7 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
                 self.aborted = True
         if self.state.name not in self.state_transitions.keys():
             raise InvalidStateTransitionError(
-                "{self.job_id}: Unexpected State: {self.state.name})",
+                f"{self.job_id}: Unexpected State: {self.state.name})",
                 old_state=self.state,
                 new_state=State(self.state.name, self.get_latest_log(customisation)),
             )
@@ -690,10 +700,6 @@ class InvalidStateTransitionError(EumdacError):
         self.old_state = old_state
         self.new_state = new_state
         super().__init__(msg)
-
-
-class CustomisationTimeoutError(EumdacError):
-    """Error raised during downloads"""
 
 
 class DownloadError(EumdacError):
