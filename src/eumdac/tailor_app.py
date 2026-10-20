@@ -191,10 +191,6 @@ class TailorApp:
                         future.cancel()
                     self.server_state_monitor_executor.pool_shutdown()
                     raise
-                except CustomisationTimeoutError as te:
-                    logger.error(f"{completed_customisation} timed out: {te}")
-                    failed_customisations.append(completed_customisation)
-                    continue
                 except CustomisationError as ce:
                     logger.error(f"Failed: {ce}")
                     continue
@@ -429,7 +425,7 @@ class StateQueryFutureFunc(EumdacFutureFunc):
         try:
             _ = customisation.status
             success = True
-        except (CustomisationError, CustomisationTimeoutError) as ce:
+        except (CustomisationError) as ce:
             download_states = {}
             if "download_states" in p_info:
                 download_states = p_info["download_states"]
@@ -703,10 +699,6 @@ class InvalidStateTransitionError(EumdacError):
         self.old_state = old_state
         self.new_state = new_state
         super().__init__(msg)
-
-
-class CustomisationTimeoutError(EumdacError):
-    """Error raised during downloads"""
 
 
 class DownloadError(EumdacError):
