@@ -24,16 +24,8 @@ workflow:
 ## Shared rule set: automatic on ready (non-Draft/WIP) MRs, manual otherwise
 .ready_mr:
   rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TITLE =~ /^(Draft:|WIP:)/
-      when: never
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       when: always
-    - when: manual
-      allow_failure: true
-
-## Manual-only rule set (VAL builds)
-.manual_only:
-  rules:
     - when: manual
       allow_failure: true
 
