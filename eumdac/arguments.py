@@ -187,6 +187,11 @@ def build_eumdac_parser(
         help="avoid tree view when showing product package contents",
         action="store_true",
     )
+    parser_describe.add_argument(
+        "--metadata",
+        help="show available metadata fields",
+        action="store_true",
+    )
     parser_describe.set_defaults(func=describe)
 
     # search parser
