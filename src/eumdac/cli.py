@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import getpass
+import inspect
 import itertools
 import os
 import re
@@ -363,6 +364,28 @@ def _display_tokens(tokens_file: Path, verbose: bool) -> None:
     logger.info("\n".join(lines))
 
 
+def get_available_metadata_fields() -> dict[str, str]:
+    """Return available metadata properties/fields and their descriptions"""
+    available_fields = {}
+    for cls in Product.__mro__:
+        for name, value in vars(cls).items():
+            if isinstance(value, property):
+                available_fields[name] = inspect.getdoc(value.fget) or ""
+    # Extra fields not obtained by inspect
+    available_fields["product_id"] = "Data Store ID of the product"
+    return available_fields
+
+
+def available_metadata_fields() -> None:
+    """Display available metadata properties/fields and their descriptions"""
+    logger.info("\nAvailable metadata fields:")
+    available_fields = get_available_metadata_fields()
+    for name, description in sorted(available_fields.items()):
+        extra_pad = "\t" if len(name) < 8 else ""
+        field_str = f"{name}\t{extra_pad} - {description}"
+        logger.info(field_str)
+
+
 def describe(args: argparse.Namespace) -> None:
     """eumdac describe entrypoint"""
     datastore = get_datastore(args, anonymous_allowed=True)
@@ -402,6 +425,8 @@ def describe(args: argparse.Namespace) -> None:
             if cli_param:
                 option_str += f", in CLI {cli_param}"
             logger.info(option_str)
+        if args.metadata:
+            available_metadata_fields()
     elif args.collection is None and args.product is not None:
         raise ValueError("Please provide a collection id and a product id")
     else:
@@ -601,6 +626,7 @@ def search(args: argparse.Namespace) -> None:
     metadata_request = args.metadata
     metadata_fields = []
     if metadata_request:
+        metadata_request = metadata_request.strip("'\"")  # Windows compatibility
         # Parse metadata_request
         if metadata_request == "DEFAULT":
             metadata_request = "product_id;sensing_start;sensing_end;ingested;md5;satellite;size;instrument;acronym"
@@ -609,6 +635,16 @@ def search(args: argparse.Namespace) -> None:
                 metadata_request += ";orbit_number;orbit_direction;relative_orbit;cycle_number"
         metadata_fields = metadata_request.split(";")
         metadata_fields = list(filter(None, metadata_fields))
+        # Validate requested metadata fields
+        available_fields = get_available_metadata_fields()
+        invalid_fields = sorted(set(metadata_fields) - available_fields.keys())
+        if invalid_fields:
+            logger.error(
+                "Unknown metadata field(s): %s",
+                ", ".join(invalid_fields),
+            )
+            available_metadata_fields()
+            sys.exit(2)
         header = ";".join(metadata_fields)
         logger.info(header)
 
