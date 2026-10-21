@@ -319,7 +319,12 @@ def build_eumdac_parser(
         parents=[common_parser, search_argument_parser],
     )
     StandardArgs.add_defaulthelp_argument(parser_search)
-    parser_search.add_argument("--metadata", nargs="?", const="DEFAULT", help="metadata fields to return (semicolon-separated) using product properties, e.g. 'product_id;timeliness'")
+    parser_search.add_argument(
+        "--metadata",
+        nargs="?",
+        const="DEFAULT",
+        help="metadata fields to return (semicolon-separated) using product properties, e.g. 'product_id;timeliness'",
+    )
     parser_search.set_defaults(func=search)
 
     parser_download = subparsers.add_parser(

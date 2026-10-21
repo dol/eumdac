@@ -226,6 +226,8 @@ def get_available_metadata_fields():
         for name, value in vars(cls).items():
             if isinstance(value, property):
                 available_fields[name] = inspect.getdoc(value.fget) or ""
+    # Extra fields not obtained by inspect
+    available_fields["product_id"] = "Data Store ID of the product"
     return available_fields
 
 
