@@ -302,6 +302,7 @@ test-mac-binary:
     - export ENV_VARIABLE=OPE;
       export consumer_key_OPE=$MAC_KEY; export consumer_secret_OPE=$MAC_SECRET;
       export EUMDAC_USER=$MAC_USER; export EUMDAC_PW=$MAC_PW;
+      export dsn_username_OPE=$MAC_USER; export dsn_password_OPE=$MAC_DSN_PASS;
       pytest eumdac_cli_tests.py -v -s -rA
       --junitxml=test-mac-binary-report.xml
   extends: .ready_mr
@@ -331,6 +332,7 @@ test-linux-binary:
     - export ENV_VARIABLE=OPE;
       export consumer_key_OPE=$LINUX_KEY; export consumer_secret_OPE=$LINUX_SECRET;
       export EUMDAC_USER=$LINUX_USER; export EUMDAC_PW=$LINUX_PW;
+      export dsn_username_OPE=$LINUX_USER; export dsn_password_OPE=$LINUX_DSN_PASS;
       pytest eumdac_cli_tests.py -v
       --junitxml=test-linux-binary-report.xml
   extends: .ready_mr
@@ -364,6 +366,8 @@ test-win10-binary:
     - $Env:consumer_secret_OPE = "$W10_SECRET"
     - $Env:EUMDAC_USER = "$W10_USER"
     - $Env:EUMDAC_PW = "$W10_PW"
+    - $Env:dsn_username_OPE = "$W10_USER"
+    - $Env:dsn_password_OPE = "$W10_DSN_PASS"
     - $Env:ENV_VARIABLE
     - dir
     - pytest eumdac_cli_tests.py -v -s -rA --junitxml=test-win10-binary-report.xml
@@ -399,6 +403,8 @@ test-win11-binary:
     - $Env:consumer_secret_OPE = "$W11_SECRET"
     - $Env:EUMDAC_USER = "$W11_USER"
     - $Env:EUMDAC_PW = "$W11_PW"
+    - $Env:dsn_username_OPE = "$W11_USER"
+    - $Env:dsn_password_OPE = "$W11_DSN_PASS"
     - $Env:ENV_VARIABLE
     - dir
     - pytest eumdac_cli_tests.py -v -s -rA --junitxml=test-win11-binary-report.xml
