@@ -219,7 +219,7 @@ def token(args: argparse.Namespace) -> None:
         report_request_error(e.response)
 
 
-def get_available_metadata_fields():
+def get_available_metadata_fields() -> dict[str, str]:
     """Return available metadata properties/fields and their descriptions"""
     available_fields = {}
     for cls in Product.__mro__:
@@ -231,7 +231,7 @@ def get_available_metadata_fields():
     return available_fields
 
 
-def available_metadata_fields():
+def available_metadata_fields() -> None:
     """Display available metadata properties/fields and their descriptions"""
     logger.info("\nAvailable metadata fields:")
     available_fields = get_available_metadata_fields()
