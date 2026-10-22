@@ -294,6 +294,7 @@ test-mac-binary:
     - pip --version
     - pip install pytest
     - pytest --version
+    - pip install psutil
     - git clone
       https://$EUMDAC_TESTING_READ_ONLY_USERNAME:$EUMDAC_TESTING_READ_ONLY_TOKEN@gitlab.eumetsat.int/dso/dso_test_scripts/eumdac-testing.git
     - cp dist/arm64/eumdac eumdac-testing/cli-testing/eumdac_OPE
@@ -323,6 +324,7 @@ test-linux-binary:
     - pip --version
     - pip install pytest
     - pytest --version
+    - pip install psutil
     - git clone
       https://$EUMDAC_TESTING_READ_ONLY_USERNAME:$EUMDAC_TESTING_READ_ONLY_TOKEN@gitlab.eumetsat.int/dso/dso_test_scripts/eumdac-testing.git
     - cp eumdac eumdac-testing/cli-testing/eumdac_OPE
@@ -354,6 +356,7 @@ test-win10-binary:
     - pip --version
     - pip install pytest
     - pytest --version
+    - pip install psutil
     - git clone
       https://${EUMDAC_TESTING_READ_ONLY_USERNAME}:${EUMDAC_TESTING_READ_ONLY_TOKEN}@gitlab.eumetsat.int/dso/dso_test_scripts/eumdac-testing.git
     - cp eumdac.exe eumdac-testing/cli-testing/eumdac.exe
@@ -391,6 +394,7 @@ test-win11-binary:
     - pip --version
     - pip install pytest
     - pytest --version
+    - pip install psutil
     - git clone
       https://${EUMDAC_TESTING_READ_ONLY_USERNAME}:${EUMDAC_TESTING_READ_ONLY_TOKEN}@gitlab.eumetsat.int/dso/dso_test_scripts/eumdac-testing.git
     - cp eumdac.exe eumdac-testing/cli-testing/eumdac.exe
