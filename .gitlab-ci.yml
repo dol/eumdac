@@ -192,9 +192,18 @@ build-linux-exec:
       if [[ "$TARGET_ENV" == "VAL" ]]; then
         BINARY_NAME="veumdac"
         sed -i "s/api.eumetsat/vapi.eumetsat/g" src/eumdac/endpoints.ini
+        sed -i "s/user.eumetsat/vuser.eumetsat/g" src/eumdac/endpoints.ini
         sed -i "s/subscribe.data/vsubscribe.data/g" src/eumdac/endpoints.ini
         sed -i 's/"credentials"/"vcredentials"/g' src/eumdac/config.py
         sed -i "s#/credentials#/vcredentials#g" src/eumdac/cli_subscriptions.py
+      elif [[ "$TARGET_ENV" == "IVV" ]]; then
+        BINARY_NAME="ivveumdac"
+        sed -i "s/api.eumetsat/vapi.eumetsat/g" eumdac/endpoints.ini
+        sed -i "s/user.eumetsat/vuser.eumetsat/g" src/eumdac/endpoints.ini
+        sed -i "s/subscribe.data/vsubscribe.data/g" src/eumdac/endpoints.ini
+        sed -i "s/s\/epcs/s\/ivvdtws/g" eumdac/endpoints.ini
+        sed -i 's/"credentials"/"ivvcredentials"/g' eumdac/config.py
+        sed -i "s#/credentials#/ivvcredentials#g" src/eumdac/cli_subscriptions.py
       else
         BINARY_NAME="eumdac"
       fi
@@ -220,6 +229,15 @@ build-val-linux-exec:
   rules:
     - when: manual
       allow_failure: true
+
+build-ivv-linux-exec:
+  extends: build-linux-exec
+  stage: distribution
+  variables: 
+    TARGET_ENV: IVV
+  artifacts:
+    name: "ivveumdac-linux"
+    paths: [ivveumdac]
 
 build-mac-binary:
   stage: distribution
