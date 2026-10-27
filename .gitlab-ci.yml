@@ -144,7 +144,10 @@ build-win-exec:
       if ($TARGET_ENV -eq "VAL") {
         $BINARY_NAME = "veumdac.exe"
         (Get-Content .\src\eumdac\endpoints.ini).Replace('api.eumetsat.int', 'vapi.eumetsat.int') | Set-Content .\src\eumdac\endpoints.ini
+        (Get-Content .\src\eumdac\endpoints.ini).Replace('user.eumetsat.int', 'vuser.eumetsat.int') | Set-Content .\src\eumdac\endpoints.ini
+        (Get-Content .\src\eumdac\endpoints.ini).Replace('subscribe.data', 'vsubscribe.data') | Set-Content .\src\eumdac\endpoints.ini
         (Get-Content .\src\eumdac\config.py).Replace('"credentials"', '"vcredentials"') | Set-Content .\src\eumdac\config.py
+        (Get-Content .\src\eumdac\cli_subscriptions.py).Replace('"credentials"', '"vcredentials"') | Set-Content .\src\eumdac\cli_subscriptions.py
       } else {
         $BINARY_NAME = "eumdac.exe"
       }
@@ -198,11 +201,11 @@ build-linux-exec:
         sed -i "s#/credentials#/vcredentials#g" src/eumdac/cli_subscriptions.py
       elif [[ "$TARGET_ENV" == "IVV" ]]; then
         BINARY_NAME="ivveumdac"
-        sed -i "s/api.eumetsat/vapi.eumetsat/g" eumdac/endpoints.ini
+        sed -i "s/api.eumetsat/vapi.eumetsat/g" src/eumdac/endpoints.ini
         sed -i "s/user.eumetsat/vuser.eumetsat/g" src/eumdac/endpoints.ini
         sed -i "s/subscribe.data/vsubscribe.data/g" src/eumdac/endpoints.ini
-        sed -i "s/s\/epcs/s\/ivvdtws/g" eumdac/endpoints.ini
-        sed -i 's/"credentials"/"ivvcredentials"/g' eumdac/config.py
+        sed -i "s/s\/epcs/s\/ivvdtws/g" src/eumdac/endpoints.ini
+        sed -i 's/"credentials"/"ivvcredentials"/g' src/eumdac/config.py
         sed -i "s#/credentials#/ivvcredentials#g" src/eumdac/cli_subscriptions.py
       else
         BINARY_NAME="eumdac"
@@ -253,7 +256,10 @@ build-mac-binary:
       if [[ "$TARGET_ENV" == "VAL" ]]; then
         BINARY_NAME="veumdac"
         sed -ie "s/api.eumetsat/vapi.eumetsat/g" src/eumdac/endpoints.ini
+        sed -ie "s/user.eumetsat/vuser.eumetsat/g" src/eumdac/endpoints.ini
+        sed -ie "s/subscribe.data/vsubscribe.data/g" src/eumdac/endpoints.ini
         sed -ie 's/"credentials"/"vcredentials"/g' src/eumdac/config.py
+        sed -ie 's/"credentials"/"vcredentials"/g' src/eumdac/cli_subscriptions.py
       else
         BINARY_NAME="eumdac"
       fi
