@@ -205,9 +205,9 @@ def emulate_browser_requests(
         lowered_response = response.text.lower()
         if "account is not recognised" in lowered_response:
             raise AuthError(
-                "CAS rejected the credentials, please "
-                "check the username and password. "
-                "Old tokens file was left untouched."
+                "The authentication server rejected the credentials, please "
+                "please check the provided username and password.\n"
+                "The existing token data has not been modified."
             )
 
     raise AuthError(
@@ -339,7 +339,7 @@ class OAuth2Client:
         authorization code from the redirect fragment, then exchanges the
         code for tokens.
         """
-        logger.debug("authenticate_with_credentials")
+        logger.trace("authenticate_with_credentials")
         auth_url, state, code_verifier = build_auth_url(
             self.redirect_uri,
             self.cas_authorize_uri,
@@ -364,7 +364,7 @@ class OAuth2Client:
 
     def authenticate_with_refresh_token(self, refresh_token: str) -> AuthTokens:
         """Authenticate using a refresh token."""
-        logger.debug("authenticate_with_refresh_token")
+        logger.trace("authenticate_with_refresh_token")
         data = {
             "grant_type": "refresh_token",
             "client_id": self.client_id,
@@ -468,12 +468,12 @@ class OAuth2TokenManager:
         (HTTP 401). Raises NoCredentialsProvidedError if credentials are
         needed but were not supplied.
         """
-        logger.debug(f"update_token, force_refresh: {force_refresh}")
+        logger.trace(f"update_token, force_refresh: {force_refresh}")
 
         if self._lock_file.exists():
-            logger.debug("- lock file exists")
+            logger.trace("- lock file exists")
             if self._lock_file_too_old():
-                logger.debug("- lock file too old, deleting")
+                logger.trace("- lock file too old, deleting")
                 try:
                     self._lock_file.unlink()
                 except FileNotFoundError:
@@ -514,8 +514,8 @@ class OAuth2TokenManager:
 
                 if response is not None and response.status_code == 401:
                     logger.warning(
-                        "Credentials-based authentication required because "
-                        "the refresh token is invalid."
+                        "Refresh token is invalid, could not refresh access token. "
+                        "Attempting to generate a new refresh token using credentials..."
                     )
                     return self._write_token_file_from_credentials()
                 raise
@@ -530,14 +530,14 @@ class OAuth2TokenManager:
         return time.time() - file_time > 15
 
     def _write_token_file_from_refresh_token(self, refresh_token: str) -> AuthTokens:
-        logger.debug("- get token from refresh token")
+        logger.trace("- get token from refresh token")
         token = self.client.authenticate_with_refresh_token(refresh_token)
         with open_locked(lockfile_path=self._lock_file, delete=True):
             token.to_file(self.tokens_file)
         return token
 
     def _write_token_file_from_credentials(self) -> AuthTokens:
-        logger.debug("- get token from credentials")
+        logger.trace("- get token from credentials")
         self.creds = self._ensure_credentials()
         token = self.client.authenticate_with_credentials(self.creds)
         with open_locked(lockfile_path=self._lock_file, delete=True):
@@ -551,15 +551,15 @@ class OAuth2TokenManager:
 
     def _tokens_or_none(self) -> AuthTokens | None:
         if not self.tokens_file.exists():
-            logger.debug("- token file does not exist")
+            logger.trace("- token file does not exist")
             return None
 
         try:
             token = AuthTokens.from_file(self.tokens_file)
-            logger.debug("- got token from file %s", self.tokens_file)
+            logger.trace("- got token from file %s", self.tokens_file)
             return token
         except (json.decoder.JSONDecodeError, KeyError, TypeError, ValueError, OSError):
-            logger.debug("- unable to read token file %s", self.tokens_file)
+            logger.trace("- unable to read token file %s", self.tokens_file)
             return None
 
     def _wait_for_tokens(
@@ -567,13 +567,13 @@ class OAuth2TokenManager:
         _timeout: timedelta = timedelta(seconds=3),
         _check_frequency: timedelta = timedelta(seconds=0.5),
     ) -> AuthTokens | None:
-        logger.debug("- wait for tokens (timeout: %s)", _timeout)
+        logger.trace("- wait for tokens (timeout: %s)", _timeout)
         deadline = time.monotonic() + _timeout.total_seconds()
 
         while time.monotonic() < deadline:
             tokens = self._tokens_or_none()
             if tokens is not None:
-                logger.debug("- return token")
+                logger.trace("- return token")
                 return tokens
 
             sleep_seconds = min(
@@ -581,10 +581,10 @@ class OAuth2TokenManager:
                 max(0, deadline - time.monotonic()),
             )
             if sleep_seconds > 0:
-                logger.debug("- sleeping for %s seconds", sleep_seconds)
+                logger.trace("- sleeping for %s seconds", sleep_seconds)
                 time.sleep(sleep_seconds)
 
-        logger.debug("- token lock still present, returning None")
+        logger.trace("- token lock still present, returning None")
         return None
 
 

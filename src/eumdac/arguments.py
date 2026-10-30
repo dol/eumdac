@@ -124,8 +124,7 @@ def build_eumdac_parser(
     key_mgmt_url = URLs().get("token", "key_management")
     parser_credentials = subparsers.add_parser(
         "set-credentials",
-        description=f"Set authentication parameters for the EUMETSAT APIs, see {key_mgmt_url}",
-        help=(f"permanently set consumer key and secret, see {key_mgmt_url}"),
+        description=f"Set authentication parameters for the EUMETSAT v1 APIs, see {key_mgmt_url}",
         parents=[common_parser],
     )
     parser_credentials.add_argument("ConsumerKey", help="consumer key")

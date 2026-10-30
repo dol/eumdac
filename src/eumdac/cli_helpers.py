@@ -86,7 +86,9 @@ def get_auth_credentials_from_env(emit_warning=True) -> Creds:
             logger.warning(
                 f"{' and '.join(not_found)} environment variable{'s' if len(not_found) > 1 else ''} not defined."
             )
-        raise AuthError(f"Env variable {' and '.join(not_found)} not found")
+        raise AuthError(
+            f"Unable to get credentials from environment variable{'s' if len(not_found) > 1 else ''} {' and '.join(not_found)}"
+        )
     return Creds(user=os.environ["EUMDAC_USER"], pw=os.environ["EUMDAC_PW"])
 
 
