@@ -1,5 +1,6 @@
 variables:
   BINARY_TEST_BRANCH: "dev-4.0.0"
+  UV_BASE_IMAGE: harbor.eumetsat.int/uscdas/astral-sh/uv:python3.15-trixie
 
 stages:
   - lint
@@ -40,28 +41,28 @@ workflow:
     - when: always
 
 ruff:
-  image: harbor.eumetsat.int/uscdas/astral-sh/uv:python3.14-trixie-slim
+  image: $UV_BASE_IMAGE
   stage: lint
   script:
     - uv run ruff check
   extends: .lint
 
 black:
-  image: harbor.eumetsat.int/uscdas/astral-sh/uv:python3.14-trixie-slim
+  image: $UV_BASE_IMAGE
   stage: lint
   script:
     - uv run black src tests --diff --check
   extends: .lint
 
 ty:
-  image: harbor.eumetsat.int/uscdas/astral-sh/uv:python3.14-trixie-slim
+  image: $UV_BASE_IMAGE
   stage: lint
   script:
     - uv run ty check
   extends: .lint
 
 isort:
-  image: harbor.eumetsat.int/uscdas/astral-sh/uv:python3.14-trixie-slim
+  image: $UV_BASE_IMAGE
   stage: lint
   script:
     - uv run isort --check src/**/*.py
@@ -71,7 +72,7 @@ isort:
 
 ## unit_testing
 .unit_test:
-  image: harbor.eumetsat.int/uscdas/astral-sh/uv:python3.14-trixie-slim
+  image: $UV_BASE_IMAGE
   stage: unit_testing
   needs: []
   script:
@@ -87,7 +88,7 @@ test-all-pythons:
   extends: .unit_test
   parallel:
     matrix:
-      - PYTHON_VERSION: ["3.11", "3.12", "3.13"]
+      - PYTHON_VERSION: ["3.12", "3.13", "3.14"]
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
       when: always
@@ -97,14 +98,14 @@ test-current-python:
   extends: .unit_test
   parallel:
     matrix:
-      - PYTHON_VERSION: ["3.10", "3.14"]
+      - PYTHON_VERSION: ["3.11", "3.15"]
   rules:
     - when: always
 ## ----------------------
 
 ## integration_testing
 test-integration:
-  image: harbor.eumetsat.int/uscdas/astral-sh/uv:python3.14-trixie-slim
+  image: $UV_BASE_IMAGE
   stage: integration_testing
   needs: []
   retry: 1
