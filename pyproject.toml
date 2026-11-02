@@ -5,7 +5,7 @@ description = "EUMETSAT Data Access Client"
 readme = "README.md"
 authors = [{ name = "EUMETSAT", email = "ops@eumetsat.int" }]
 license = "MIT"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 keywords = ["EUMETSAT", "satellite data", "data access", "eumdac"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
@@ -42,9 +42,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
-    "black>=25.11.0",
     "coverage>=7.10.7",
-    "isort>=6.1.0",
     "pyfakefs>=5.10.2",
     "pytest>=8.4.2",
     "pytest-cov>=7.1.0",
@@ -55,10 +53,8 @@ dev = [
     "ty>=0.0.34",
 ]
 
-[tool.black]
-line-length = 100
-
 [tool.ruff]
+line-length = 100
 exclude = ["win"]
 
 [tool.ty.src]
@@ -66,7 +62,3 @@ exclude = [
     "*",
     "!src/",
 ]
-
-[tool.isort]
-profile = "black"
-line_length = 100

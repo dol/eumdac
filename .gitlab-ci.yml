@@ -47,11 +47,11 @@ ruff:
     - uv run ruff check
   extends: .lint
 
-black:
+format:
   image: $UV_BASE_IMAGE
   stage: lint
   script:
-    - uv run black src tests --diff --check
+    - uv run ruff format --diff --check
   extends: .lint
 
 ty:
@@ -59,13 +59,6 @@ ty:
   stage: lint
   script:
     - uv run ty check
-  extends: .lint
-
-isort:
-  image: $UV_BASE_IMAGE
-  stage: lint
-  script:
-    - uv run isort --check src/**/*.py
   extends: .lint
 
 ## ----------------------
