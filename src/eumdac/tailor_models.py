@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 import requests
 
@@ -13,13 +13,9 @@ from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.request import _request
 
 if TYPE_CHECKING:  # pragma: no cover
-    import sys
-    from typing import Any, Union
+    from collections.abc import MutableMapping, Sequence
+    from typing import Any
 
-    if sys.version_info < (3, 9):
-        from collections.abc import MutableMapping, Sequence
-    else:
-        from collections.abc import MutableMapping, Sequence
     from eumdac.datatailor import DataTailor
 
 
@@ -107,8 +103,8 @@ class Quicklook(AsDictMixin):
 class Chain(AsDictMixin):
     """Chain configuration for Data Tailor customisation jobs."""
 
-    __endpoint = "chains"
-    __submodels = {"filter": Filter, "roi": RegionOfInterest, "quicklook": Quicklook}
+    __endpoint: ClassVar[str] = "chains"
+    __submodels: ClassVar[dict] = {"filter": Filter, "roi": RegionOfInterest, "quicklook": Quicklook}
     id: str | None = None
     product: str | None = None
     format: str | None = None
@@ -134,7 +130,7 @@ class Chain(AsDictMixin):
 
 if TYPE_CHECKING:  # pragma: no cover
     CrudModelClass = type[Filter | RegionOfInterest | Quicklook | Chain]
-    CrudModel = Union[Filter, RegionOfInterest, Quicklook, Chain]
+    CrudModel = Filter | RegionOfInterest | Quicklook | Chain
 
 
 class DataTailorCRUD:

@@ -16,7 +16,7 @@ import stat
 import sys
 import tempfile
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -85,13 +85,8 @@ from eumdac.tailor_app import TailorApp
 from eumdac.token import AccessToken, URLs
 
 if TYPE_CHECKING:  # pragma: no cover
-    from collections.abc import Collection
+    from collections.abc import Collection, Iterable, Sequence
     from typing import Any
-
-    if sys.version_info < (3, 9):
-        from collections.abc import Iterable, Sequence
-    else:
-        from collections.abc import Iterable, Sequence
 
 
 if not sys.platform.startswith("win"):
@@ -161,7 +156,7 @@ def set_credentials(values: Iterable[str]) -> None:
         with credentials_path.open(mode="w") as file:
             file.write(",".join(values))  # type: ignore[arg-type]
         logger.info(f"Credentials are written to file {credentials_path}")
-    except Exception:
+    except OSError:
         logger.error(
             f"Credentials could not be written to {credentials_path}. Please review your configuration."
         )
@@ -291,7 +286,7 @@ def token(args: argparse.Namespace) -> None:
         remaining_validity = timedelta(0)
     else:
         expires = _get_expires(tokens_file)
-        remaining_validity = expires - datetime.now(tz=timezone.utc)
+        remaining_validity = expires - datetime.now(tz=UTC)
     if args.refresh or remaining_validity.total_seconds() < 300:
         try:
             manager.update_token(force_refresh=True)
@@ -302,13 +297,13 @@ def token(args: argparse.Namespace) -> None:
                 "Cannot create token: no credentials. "
                 "Run 'eumdac auth --interactive' or set EUMDAC_USER and EUMDAC_PW environment variables."
             )
-            exit(1)
+            sys.exit(1)
 
-        except Exception:
+        except EumdacError:
             logger.warning("Trying to recreate token using username and password")
             try:
                 manager.update_token(force_recreate=True)
-            except Exception:
+            except EumdacError:
                 logger.error("Recreation failed.")
                 logger.error("Run 'eumdac auth' manually to authenticate again.")
                 raise
@@ -321,7 +316,7 @@ def _get_expires(tokens_file: Path):
 
     expires = tokens.expires
     if expires.tzinfo is None:
-        expires = expires.replace(tzinfo=timezone.utc)
+        expires = expires.replace(tzinfo=UTC)
 
     return expires
 
@@ -333,7 +328,7 @@ def _display_tokens(tokens_file: Path, verbose: bool) -> None:
         print(tokens.access_token, end="")
         return
 
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
     expires = _get_expires(tokens_file)
     remaining = expires - now
     is_expired = remaining.total_seconds() <= 0
@@ -529,11 +524,11 @@ def get_product_entries_tree(entries: Iterable[str]) -> list[str]:
             else:
                 groups[members[0]].append(members[1])
 
-    for group in groups:
-        is_group: bool = bool(groups[group])
+    for group, members in groups.items():
+        is_group = bool(members)
         output.append(f"{'+' if is_group else '-'} {group}{('/' if is_group else '')}")
         if is_group:
-            for child in sorted(groups[group]):
+            for child in sorted(members):
                 output.append(f"  - {child}")
 
     return output
@@ -890,7 +885,7 @@ def download_cart(args: argparse.Namespace) -> None:
             products.append(product)
     except eumdac.datastore.DataStoreError:
         raise
-    except Exception as e:
+    except EumdacError as e:
         logger.error(f"Cart XML file could not be read due to {e}")
         sys.exit(1)
 
@@ -1017,7 +1012,7 @@ def order(args: argparse.Namespace) -> None:
     order_name = args.order_id
     # Pretty print the order name
     printable_order_name = ""
-    if not order_name == "latest":
+    if order_name != "latest":
         printable_order_name = f" {order_name}"
     if args.failed:
         printable_order_name = f"failed order{printable_order_name}"
@@ -1054,18 +1049,18 @@ def order(args: argparse.Namespace) -> None:
                     order = Order(filename)
                     order.delete()
                     logger.info(f"Order {order} successfully deleted.")
-                except Exception as err:
+                except (EumdacError, OSError) as err:
                     logger.error(f"Unable to delete order {order} due to: {err}")
         elif order._order_file.is_file():
             delete = True
             if not args.yes:
                 user_in = input(f"Are you sure you want to delete {printable_order_name}? (Y/n): ")
-                delete = not (user_in.lower() == "n")
+                delete = user_in.lower() != "n"
             if delete:
                 try:
                     order.delete()
                     logger.info(f"Successfully deleted {printable_order_name}.")
-                except Exception:
+                except (EumdacError, OSError):
                     logger.warning(f"Could not delete {printable_order_name}.")
             else:
                 logger.info(f"{printable_order_name.capitalize()} wasn't deleted.")
@@ -1094,7 +1089,7 @@ def order(args: argparse.Namespace) -> None:
         app = TailorApp(order, datastore, get_datatailor(args))
 
     else:
-        raise Exception(f"Unknown Order Type: {typ}")
+        raise EumdacError(f"Unknown Order Type: {typ}")
 
     success = safe_run(app, keep_order=args.keep_order)
     if not success:
@@ -1108,7 +1103,7 @@ def local_tailor(args: argparse.Namespace) -> None:
         try:
             try:
                 old_url = get_api_url(get_tailor_path(args.localtailor_id[0]))
-            except Exception:
+            except (EumdacError, OSError):
                 pass
 
             local_tailor_config_path = new_local_tailor(
@@ -1307,7 +1302,7 @@ def tailor_resources(args: argparse.Namespace) -> None:
             resource_to_save = parse_arguments_resources(args.save, datatailor, resource=resource)
             resource_manager.create(model=resource_to_save)
             logger.info(f"Resource {resource_singular} successfully saved")
-        except Exception as e:
+        except EumdacError as e:
             if "already exists" in str(e):
                 logger.error(
                     f"A {resource_singular} with ID '{resource_to_save.id}' already exists. Use '--update' to save anyway"
@@ -1323,7 +1318,7 @@ def tailor_resources(args: argparse.Namespace) -> None:
             )
             resource_manager.update(model=resource_to_update)
             logger.info(f"Resource {resource_singular} successfully updated")
-        except Exception as e:
+        except EumdacError as e:
             logger.error(e)
     # Delete
     elif args.delete:
@@ -1332,7 +1327,7 @@ def tailor_resources(args: argparse.Namespace) -> None:
             resource_id_to_delete = args.delete
             resource_manager.delete(model=resource_id_to_delete)
             logger.info(f"Resource {resource_singular} successfully deleted")
-        except Exception as e:
+        except EumdacError as e:
             logger.error(e)
     # Show specific
     elif args.id:
@@ -1346,7 +1341,7 @@ def tailor_resources(args: argparse.Namespace) -> None:
             resource_json = json_clean_unwrap(vars(resource_info))
             resource_yaml = json_to_yaml(resource_json)
             logger.info(f"{resource_yaml}")
-        except Exception as e:
+        except EumdacError as e:
             logger.error(e)
     # Show all if no args are passed
     else:
@@ -1462,8 +1457,7 @@ def tailor_download(args: argparse.Namespace) -> None:
 
         with tempfile.TemporaryDirectory(dir=args.output_dir, suffix=".tmp") as tempdir:
             tmp_prod_p = Path(tempdir) / str(product_name)
-            with tmp_prod_p.open("wb") as tmp_prod:
-                with customisation.stream_output_iter_content(result) as chunks:
+            with tmp_prod_p.open("wb") as tmp_prod, customisation.stream_output_iter_content(result) as chunks:
                     for chunk in chunks:
                         tmp_prod.write(chunk)
             shutil.move(str(tmp_prod_p), str(args.output_dir) + "/" + product_name)

@@ -100,7 +100,7 @@ class TestSearchResults(DataServiceTestCase):
         self.assertEqual(list(empty_results), [])
 
     def test_pagination(self):
-        self.datastore.collections
+        _ = self.datastore.collections
         total_results = self.search_results.total_results
 
         self.search_results._items_per_page = total_results

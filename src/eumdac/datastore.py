@@ -14,12 +14,8 @@ from eumdac.request import get
 from eumdac.token import BaseToken, URLs
 
 if TYPE_CHECKING:  # pragma: no cover
-    import sys
 
-    if sys.version_info < (3, 9):
-        from collections.abc import Iterable, Mapping
-    else:
-        from collections.abc import Iterable, Mapping
+    from collections.abc import Iterable, Mapping
 
 
 class DataStore:
@@ -81,7 +77,7 @@ class DataStore:
         response = None
         try:
             response = get(url, auth=self.token.auth, headers=config.headers)
-        except Exception as err:
+        except EumdacError as err:
             logger.warning(f"Could not verify collection id due to {err}")
 
         if response is not None and (

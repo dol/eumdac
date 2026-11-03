@@ -278,7 +278,7 @@ def test_orders_will_be_picked_up_by_download_subscriptions(tmp_path):
     while c_receiving.poll(0.5):
         events.append(c_receiving.recv())
     assert len(list(order_dir.glob("*.yml"))) == 1
-    assert any(["Handled" in str(x) for x in events])
+    assert any("Handled" in str(x) for x in events)
 
 
 def t(num):

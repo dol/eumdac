@@ -118,13 +118,13 @@ class TailorApp:
                 try:
                     if c.status not in ["DONE", "FAILED", "KILLED"]:
                         c.kill()
-                except Exception as e:
+                except (EumdacError) as e:
                     # Job may be already over, it's ok if cancelling fails
                     logger.debug(f"Failed to kill {c}: {e}")
 
                 try:
                     c.delete()
-                except Exception as e:
+                except EumdacError as e:
                     logger.debug(f"Clean up {c} failed: {e}")
 
             threads = []
@@ -157,13 +157,10 @@ class TailorApp:
 
         while customisation_futures:
             done_concurrent_futures: list[concurrent.futures.Future[Any]] = []
-            not_done_concurrent_futures: list[concurrent.futures.Future[Any]] = (
-                customisation_futures
-            )
             try:
                 (
                     done_concurrent_futures,
-                    not_done_concurrent_futures,
+                    _not_done_concurrent_futures,
                 ) = [
                     list(x)
                     for x in concurrent.futures.wait(
@@ -194,7 +191,7 @@ class TailorApp:
                 except CustomisationError as ce:
                     logger.error(f"Failed: {ce}")
                     continue
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001  # crash-free worker by design
                     logger.error(f"{done_future} failed: {exc}")
                     failed_customisations.append(done_future)
                     continue
@@ -215,7 +212,7 @@ class TailorApp:
 
         # Allow interruptions to be processed while futures are running
         while True:
-            done_downloads, pending = concurrent.futures.wait(
+            _done_downloads, pending = concurrent.futures.wait(
                 download_futures,
                 timeout=0.1,
                 return_when=concurrent.futures.ALL_COMPLETED,
@@ -324,7 +321,7 @@ class DownloadRunFutureFunc(EumdacFutureFunc):
         with self.order.dict_from_file() as order_d:
             dirs = order_d["dirs"]
 
-        num_total, num = self.order.resolve_product_num(product._id)
+        _num_total, _num = self.order.resolve_product_num(product._id)
         for result in results:
             if self.aborted:
                 break
@@ -341,7 +338,7 @@ class DownloadRunFutureFunc(EumdacFutureFunc):
                 download_states[result] = "DOWNLOADED"
             except DownloadAbortedError as err:
                 logger.warning(f"{self.job_id}: Download of {err.product_path} aborted")
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001  # crash-free worker by design
                 logger.error(f"{self.job_id}: Error while downloading: {exc}")
 
             self.order.update(
@@ -362,10 +359,6 @@ class DownloadRunFutureFunc(EumdacFutureFunc):
                 f"{self.job_id}: {customisation} download failed. Keeping customisation."
             )
 
-    fatal_error_logs = {
-        "ERROR": ["invalid", "INTERNAL ERROR"],
-    }
-
     def download_customisation_result(
         self, customisation: Customisation, result: str, dirs: bool
     ) -> None:
@@ -384,8 +377,7 @@ class DownloadRunFutureFunc(EumdacFutureFunc):
 
         with tempfile.TemporaryDirectory(dir=self.output_dir, suffix=".tmp") as tempdir:
             tmp_prod_p = Path(tempdir) / product_path.parts[-1]
-            with tmp_prod_p.open("wb") as tmp_prod:
-                with customisation.stream_output_iter_content(result) as chunks:
+            with tmp_prod_p.open("wb") as tmp_prod, customisation.stream_output_iter_content(result) as chunks:
                     for chunk in chunks:
                         if self.aborted:
                             raise DownloadAbortedError(product_path)
@@ -439,7 +431,7 @@ class StateQueryFutureFunc(EumdacFutureFunc):
                 try:
                     if customisation:
                         customisation.delete()
-                except Exception:
+                except CustomisationError:
                     pass
 
         return success, customisation, product
@@ -629,7 +621,7 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
                 )
             else:
                 self.aborted = True
-        if self.state.name not in self.state_transitions.keys():
+        if self.state.name not in self.state_transitions:
             raise InvalidStateTransitionError(
                 f"{self.job_id}: Unexpected State: {self.state.name})",
                 old_state=self.state,
@@ -646,7 +638,7 @@ class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
             logger.debug(
                 f"{self.job_id}: {customisation}: State change: {self.state.name} -> {new_state}"
             )
-            num_total, num = self.order.resolve_product_num(product_id)
+            _num_total, _num = self.order.resolve_product_num(product_id)
             suffix = {
                 "QUEUED": "is now queued",
                 "RUNNING": "is now running",
@@ -755,28 +747,26 @@ def check_error_response(error: Exception) -> None:
             error.extra_info
             and error.extra_info["status"] in fatal_error_responses
             and "description" in error.extra_info
+        ) and any(
+            fatal_response in error.extra_info["description"]
+            for fatal_response in fatal_error_responses[error.extra_info["status"]]
         ):
-            if any(
-                fatal_response in error.extra_info["description"]
-                for fatal_response in fatal_error_responses[error.extra_info["status"]]
-            ):
-                raise FatalTailorError(error)
+            raise FatalTailorError(error)
 
         if (
             error.extra_info
             and error.extra_info["status"] in number_of_customisation_responses
             and "description" in error.extra_info
+        ) and any(
+            number_response in error.extra_info["description"]
+            for number_response in number_of_customisation_responses[error.extra_info["status"]]
         ):
-            if any(
-                number_response in error.extra_info["description"]
-                for number_response in number_of_customisation_responses[error.extra_info["status"]]
-            ):
-                response_match = re.search(r"([\d]+)", error.extra_info["description"])
-                if response_match:
-                    number = int(response_match[0])
-                else:
-                    number = -1
-                raise ExceedingNumberOfCustomisationsEumdacError(error, number)
+            response_match = re.search(r"([\d]+)", error.extra_info["description"])
+            if response_match:
+                number = int(response_match[0])
+            else:
+                number = -1
+            raise ExceedingNumberOfCustomisationsEumdacError(error, number)
 
     else:
         return

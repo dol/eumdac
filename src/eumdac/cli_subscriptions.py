@@ -134,7 +134,7 @@ def get_mqtt_client_auth(config_dir: Path) -> tuple[str, str]:
             logger.warning("Using no authentication.")
         else:
             return (lines[0], lines[1])
-    except Exception:
+    except (OSError, UnicodeDecodeError):
         logger.warning(
             f"Unable to read subscription credentials from {credentials_path}, using no authentication."
         )
@@ -288,8 +288,8 @@ def subscription_list(
 
     logger.info("")
 
-    subscription_tags = set([x["tag"] for x in subscription_processes])
-    download_tags = set([x["tag"] for x in download_processes])
+    subscription_tags = {x["tag"] for x in subscription_processes}
+    download_tags = {x["tag"] for x in download_processes}
     downloaders_without_subscriptions = download_tags - subscription_tags
     if downloaders_without_subscriptions:
         logger.warning(
@@ -376,9 +376,8 @@ def check_filters_via_mqtt_metadata(payload: dict[str, Any], requested: dict[str
 def check_filters_via_search(product_name: str, requested: dict[str, Any]) -> bool:
     # The product filename will be used for faster searches, so "--filename" and "&title="
     # will be replaced, this forces us to check the filename through fnmatch before
-    if requested["filename"]:
-        if not fnmatch.fnmatch(product_name, requested["filename"]):
-            return False
+    if requested["filename"] and not fnmatch.fnmatch(product_name, requested["filename"]):
+        return False
     # Now replace the filename filter with the product name for the rest of the search
     if not requested["query"]:
         requested["filename"] = product_name
@@ -640,7 +639,7 @@ def set_latest_activity(process_file: ProcessFile) -> None:
         d["latest_activity"] = datetime.now().isoformat()
         with process_file.path.open("w") as f:
             f.write(json.dumps(d))
-    except Exception as e:
+    except OSError as e:
         logger.debug(f"Failed to set latest activity: {e}")
 
 
@@ -660,7 +659,7 @@ class RollingBuffer:
         try:
             with open(filename, "a") as file:
                 file.write(f"{current_time.isoformat()} {message}\n")
-        except Exception as e:
+        except OSError as e:
             # Writing to the rolling buffer is a best effort action that can fail
             logger.debug(f"Could not write to {filename} due to {e}")
 
@@ -699,7 +698,7 @@ def download_order(
     success = False
     try:
         success = safe_run(app, keep_order=False, avoid_order_management=True)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.error(f"Got exception: {e}")
         success = False
 
@@ -825,7 +824,7 @@ def subscription_download(
 
     if not args.only_incoming:
         for f in sorted(
-            list(order_dir.glob("*.yml")), key=lambda x: x.stat().st_mtime, reverse=True
+            order_dir.glob("*.yml"), key=lambda x: x.stat().st_mtime, reverse=True
         ):
             # Ignore non-initialized orders
             if f.name.startswith("_"):
@@ -882,8 +881,8 @@ class Observer(threading.Thread):
                             > datetime.now()
                         ):
                             to_remove.add(t)
-                    except Exception:
-                        pass
+                    except OSError:
+                        to_remove.add(t)
                 for t in to_remove:
                     entry["last_state"].remove(t)
                 # Assess current state
@@ -907,7 +906,7 @@ class Observer(threading.Thread):
                         # TODO: Clearly identify what couldn't be downloaded
                         logger.error(f"Could not handle {t} due to {e}")
                         cleanup_order(t)
-                    except Exception as e:
+                    except Exception as e:  # noqa: BLE001
                         # TODO: Clearly identify what couldn't be downloaded
                         logger.exception(f"Unhandled Error! {e}")
                         cleanup_order(t)
@@ -921,7 +920,7 @@ class Observer(threading.Thread):
 def cleanup_order(order_file: Path) -> None:
     try:
         order_file.unlink()
-    except Exception:
+    except OSError:
         # Don't care if we can't delete the file
         pass
 
@@ -991,7 +990,7 @@ class SubscriptionOrder(Order):
                 d["chain"] = parse_arguments_resources(
                     download_params["chain"], datatailor, resource="chains"
                 ).asdict()
-                for p_id in d["products_to_process"].keys():
+                for p_id in d["products_to_process"]:
                     d["products_to_process"][p_id]["customisation"] = None
             # Update instance members
             self._output_dir = d["output_dir"]
@@ -1040,7 +1039,7 @@ def _stop_processes(*processes) -> None:
             if p.is_alive():
                 p.terminate()
             p.join(timeout=5)
-        except Exception as e:
+        except (RuntimeError, OSError) as e:
             logger.debug(f"Failed to stop process {getattr(p, 'pid', '?')}: {e}")
 
 
@@ -1175,28 +1174,37 @@ def handle_livefeed(args: argparse.Namespace) -> Any:
 
 
 def delete_process_file(pid: int) -> None:
-    process_file_deleted = False
-    try:
-        hostname = socket.gethostname()
-        process_dir = config.eumdac_home / "subscriptions/processes"
-        for process_file in process_dir.glob("*.process"):
-            p = load_json(process_file)
-            if int(p["pid"]) == pid and p["host"] == hostname:
-                logger.warning(f"Manually deleting leftover process file {process_file}")
-                process_file.unlink(missing_ok=True)
-                process_file_deleted = True
-                break
-    except Exception as e:
-        logger.debug(f"Failed to delete process file for {pid}: {e}")
+    process_file_deleted = _delete_matching_process_file(pid)
 
     # Cleanup on Windows: process file deletion does not
     # imply the process is gone; kill leftovers to avoid zombie processes.
-    if sys.platform.startswith("win") and process_file_deleted:
+    if sys.platform == "win32" and process_file_deleted:
         try:
             subprocess.run(
                 ["TASKKILL", "/F", "/T", "/PID", str(pid)],
+                check=False,
                 capture_output=True,
                 timeout=5,
             )
-        except Exception as e:
+        except (OSError, subprocess.TimeoutExpired) as e:
             logger.debug(f"Failed to kill leftover process {pid}: {e}")
+
+
+def _delete_matching_process_file(pid: int) -> bool:
+    hostname = socket.gethostname()
+    process_dir = config.eumdac_home / "subscriptions/processes"
+
+    for process_file in process_dir.glob("*.process"):
+        try:
+            p = load_json(process_file)
+            pid_match = int(p["pid"]) == pid
+            host_match = p["host"] == hostname
+        except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as e:
+            logger.debug(f"Skipping unreadable process file {process_file}: {e}")
+            continue
+        if pid_match and host_match:
+            logger.warning(f"Manually deleting leftover process file {process_file}")
+            process_file.unlink()
+            return True
+
+    return False

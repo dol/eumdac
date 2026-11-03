@@ -20,7 +20,7 @@ def clean_home_env_with_tokens():
     """
     with tempfile.TemporaryDirectory() as tmp_home:
         original_home = os.environ.get("HOME")
-        original_xdg = os.environ.get("XDG_CONFIG_HOME", {})
+        original_xdg = os.environ.get("XDG_CONFIG_HOME", None)
 
         try:
             os.environ["HOME"] = tmp_home

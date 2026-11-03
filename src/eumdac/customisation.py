@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import sys
 import time
 from contextlib import contextmanager
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Self
 
 import requests
 
@@ -15,10 +14,7 @@ from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.request import get, patch, put
 
 if TYPE_CHECKING:  # pragma: no cover
-    if sys.version_info < (3, 9):
-        from collections.abc import Generator, Iterable, Mapping, MutableMapping
-    else:
-        from collections.abc import Generator, Iterable, Mapping, MutableMapping
+    from collections.abc import Generator, Iterable, Mapping, MutableMapping
     from types import TracebackType
     from typing import IO, Any
 
@@ -106,7 +102,7 @@ class Customisation:
     def __repr__(self) -> str:
         return f"{self.__class__}({self._id})"
 
-    def __enter__(self) -> Customisation:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(

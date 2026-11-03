@@ -1,6 +1,6 @@
 """Module for interfacing with local Data Tailor instances."""
 
-import sys
+from collections.abc import Iterable
 from configparser import ConfigParser
 from pathlib import Path
 from urllib.parse import urlparse
@@ -9,11 +9,6 @@ from eumdac.config import config
 from eumdac.datatailor import DataTailor
 from eumdac.errors import EumdacError
 from eumdac.token import AnonymousAccessToken, URLs
-
-if sys.version_info < (3, 9):
-    from collections.abc import Iterable
-else:
-    from collections.abc import Iterable
 
 
 def url_dir():
@@ -108,7 +103,7 @@ def is_online(filepath: Path) -> bool:
         dt = get_local_tailor(get_tailor_id(filepath))
         _ = dt.info
         return True
-    except Exception:
+    except EumdacError:
         return False
 
 

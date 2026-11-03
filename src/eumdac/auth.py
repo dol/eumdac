@@ -7,7 +7,7 @@ import re
 import secrets
 import tempfile
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -236,7 +236,7 @@ class AuthTokens(NamedTuple):
         data = json.loads(json_str)
         expires = datetime.fromisoformat(data["expires"])
         if expires.tzinfo is None:
-            expires = expires.replace(tzinfo=timezone.utc)
+            expires = expires.replace(tzinfo=UTC)
         data["expires"] = expires
         return cls(**data)
 
@@ -296,9 +296,9 @@ class AuthTokens(NamedTuple):
         shortly *before* its actual expiry to allow timely refresh.
         """
         if now is None:
-            now = datetime.now(tz=timezone.utc)
+            now = datetime.now(tz=UTC)
         if self.expires.tzinfo is None:
-            expiry = self.expires.replace(tzinfo=timezone.utc)
+            expiry = self.expires.replace(tzinfo=UTC)
         else:
             expiry = self.expires
         return (expiry - now).total_seconds() < early_refresh_seconds
@@ -390,7 +390,7 @@ class OAuth2Client:
                 access_token=token_data["access_token"],
                 refresh_token=token_data["refresh_token"],
                 token_type=token_data["token_type"],
-                expires=datetime.now(tz=timezone.utc)
+                expires=datetime.now(tz=UTC)
                 + timedelta(seconds=int(token_data["expires_in"])),
                 scope=token_data["scope"],
             )

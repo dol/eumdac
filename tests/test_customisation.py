@@ -5,7 +5,7 @@ import time
 import unittest
 from datetime import datetime
 
-from eumdac.customisation import AlreadyDeletedCustomisationError, Customisation
+from eumdac.customisation import AlreadyDeletedCustomisationError, Customisation, CustomisationError
 from eumdac.datastore import DataStore
 from eumdac.datatailor import DataTailor
 from eumdac.tailor_models import Chain
@@ -121,13 +121,12 @@ class TestCustomisation(DataServiceTestCase):
 
         message = "Customisation already deleted."
         with self.assertRaisesRegex(AlreadyDeletedCustomisationError, message):
-            customisation.status
+            _ = customisation.status
 
         with self.assertRaisesRegex(AlreadyDeletedCustomisationError, message):
-            customisation.logfile
+            _ = customisation.logfile
 
-        with self.assertRaisesRegex(AlreadyDeletedCustomisationError, message):
-            with customisation.stream_output("file.dat") as stream:
+        with self.assertRaisesRegex(AlreadyDeletedCustomisationError, message), customisation.stream_output("file.dat") as stream:
                 data = stream.read()
                 del data
 
@@ -147,8 +146,7 @@ class TestCustomisation(DataServiceTestCase):
         customisation_id = "abcdef123"
         customisation = Customisation(customisation_id, self.datatailor)
         message = r"file\.dat not in "
-        with self.assertRaisesRegex(ValueError, message):
-            with customisation.stream_output("file.dat") as stream:
+        with self.assertRaisesRegex(ValueError, message), customisation.stream_output("file.dat") as stream:
                 data = stream.read()
                 del data
 
@@ -164,5 +162,5 @@ def prepare_test_customisation(credentials):
     for customisation in datatailor.customisations:
         try:
             customisation.delete()
-        except Exception:
+        except CustomisationError:
             pass

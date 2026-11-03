@@ -2,7 +2,7 @@ import argparse
 import os
 import time
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -86,7 +86,7 @@ class TestTokenManager:
         access_token="refreshed-access-token",
         refresh_token="refreshed-refresh-token",
         token_type="Bearer",
-        expires=datetime.now(tz=timezone.utc) + timedelta(minutes=1),
+        expires=datetime.now(tz=UTC) + timedelta(minutes=1),
         scope="openid profile email",
     )
 
@@ -165,7 +165,7 @@ class TestTokenManager:
             access_token="soon-to-expire-access-token",
             refresh_token="refresh-token-for-expiring-token",
             token_type="Bearer",
-            expires=datetime.now(tz=timezone.utc) + timedelta(minutes=5),
+            expires=datetime.now(tz=UTC) + timedelta(minutes=5),
             scope="openid profile email",
         )
         token_expiring_soon.to_file("/tokens")
@@ -184,7 +184,7 @@ class TestTokenManager:
             access_token="valid-access-token",
             refresh_token="refresh-token-for-valid-token",
             token_type="Bearer",
-            expires=datetime.now(tz=timezone.utc) + timedelta(hours=1),
+            expires=datetime.now(tz=UTC) + timedelta(hours=1),
             scope="openid profile email",
         )
         valid_token.to_file("/tokens")

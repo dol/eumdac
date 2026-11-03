@@ -121,7 +121,7 @@ class TestCommandLineInterface(unittest.TestCase):
 
         tokens = MagicMock()
         tokens.access_token = "refreshed-access-token"
-        tokens.expires = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1)
+        tokens.expires = datetime.datetime.now(datetime.UTC) + datetime.timedelta(hours=1)
         mock_tokens_from_file.return_value = tokens
 
         manager = mock_token_manager.return_value
@@ -149,7 +149,7 @@ class TestCommandLineInterface(unittest.TestCase):
 
         tokens = MagicMock()
         tokens.access_token = "soon-to-expire-access-token"
-        tokens.expires = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(
+        tokens.expires = datetime.datetime.now(datetime.UTC) + datetime.timedelta(
             minutes=4
         )
         mock_tokens_from_file.return_value = tokens
@@ -179,7 +179,7 @@ class TestCommandLineInterface(unittest.TestCase):
 
         tokens = MagicMock()
         tokens.access_token = "recreated-access-token"
-        tokens.expires = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1)
+        tokens.expires = datetime.datetime.now(datetime.UTC) + datetime.timedelta(hours=1)
         mock_tokens_from_file.return_value = tokens
 
         manager = mock_token_manager.return_value
@@ -213,7 +213,7 @@ class TestCommandLineInterface(unittest.TestCase):
 
         tokens = MagicMock()
         tokens.access_token = "access-token"
-        tokens.expires = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1)
+        tokens.expires = datetime.datetime.now(datetime.UTC) + datetime.timedelta(hours=1)
         mock_tokens_from_file.return_value = tokens
 
         manager = mock_token_manager.return_value

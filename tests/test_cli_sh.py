@@ -55,7 +55,7 @@ def eumdac(args):
             cli(args)
         except SystemExit as exc:
             if exc.code != 0:
-                raise exc
+                raise
 
     return test_out.getvalue(), test_err.getvalue()
 

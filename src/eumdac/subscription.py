@@ -80,7 +80,7 @@ class EumdacMQTTClient:
                 bind_address="",
                 keepalive=10,  # Increased keepalive interval
             )
-        except Exception as e:
+        except (OSError, ValueError, mqtt.MQTTException) as e:
             logger.error(f"Connection failed: {e}")
 
     def add_subscription(self, topic: str, qos: int = 1) -> bool:
@@ -142,7 +142,7 @@ class EumdacMQTTClient:
                 logger.debug("Reconnected successfully!")
                 self.renew_subscriptions()
                 return
-            except Exception as err:
+            except (OSError, mqtt.MQTTException) as err:
                 logger.error(f"Reconnect failed: {err}. Retrying...")
 
             reconnect_delay *= RECONNECT_RATE

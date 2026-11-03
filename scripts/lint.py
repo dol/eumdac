@@ -1,4 +1,3 @@
-#!/usr/bin/env python
 """Run all linting checks and report results."""
 
 import subprocess
@@ -18,7 +17,7 @@ def run_check(name: str, command: list[str]) -> CheckResult:
     print(f"▶ {' '.join(command)}")
     print(f"{'='*70}")
 
-    result = subprocess.run(command, capture_output=False)
+    result = subprocess.run(command, check=False, capture_output=False)
     passed = result.returncode == 0
 
     return CheckResult(name=name, passed=passed, command=command)

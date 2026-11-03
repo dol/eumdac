@@ -138,7 +138,7 @@ class ReplayResponsesTestCase(unittest.TestCase):
         if INTEGRATION_TESTING:
             cls.prepare_integration_test()
 
-        cls.recordpath = "{0}/data/{1}.{2}.pickle.gz".format(
+        cls.recordpath = "{}/data/{}.{}.pickle.gz".format(
             os.path.dirname(__file__),
             cls.__module__.split(".")[-1],
             cls.__name__,

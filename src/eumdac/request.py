@@ -2,7 +2,7 @@
 
 import json
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import requests
@@ -110,8 +110,8 @@ def _should_retry(
         if "message" in rd and "retryAfter" in rd["message"]:
             # Traffic limits exceeded
             timestamp = int(rd["message"]["retryAfter"]) / 1000
-            utc_endtime = datetime.fromtimestamp(timestamp, tz=timezone.utc)
-            duration = utc_endtime - datetime.now(tz=timezone.utc)
+            utc_endtime = datetime.fromtimestamp(timestamp, tz=UTC)
+            duration = utc_endtime - datetime.now(tz=UTC)
             if duration.total_seconds() > 0:
                 logger.warning(f"{rd['message']}: operation will resume in {duration}")
                 time.sleep(duration.total_seconds())
@@ -294,19 +294,17 @@ def delete(url: str, **kwargs: Any) -> requests.Response:
 def _pretty_print(method: str, url: str, kwargs: dict[str, Any]) -> str:
     """Returns a readable str of the given request."""
     pargs = {}
-    for key in kwargs:
+    for key, value in kwargs.items():
         if key == "headers":
-            headers = {}
-            for header in kwargs[key]:
-                if header not in ["referer", "User-Agent"]:
-                    headers[header] = kwargs[key][header]
-            if len(headers) > 0:
-                pargs[key] = headers
+            pargs[key] = {
+                header: hv for header, hv in value.items()
+                if header not in ["referer", "User-Agent"]
+            }
         elif key == "auth":
-            if hasattr(kwargs[key], "token"):
-                pargs[key] = f"Bearer {kwargs[key].token!s}"
+            if hasattr(value, "token"):
+                pargs[key] = f"Bearer {value.token!s}"
             else:
-                pargs[key] = f"{type(kwargs[key]).__name__}"
+                pargs[key] = f"{type(value).__name__}"
         else:
-            pargs[key] = kwargs[key]
+            pargs[key] = value
     return f"Request: {method.upper()} {url}, payload: {pargs}"

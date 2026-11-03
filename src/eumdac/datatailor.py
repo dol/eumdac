@@ -19,16 +19,11 @@ from eumdac.tailor_models import (
 from eumdac.token import AccessToken, AnonymousAccessToken
 
 if TYPE_CHECKING:  # pragma: no cover
-    import sys
+    from collections.abc import Iterable, Mapping, Sequence
     from typing import Any
 
     from eumdac.product import Product
     from eumdac.token import BaseToken, URLs
-
-    if sys.version_info < (3, 9):
-        from collections.abc import Iterable, Mapping, Sequence
-    else:
-        from collections.abc import Iterable, Mapping, Sequence
 
 
 class DataTailor:
