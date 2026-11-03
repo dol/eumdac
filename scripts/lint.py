@@ -26,7 +26,7 @@ def run_check(name: str, command: list[str]) -> CheckResult:
 def main() -> None:
     """Run all linting checks."""
     checks = [
-        CheckResult("black", None, ["uv", "run", "black", "src", "tests"]),
+        CheckResult("format", None, ["uv", "run", "ruff", "format", "--check"]),
         CheckResult("ruff", None, ["uv", "run", "ruff", "check"]),
         CheckResult("ty", None, ["uv", "run", "ty", "check"]),
     ]
