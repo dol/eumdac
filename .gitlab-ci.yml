@@ -612,9 +612,8 @@ create-release:
     - job: build-mac-binary
       optional: true
     - ruff
-    - black
+    - format
     - ty
-    - isort
     - test-current-python
   script:
     - conda install -yq zip curl
