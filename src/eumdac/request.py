@@ -297,7 +297,8 @@ def _pretty_print(method: str, url: str, kwargs: dict[str, Any]) -> str:
     for key, value in kwargs.items():
         if key == "headers":
             pargs[key] = {
-                header: hv for header, hv in value.items()
+                header: hv
+                for header, hv in value.items()
                 if header not in ["referer", "User-Agent"]
             }
         elif key == "auth":

@@ -409,7 +409,7 @@ def describe(args: argparse.Namespace) -> None:
         logger.info(f"{collection} - {collection.title}")
         logger.info(f"Date: {start_date} - {end_date}")
         logger.info(collection.abstract)
-        logger.info(f'Licence: {"; ".join(collection.metadata["properties"].get("rights", "-"))}')
+        logger.info(f"Licence: {'; '.join(collection.metadata['properties'].get('rights', '-'))}")
         logger.info("Search options:")
         for option in collection.search_options.items():
             extra_pad = "\t" if len(option[0]) < 8 else ""
@@ -1457,9 +1457,12 @@ def tailor_download(args: argparse.Namespace) -> None:
 
         with tempfile.TemporaryDirectory(dir=args.output_dir, suffix=".tmp") as tempdir:
             tmp_prod_p = Path(tempdir) / str(product_name)
-            with tmp_prod_p.open("wb") as tmp_prod, customisation.stream_output_iter_content(result) as chunks:
-                    for chunk in chunks:
-                        tmp_prod.write(chunk)
+            with (
+                tmp_prod_p.open("wb") as tmp_prod,
+                customisation.stream_output_iter_content(result) as chunks,
+            ):
+                for chunk in chunks:
+                    tmp_prod.write(chunk)
             shutil.move(str(tmp_prod_p), str(args.output_dir) + "/" + product_name)
             logger.info(f"{product_name} has been downloaded.")
 
@@ -1518,8 +1521,7 @@ def get_piped_args() -> str:
         return sys.stdin.read()
     except OSError:
         logger.warning(
-            "Received OSError when trying to read stdin. "
-            "This is expected when executed with nohup."
+            "Received OSError when trying to read stdin. This is expected when executed with nohup."
         )
         return ""
 

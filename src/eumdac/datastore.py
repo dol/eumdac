@@ -14,7 +14,6 @@ from eumdac.request import get
 from eumdac.token import BaseToken, URLs
 
 if TYPE_CHECKING:  # pragma: no cover
-
     from collections.abc import Iterable, Mapping
 
 

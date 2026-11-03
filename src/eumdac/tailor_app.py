@@ -118,7 +118,7 @@ class TailorApp:
                 try:
                     if c.status not in ["DONE", "FAILED", "KILLED"]:
                         c.kill()
-                except (EumdacError) as e:
+                except EumdacError as e:
                     # Job may be already over, it's ok if cancelling fails
                     logger.debug(f"Failed to kill {c}: {e}")
 
@@ -377,11 +377,14 @@ class DownloadRunFutureFunc(EumdacFutureFunc):
 
         with tempfile.TemporaryDirectory(dir=self.output_dir, suffix=".tmp") as tempdir:
             tmp_prod_p = Path(tempdir) / product_path.parts[-1]
-            with tmp_prod_p.open("wb") as tmp_prod, customisation.stream_output_iter_content(result) as chunks:
-                    for chunk in chunks:
-                        if self.aborted:
-                            raise DownloadAbortedError(product_path)
-                        tmp_prod.write(chunk)
+            with (
+                tmp_prod_p.open("wb") as tmp_prod,
+                customisation.stream_output_iter_content(result) as chunks,
+            ):
+                for chunk in chunks:
+                    if self.aborted:
+                        raise DownloadAbortedError(product_path)
+                    tmp_prod.write(chunk)
             shutil.move(str(tmp_prod_p), str(product_path))
 
 

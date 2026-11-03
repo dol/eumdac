@@ -13,9 +13,9 @@ class CheckResult(NamedTuple):
 
 def run_check(name: str, command: list[str]) -> CheckResult:
     """Run a linting check and return the result."""
-    print(f"\n{'='*70}")
+    print(f"\n{'=' * 70}")
     print(f"▶ {' '.join(command)}")
-    print(f"{'='*70}")
+    print(f"{'=' * 70}")
 
     result = subprocess.run(command, check=False, capture_output=False)
     passed = result.returncode == 0
@@ -37,9 +37,9 @@ def main() -> None:
         results.append(result)
 
     # Summary
-    print(f"\n{'='*70}")
+    print(f"\n{'=' * 70}")
     print("SUMMARY")
-    print(f"{'='*70}\n")
+    print(f"{'=' * 70}\n")
 
     passed_checks = [r for r in results if r.passed]
     failed_checks = [r for r in results if not r.passed]

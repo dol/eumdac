@@ -390,8 +390,7 @@ class OAuth2Client:
                 access_token=token_data["access_token"],
                 refresh_token=token_data["refresh_token"],
                 token_type=token_data["token_type"],
-                expires=datetime.now(tz=UTC)
-                + timedelta(seconds=int(token_data["expires_in"])),
+                expires=datetime.now(tz=UTC) + timedelta(seconds=int(token_data["expires_in"])),
                 scope=token_data["scope"],
             )
         except (TypeError, ValueError, KeyError) as exc:
@@ -487,9 +486,7 @@ class OAuth2TokenManager:
                     return token
 
         if force_recreate:
-            logger.debug(
-                "Credentials-based authentication required because of " "force_recreate set"
-            )
+            logger.debug("Credentials-based authentication required because of force_recreate set")
             return self._write_token_file_from_credentials()
 
         current_token = self._tokens_or_none()

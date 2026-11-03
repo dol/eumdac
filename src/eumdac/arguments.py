@@ -1253,8 +1253,7 @@ def parse_isoformat(input_string: str, time_default: str = "start") -> datetime:
         return datetime.fromisoformat(input_string)
     except ValueError as exc:
         raise argparse.ArgumentTypeError(
-            "The format of the provided date was not recognized."
-            "Expecting YYYY-MM-DD[THH[:MM[:SS]]]"
+            "The format of the provided date was not recognized.Expecting YYYY-MM-DD[THH[:MM[:SS]]]"
         ) from exc
 
 
@@ -1280,6 +1279,6 @@ def subscription_tag(value: str) -> str:
     invalid_chars = re.findall('[/\\\\?%*:|"<>\x7f\x00-\x1f]', value)
     if invalid_chars:
         raise argparse.ArgumentTypeError(
-            f"\"{value}\" is an invalid tag: the following characters are not allowed {', '.join(invalid_chars)}"
+            f'"{value}" is an invalid tag: the following characters are not allowed {", ".join(invalid_chars)}'
         )
     return value

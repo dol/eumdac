@@ -104,7 +104,11 @@ class Chain(AsDictMixin):
     """Chain configuration for Data Tailor customisation jobs."""
 
     __endpoint: ClassVar[str] = "chains"
-    __submodels: ClassVar[dict] = {"filter": Filter, "roi": RegionOfInterest, "quicklook": Quicklook}
+    __submodels: ClassVar[dict] = {
+        "filter": Filter,
+        "roi": RegionOfInterest,
+        "quicklook": Quicklook,
+    }
     id: str | None = None
     product: str | None = None
     format: str | None = None

@@ -129,9 +129,7 @@ assert token.access_token == "mock_token_value"
 # mocking a Collection
 datastore = DataStore(token)
 my_collection = Collection("MY-COLLECTION-ID", datastore)
-my_collection._properties = {
-    "title": "THE COLLECTION TITLE"
-}
+my_collection._properties = {"title": "THE COLLECTION TITLE"}
 
 assert my_collection.title == "THE COLLECTION TITLE"
 ```
@@ -204,7 +202,9 @@ uv version 4.0.1        # strip suffix for release
 #### Runtime
 
 ```python
-import eumdac; print(eumdac.__version__)
+import eumdac
+
+print(eumdac.__version__)
 ```
 
 ## License

@@ -611,7 +611,7 @@ class Product:
 
         headers = config.headers.copy()
         if chunk:
-            headers = {**headers, "Range": f"bytes={chunk[0]}-{chunk[1]-1}"}
+            headers = {**headers, "Range": f"bytes={chunk[0]}-{chunk[1] - 1}"}
         if custom_headers:
             headers.update(custom_headers)
 

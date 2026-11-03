@@ -149,9 +149,7 @@ class TestCommandLineInterface(unittest.TestCase):
 
         tokens = MagicMock()
         tokens.access_token = "soon-to-expire-access-token"
-        tokens.expires = datetime.datetime.now(datetime.UTC) + datetime.timedelta(
-            minutes=4
-        )
+        tokens.expires = datetime.datetime.now(datetime.UTC) + datetime.timedelta(minutes=4)
         mock_tokens_from_file.return_value = tokens
 
         manager = mock_token_manager.return_value

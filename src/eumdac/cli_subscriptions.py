@@ -823,9 +823,7 @@ def subscription_download(
         event_handler = OrderEventHandler(datastore, datatailor, tag, download_params, process_file)
 
     if not args.only_incoming:
-        for f in sorted(
-            order_dir.glob("*.yml"), key=lambda x: x.stat().st_mtime, reverse=True
-        ):
+        for f in sorted(order_dir.glob("*.yml"), key=lambda x: x.stat().st_mtime, reverse=True):
             # Ignore non-initialized orders
             if f.name.startswith("_"):
                 continue

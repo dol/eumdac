@@ -66,7 +66,7 @@ def assert_eumdac_output(args, expected_lines):
     expected_block = "\n".join(str(x) for x in expected_lines)
     error_msg = f"\n{expected_block}\nvs\n{out}"
     assert_list_contains(out.splitlines(), expected_lines, error_msg)
-    assert not err, "stderr not empty!\n" "Contents:\n" f"{err}"
+    assert not err, f"stderr not empty!\nContents:\n{err}"
 
 
 def assert_list_contains(outlist, expectedlist, msg=None):

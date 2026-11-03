@@ -85,9 +85,7 @@ class HTTPBearerAuth(AuthBase):
         """
         self.token = token
 
-    def __call__(
-        self, request: requests.PreparedRequest
-    ) -> requests.PreparedRequest:  # type: ignore[ty:invalid-method-override]
+    def __call__(self, request: requests.PreparedRequest) -> requests.PreparedRequest:  # type: ignore[ty:invalid-method-override]
         """Returns the given 'request' with the Bearer authentication parameter attached to the headers."""
         if not request.headers:
             request.headers = CaseInsensitiveDict({})

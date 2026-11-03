@@ -58,8 +58,6 @@ def test_order_concurrency(tmp_path):
 
                 if "download_states" in order_d["products_to_process"][product_id]:
                     download_states = order_d["products_to_process"][product_id]["download_states"]
-                    dl_complete = [
-                        ds == "MOD" for ds in download_states.values()
-                    ]
+                    dl_complete = [ds == "MOD" for ds in download_states.values()]
                     assert all(dl_complete)
                     assert ss == "MOD"

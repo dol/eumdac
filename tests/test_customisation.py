@@ -126,9 +126,12 @@ class TestCustomisation(DataServiceTestCase):
         with self.assertRaisesRegex(AlreadyDeletedCustomisationError, message):
             _ = customisation.logfile
 
-        with self.assertRaisesRegex(AlreadyDeletedCustomisationError, message), customisation.stream_output("file.dat") as stream:
-                data = stream.read()
-                del data
+        with (
+            self.assertRaisesRegex(AlreadyDeletedCustomisationError, message),
+            customisation.stream_output("file.dat") as stream,
+        ):
+            data = stream.read()
+            del data
 
     @unittest.skipIf(INTEGRATION_TESTING, "Test Failure")
     def test_fail_on_unknown_stream_output(self):
@@ -146,9 +149,12 @@ class TestCustomisation(DataServiceTestCase):
         customisation_id = "abcdef123"
         customisation = Customisation(customisation_id, self.datatailor)
         message = r"file\.dat not in "
-        with self.assertRaisesRegex(ValueError, message), customisation.stream_output("file.dat") as stream:
-                data = stream.read()
-                del data
+        with (
+            self.assertRaisesRegex(ValueError, message),
+            customisation.stream_output("file.dat") as stream,
+        ):
+            data = stream.read()
+            del data
 
     @classmethod
     def prepare_integration_test(cls):
