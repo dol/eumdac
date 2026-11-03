@@ -7,7 +7,7 @@ from typing import Any
 
 import requests
 from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
+from urllib3.util.retry import Retry, Self
 
 from eumdac.config import config
 from eumdac.errors import EumdacError
@@ -32,7 +32,7 @@ class RetryAndLog(Retry):
         error: Any = None,
         _pool: Any = None,
         _stacktrace: Any = None,
-    ) -> Retry:
+    ) -> Self:
         """Decorated urllib3.util.retry.Retry::increment to include logging."""
         target_uri = ""
         if _pool:

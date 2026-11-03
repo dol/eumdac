@@ -139,7 +139,7 @@ def set_credentials(values: Iterable[str]) -> None:
     try:
         logger.info(f"Credentials are correct. Token was generated: {token}")
     except HTTPError as e:
-        if e.response.status_code == 401:
+        if e.response is not None and e.response.status_code == 401:
             logger.error(
                 "The provided credentials are not valid. "
                 f"Get your consumer key and secret at {key_mgmt_url}",
@@ -260,7 +260,7 @@ def token(args: argparse.Namespace) -> None:
             # Show the token to the user
             print(token)
         except HTTPError as e:
-            if e.response.status_code == 401:
+            if e.response is not None and e.response.status_code == 401:
                 logger.error(
                     "A token could not be generated with your current credentials. "
                     f"Get your consumer key and secret from {key_mgmt_url}",
@@ -1371,7 +1371,7 @@ def tailor_delete_jobs(args: argparse.Namespace) -> None:
             customisation.delete()
             logger.info(f"Customisation {customisation_id} has been deleted.")
         except requests.exceptions.HTTPError as exception:
-            if exception.response.status_code >= 400:
+            if exception.response is not None and exception.response.status_code >= 400:
                 report_request_error(exception.response, customisation_id)
 
 
@@ -1468,11 +1468,14 @@ def tailor_download(args: argparse.Namespace) -> None:
 
 
 def report_request_error(
-    response: requests.Response,
+    response: requests.Response | None,
     cust_id: str | None = None,
     messages: dict[int, str] | None = None,
 ) -> None:
     """helper function report requests errors to the user"""
+    if response is None:
+        logger.error("No response received from request.")
+        return
     if messages is not None:
         _messages = messages
     else:

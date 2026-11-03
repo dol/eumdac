@@ -100,7 +100,7 @@ class BaseToken(metaclass=abc.ABCMeta):
 
     @property
     @abc.abstractmethod
-    def auth(self) -> AuthBase:
+    def auth(self) -> AuthBase | None:
         raise NotImplementedError
 
 
