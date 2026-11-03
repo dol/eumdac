@@ -299,7 +299,7 @@ def token(args: argparse.Namespace) -> None:
             )
             sys.exit(1)
 
-        except EumdacError:
+        except Exception:  # noqa: BLE001  # any refresh failure triggers recreation
             logger.warning("Trying to recreate token using username and password")
             try:
                 manager.update_token(force_recreate=True)

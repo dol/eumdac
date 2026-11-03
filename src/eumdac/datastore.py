@@ -110,9 +110,10 @@ class DataStore:
 
     def get_product_from_url(self, product_url: str) -> Product:
         """Return the product matching the given URL, if any"""
+        if product_url.find("api.eumetsat.int/data/download") < 0:
+            raise ValueError(f"{product_url} is not a valid Data Store URL")
+
         try:
-            if product_url.find("api.eumetsat.int/data/download") < 0:
-                raise ValueError(f"{product_url} is not a valid Data Store URL")
             url_members: list[str] = product_url.split("/")
             products_index = url_members.index("products")
             # Fetch collection and product, unquoting the URL encoding

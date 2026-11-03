@@ -3,11 +3,11 @@
 import json
 import time
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Self
 
 import requests
 from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry, Self
+from urllib3.util.retry import Retry
 
 from eumdac.config import config
 from eumdac.errors import EumdacError
@@ -179,13 +179,12 @@ def _request(
             else:
                 raise RequestError(f"Operation not supported: {method}")
             break
-    except (ValueError, KeyError, TypeError) as e:
-        logger.error(f"Received unexpected response: {e}")
-    except requests.exceptions.RetryError:
+    except requests.exceptions.RequestException as e:
         raise RequestError(
-            f"Maximum retries ({max_retries}) reached for {method.capitalize()} {url}"
-        )
-
+            f"Maximum retries ({max_retries}) reached for {method.capitalize()} {url}: {e}"
+        ) from e
+    except (ValueError, KeyError, TypeError) as e:
+        raise RequestError(f"Unexpected response for {method.capitalize()} {url}: {e}") from e
     return response
 
 
