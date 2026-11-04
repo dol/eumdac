@@ -123,11 +123,15 @@ def get_datastore(args: argparse.Namespace, anonymous_allowed: bool = False) -> 
     return DataStore(token.set_credentials(creds))
 
 
-def get_datatailor(args: argparse.Namespace) -> Any:
+def get_datatailor(args: argparse.Namespace, token: AccessToken | OAuth2Token | None = None) -> Any:
     """get an instance of DataTailor"""
     if args.test:
         logger.info("Using Fake DataTailor instance")
         return FakeDataTailor()
+    
+    if args.local_tailor:
+        logger.info(f"Using Data Tailor Standalone instance: {args.local_tailor}")
+        return get_local_tailor(args.local_tailor)
 
     if getattr(args, "v1", None):
         # v1
@@ -146,6 +150,7 @@ def get_datatailor(args: argparse.Namespace) -> Any:
                 return DataTailor(token)
             raise
 
+    logger.info("Using Data Tailor Web Service")
     return DataTailor(token.set_credentials(creds))
 
 
