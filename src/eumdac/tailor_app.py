@@ -11,12 +11,11 @@ import tempfile
 import threading
 import time
 import typing
-from collections import namedtuple
 from collections.abc import Callable, Generator, Iterable
 from datetime import timedelta
 from pathlib import Path
 from queue import Empty, Queue
-from typing import Any
+from typing import Any, NamedTuple
 
 from eumdac.config import config
 from eumdac.customisation import (
@@ -453,7 +452,11 @@ class GetCustomisation:
             return result
 
 
-State = namedtuple("State", "name log")
+class State(NamedTuple):
+    """A Data Tailor job state with its latest log line."""
+
+    name: str
+    log: str
 
 
 class WaitForDoneCustomisationFutureFunc(EumdacFutureFunc):
