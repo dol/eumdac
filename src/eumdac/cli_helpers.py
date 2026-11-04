@@ -128,7 +128,7 @@ def get_datatailor(args: argparse.Namespace, token: AccessToken | OAuth2Token | 
     if args.test:
         logger.info("Using Fake DataTailor instance")
         return FakeDataTailor()
-    
+
     if args.local_tailor:
         logger.info(f"Using Data Tailor Standalone instance: {args.local_tailor}")
         return get_local_tailor(args.local_tailor)
@@ -145,13 +145,14 @@ def get_datatailor(args: argparse.Namespace, token: AccessToken | OAuth2Token | 
         token = OAuth2Token()
         try:
             creds = get_auth_credentials_from_env(emit_warning=False)
+            token = token.set_credentials(creds)
         except AuthError:
             if token.manager.tokens_file.exists():
                 return DataTailor(token)
             raise
 
     logger.info("Using Data Tailor Web Service")
-    return DataTailor(token.set_credentials(creds))
+    return DataTailor(token)
 
 
 def safe_run(
