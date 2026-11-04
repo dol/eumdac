@@ -20,14 +20,10 @@ workflow:
     - if: $CI_COMMIT_TAG
     - if: $CI_PIPELINE_SOURCE == "schedule"
 
-## Shared rule set: automatic on ready (non-Draft/WIP) MRs, manual otherwise
-.ready_mr:
+## Shared rule set: executable builds and their binary tests are always manual,
+## so binaries (OPE/VAL/IVV) can be built on demand in any pipeline type
+.manual_binary:
   rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TITLE =~ /^(Draft:|WIP:)/
-      when: manual
-      allow_failure: true
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      when: always
     - when: manual
       allow_failure: true
 
@@ -161,7 +157,7 @@ build-win-exec:
   artifacts:
     name: "eumdac-win"
     paths: [eumdac.exe]
-  extends: .ready_mr
+  extends: .manual_binary
 
 build-val-win-exec:
   extends: build-win-exec
@@ -219,7 +215,7 @@ build-linux-exec:
   artifacts:
     name: "eumdac"
     paths: [eumdac]
-  extends: .ready_mr
+  extends: .manual_binary
 
 build-val-linux-exec:
   extends: build-linux-exec
@@ -241,6 +237,9 @@ build-ivv-linux-exec:
   artifacts:
     name: "ivveumdac-linux"
     paths: [ivveumdac]
+  rules:
+    - when: manual
+      allow_failure: true
 
 build-mac-binary:
   stage: distribution
@@ -289,7 +288,7 @@ build-mac-binary:
   artifacts:
     name: "eumdac-macos"
     paths: [dist/x86_64/eumdac, dist/arm64/eumdac]
-  extends: .ready_mr
+  extends: .manual_binary
 
 build-val-mac-binary:
   extends: build-mac-binary
@@ -330,7 +329,7 @@ test-mac-binary:
       export dsn_username_OPE=$MAC_USER; export dsn_password_OPE=$MAC_DSN_PASS;
       pytest eumdac_cli_tests.py -v -s -rA
       --junitxml=test-mac-binary-report.xml
-  extends: .ready_mr
+  extends: .manual_binary
   artifacts:
     reports:
       junit: eumdac-testing/cli-testing/test-mac-binary-report.xml
@@ -361,7 +360,7 @@ test-linux-binary:
       export dsn_username_OPE=$LINUX_USER; export dsn_password_OPE=$LINUX_DSN_PASS;
       pytest eumdac_cli_tests.py -v
       --junitxml=test-linux-binary-report.xml
-  extends: .ready_mr
+  extends: .manual_binary
   artifacts:
     reports:
       junit: eumdac-testing/cli-testing/test-linux-binary-report.xml
@@ -398,7 +397,7 @@ test-win10-binary:
     - $Env:ENV_VARIABLE
     - dir
     - pytest eumdac_cli_tests.py -v -s -rA --junitxml=test-win10-binary-report.xml
-  extends: .ready_mr
+  extends: .manual_binary
   artifacts:
     reports:
       junit: eumdac-testing/cli-testing/test-win10-binary-report.xml
@@ -436,7 +435,7 @@ test-win11-binary:
     - $Env:ENV_VARIABLE
     - dir
     - pytest eumdac_cli_tests.py -v -s -rA --junitxml=test-win11-binary-report.xml
-  extends: .ready_mr
+  extends: .manual_binary
   artifacts:
     reports:
       junit: eumdac-testing/cli-testing/test-win11-binary-report.xml
