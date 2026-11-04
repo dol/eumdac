@@ -1,8 +1,7 @@
 """Module containing the Data Store class and related errors"""
 
-from __future__ import annotations
-
-from typing import TYPE_CHECKING, Any
+from collections.abc import Iterable, Mapping
+from typing import Any
 from urllib.parse import unquote
 
 from eumdac.collection import Collection, SearchResults
@@ -12,9 +11,6 @@ from eumdac.logging import logger
 from eumdac.product import Product
 from eumdac.request import get
 from eumdac.token import BaseToken, URLs
-
-if TYPE_CHECKING:  # pragma: no cover
-    from collections.abc import Iterable, Mapping
 
 
 class DataStore:

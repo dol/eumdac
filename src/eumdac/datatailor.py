@@ -1,13 +1,13 @@
 """Module containing the Data Tailor class and related errors"""
 
-from __future__ import annotations
-
 import json
-from typing import TYPE_CHECKING
+from collections.abc import Iterable, Mapping, Sequence
+from typing import Any
 
 from eumdac.config import config
 from eumdac.customisation import Customisation
 from eumdac.errors import EumdacError, eumdac_raise_for_status
+from eumdac.product import Product
 from eumdac.request import get, post
 from eumdac.tailor_models import (
     Chain,
@@ -16,14 +16,7 @@ from eumdac.tailor_models import (
     Quicklook,
     RegionOfInterest,
 )
-from eumdac.token import AccessToken, AnonymousAccessToken
-
-if TYPE_CHECKING:  # pragma: no cover
-    from collections.abc import Iterable, Mapping, Sequence
-    from typing import Any
-
-    from eumdac.product import Product
-    from eumdac.token import BaseToken, URLs
+from eumdac.token import AccessToken, AnonymousAccessToken, BaseToken, URLs
 
 
 class DataTailor:

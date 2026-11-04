@@ -1,7 +1,5 @@
 """EUMETSAT Data Access Client"""
 
-from __future__ import annotations
-
 import argparse
 import fnmatch
 import getpass
@@ -16,9 +14,10 @@ import stat
 import sys
 import tempfile
 import time
+from collections.abc import Collection, Iterable, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import requests
 import yaml
@@ -83,11 +82,6 @@ from eumdac.order import (
 from eumdac.product import Product
 from eumdac.tailor_app import TailorApp
 from eumdac.token import AccessToken, URLs
-
-if TYPE_CHECKING:  # pragma: no cover
-    from collections.abc import Collection, Iterable, Sequence
-    from typing import Any
-
 
 if not sys.platform.startswith("win"):
     # stop program on SIGPIPE to avoid e.g. eumdac describe | head to fail
