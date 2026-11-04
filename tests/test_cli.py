@@ -399,7 +399,8 @@ class TestCommandLineInterface(unittest.TestCase):
     @patch("eumdac.cli_helpers.get_auth_credentials_from_env")
     def test_local_tailor_set(self, mock_get_auth_credentials_from_env):
         mock_get_auth_credentials_from_env.return_value = self.credentials
-        tailor_url = "http://NON_EXISTANT:40000"
+        # 127.0.0.1:1 refuses instantly; a fake hostname would stall on DNS
+        tailor_url = "http://127.0.0.1:1"
         tailor_id = "local"
 
         command_line = ["local-tailor", "set", tailor_id, tailor_url]
@@ -413,7 +414,8 @@ class TestCommandLineInterface(unittest.TestCase):
     @patch("eumdac.cli_helpers.get_auth_credentials_from_env")
     def test_local_tailor_instances(self, mock_get_auth_credentials_from_env):
         mock_get_auth_credentials_from_env.return_value = self.credentials
-        tailor_url = "http://NON_EXISTANT:40000"
+        # 127.0.0.1:1 refuses instantly; a fake hostname would stall on DNS
+        tailor_url = "http://127.0.0.1:1"
         tailor_id = "local"
 
         command_line = ["local-tailor", "set", tailor_id, tailor_url]
@@ -434,7 +436,8 @@ class TestCommandLineInterface(unittest.TestCase):
     @patch("eumdac.cli_helpers.get_auth_credentials_from_env")
     def test_local_tailor_show(self, mock_get_auth_credentials_from_env):
         mock_get_auth_credentials_from_env.return_value = self.credentials
-        tailor_url = "http://NON_EXISTANT:40000"
+        # 127.0.0.1:1 refuses instantly; a fake hostname would stall on DNS
+        tailor_url = "http://127.0.0.1:1"
         tailor_id = "local"
 
         command_line = ["local-tailor", "set", tailor_id, tailor_url]

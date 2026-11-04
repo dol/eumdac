@@ -44,7 +44,8 @@ def test_local_tailor():
     )
 
     tailor_id = "test"
-    tailor_url = "http://NON.EXISTANT:40000"
+    # 127.0.0.1:1 refuses instantly; a fake hostname would stall on DNS
+    tailor_url = "http://127.0.0.1:1"
 
     tailor_path = new_local_tailor(tailor_id, tailor_url)
     assert tailor_path.exists()

@@ -20,8 +20,9 @@ def test_open_lock(lockfile_path):
 
 
 def test_multiple_lock(lockfile_path):
+    # a short timeout is enough to prove the contended acquire gives up
     with (
         open_locked(lockfile_path),
-        open_locked(lockfile_path, timeout=timedelta(seconds=1)) as lf2,
+        open_locked(lockfile_path, timeout=timedelta(milliseconds=100)) as lf2,
     ):
         assert lf2 is None
