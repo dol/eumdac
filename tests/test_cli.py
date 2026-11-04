@@ -11,26 +11,6 @@ from eumdac.collection import Collection
 from eumdac.product import Product
 
 
-def get_mock_collection(product_ids):
-    mock_stream = io.BytesIO(b"ProductBytes")
-    mock_stream.name = "MockProduct.zip"
-
-    mock_collection = MagicMock(spec=Collection)
-    mock_collection._id = "MockCollection"
-
-    mock_collection_search_products = []
-    for product_id in product_ids:
-        mock_product = MagicMock(spec=Product)
-        mock_product.open.return_value.__enter__.return_value = mock_stream
-        mock_product._id = product_id
-        mock_product.collection = mock_collection
-        mock_collection_search_products.append(mock_product)
-
-    mock_collection.search.return_value = mock_collection_search_products
-
-    return mock_collection
-
-
 class CliExit(Exception):
     pass
 
@@ -414,7 +394,6 @@ class TestCommandLineInterface(unittest.TestCase):
             "3",
         ]
         self.cli(command_line)
-        print(mock_collection.call_count)
         mock_collection.search.assert_called_with(bbox="2.0,10.0,10.0,52.0", set="brief")
 
     @patch("eumdac.cli_helpers.get_auth_credentials_from_env")

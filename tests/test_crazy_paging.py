@@ -117,7 +117,6 @@ class TestCrazyPaging(unittest.TestCase):
             FakeProduct(id="FAKE_PRODUCT_ID_no9", collection=fake_col),
         ]
         assert [x._id for x in results] == [x._id for x in expected]
-        print(load_page_mock.called_with_params)
         assert all(item in load_page_mock.called_with_params for item in expected_params)
 
     # This tests the paging implementation sorting by sensing time ascending

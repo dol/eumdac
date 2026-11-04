@@ -231,7 +231,6 @@ class FakeOrderEventHandler(OrderEventHandler):
         self.conn = conn
 
     def handle(self, object):
-        print(f"handled {object}")
         self.conn.send(f"Handled {object}")
 
 

@@ -58,7 +58,6 @@ def eumdac(args):
 
 def assert_eumdac_output(args, expected_lines):
     out, err = eumdac(args)
-    print(out)
     expected_block = "\n".join(str(x) for x in expected_lines)
     error_msg = f"\n{expected_block}\nvs\n{out}"
     assert_list_contains(out.splitlines(), expected_lines, error_msg)

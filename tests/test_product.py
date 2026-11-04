@@ -159,14 +159,12 @@ class TestGetProductProperties(DataServiceTestCase):
 
     def test_get_product_directly_properties(self):
         for p_id, setup in self.products_setup_dict.items():
-            print(f"Asserting: {p_id}")
             with self.subTest(product_id=p_id):
                 p_obj = Product(setup[0], p_id, self.datastore)
                 self.assert_product_properties(p_obj, setup)
 
     def test_get_product_search_properties(self):
         for p_id, setup in self.products_setup_dict.items():
-            print(f"Asserting: {p_id}")
             with self.subTest(product_id=p_id):
                 collection = Collection(setup[0], self.datastore)
                 p_obj = collection.search(title=p_id).first()
@@ -174,7 +172,6 @@ class TestGetProductProperties(DataServiceTestCase):
 
     def test_get_product_opensearch_properties(self):
         for p_id, setup in self.products_setup_dict.items():
-            print(f"Asserting: {p_id}")
             with self.subTest(product_id=p_id):
                 p_obj = self.datastore.opensearch(f"pi={setup[0]}&title={p_id}").first()
                 self.assert_product_properties(p_obj, setup)
