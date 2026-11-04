@@ -128,7 +128,11 @@ class TestSearchResults(DataServiceTestCase):
             self.collection.search(foo="bar")
 
     def test_search_no_starttime(self):
-        self.collection.search(dtend=datetime(2022, 10, 1, 1, 0, 0))
+        results = self.collection.search(dtend=datetime(2022, 10, 1, 1, 0, 0))
+        assert results.query["dtstart"] is None
+        assert results.query["dtend"] == datetime(2022, 10, 1, 1, 0, 0).isoformat()
 
     def test_search_no_endtime(self):
-        self.collection.search(dtstart=datetime(2000, 1, 1, 0, 0, 0))
+        results = self.collection.search(dtstart=datetime(2000, 1, 1, 0, 0, 0))
+        assert results.query["dtend"] is None
+        assert results.query["dtstart"] == datetime(2000, 1, 1, 0, 0, 0).isoformat()

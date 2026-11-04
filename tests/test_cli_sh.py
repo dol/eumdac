@@ -73,19 +73,13 @@ def assert_list_contains(outlist, expectedlist, msg=None):
     iout = iter(outlist)
     iexpected = iter(expectedlist)
     for exp in iexpected:
-        print(exp)
         if isinstance(exp, tuple) and exp[0] == "order_does_not_matter":
             inner_expectation = sorted(exp[1])
             out_slice = sorted(islice(iout, len(exp[1])))
-            print(inner_expectation)
-            print(out_slice)
-            assert_list_contains(out_slice, inner_expectation)
+            assert_list_contains(out_slice, inner_expectation, msg)
         else:
             out = next(iout)
-            if msg:
-                assert exp in out, msg
-            else:
-                assert exp in out
+            assert exp in out, msg
 
 
 def test_assert_list_contains():

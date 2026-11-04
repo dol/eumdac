@@ -65,6 +65,10 @@ class TestCommandLineInterface(unittest.TestCase):
 
         cli(command_line)
 
+        # the requested collection was resolved and searched
+        mock_DataStore.get_collection.assert_called_once_with("EO:EUM:DAT:0665")
+        mock_collection.search.assert_called_once()
+
     def test_is_collection_valid_for_coverage(self):
         from eumdac.cli_mtg_helpers import is_collection_valid_for_coverage
 

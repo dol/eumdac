@@ -391,6 +391,8 @@ def test_extract_payload_just_datetime():
         sensing_start = payload["properties"].get("datetime")
     if not sensing_end:
         sensing_end = payload["properties"].get("datetime")
+    assert sensing_start == datetime(2025, 11, 11, 11, 5, 0)
+    assert sensing_end == datetime(2025, 11, 11, 11, 5, 0)
 
 
 def test_extract_payload_start_datetime():
@@ -412,3 +414,5 @@ def test_extract_payload_start_datetime():
         sensing_start = payload["properties"].get("datetime")
     if not sensing_end:
         sensing_end = payload["properties"].get("datetime")
+    assert sensing_start == datetime(2025, 11, 11, 11, 30, 12, 610000)
+    assert sensing_end == datetime(2025, 11, 11, 11, 34, 19, 878000)

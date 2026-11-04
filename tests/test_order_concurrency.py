@@ -54,10 +54,13 @@ def test_order_concurrency(tmp_path):
 
         with o.dict_from_file() as order_d:
             for product_id in order_d["products_to_process"]:
-                ss = order_d["products_to_process"][product_id]["server_state"]
+                product_entry = order_d["products_to_process"][product_id]
+                ss = product_entry["server_state"]
 
-                if "download_states" in order_d["products_to_process"][product_id]:
-                    download_states = order_d["products_to_process"][product_id]["download_states"]
-                    dl_complete = [ds == "MOD" for ds in download_states.values()]
-                    assert all(dl_complete)
-                    assert ss == "MOD"
+                assert "download_states" in product_entry, (
+                    f"download_states missing for {product_id}"
+                )
+                download_states = product_entry["download_states"]
+                dl_complete = [ds == "MOD" for ds in download_states.values()]
+                assert all(dl_complete)
+                assert ss == "MOD"
