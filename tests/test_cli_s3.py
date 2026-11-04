@@ -44,8 +44,7 @@ class TestCommandLineInterface(unittest.TestCase):
         self.addCleanup(patcher.stop)
         return mock
 
-    # @unittest.skipIf(not INTEGRATION_TESTING, "To be tested only on integration testing phase")
-    @unittest.skip("Skipping for integration testing temporarily")
+    @unittest.skipIf(not INTEGRATION_TESTING, "To be tested only on integration testing phase")
     def test_search_timeliness(self):
         aweekago = datetime.now() - timedelta(days=7)
         start = aweekago.strftime("%Y-%m-%d")
@@ -80,8 +79,7 @@ class TestCommandLineInterface(unittest.TestCase):
                     "Expected NT products were not received",
                 )
 
-    # @unittest.skipIf(not INTEGRATION_TESTING, "To be tested only on integration testing phase")
-    @unittest.skip("Skipping for integration testing temporarily")
+    @unittest.skipIf(not INTEGRATION_TESTING, "To be tested only on integration testing phase")
     def test_search_orbit_number(self):
         command_line = [
             "search",

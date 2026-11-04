@@ -20,7 +20,7 @@ class TestCustomisation(DataServiceTestCase):
         self.token = AccessToken(self.credentials_v1)
         self.datatailor = DataTailor(self.token)
 
-    @unittest.skip("Temporarily skipping")
+    @unittest.skipIf(not INTEGRATION_TESTING, "Live Data Tailor run, integration only")
     def test_full_customisation_process(self):
         # format conversion
         chain_config = Chain(product="HRSEVIRI", format="netcdf4", quicklook="hrseviri_png")
