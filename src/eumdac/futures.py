@@ -61,7 +61,7 @@ class EumdacThreadPoolExecutor(concurrent.futures.ThreadPoolExecutor):
         Initialize the EumdacThreadPoolExecutor object.
 
         Attributes:
-        - functors (List[EumdacFutureFunc]): List to store EumdacFutureFunc instances.
+        - functors (list[EumdacFutureFunc]): List to store EumdacFutureFunc instances.
         """
         self.functors: list[EumdacFutureFunc] = []
         self.shutdown_requested = False

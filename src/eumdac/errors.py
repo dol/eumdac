@@ -52,7 +52,7 @@ class EumdacError(Exception):
     ----------
     - `msg` : *str*
         exception text
-    - `extra_info` : *Optional[Dict[str, Any]]*
+    - `extra_info` : *dict[str, Any] | None*
         Dictionary containing additional information
         The title and description entries are embedded into the msg attribute, if present
     """

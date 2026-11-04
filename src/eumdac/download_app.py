@@ -50,7 +50,7 @@ def _divide_into_chunks(
         chunk_size (int): The size of each chunk in bytes.
 
     Returns:
-        Mapping[Path, Tuple[int, int]]: A dictionary where each key is a `Path` object pointing to
+        Mapping[Path, tuple[int, int]]: A dictionary where each key is a `Path` object pointing to
         a chunk file, and the value is a tuple indicating the start and end byte positions of the chunk.
         This is called chunk_dict in the code below.
     """

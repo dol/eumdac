@@ -19,7 +19,6 @@ def build_entries_from_coverage(coverage: str) -> tuple[list[str], int]:
     entries = []
     expected = -1
 
-    # Using if-elif to be python < 3.10 compliant
     if coverage == "FD":
         logger.info("Downloading all chunks inside the full disk: 01-40")
         entries.extend(["*_????_00[0-3][0-9].nc", "*_????_0040.nc"])

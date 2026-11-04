@@ -4,7 +4,7 @@
 
 ## Prerequisites
 
-You will need a Python environment to run the library. EUMDAC requires Python **3.10** or higher. We recommend that you install the latest Anaconda Python distribution for your operating system (https://www.anaconda.com/) or use uv to run eumdac e.g. `uvx eumdac` (https://docs.astral.sh/uv/).
+You will need a Python environment to run the library. EUMDAC requires Python **3.11** or higher. We recommend that you install the latest Anaconda Python distribution for your operating system (https://www.anaconda.com/) or use uv to run eumdac e.g. `uvx eumdac` (https://docs.astral.sh/uv/).
 
 ## Dependencies
 

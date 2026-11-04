@@ -326,10 +326,9 @@ def search_is_needed(requested: dict[str, Any]) -> bool:
 def check_filters_via_mqtt_metadata(payload: dict[str, Any], requested: dict[str, Any]) -> bool:
     """
     Check if the given payload meets the specified filters in the requested dictionary.
+
     Returns:
-        Optional[bool]:
-            - Returns None if any of the requested filters for bounding box, geo, or query are present.
-            - Returns True if all checks pass, False otherwise.
+        bool: True if all checks pass, False otherwise.
     """
     checks_passed = []
     requested = defaultdict(lambda: "", requested)
