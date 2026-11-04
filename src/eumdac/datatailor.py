@@ -164,8 +164,6 @@ class DataTailor:
             )
             for product in products
         )
-        # FIXME: This is required in order to give datatailor the v1 API downloads. It cannot handle v2 yet.
-        product_paths = product_paths.replace("download/2.0.0", "download/1.0.0")
 
         data = {"product_paths": product_paths}
         params = {}

@@ -123,22 +123,30 @@ def get_datastore(args: argparse.Namespace, anonymous_allowed: bool = False) -> 
     return DataStore(token.set_credentials(creds))
 
 
-def get_datatailor(args: argparse.Namespace, token: AccessToken | None = None) -> Any:
+def get_datatailor(args: argparse.Namespace) -> Any:
     """get an instance of DataTailor"""
     if args.test:
         logger.info("Using Fake DataTailor instance")
         return FakeDataTailor()
-    if args.local_tailor:
-        logger.info(f"Using Data Tailor Standalone instance: {args.local_tailor}")
-        return get_local_tailor(args.local_tailor)
-    if not token:
+
+    if getattr(args, "v1", None):
+        # v1
         try:
             creds = load_credentials()
         except CredentialsFileNotFoundError as exc:
             raise EumdacError("No credentials found! Please set credentials!") from exc
         token = AccessToken(creds)
-    logger.info("Using Data Tailor Web Service")
-    return DataTailor(token)
+    else:
+        # v2
+        token = OAuth2Token()
+        try:
+            creds = get_auth_credentials_from_env(emit_warning=False)
+        except AuthError:
+            if token.manager.tokens_file.exists():
+                return DataTailor(token)
+            raise
+
+    return DataTailor(token.set_credentials(creds))
 
 
 def safe_run(
