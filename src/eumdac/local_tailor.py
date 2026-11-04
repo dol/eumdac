@@ -12,7 +12,10 @@ from eumdac.token import AnonymousAccessToken, URLs
 
 
 def url_dir():
-    return config.eumdac_home / "url"
+    """Directory holding local-tailor URL configuration files."""
+    path = config.eumdac_home / "url"
+    path.mkdir(exist_ok=True, parents=True)
+    return path
 
 
 def get_tailor_id(filepath: Path) -> str:
