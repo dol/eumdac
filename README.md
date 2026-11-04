@@ -98,16 +98,20 @@ A *Draft* MR will already enable gitlab to run style checks and simplified unit 
 If your MR passes all tests and is accepted by the reviewers, the final decision on when or at all to merge is on the maintainer (product owner). Please be aware, that there could be merge conflicts with other MRs or simply just other solution candidates.
 
 #### Testing
-You can avoid failing pipelines by local testing. We are using `flake8`, `black` and `pytest`, which you can already use locally.
+You can avoid failing pipelines by local testing. We use `ruff` (linting and
+formatting), `ty` (type checking) and `pytest`, all managed with `uv`.
 
 ```bash
-pip install .[test] black flake8
-flake8 eumdac/ tests/ setup.py
-black -l 100 eumdac/ tests/ setup.py
-pytest --cov eumdac --cov-report=term-missing --full-trace
+uv sync                             # install dependencies into .venv
+uv run ruff check                   # lint
+uv run ruff format --check          # formatting
+uv run ty check                     # type check
+uv run pytest -m "not integration"  # fast, offline-safe tests
+uv run pytest                       # full suite (integration needs credentials)
 ```
 
-Or you can use `tox` and `tox-conda` to run the entire testing pipeline.
+Integration tests hit live EUMETSAT APIs and require `EUMDAC_USER` and
+`EUMDAC_PW` to be set (see *Mocking in Tests* below).
 
 ### Mocking in Tests
 
