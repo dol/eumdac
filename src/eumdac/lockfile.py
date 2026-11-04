@@ -3,7 +3,7 @@
 import sys
 from collections.abc import Generator
 from contextlib import contextmanager
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from threading import Lock
 from time import sleep
@@ -31,7 +31,7 @@ def open_locked(
             _open_locks[lockfile_path] = Lock()
         lock = _open_locks[lockfile_path]
 
-    start = datetime.now()
+    start = datetime.now(tz=UTC)
 
     lockfile_path.parent.mkdir(exist_ok=True, parents=True)
     if timeout:
@@ -42,7 +42,7 @@ def open_locked(
         yield None
     else:
         while True:
-            if timeout and datetime.now() - start >= timeout:
+            if timeout and datetime.now(tz=UTC) - start >= timeout:
                 lockfile = None
                 break
 

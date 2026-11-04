@@ -4,7 +4,7 @@ import abc
 import os
 import time
 from collections.abc import Iterable, Mapping
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import quote as url_quote
@@ -212,7 +212,7 @@ class AccessToken(BaseToken):
         # Generate a token only when uninitialized
         if self._expiration == 0:
             self._update_token_data()
-        return datetime.fromtimestamp(self._expiration)
+        return datetime.fromtimestamp(self._expiration, tz=UTC)
 
     @property
     def access_token(self) -> str:
@@ -247,7 +247,7 @@ class AccessToken(BaseToken):
                 expires_in = self._expiration - time.time()
             if tries >= 100:
                 raise EumdacError(
-                    f"Could not get fresh token from server, got {self._access_token}, which expires {datetime.fromtimestamp(self._expiration)}"
+                    f"Could not get fresh token from server, got {self._access_token}, which expires {datetime.fromtimestamp(self._expiration, tz=UTC)}"
                 )
 
         return self._access_token

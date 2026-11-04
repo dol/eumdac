@@ -984,8 +984,8 @@ def order(args: argparse.Namespace) -> None:
         logger.info(f"Moving orders older than 1 week to the archive in {archive_dir}")
         moved_files = 0
         for filename in filenames:
-            if datetime.strptime(filename.stem.split("#")[0], "%Y-%m-%d") < (
-                datetime.now() - timedelta(weeks=1)
+            if datetime.strptime(filename.stem.split("#")[0], "%Y-%m-%d").replace(tzinfo=UTC) < (
+                datetime.now(tz=UTC) - timedelta(weeks=1)
             ):
                 shutil.move(str(filename), archive_dir / filename.name)
                 moved_files += 1
@@ -1205,7 +1205,7 @@ def tailor_list_customisations(args: argparse.Namespace) -> None:
                     str(customisation),
                     customisation.status,
                     customisation.product_type,
-                    str(customisation.creation_time),
+                    customisation.creation_time.strftime("%Y-%m-%d %H:%M:%S"),
                 ]
                 table_printer(line)
     except requests.exceptions.HTTPError as exception:
@@ -1227,7 +1227,7 @@ def tailor_show_status(args: argparse.Namespace) -> None:
                     str(customisation),
                     customisation.status,
                     customisation.product_type,
-                    str(customisation.creation_time),
+                    customisation.creation_time.strftime("%Y-%m-%d %H:%M:%S"),
                 ]
                 table_printer(line)
             except requests.exceptions.HTTPError as exception:

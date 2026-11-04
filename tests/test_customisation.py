@@ -3,7 +3,7 @@ import io
 import shutil
 import time
 import unittest
-from datetime import datetime
+from datetime import UTC, datetime
 
 from eumdac.customisation import AlreadyDeletedCustomisationError, Customisation, CustomisationError
 from eumdac.datastore import DataStore
@@ -76,7 +76,9 @@ class TestCustomisation(DataServiceTestCase):
             url,
             json={
                 customisation_id: {
-                    "creation_time": datetime.now().strftime(Customisation._creation_time_format),
+                    "creation_time": datetime.now(tz=UTC).strftime(
+                        Customisation._creation_time_format
+                    ),
                     "backend_id": "backend-id",
                     "product_id": "product-id",
                     "required_processing_steps": ["a", "b", "c"],

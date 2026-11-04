@@ -8,7 +8,7 @@ import sys
 import time
 import uuid
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -182,7 +182,7 @@ class EumdacMQTTClient:
         properties: mqtt.Properties | None,
     ) -> None:
         """Handler for the subscription event."""
-        logger.debug(f"{datetime.now()} Subscription started")
+        logger.debug(f"{datetime.now(tz=UTC)} Subscription started")
 
     def on_log(self, client: Any, userdata: Any, level: Any, buf: str) -> None:
         """Handler for the log event."""

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Self
 
 import requests
@@ -141,8 +141,11 @@ class Customisation:
         """Customisation job creation time."""
         self._update_properties()
         if self._properties:
-            return datetime.strptime(self._properties["creation_time"], self._creation_time_format)
-        return datetime.min
+            created = datetime.strptime(
+                self._properties["creation_time"], self._creation_time_format
+            )
+            return created.replace(tzinfo=UTC)
+        return datetime.min.replace(tzinfo=UTC)
 
     @property
     def backend(self) -> str:

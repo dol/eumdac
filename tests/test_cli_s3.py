@@ -1,7 +1,7 @@
 import io
 import sys
 import unittest
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock, mock_open, patch
 
 import eumdac
@@ -46,7 +46,7 @@ class TestCommandLineInterface(unittest.TestCase):
 
     @unittest.skipIf(not INTEGRATION_TESTING, "To be tested only on integration testing phase")
     def test_search_timeliness(self):
-        aweekago = datetime.now() - timedelta(days=7)
+        aweekago = datetime.now(tz=UTC) - timedelta(days=7)
         start = aweekago.strftime("%Y-%m-%d")
         end = aweekago.strftime("%Y-%m-%dT03")
         command_line = [

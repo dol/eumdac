@@ -9,7 +9,7 @@ import threading
 from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -298,8 +298,8 @@ def creation_time_of_order(order_fn: Path) -> datetime:
     timeformat = r"(\d{4}-\d{2}-\d{2}#\d{6}\.\d{6})"
     m = re.match(timeformat, order_fn.name)
     if m is None:
-        return datetime.fromtimestamp(order_fn.stat().st_ctime)
-    return datetime.strptime(m.group(0), "%Y-%m-%d#%H%M%S.%f")
+        return datetime.fromtimestamp(order_fn.stat().st_ctime, tz=UTC)
+    return datetime.strptime(m.group(0), "%Y-%m-%d#%H%M%S.%f").replace(tzinfo=UTC)
 
 
 def latest_order_file(order_dir: Path) -> Path:
@@ -308,8 +308,8 @@ def latest_order_file(order_dir: Path) -> Path:
 
 
 def generate_order_name() -> str:
-    now = datetime.now()
-    order_prefix = f"{datetime.now().strftime('%Y-%m-%d')}"
+    now = datetime.now(tz=UTC)
+    order_prefix = f"{now.strftime('%Y-%m-%d')}"
     salt = generate_random_string(2)
     return f"{order_prefix}#{now.strftime('%H%M%S.%f')}_{salt}.yml"
 

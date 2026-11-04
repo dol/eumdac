@@ -17,7 +17,7 @@ import time
 import uuid
 from collections import defaultdict
 from collections.abc import Iterable
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from multiprocessing import Process, freeze_support, get_context
 from pathlib import Path
 from typing import Any
@@ -199,6 +199,14 @@ def cleanup_processes_win(config_dir: Path) -> None:
             process_file.unlink()
 
 
+def _format_process_timestamp(value: str) -> str:
+    """Format a stored ISO timestamp to seconds precision, keeping legacy values readable."""
+    try:
+        return datetime.fromisoformat(value).strftime("%Y-%m-%dT%H:%M:%S")
+    except ValueError:
+        return value[:-7]
+
+
 def subscription_list(
     args: argparse.Namespace,
     config_dir: Path | None = None,  # used in tests
@@ -243,8 +251,8 @@ def subscription_list(
                 d["host"],
                 d["pid"],
                 d["tag"],
-                d["created_at"][:-7],
-                d.get("latest_activity", "Never1234567")[:-7],
+                _format_process_timestamp(d["created_at"]),
+                _format_process_timestamp(d.get("latest_activity", "Never1234567")),
                 topic_to_collectionid(d["topic"]),
                 search_query,
             ]
@@ -280,7 +288,7 @@ def subscription_list(
                 p["host"],
                 p["pid"],
                 p["tag"],
-                p["created_at"][:-7],
+                _format_process_timestamp(p["created_at"]),
                 p["output_dir"],
             ]
         )
@@ -474,7 +482,7 @@ def subscription_add(
             )
             sys.exit(1)
     topic = collectionid_to_topic(str(collection), args.sat)
-    t = datetime.now().strftime("%Y%m%d%H%M%S")
+    t = datetime.now(tz=UTC).strftime("%Y%m%d%H%M%S")
     random_suffix = "".join(random.choices(string.ascii_letters + string.digits, k=3))
     subscription_name = f"subscription_{t}_{random_suffix}"
 
@@ -503,7 +511,7 @@ def subscription_add(
             json.dumps(
                 {
                     "topic": topic,
-                    "created_at": datetime.now().isoformat(),
+                    "created_at": datetime.now(tz=UTC).isoformat(),
                     "tag": args.tag,
                     "search_query": query,
                     "pid": os.getpid(),
@@ -635,7 +643,7 @@ def set_latest_activity(process_file: ProcessFile) -> None:
     try:
         with process_file.path.open("r") as f:
             d = json.load(f)
-        d["latest_activity"] = datetime.now().isoformat()
+        d["latest_activity"] = datetime.now(tz=UTC).isoformat()
         with process_file.path.open("w") as f:
             f.write(json.dumps(d))
     except OSError as e:
@@ -653,7 +661,7 @@ class RollingBuffer:
         )
 
     def add_message(self, message: str) -> None:
-        current_time = datetime.now()
+        current_time = datetime.now(tz=UTC)
         filename = self.get_filename(current_time)
         try:
             with open(filename, "a") as file:
@@ -728,7 +736,7 @@ def subscription_download(
     if config_dir is None:
         config_dir = config.eumdac_home
 
-    t = datetime.now().strftime("%Y%m%d%H%M%S")
+    t = datetime.now(tz=UTC).strftime("%Y%m%d%H%M%S")
     random_suffix = "".join(random.choices(string.ascii_letters + string.digits, k=3))
     subscription_name = f"download_{t}_{random_suffix}"
 
@@ -766,7 +774,7 @@ def subscription_download(
         process_dir / f"{subscription_name}.process",
         json.dumps(
             {
-                "created_at": datetime.now().isoformat(),
+                "created_at": datetime.now(tz=UTC).isoformat(),
                 "tag": tag,
                 "output_dir": str(args.output_dir.resolve()),
                 "pid": os.getpid(),
@@ -827,7 +835,9 @@ def subscription_download(
             if f.name.startswith("_"):
                 continue
             # Consider requested delay
-            if datetime.fromtimestamp(f.stat().st_ctime) + delay_delta > datetime.now():
+            if datetime.fromtimestamp(f.stat().st_ctime, tz=UTC) + delay_delta > datetime.now(
+                tz=UTC
+            ):
                 continue
             order = SubscriptionOrder.from_file(Path(f))
             order.update_download_params(download_params, datatailor)
@@ -873,10 +883,9 @@ class Observer(threading.Thread):
                 to_remove = set()
                 for t in entry["last_state"]:
                     try:
-                        if (
-                            datetime.fromtimestamp(t.stat().st_ctime) + self._delay_delta
-                            > datetime.now()
-                        ):
+                        if datetime.fromtimestamp(
+                            t.stat().st_ctime, tz=UTC
+                        ) + self._delay_delta > datetime.now(tz=UTC):
                             to_remove.add(t)
                     except OSError:
                         to_remove.add(t)
@@ -891,10 +900,9 @@ class Observer(threading.Thread):
                     if not t.is_file():
                         continue
                     # Consider requested delay
-                    if (
-                        datetime.fromtimestamp(t.stat().st_ctime) + self._delay_delta
-                        > datetime.now()
-                    ):
+                    if datetime.fromtimestamp(
+                        t.stat().st_ctime, tz=UTC
+                    ) + self._delay_delta > datetime.now(tz=UTC):
                         current_state.remove(t)
                         continue
                     try:
@@ -998,7 +1006,9 @@ class SubscriptionOrder(Order):
         order_dir = self._order_dir
         salt = generate_random_string()
         # Prepend with underscore as long as it is not initialized
-        order_fn = order_dir / Path(f"_{datetime.now().strftime('%Y-%m-%d_%H-%M')}_{salt}.yml")
+        order_fn = order_dir / Path(
+            f"_{datetime.now(tz=UTC).strftime('%Y-%m-%d_%H-%M')}_{salt}.yml"
+        )
         return order_fn
 
 
