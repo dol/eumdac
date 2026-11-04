@@ -123,9 +123,8 @@ build-win-exec:
   tags:
     - Windows
   # This Job must be executed by a Windows Gitlab Runner, and that explains the 'Windows' tag below.
-  needs:
-    - job: test-current-python
-      optional: true
+  # needs: [] so the manual build can be triggered regardless of earlier stage results
+  needs: []
   script:
     - Get-Host
     - conda --version
@@ -175,9 +174,8 @@ build-linux-exec:
   stage: distribution
   tags:
     - linux
-  needs:
-    - job: test-current-python
-      optional: true
+  # needs: [] so the manual build can be triggered regardless of earlier stage results
+  needs: []
   script:
     - echo "Manual Job to create a Linux executable of EUMDAC"
       # Installation of the missing dependencies and verirfication of the version of all relevant dependencies
@@ -245,9 +243,8 @@ build-mac-binary:
   stage: distribution
   tags:
     - macos
-  needs:
-    - job: test-current-python
-      optional: true
+  # needs: [] so the manual build can be triggered regardless of earlier stage results
+  needs: []
   script:
     - echo "Manual Job to create a MacOS executable of EUMDAC"
       # Handle VAL version
