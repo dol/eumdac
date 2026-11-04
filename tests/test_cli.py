@@ -5,8 +5,6 @@ import sys
 import unittest
 from unittest.mock import MagicMock, mock_open, patch
 
-import pytest
-
 import eumdac
 from eumdac.cli import cli
 from eumdac.collection import Collection
@@ -55,11 +53,6 @@ class TestCommandLineInterface(unittest.TestCase):
         self.mock_stdin = self.get_mock("eumdac.cli.sys.stdin", new_callable=mock_open())
         self.mock_stdin.isatty.return_value = False
 
-    @pytest.fixture(autouse=True)
-    def propagate_pytest_fixtures(self, monkeypatch, tmp_path):
-        self.monkeypatch = monkeypatch
-        self.tmp_path = tmp_path
-
     def patch_argv(self):
         patcher = patch.object(sys, "argv", ["eumdac"])
         patcher.start()
@@ -106,18 +99,15 @@ class TestCommandLineInterface(unittest.TestCase):
             self.assertRegex(mock_stdout.getvalue(), re.escape(eumdac.__version__))
 
     @patch("eumdac.cli.OAuth2TokenManager")
-    @patch("eumdac.config.Config.eumdac_home")
     @patch("eumdac.cli.AuthTokens.from_file")
     @patch("eumdac.cli.get_auth_credentials_from_env")
     def test_token_refreshes_when_requested(
         self,
         mock_get_auth_credentials_from_env,
         mock_tokens_from_file,
-        mock_get_config_dir,
         mock_token_manager,
     ):
         mock_get_auth_credentials_from_env.return_value = self.credentials
-        mock_get_config_dir.return_value = self.tmp_path
 
         tokens = MagicMock()
         tokens.access_token = "refreshed-access-token"
@@ -134,18 +124,15 @@ class TestCommandLineInterface(unittest.TestCase):
         manager.update_token.assert_called_once_with(force_refresh=True)
 
     @patch("eumdac.cli.OAuth2TokenManager")
-    @patch("eumdac.config.Config.eumdac_home")
     @patch("eumdac.cli.AuthTokens.from_file")
     @patch("eumdac.cli.get_auth_credentials_from_env")
     def test_token_refreshes_when_expiring_soon(
         self,
         mock_get_auth_credentials_from_env,
         mock_tokens_from_file,
-        mock_get_config_dir,
         mock_token_manager,
     ):
         mock_get_auth_credentials_from_env.return_value = self.credentials
-        mock_get_config_dir.return_value = self.tmp_path
 
         tokens = MagicMock()
         tokens.access_token = "soon-to-expire-access-token"
@@ -162,18 +149,15 @@ class TestCommandLineInterface(unittest.TestCase):
         manager.update_token.assert_called_once_with(force_refresh=True)
 
     @patch("eumdac.cli.OAuth2TokenManager")
-    @patch("eumdac.config.Config.eumdac_home")
     @patch("eumdac.cli.AuthTokens.from_file")
     @patch("eumdac.cli.get_auth_credentials_from_env")
     def test_token_recreates_token_when_refresh_fails(
         self,
         mock_get_auth_credentials_from_env,
         mock_tokens_from_file,
-        mock_get_config_dir,
         mock_token_manager,
     ):
         mock_get_auth_credentials_from_env.return_value = self.credentials
-        mock_get_config_dir.return_value = self.tmp_path
 
         tokens = MagicMock()
         tokens.access_token = "recreated-access-token"
@@ -196,18 +180,15 @@ class TestCommandLineInterface(unittest.TestCase):
         manager.update_token.assert_any_call(force_recreate=True)
 
     @patch("eumdac.cli.OAuth2TokenManager")
-    @patch("eumdac.config.Config.eumdac_home")
     @patch("eumdac.cli.AuthTokens.from_file")
     @patch("eumdac.cli.get_auth_credentials_from_env")
     def test_token_raises_when_refresh_and_recreation_fail(
         self,
         mock_get_auth_credentials_from_env,
         mock_tokens_from_file,
-        mock_get_config_dir,
         mock_token_manager,
     ):
         mock_get_auth_credentials_from_env.return_value = self.credentials
-        mock_get_config_dir.return_value = self.tmp_path
 
         tokens = MagicMock()
         tokens.access_token = "access-token"
@@ -442,10 +423,6 @@ class TestCommandLineInterface(unittest.TestCase):
         tailor_url = "http://NON_EXISTANT:40000"
         tailor_id = "local"
 
-        def mock_get_url_path():
-            return self.tmp_path
-
-        self.monkeypatch.setattr("eumdac.local_tailor.url_dir", mock_get_url_path)
         command_line = ["local-tailor", "set", tailor_id, tailor_url]
         with patch("sys.stdout", new_callable=io.StringIO):
             self.cli(command_line)
@@ -459,11 +436,6 @@ class TestCommandLineInterface(unittest.TestCase):
         mock_get_auth_credentials_from_env.return_value = self.credentials
         tailor_url = "http://NON_EXISTANT:40000"
         tailor_id = "local"
-
-        def mock_get_url_path():
-            return self.tmp_path
-
-        self.monkeypatch.setattr("eumdac.local_tailor.url_dir", mock_get_url_path)
 
         command_line = ["local-tailor", "set", tailor_id, tailor_url]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
@@ -485,11 +457,6 @@ class TestCommandLineInterface(unittest.TestCase):
         mock_get_auth_credentials_from_env.return_value = self.credentials
         tailor_url = "http://NON_EXISTANT:40000"
         tailor_id = "local"
-
-        def mock_get_url_path():
-            return self.tmp_path
-
-        self.monkeypatch.setattr("eumdac.local_tailor.url_dir", mock_get_url_path)
 
         command_line = ["local-tailor", "set", tailor_id, tailor_url]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:

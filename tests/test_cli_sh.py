@@ -1,9 +1,6 @@
-import os
 import unittest
 from io import StringIO
 from itertools import islice
-from pathlib import Path
-from shutil import rmtree
 from unittest.mock import mock_open, patch
 
 import pytest
@@ -15,21 +12,20 @@ from .base import INTEGRATION_TESTING
 
 @pytest.fixture
 @unittest.skipIf(INTEGRATION_TESTING, "Covered by integration testing")
-def temp_output_dir(request):
-    output_dir_name = f"output_dir_{request.node.name}"
-    yield Path(output_dir_name)
-    rmtree(output_dir_name)
+def temp_output_dir(tmp_path):
+    output_dir = tmp_path / "output"
+    output_dir.mkdir()
+    yield output_dir
 
 
 @pytest.fixture
 @unittest.skipIf(INTEGRATION_TESTING, "Covered by integration testing")
-def temp_config_dir(request):
-    config_dir_name = Path(f"config_dir_{request.node.name}")
-    os.environ["EUMDAC_HOME"] = str(config_dir_name)
-    config_dir_name.mkdir(exist_ok=True)
-    yield config_dir_name
-    rmtree(config_dir_name)
-    del os.environ["EUMDAC_HOME"]
+def temp_config_dir(monkeypatch, tmp_path):
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    # overrides the autouse eumdac_home fixture for this test only
+    monkeypatch.setenv("EUMDAC_HOME", str(config_dir))
+    yield config_dir
 
 
 @pytest.fixture

@@ -3,7 +3,7 @@ import pytest
 from eumdac.errors import EumdacError
 
 
-def test_urls(monkeypatch, tmp_path):
+def test_urls():
     from configparser import ConfigParser
 
     from eumdac.local_tailor import (
@@ -14,11 +14,6 @@ def test_urls(monkeypatch, tmp_path):
     )
 
     test_url_id = "test"
-
-    def mock_get_url_path():
-        return tmp_path
-
-    monkeypatch.setattr("eumdac.local_tailor.url_dir", mock_get_url_path)
 
     test_path = new_url_filename(test_url_id)
     assert not test_path.exists()
@@ -33,13 +28,13 @@ def test_urls(monkeypatch, tmp_path):
     assert urls.get("tailor", "epcs") == "https://example.com/api/v1"
 
     # appears in listings under the expected name
-    assert all_url_filenames() == [tmp_path / "test.ini"]
+    assert all_url_filenames() == [test_path]
 
     remove_url(test_url_id)
     assert not test_path.exists()
 
 
-def test_local_tailor(monkeypatch, tmp_path):
+def test_local_tailor():
     from eumdac.local_tailor import (
         get_api_url,
         get_local_tailor,
@@ -50,11 +45,6 @@ def test_local_tailor(monkeypatch, tmp_path):
 
     tailor_id = "test"
     tailor_url = "http://NON.EXISTANT:40000"
-
-    def mock_get_url_path():
-        return tmp_path
-
-    monkeypatch.setattr("eumdac.local_tailor.url_dir", mock_get_url_path)
 
     tailor_path = new_local_tailor(tailor_id, tailor_url)
     assert tailor_path.exists()
