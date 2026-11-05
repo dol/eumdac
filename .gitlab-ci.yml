@@ -122,19 +122,24 @@ test-integration:
     #   PATH ourselves on the next line anyway.
     - command -v uv >/dev/null 2>&1 || curl -LsSf https://astral.sh/uv/install.sh | UV_NO_MODIFY_PATH=1 UV_DISABLE_UPDATE=1 sh
     - export PATH="$HOME/.local/bin:$PATH"
-    # Pin the interpreter: shell runners may only have an ancient system Python
-    # (e.g. /usr/bin/python = Python 2), which uv discovery rejects.
+    # Pin the interpreter and ignore system Pythons: shell runners may only
+    # have an ancient /usr/bin/python (Python 2), which uv discovery rejects.
+    # 'uv python find' does not download, so install the managed runtime first.
     - export UV_PYTHON=3.14
+    - export UV_PYTHON_PREFERENCE=only-managed
     - uv --version
+    - uv python install --no-bin 3.14
     - uv python find
 
 .ensure_uv_windows:
   script:
     - if (-not (Get-Command uv -ErrorAction SilentlyContinue)) { irm https://astral.sh/uv/install.ps1 | iex }
     - $env:Path += ";$env:USERPROFILE\.local\bin"
-    # Pin the interpreter: shell runners may only have an ancient system Python.
+    # Pin the interpreter and ignore system Pythons (see .ensure_uv).
     - $env:UV_PYTHON = "3.14"
+    - $env:UV_PYTHON_PREFERENCE = "only-managed"
     - uv --version
+    - uv python install --no-bin 3.14
     - uv python find
 
 ## Shared settings for binary build jobs; platform-specific bits (tags,
