@@ -534,9 +534,19 @@ deploy-docs:
 deploy-to-internal-pypi:
   extends: .deploy-to-pypi-recipe
   variables:
-    UV_PUBLISH_URL: "$INTERNAL_PYPI_URL"
     UV_PUBLISH_USERNAME: "$INTERNAL_PYPI_USER"
     UV_PUBLISH_PASSWORD: "$INTERNAL_PYPI_TOKEN"
+  before_script:
+    # uv does not read ~/.pypirc, so the upload URL comes from the
+    # INTERNAL_PYPI_URL CI/CD variable. Fail loudly instead of publishing
+    # to an empty/relative URL.
+    - |
+      if [ -z "$INTERNAL_PYPI_URL" ]; then
+        echo "ERROR: INTERNAL_PYPI_URL is not set in CI/CD variables." >&2
+        exit 1
+      fi
+      export UV_PUBLISH_URL="$INTERNAL_PYPI_URL"
+      echo "Publishing to: $UV_PUBLISH_URL"
 
 deploy-to-test-pypi:
   extends: .deploy-to-pypi-recipe
