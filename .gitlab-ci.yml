@@ -166,7 +166,7 @@ build-win-exec:
     - cd win
     - uv run --no-project --with .. python update-version.py
     - cd ..
-    - uv run --with pyinstaller pillow pyinstaller win\eumdac-win --add-data "src\eumdac\endpoints.ini;eumdac" --onefile --name eumdac --version-file=win\eumdac-win-version.py --icon win\eumdac-logo.png --copy-metadata eumdac
+    - uv run --with pyinstaller --with pillow pyinstaller win\eumdac-win --add-data "src\eumdac\endpoints.ini;eumdac" --onefile --name eumdac --version-file=win\eumdac-win-version.py --icon win\eumdac-logo.png --copy-metadata eumdac
     - copy .\dist\eumdac.exe $BINARY_NAME
   artifacts:
     name: "eumdac-win"
