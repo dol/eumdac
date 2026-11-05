@@ -116,8 +116,15 @@ test-integration:
 ## image). Two variants because the Windows runners use PowerShell.
 .ensure_uv:
   script:
-    - command -v uv >/dev/null 2>&1 || curl -LsSf https://astral.sh/uv/install.sh | sh
+    # UV_NO_MODIFY_PATH: never edit shell profiles (~/.zshrc, fish conf.d, ...)
+    # UV_DISABLE_UPDATE: skip the updater binary + ~/.config/uv receipt write
+    # - CI runners often have read-only dotfiles; we add the install dir to
+    #   PATH ourselves on the next line anyway.
+    - command -v uv >/dev/null 2>&1 || curl -LsSf https://astral.sh/uv/install.sh | UV_NO_MODIFY_PATH=1 UV_DISABLE_UPDATE=1 sh
     - export PATH="$HOME/.local/bin:$PATH"
+    # Pin the interpreter: shell runners may only have an ancient system Python
+    # (e.g. /usr/bin/python = Python 2), which uv discovery rejects.
+    - export UV_PYTHON=3.14
     - uv --version
     - uv python find
 
@@ -125,6 +132,8 @@ test-integration:
   script:
     - if (-not (Get-Command uv -ErrorAction SilentlyContinue)) { irm https://astral.sh/uv/install.ps1 | iex }
     - $env:Path += ";$env:USERPROFILE\.local\bin"
+    # Pin the interpreter: shell runners may only have an ancient system Python.
+    - $env:UV_PYTHON = "3.14"
     - uv --version
     - uv python find
 
@@ -154,12 +163,10 @@ build-win-exec:
       } else {
         $BINARY_NAME = "eumdac.exe"
       }
-    - uv pip install --system .
-    - uv pip install --system pillow
     - cd win
     - uv run --no-project --with .. python update-version.py
     - cd ..
-    - uv tool run pyinstaller win\eumdac-win --add-data "src\eumdac\endpoints.ini;eumdac" --onefile --name eumdac --version-file=win\eumdac-win-version.py --icon win\eumdac-logo.png --copy-metadata eumdac
+    - uv run --with pyinstaller pillow pyinstaller win\eumdac-win --add-data "src\eumdac\endpoints.ini;eumdac" --onefile --name eumdac --version-file=win\eumdac-win-version.py --icon win\eumdac-logo.png --copy-metadata eumdac
     - copy .\dist\eumdac.exe $BINARY_NAME
   artifacts:
     name: "eumdac-win"
@@ -194,10 +201,9 @@ build-linux-exec:
       else
         BINARY_NAME="eumdac"
       fi
-      # Install EUMDAC
-    - uv pip install --system .
-    # Create the EUMDAC executable
-    - uv tool run pyinstaller bin/eumdac --add-data "src/eumdac/endpoints.ini:eumdac" --onefile --name eumdac --copy-metadata eumdac
+      # Create the EUMDAC executable (uv run syncs the project env and adds
+      # pyinstaller ephemerally - no system-site installs)
+    - uv run --with pyinstaller pyinstaller bin/eumdac --add-data "src/eumdac/endpoints.ini:eumdac" --onefile --name eumdac --copy-metadata eumdac
     # Rename the executable to the target binary name
     - mv dist/eumdac $BINARY_NAME
   artifacts:
@@ -233,18 +239,14 @@ build-mac-binary:
       fi
       # Create the EUMDAC x86_64 binary
     - echo "Building Intel x86_64 binary"
-    - uv python install cpython-3.14-macos-x86_64-none
-    - uv pip install --system --python cpython-3.14-macos-x86_64-none .
-    - uv tool run --python cpython-3.14-macos-x86_64-none pyinstaller bin/eumdac --add-data "src/eumdac/endpoints.ini:eumdac" --copy-metadata eumdac
+    - uv run --python cpython-3.14-macos-x86_64-none --with pyinstaller pyinstaller bin/eumdac --add-data "src/eumdac/endpoints.ini:eumdac" --copy-metadata eumdac
       --onefile --name eumdac.cli --target-architecture=x86_64
     - mkdir -p dist/x86_64/
     - mv dist/eumdac.cli dist/x86_64/$BINARY_NAME
     - rm -r build *.spec
       # Create the EUMDAC arm64 binary
     - echo "Building ARM binary"
-    - uv python install cpython-3.14-macos-aarch64-none
-    - uv pip install --system --python cpython-3.14-macos-aarch64-none .
-    - uv tool run --python cpython-3.14-macos-aarch64-none pyinstaller bin/eumdac --add-data "src/eumdac/endpoints.ini:eumdac" --copy-metadata eumdac
+    - uv run --python cpython-3.14-macos-aarch64-none --with pyinstaller pyinstaller bin/eumdac --add-data "src/eumdac/endpoints.ini:eumdac" --copy-metadata eumdac
       --onefile --name eumdac.cli --target-architecture=arm64
     - mkdir -p dist/arm64/
     - mv dist/eumdac.cli dist/arm64/$BINARY_NAME
@@ -381,11 +383,10 @@ generate-docs:
   needs: []
   script:
     - uv --version
-    - uv pip install --system .
-    - uv tool run pdoc --version
+    - uv run --with pdoc pdoc --version
     - mkdir template
     - echo "Extracting EUMDAC version"
-    - version=$(eumdac --version | cut -d ' ' -f 2)
+    - version=$(uv run eumdac --version | cut -d ' ' -f 2)
     - echo "v$version"
     - >
       echo "{#
@@ -489,7 +490,7 @@ generate-docs:
       }" > template/custom.css
     - cat template/custom.css
     - mkdir -p "docs/v$version"
-    - uv tool run pdoc -o "./docs/v$version" -t ./template/ --logo
+    - uv run --with pdoc pdoc -o "./docs/v$version" -t ./template/ --logo
       /docs/eumdac/eumdac-logo-text.png eumdac
   artifacts:
     paths:
