@@ -1,5 +1,7 @@
 *chain*.yaml
 venv/
+# per-arch build venvs (UV_PROJECT_ENVIRONMENT in CI mac builds)
+.venv*/
 
 # byte-compiled / optimized / DLL files
 __pycache__/

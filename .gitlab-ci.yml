@@ -250,6 +250,9 @@ build-mac-binary:
   extends: .build_exec
   tags:
     - macos
+  # Serialize OPE/VAL/IVV mac builds: they share one shell-runner workspace, and
+  # concurrent jobs clobber each other's .venv (arm64 wheels in an x86_64 build).
+  resource_group: macos-binary
   script:
     - echo "Manual Job to create a MacOS executable of EUMDAC"
     - !reference [.ensure_uv, script]
@@ -266,15 +269,17 @@ build-mac-binary:
         BINARY_NAME="eumdac"
       fi
       # Create the EUMDAC x86_64 binary
+      # Per-arch venvs (UV_PROJECT_ENVIRONMENT): the two arch builds must not
+      # share .venv, otherwise the second sync swaps in wrong-arch wheels.
     - echo "Building Intel x86_64 binary"
-    - uv run --python cpython-3.14-macos-x86_64-none --with pyinstaller pyinstaller bin/eumdac --add-data "src/eumdac/endpoints.ini:eumdac" --copy-metadata eumdac
+    - UV_PROJECT_ENVIRONMENT=.venv-x86_64 uv run --python cpython-3.14-macos-x86_64-none --with pyinstaller pyinstaller bin/eumdac --add-data "src/eumdac/endpoints.ini:eumdac" --copy-metadata eumdac
       --onefile --name eumdac.cli --target-architecture=x86_64
     - mkdir -p dist/x86_64/
     - mv dist/eumdac.cli dist/x86_64/$BINARY_NAME
     - rm -r build *.spec
       # Create the EUMDAC arm64 binary
     - echo "Building ARM binary"
-    - uv run --python cpython-3.14-macos-aarch64-none --with pyinstaller pyinstaller bin/eumdac --add-data "src/eumdac/endpoints.ini:eumdac" --copy-metadata eumdac
+    - UV_PROJECT_ENVIRONMENT=.venv-arm64 uv run --python cpython-3.14-macos-aarch64-none --with pyinstaller pyinstaller bin/eumdac --add-data "src/eumdac/endpoints.ini:eumdac" --copy-metadata eumdac
       --onefile --name eumdac.cli --target-architecture=arm64
     - mkdir -p dist/arm64/
     - mv dist/eumdac.cli dist/arm64/$BINARY_NAME
