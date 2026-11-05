@@ -99,7 +99,6 @@ def test_reassemble_from_chunks(tmp_path):
     assert output.stat().st_size == 2948
     with output.open("rb") as outf:
         bindata = outf.read()
-        print(type(bindata))
         assert bindata[0] == 0
         assert bindata[1000] == 1
         assert bindata[2000] == 2

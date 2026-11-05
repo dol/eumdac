@@ -8,7 +8,7 @@ import sys
 import time
 import uuid
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -80,7 +80,7 @@ class EumdacMQTTClient:
                 bind_address="",
                 keepalive=10,  # Increased keepalive interval
             )
-        except Exception as e:
+        except (OSError, ValueError) as e:
             logger.error(f"Connection failed: {e}")
 
     def add_subscription(self, topic: str, qos: int = 1) -> bool:
@@ -142,7 +142,7 @@ class EumdacMQTTClient:
                 logger.debug("Reconnected successfully!")
                 self.renew_subscriptions()
                 return
-            except Exception as err:
+            except OSError as err:
                 logger.error(f"Reconnect failed: {err}. Retrying...")
 
             reconnect_delay *= RECONNECT_RATE
@@ -182,7 +182,7 @@ class EumdacMQTTClient:
         properties: mqtt.Properties | None,
     ) -> None:
         """Handler for the subscription event."""
-        logger.debug(f"{datetime.now()} Subscription started")
+        logger.debug(f"{datetime.now(tz=UTC)} Subscription started")
 
     def on_log(self, client: Any, userdata: Any, level: Any, buf: str) -> None:
         """Handler for the log event."""

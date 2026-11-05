@@ -4,7 +4,7 @@ import sys
 from collections import defaultdict
 from collections.abc import Callable
 from pprint import pformat
-from typing import Any
+from typing import Any, ClassVar
 
 from eumdac.logging import logger
 
@@ -12,7 +12,7 @@ __all__ = ["signal_registry"]
 
 
 class _SignalHandlerRegistry:
-    handled_signals: set[tuple[int, int]] = set()
+    handled_signals: ClassVar[set[tuple[int, int]]] = set()
 
     def __init__(self) -> None:
         logger.trace("[SIGNAL] Initializing new registry")
@@ -61,9 +61,8 @@ class _SignalHandlerRegistry:
 def sig_num_to_name(sig_num: int) -> str:
     """Return the signal name for a given signal number"""
     for name, num in signal.__dict__.items():
-        if name.startswith("SIG") and not name.startswith("SIG_"):
-            if num == sig_num:
-                return name
+        if name.startswith("SIG") and not name.startswith("SIG_") and num == sig_num:
+            return name
     return "UNKNOWN (num: {signum})"
 
 

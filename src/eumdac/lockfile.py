@@ -1,38 +1,37 @@
 """Lockfile implementation mindful of OS specifics."""
 
 import sys
+from collections.abc import Generator
 from contextlib import contextmanager
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from threading import Lock
 from time import sleep
-from typing import IO, Generator, Optional
+from typing import IO
 
 if sys.platform == "win32":
     import msvcrt
 else:
     import fcntl
 
+_open_lock = Lock()
+_open_locks: dict[Path, Lock] = {}
+
 
 @contextmanager
 def open_locked(
     lockfile_path: Path,
-    timeout: Optional[timedelta] = None,
-    delete: Optional[bool] = False,
-) -> Generator[Optional[IO[str]], None, None]:
+    timeout: timedelta | None = None,
+    delete: bool | None = False,
+) -> Generator[IO[str] | None, None, None]:
     """Open a file, locking it."""
-    with open_locked.lock:  # type: ignore
-        try:
-            open_locked.locks  # type: ignore
-        except AttributeError:
-            open_locked.locks = {}  # type: ignore
-
+    with _open_lock:
         # create one lock object per file
-        if lockfile_path not in open_locked.locks:  # type: ignore
-            open_locked.locks[lockfile_path] = Lock()  # type: ignore
-        lock = open_locked.locks[lockfile_path]  # type: ignore
+        if lockfile_path not in _open_locks:
+            _open_locks[lockfile_path] = Lock()
+        lock = _open_locks[lockfile_path]
 
-    start = datetime.now()
+    start = datetime.now(tz=UTC)
 
     lockfile_path.parent.mkdir(exist_ok=True, parents=True)
     if timeout:
@@ -43,26 +42,22 @@ def open_locked(
         yield None
     else:
         while True:
-            if timeout and datetime.now() - start >= timeout:
+            if timeout and datetime.now(tz=UTC) - start >= timeout:
                 lockfile = None
                 break
 
-            lockfile = open(lockfile_path, "w")
+            lockfile = open(lockfile_path, "w")  # noqa: SIM115
 
-            if sys.platform == "win32":
-                try:
+            try:
+                if sys.platform == "win32":
                     msvcrt.locking(lockfile.fileno(), msvcrt.LK_NBLCK, 1)
-                    break
-                except OSError:
-                    sleep(0.1)
-                    continue
-            else:
-                try:
+                else:
                     fcntl.flock(lockfile, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    break
-                except IOError:
-                    sleep(0.1)
-                    continue
+                break
+            except OSError:
+                lockfile.close()  # close before retrying, handle leaked otherwise
+                sleep(0.1)
+                continue
 
         yield lockfile
 
@@ -74,11 +69,5 @@ def open_locked(
             lockfile.close()
 
             if delete:
-                if sys.version_info >= (3, 8):
-                    lockfile_path.unlink(missing_ok=False)
-                else:
-                    lockfile_path.unlink()
+                lockfile_path.unlink(missing_ok=False)
         lock.release()
-
-
-setattr(open_locked, "lock", Lock())

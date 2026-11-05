@@ -22,5 +22,5 @@ class TestDataStore(DataServiceTestCase):
         invalid_url = "https://fake.url.int/other/api/download"
         valid_product = self.datastore.get_product_from_url(valid_url)
         self.assertIsInstance(valid_product, Product)
-        with pytest.raises(Exception):
+        with pytest.raises(ValueError):
             self.datastore.get_product_from_url(invalid_url)

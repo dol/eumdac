@@ -53,6 +53,9 @@ from .datatailor import DataTailor
 from .token import AccessToken
 
 __all__ = [
+    "AccessToken",
+    "DataStore",
+    "DataTailor",
     "__author__",
     "__author_email__",
     "__description__",
@@ -60,7 +63,4 @@ __all__ = [
     "__title__",
     "__url__",
     "__version__",
-    "DataStore",
-    "DataTailor",
-    "AccessToken",
 ]

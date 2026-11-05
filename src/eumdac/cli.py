@@ -1,7 +1,5 @@
 """EUMETSAT Data Access Client"""
 
-from __future__ import annotations
-
 import argparse
 import fnmatch
 import getpass
@@ -16,9 +14,10 @@ import stat
 import sys
 import tempfile
 import time
-from datetime import datetime, timedelta, timezone
+from collections.abc import Collection, Iterable, Sequence
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import requests
 import yaml
@@ -84,16 +83,6 @@ from eumdac.product import Product
 from eumdac.tailor_app import TailorApp
 from eumdac.token import AccessToken, URLs
 
-if TYPE_CHECKING:  # pragma: no cover
-    from collections.abc import Collection
-    from typing import Any
-
-    if sys.version_info < (3, 9):
-        from collections.abc import Iterable, Sequence
-    else:
-        from collections.abc import Iterable, Sequence
-
-
 if not sys.platform.startswith("win"):
     # stop program on SIGPIPE to avoid e.g. eumdac describe | head to fail
     signal.signal(signal.SIGPIPE, signal.SIG_DFL)
@@ -144,7 +133,7 @@ def set_credentials(values: Iterable[str]) -> None:
     try:
         logger.info(f"Credentials are correct. Token was generated: {token}")
     except HTTPError as e:
-        if e.response.status_code == 401:
+        if e.response is not None and e.response.status_code == 401:
             logger.error(
                 "The provided credentials are not valid. "
                 f"Get your consumer key and secret at {key_mgmt_url}",
@@ -161,7 +150,7 @@ def set_credentials(values: Iterable[str]) -> None:
         with credentials_path.open(mode="w") as file:
             file.write(",".join(values))  # type: ignore[arg-type]
         logger.info(f"Credentials are written to file {credentials_path}")
-    except Exception:
+    except OSError:
         logger.error(
             f"Credentials could not be written to {credentials_path}. Please review your configuration."
         )
@@ -265,7 +254,7 @@ def token(args: argparse.Namespace) -> None:
             # Show the token to the user
             print(token)
         except HTTPError as e:
-            if e.response.status_code == 401:
+            if e.response is not None and e.response.status_code == 401:
                 logger.error(
                     "A token could not be generated with your current credentials. "
                     f"Get your consumer key and secret from {key_mgmt_url}",
@@ -291,7 +280,7 @@ def token(args: argparse.Namespace) -> None:
         remaining_validity = timedelta(0)
     else:
         expires = _get_expires(tokens_file)
-        remaining_validity = expires - datetime.now(tz=timezone.utc)
+        remaining_validity = expires - datetime.now(tz=UTC)
     if args.refresh or remaining_validity.total_seconds() < 300:
         try:
             manager.update_token(force_refresh=True)
@@ -302,13 +291,13 @@ def token(args: argparse.Namespace) -> None:
                 "Cannot create token: no credentials. "
                 "Run 'eumdac auth --interactive' or set EUMDAC_USER and EUMDAC_PW environment variables."
             )
-            exit(1)
+            sys.exit(1)
 
-        except Exception:
+        except Exception:  # noqa: BLE001  # any refresh failure triggers recreation
             logger.warning("Trying to recreate token using username and password")
             try:
                 manager.update_token(force_recreate=True)
-            except Exception:
+            except EumdacError:
                 logger.error("Recreation failed.")
                 logger.error("Run 'eumdac auth' manually to authenticate again.")
                 raise
@@ -321,7 +310,7 @@ def _get_expires(tokens_file: Path):
 
     expires = tokens.expires
     if expires.tzinfo is None:
-        expires = expires.replace(tzinfo=timezone.utc)
+        expires = expires.replace(tzinfo=UTC)
 
     return expires
 
@@ -333,7 +322,7 @@ def _display_tokens(tokens_file: Path, verbose: bool) -> None:
         print(tokens.access_token, end="")
         return
 
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
     expires = _get_expires(tokens_file)
     remaining = expires - now
     is_expired = remaining.total_seconds() <= 0
@@ -414,7 +403,7 @@ def describe(args: argparse.Namespace) -> None:
         logger.info(f"{collection} - {collection.title}")
         logger.info(f"Date: {start_date} - {end_date}")
         logger.info(collection.abstract)
-        logger.info(f'Licence: {"; ".join(collection.metadata["properties"].get("rights", "-"))}')
+        logger.info(f"Licence: {'; '.join(collection.metadata['properties'].get('rights', '-'))}")
         logger.info("Search options:")
         for option in collection.search_options.items():
             extra_pad = "\t" if len(option[0]) < 8 else ""
@@ -529,11 +518,11 @@ def get_product_entries_tree(entries: Iterable[str]) -> list[str]:
             else:
                 groups[members[0]].append(members[1])
 
-    for group in groups:
-        is_group: bool = bool(groups[group])
+    for group, members in groups.items():
+        is_group = bool(members)
         output.append(f"{'+' if is_group else '-'} {group}{('/' if is_group else '')}")
         if is_group:
-            for child in sorted(groups[group]):
+            for child in sorted(members):
                 output.append(f"  - {child}")
 
     return output
@@ -890,7 +879,7 @@ def download_cart(args: argparse.Namespace) -> None:
             products.append(product)
     except eumdac.datastore.DataStoreError:
         raise
-    except Exception as e:
+    except EumdacError as e:
         logger.error(f"Cart XML file could not be read due to {e}")
         sys.exit(1)
 
@@ -995,8 +984,8 @@ def order(args: argparse.Namespace) -> None:
         logger.info(f"Moving orders older than 1 week to the archive in {archive_dir}")
         moved_files = 0
         for filename in filenames:
-            if datetime.strptime(filename.stem.split("#")[0], "%Y-%m-%d") < (
-                datetime.now() - timedelta(weeks=1)
+            if datetime.strptime(filename.stem.split("#")[0], "%Y-%m-%d").replace(tzinfo=UTC) < (
+                datetime.now(tz=UTC) - timedelta(weeks=1)
             ):
                 shutil.move(str(filename), archive_dir / filename.name)
                 moved_files += 1
@@ -1017,7 +1006,7 @@ def order(args: argparse.Namespace) -> None:
     order_name = args.order_id
     # Pretty print the order name
     printable_order_name = ""
-    if not order_name == "latest":
+    if order_name != "latest":
         printable_order_name = f" {order_name}"
     if args.failed:
         printable_order_name = f"failed order{printable_order_name}"
@@ -1054,18 +1043,18 @@ def order(args: argparse.Namespace) -> None:
                     order = Order(filename)
                     order.delete()
                     logger.info(f"Order {order} successfully deleted.")
-                except Exception as err:
+                except (EumdacError, OSError) as err:
                     logger.error(f"Unable to delete order {order} due to: {err}")
         elif order._order_file.is_file():
             delete = True
             if not args.yes:
                 user_in = input(f"Are you sure you want to delete {printable_order_name}? (Y/n): ")
-                delete = not (user_in.lower() == "n")
+                delete = user_in.lower() != "n"
             if delete:
                 try:
                     order.delete()
                     logger.info(f"Successfully deleted {printable_order_name}.")
-                except Exception:
+                except (EumdacError, OSError):
                     logger.warning(f"Could not delete {printable_order_name}.")
             else:
                 logger.info(f"{printable_order_name.capitalize()} wasn't deleted.")
@@ -1094,7 +1083,7 @@ def order(args: argparse.Namespace) -> None:
         app = TailorApp(order, datastore, get_datatailor(args))
 
     else:
-        raise Exception(f"Unknown Order Type: {typ}")
+        raise EumdacError(f"Unknown Order Type: {typ}")
 
     success = safe_run(app, keep_order=args.keep_order)
     if not success:
@@ -1108,7 +1097,7 @@ def local_tailor(args: argparse.Namespace) -> None:
         try:
             try:
                 old_url = get_api_url(get_tailor_path(args.localtailor_id[0]))
-            except Exception:
+            except (EumdacError, OSError):
                 pass
 
             local_tailor_config_path = new_local_tailor(
@@ -1216,7 +1205,7 @@ def tailor_list_customisations(args: argparse.Namespace) -> None:
                     str(customisation),
                     customisation.status,
                     customisation.product_type,
-                    str(customisation.creation_time),
+                    customisation.creation_time.strftime("%Y-%m-%d %H:%M:%S"),
                 ]
                 table_printer(line)
     except requests.exceptions.HTTPError as exception:
@@ -1238,7 +1227,7 @@ def tailor_show_status(args: argparse.Namespace) -> None:
                     str(customisation),
                     customisation.status,
                     customisation.product_type,
-                    str(customisation.creation_time),
+                    customisation.creation_time.strftime("%Y-%m-%d %H:%M:%S"),
                 ]
                 table_printer(line)
             except requests.exceptions.HTTPError as exception:
@@ -1307,7 +1296,7 @@ def tailor_resources(args: argparse.Namespace) -> None:
             resource_to_save = parse_arguments_resources(args.save, datatailor, resource=resource)
             resource_manager.create(model=resource_to_save)
             logger.info(f"Resource {resource_singular} successfully saved")
-        except Exception as e:
+        except EumdacError as e:
             if "already exists" in str(e):
                 logger.error(
                     f"A {resource_singular} with ID '{resource_to_save.id}' already exists. Use '--update' to save anyway"
@@ -1323,7 +1312,7 @@ def tailor_resources(args: argparse.Namespace) -> None:
             )
             resource_manager.update(model=resource_to_update)
             logger.info(f"Resource {resource_singular} successfully updated")
-        except Exception as e:
+        except EumdacError as e:
             logger.error(e)
     # Delete
     elif args.delete:
@@ -1332,7 +1321,7 @@ def tailor_resources(args: argparse.Namespace) -> None:
             resource_id_to_delete = args.delete
             resource_manager.delete(model=resource_id_to_delete)
             logger.info(f"Resource {resource_singular} successfully deleted")
-        except Exception as e:
+        except EumdacError as e:
             logger.error(e)
     # Show specific
     elif args.id:
@@ -1346,7 +1335,7 @@ def tailor_resources(args: argparse.Namespace) -> None:
             resource_json = json_clean_unwrap(vars(resource_info))
             resource_yaml = json_to_yaml(resource_json)
             logger.info(f"{resource_yaml}")
-        except Exception as e:
+        except EumdacError as e:
             logger.error(e)
     # Show all if no args are passed
     else:
@@ -1376,7 +1365,7 @@ def tailor_delete_jobs(args: argparse.Namespace) -> None:
             customisation.delete()
             logger.info(f"Customisation {customisation_id} has been deleted.")
         except requests.exceptions.HTTPError as exception:
-            if exception.response.status_code >= 400:
+            if exception.response is not None and exception.response.status_code >= 400:
                 report_request_error(exception.response, customisation_id)
 
 
@@ -1462,20 +1451,25 @@ def tailor_download(args: argparse.Namespace) -> None:
 
         with tempfile.TemporaryDirectory(dir=args.output_dir, suffix=".tmp") as tempdir:
             tmp_prod_p = Path(tempdir) / str(product_name)
-            with tmp_prod_p.open("wb") as tmp_prod:
-                with customisation.stream_output_iter_content(result) as chunks:
-                    for chunk in chunks:
-                        tmp_prod.write(chunk)
+            with (
+                tmp_prod_p.open("wb") as tmp_prod,
+                customisation.stream_output_iter_content(result) as chunks,
+            ):
+                for chunk in chunks:
+                    tmp_prod.write(chunk)
             shutil.move(str(tmp_prod_p), str(args.output_dir) + "/" + product_name)
             logger.info(f"{product_name} has been downloaded.")
 
 
 def report_request_error(
-    response: requests.Response,
+    response: requests.Response | None,
     cust_id: str | None = None,
     messages: dict[int, str] | None = None,
 ) -> None:
     """helper function report requests errors to the user"""
+    if response is None:
+        logger.error("No response received from request.")
+        return
     if messages is not None:
         _messages = messages
     else:
@@ -1524,8 +1518,7 @@ def get_piped_args() -> str:
         return sys.stdin.read()
     except OSError:
         logger.warning(
-            "Received OSError when trying to read stdin. "
-            "This is expected when executed with nohup."
+            "Received OSError when trying to read stdin. This is expected when executed with nohup."
         )
         return ""
 

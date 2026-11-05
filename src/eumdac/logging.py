@@ -134,7 +134,7 @@ def init_logger(level: str = "INFO", progress_bars: bool = False) -> None:
     stderr_handler = logging.StreamHandler(sys.stderr)
 
     # Configure the format based on the requested level
-    colorize = sys.stderr.isatty() and not platform.system() == "Windows"
+    colorize = sys.stderr.isatty() and platform.system() != "Windows"
     if level in ["DEBUG", "TRACE"]:  # VERBOSE gets no technical details
         formatter = CustomFormatter(
             "%(asctime)s | PID: %(process)d | %(threadName)s | "

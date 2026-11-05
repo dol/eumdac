@@ -1,9 +1,6 @@
-import os
 import unittest
 from io import StringIO
 from itertools import islice
-from pathlib import Path
-from shutil import rmtree
 from unittest.mock import mock_open, patch
 
 import pytest
@@ -15,21 +12,20 @@ from .base import INTEGRATION_TESTING
 
 @pytest.fixture
 @unittest.skipIf(INTEGRATION_TESTING, "Covered by integration testing")
-def temp_output_dir(request):
-    output_dir_name = f"output_dir_{request.node.name}"
-    yield Path(output_dir_name)
-    rmtree(output_dir_name)
+def temp_output_dir(tmp_path):
+    output_dir = tmp_path / "output"
+    output_dir.mkdir()
+    yield output_dir
 
 
 @pytest.fixture
 @unittest.skipIf(INTEGRATION_TESTING, "Covered by integration testing")
-def temp_config_dir(request):
-    config_dir_name = Path(f"config_dir_{request.node.name}")
-    os.environ["EUMDAC_HOME"] = str(config_dir_name)
-    config_dir_name.mkdir(exist_ok=True)
-    yield config_dir_name
-    rmtree(config_dir_name)
-    del os.environ["EUMDAC_HOME"]
+def temp_config_dir(monkeypatch, tmp_path):
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    # overrides the autouse eumdac_home fixture for this test only
+    monkeypatch.setenv("EUMDAC_HOME", str(config_dir))
+    yield config_dir
 
 
 @pytest.fixture
@@ -55,37 +51,30 @@ def eumdac(args):
             cli(args)
         except SystemExit as exc:
             if exc.code != 0:
-                raise exc
+                raise
 
     return test_out.getvalue(), test_err.getvalue()
 
 
 def assert_eumdac_output(args, expected_lines):
     out, err = eumdac(args)
-    print(out)
     expected_block = "\n".join(str(x) for x in expected_lines)
     error_msg = f"\n{expected_block}\nvs\n{out}"
     assert_list_contains(out.splitlines(), expected_lines, error_msg)
-    assert not err, "stderr not empty!\n" "Contents:\n" f"{err}"
+    assert not err, f"stderr not empty!\nContents:\n{err}"
 
 
 def assert_list_contains(outlist, expectedlist, msg=None):
     iout = iter(outlist)
     iexpected = iter(expectedlist)
     for exp in iexpected:
-        print(exp)
         if isinstance(exp, tuple) and exp[0] == "order_does_not_matter":
             inner_expectation = sorted(exp[1])
             out_slice = sorted(islice(iout, len(exp[1])))
-            print(inner_expectation)
-            print(out_slice)
-            assert_list_contains(out_slice, inner_expectation)
+            assert_list_contains(out_slice, inner_expectation, msg)
         else:
             out = next(iout)
-            if msg:
-                assert exp in out, msg
-            else:
-                assert exp in out
+            assert exp in out, msg
 
 
 def test_assert_list_contains():

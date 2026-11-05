@@ -347,7 +347,7 @@ def _get_query_paging_params(query: str) -> list[str]:
 
 def parse_arguments_resources(args_res: str, datatailor: Any, resource: str) -> Any:
     res_config = args_res
-    if res_config.endswith(".yml") or res_config.endswith(".yaml"):
+    if res_config.endswith((".yml", ".yaml")):
         with open(res_config, "r") as file:
             try:
                 if resource == "filters":
@@ -358,7 +358,7 @@ def parse_arguments_resources(args_res: str, datatailor: Any, resource: str) -> 
                     return Quicklook(**yaml.safe_load(file))
                 else:  # chains
                     return Chain(**yaml.safe_load(file))
-            except Exception:
+            except (yaml.YAMLError, TypeError, ValueError):
                 logger.error("YAML file is corrupted. Please, check the YAML syntax.")
                 sys.exit()
     elif res_config.endswith(".json"):
@@ -372,7 +372,7 @@ def parse_arguments_resources(args_res: str, datatailor: Any, resource: str) -> 
                     return Quicklook(**json.load(file))
                 else:  # chains
                     return Chain(**json.load(file))
-            except Exception:
+            except (json.JSONDecodeError, TypeError, ValueError):
                 logger.error("JSON file is corrupted. Please, check the JSON syntax.")
                 sys.exit()
     else:
@@ -401,6 +401,6 @@ def parse_arguments_resources(args_res: str, datatailor: Any, resource: str) -> 
                     return Quicklook(**yaml.safe_load(res_config))
                 else:  # chains
                     return Chain(**yaml.safe_load(res_config))
-            except Exception:
+            except (yaml.YAMLError, TypeError, ValueError):
                 logger.error("YAML string is corrupted. Please, check the YAML syntax.")
                 sys.exit()

@@ -1,8 +1,7 @@
 """Module containing the Data Store class and related errors"""
 
-from __future__ import annotations
-
-from typing import TYPE_CHECKING, Any
+from collections.abc import Iterable, Mapping
+from typing import Any
 from urllib.parse import unquote
 
 from eumdac.collection import Collection, SearchResults
@@ -12,14 +11,6 @@ from eumdac.logging import logger
 from eumdac.product import Product
 from eumdac.request import get
 from eumdac.token import BaseToken, URLs
-
-if TYPE_CHECKING:  # pragma: no cover
-    import sys
-
-    if sys.version_info < (3, 9):
-        from collections.abc import Iterable, Mapping
-    else:
-        from collections.abc import Iterable, Mapping
 
 
 class DataStore:
@@ -81,7 +72,7 @@ class DataStore:
         response = None
         try:
             response = get(url, auth=self.token.auth, headers=config.headers)
-        except Exception as err:
+        except EumdacError as err:
             logger.warning(f"Could not verify collection id due to {err}")
 
         if response is not None and (
@@ -115,9 +106,10 @@ class DataStore:
 
     def get_product_from_url(self, product_url: str) -> Product:
         """Return the product matching the given URL, if any"""
+        if product_url.find("api.eumetsat.int/data/download") < 0:
+            raise ValueError(f"{product_url} is not a valid Data Store URL")
+
         try:
-            if product_url.find("api.eumetsat.int/data/download") < 0:
-                raise ValueError(f"{product_url} is not a valid Data Store URL")
             url_members: list[str] = product_url.split("/")
             products_index = url_members.index("products")
             # Fetch collection and product, unquoting the URL encoding

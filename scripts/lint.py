@@ -1,4 +1,3 @@
-#!/usr/bin/env python
 """Run all linting checks and report results."""
 
 import subprocess
@@ -14,11 +13,11 @@ class CheckResult(NamedTuple):
 
 def run_check(name: str, command: list[str]) -> CheckResult:
     """Run a linting check and return the result."""
-    print(f"\n{'='*70}")
+    print(f"\n{'=' * 70}")
     print(f"▶ {' '.join(command)}")
-    print(f"{'='*70}")
+    print(f"{'=' * 70}")
 
-    result = subprocess.run(command, capture_output=False)
+    result = subprocess.run(command, check=False, capture_output=False)
     passed = result.returncode == 0
 
     return CheckResult(name=name, passed=passed, command=command)
@@ -27,8 +26,7 @@ def run_check(name: str, command: list[str]) -> CheckResult:
 def main() -> None:
     """Run all linting checks."""
     checks = [
-        CheckResult("isort", None, ["uv", "run", "isort", "src", "tests"]),
-        CheckResult("black", None, ["uv", "run", "black", "src", "tests"]),
+        CheckResult("format", None, ["uv", "run", "ruff", "format", "--check"]),
         CheckResult("ruff", None, ["uv", "run", "ruff", "check"]),
         CheckResult("ty", None, ["uv", "run", "ty", "check"]),
     ]
@@ -39,9 +37,9 @@ def main() -> None:
         results.append(result)
 
     # Summary
-    print(f"\n{'='*70}")
+    print(f"\n{'=' * 70}")
     print("SUMMARY")
-    print(f"{'='*70}\n")
+    print(f"{'=' * 70}\n")
 
     passed_checks = [r for r in results if r.passed]
     failed_checks = [r for r in results if not r.passed]

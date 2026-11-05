@@ -2,8 +2,8 @@
 
 import json
 import time
-from datetime import datetime, timezone
-from typing import Any
+from datetime import UTC, datetime
+from typing import Any, Self
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -32,7 +32,7 @@ class RetryAndLog(Retry):
         error: Any = None,
         _pool: Any = None,
         _stacktrace: Any = None,
-    ) -> Retry:
+    ) -> Self:
         """Decorated urllib3.util.retry.Retry::increment to include logging."""
         target_uri = ""
         if _pool:
@@ -110,8 +110,8 @@ def _should_retry(
         if "message" in rd and "retryAfter" in rd["message"]:
             # Traffic limits exceeded
             timestamp = int(rd["message"]["retryAfter"]) / 1000
-            utc_endtime = datetime.fromtimestamp(timestamp, tz=timezone.utc)
-            duration = utc_endtime - datetime.now(tz=timezone.utc)
+            utc_endtime = datetime.fromtimestamp(timestamp, tz=UTC)
+            duration = utc_endtime - datetime.now(tz=UTC)
             if duration.total_seconds() > 0:
                 logger.warning(f"{rd['message']}: operation will resume in {duration}")
                 time.sleep(duration.total_seconds())
@@ -179,13 +179,12 @@ def _request(
             else:
                 raise RequestError(f"Operation not supported: {method}")
             break
-    except (ValueError, KeyError, TypeError) as e:
-        logger.error(f"Received unexpected response: {e}")
-    except requests.exceptions.RetryError:
+    except requests.exceptions.RequestException as e:
         raise RequestError(
-            f"Maximum retries ({max_retries}) reached for {method.capitalize()} {url}"
-        )
-
+            f"Maximum retries ({max_retries}) reached for {method.capitalize()} {url}: {e}"
+        ) from e
+    except (ValueError, KeyError, TypeError) as e:
+        raise RequestError(f"Unexpected response for {method.capitalize()} {url}: {e}") from e
     return response
 
 
@@ -294,19 +293,18 @@ def delete(url: str, **kwargs: Any) -> requests.Response:
 def _pretty_print(method: str, url: str, kwargs: dict[str, Any]) -> str:
     """Returns a readable str of the given request."""
     pargs = {}
-    for key in kwargs:
+    for key, value in kwargs.items():
         if key == "headers":
-            headers = {}
-            for header in kwargs[key]:
-                if header not in ["referer", "User-Agent"]:
-                    headers[header] = kwargs[key][header]
-            if len(headers) > 0:
-                pargs[key] = headers
+            pargs[key] = {
+                header: hv
+                for header, hv in value.items()
+                if header not in ["referer", "User-Agent"]
+            }
         elif key == "auth":
-            if hasattr(kwargs[key], "token"):
-                pargs[key] = f"Bearer {kwargs[key].token!s}"
+            if hasattr(value, "token"):
+                pargs[key] = f"Bearer {value.token!s}"
             else:
-                pargs[key] = f"{type(kwargs[key]).__name__}"
+                pargs[key] = f"{type(value).__name__}"
         else:
-            pargs[key] = kwargs[key]
+            pargs[key] = value
     return f"Request: {method.upper()} {url}, payload: {pargs}"

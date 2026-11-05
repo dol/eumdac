@@ -13,7 +13,6 @@ Usage:
 """
 
 import concurrent.futures
-import sys
 from typing import Any
 
 from eumdac.logging import logger
@@ -62,7 +61,7 @@ class EumdacThreadPoolExecutor(concurrent.futures.ThreadPoolExecutor):
         Initialize the EumdacThreadPoolExecutor object.
 
         Attributes:
-        - functors (List[EumdacFutureFunc]): List to store EumdacFutureFunc instances.
+        - functors (list[EumdacFutureFunc]): List to store EumdacFutureFunc instances.
         """
         self.functors: list[EumdacFutureFunc] = []
         self.shutdown_requested = False
@@ -77,10 +76,7 @@ class EumdacThreadPoolExecutor(concurrent.futures.ThreadPoolExecutor):
         for f in self.functors:
             logger.trace(f"{self} aborting {f}")
             f.abort()
-        if sys.version_info >= (3, 9):
-            return super().shutdown(wait=True, cancel_futures=True)
-        else:
-            return super().shutdown(wait=True)
+        return super().shutdown(wait=True, cancel_futures=True)
 
     def pool_submit(
         self, fn: EumdacFutureFunc, *args: Any, **kwargs: Any

@@ -15,15 +15,10 @@ from eumdac.errors import EumdacError, eumdac_raise_for_status
 from eumdac.request import get
 
 if TYPE_CHECKING:  # pragma: no cover
-    import sys
+    from collections.abc import Generator, Mapping, MutableMapping
+    from re import Pattern
     from typing import Any
 
-    if sys.version_info < (3, 9):
-        from collections.abc import Generator, Mapping, MutableMapping
-        from re import Pattern
-    else:
-        from collections.abc import Generator, Mapping, MutableMapping
-        from re import Pattern
     from eumdac.datastore import DataStore
     from eumdac.product import Product
 

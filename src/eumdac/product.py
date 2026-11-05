@@ -16,15 +16,10 @@ from eumdac.logging import logger
 from eumdac.request import get
 
 if TYPE_CHECKING:  # pragma: no cover
-    import sys
+    from collections.abc import Generator, MutableMapping, Sequence
+    from re import Pattern
     from typing import Any
 
-    if sys.version_info < (3, 9):
-        from collections.abc import Generator, MutableMapping, Sequence
-        from re import Pattern
-    else:
-        from collections.abc import Generator, MutableMapping, Sequence
-        from re import Pattern
     from eumdac.collection import Collection
     from eumdac.datastore import DataStore
 
@@ -616,7 +611,7 @@ class Product:
 
         headers = config.headers.copy()
         if chunk:
-            headers = {**headers, "Range": f"bytes={chunk[0]}-{chunk[1]-1}"}
+            headers = {**headers, "Range": f"bytes={chunk[0]}-{chunk[1] - 1}"}
         if custom_headers:
             headers.update(custom_headers)
 

@@ -138,7 +138,7 @@ class ReplayResponsesTestCase(unittest.TestCase):
         if INTEGRATION_TESTING:
             cls.prepare_integration_test()
 
-        cls.recordpath = "{0}/data/{1}.{2}.pickle.gz".format(
+        cls.recordpath = "{}/data/{}.{}.pickle.gz".format(
             os.path.dirname(__file__),
             cls.__module__.split(".")[-1],
             cls.__name__,
@@ -220,9 +220,13 @@ class ReplayResponsesTestCase(unittest.TestCase):
 
 
 class DataServiceTestCase(ReplayResponsesTestCase):
+    # In unit mode the env vars are unset and every HTTP call is replayed, so
+    # placeholder strings keep requests from warning about non-string
+    # credentials (an error in Requests 3.0). Integration mode is guaranteed
+    # real values by the RuntimeError guard above.
     credentials_v1 = (
-        CONSUMER_KEY,
-        CONSUMER_SECRET,
+        CONSUMER_KEY or "unit-test-consumer-key",
+        CONSUMER_SECRET or "unit-test-consumer-secret",
     )
 
     credentials_v2 = Creds(

@@ -8,7 +8,7 @@ from eumdac.order import (
     resolve_order,
 )
 from eumdac.tailor_models import Chain
-from tests.base import FakeCollection, FakeProduct, FakeTailor
+from tests.base import FakeCollection, FakeCustomisation, FakeProduct, FakeTailor
 
 order_test_path = Path("test_order.yml")
 
@@ -108,7 +108,24 @@ def test_order_remote_delete_failed(tailor_order, products):
     for p in products:
         tailor_order.update("test_customisation", p._id, "FAILED", {"fn": "DOWNLOADED"})
 
-    tailor_order.remote_delete_failed(FakeTailor())
+    class SpyTailor(FakeTailor):
+        def __init__(self):
+            super().__init__()
+            self.requested = []
+            self.customisations = []
+
+        def get_customisation(self, id):
+            self.requested.append(id)
+            customisation = FakeCustomisation(["FAILED"], cid=id)
+            self.customisations.append(customisation)
+            return customisation
+
+    tailor = SpyTailor()
+    tailor_order.remote_delete_failed(tailor)
+
+    # every failed product's customisation was looked up and deleted
+    assert tailor.requested == ["test_customisation"] * len(products)
+    assert all(c.deleted for c in tailor.customisations)
 
 
 def test_order_resolve_product_num(tailor_order, products):

@@ -54,8 +54,7 @@ def test_endpoints_file_flattened_to_keys(cfg_factory):
     assert cfg.get("does_not_exist") is None
 
 
-def test_defaults_available(cfg_factory, monkeypatch, tmp_path):
-    monkeypatch.setenv("EUMDAC_HOME", str(tmp_path))  # isolate from real home
+def test_defaults_available(cfg_factory):
     cfg = cfg_factory()
     assert cfg["download_app_max_chunk_download_attempts"] == "5"
     assert cfg["tailor_app_quota_percentage_warning"] == "90"

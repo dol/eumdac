@@ -231,7 +231,6 @@ class FakeOrderEventHandler(OrderEventHandler):
         self.conn = conn
 
     def handle(self, object):
-        print(f"handled {object}")
         self.conn.send(f"Handled {object}")
 
 
@@ -244,6 +243,18 @@ def test_orders_will_be_picked_up_by_download_subscriptions(tmp_path):
     ctx = multiprocessing.get_context("fork")
 
     def download():
+        from eumdac.cli_subscriptions import Observer
+
+        # Signal the parent once the observer is polling, so the order file is
+        # guaranteed to be created after its initial directory snapshot.
+        original_start = Observer.start
+
+        def start_and_signal(self):
+            original_start(self)
+            c_sending.send("observer-started")
+
+        Observer.start = start_and_signal
+
         event_handler = FakeOrderEventHandler(c_sending)
         subscription(
             argparse.Namespace(
@@ -267,18 +278,29 @@ def test_orders_will_be_picked_up_by_download_subscriptions(tmp_path):
 
     p = ctx.Process(target=download)
     p.start()
-    time.sleep(0.1)  # Thread needs some setup time for being ready and listening
+    # Wait until the child's observer is polling before creating the order file
+    assert c_receiving.poll(10), "download process never started its observer"
+    assert c_receiving.recv() == "observer-started"
 
     order = SubscriptionOrder(order_dir=order_dir)
     order.initialize(None, [], None, None, None, tag=tag)
-    time.sleep(0.1)  # Thread needs some time for notifying about the new file
+
+    # Wait until the observer has handled the new order file (poll interval is 0.1s)
+    deadline = time.monotonic() + 10
+    events = []
+    while time.monotonic() < deadline:
+        while c_receiving.poll(0.1):
+            events.append(c_receiving.recv())
+        if any("Handled" in str(x) for x in events):
+            break
+    else:
+        raise AssertionError(f"order was never handled, got events: {events}")
 
     p.kill()
-    events = []
     while c_receiving.poll(0.5):
         events.append(c_receiving.recv())
     assert len(list(order_dir.glob("*.yml"))) == 1
-    assert any(["Handled" in str(x) for x in events])
+    assert any("Handled" in str(x) for x in events)
 
 
 def t(num):
@@ -391,6 +413,8 @@ def test_extract_payload_just_datetime():
         sensing_start = payload["properties"].get("datetime")
     if not sensing_end:
         sensing_end = payload["properties"].get("datetime")
+    assert sensing_start == datetime(2025, 11, 11, 11, 5, 0)
+    assert sensing_end == datetime(2025, 11, 11, 11, 5, 0)
 
 
 def test_extract_payload_start_datetime():
@@ -412,3 +436,5 @@ def test_extract_payload_start_datetime():
         sensing_start = payload["properties"].get("datetime")
     if not sensing_end:
         sensing_end = payload["properties"].get("datetime")
+    assert sensing_start == datetime(2025, 11, 11, 11, 30, 12, 610000)
+    assert sensing_end == datetime(2025, 11, 11, 11, 34, 19, 878000)

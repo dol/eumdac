@@ -1,6 +1,6 @@
 import time
 import unittest
-from datetime import datetime
+from datetime import UTC, datetime
 
 import requests
 from responses import RequestsMock, _ensure_url_default_path
@@ -60,7 +60,7 @@ class TestAccessToken(DataServiceTestCase):
         self.requests_mock.assert_call_count(revoke_url, 0)
 
     def test_properties(self):
-        now = datetime.now()
+        now = datetime.now(tz=UTC)
         access_token = self.token.access_token
         expiration = self.token.expiration
         self.assertIsInstance(access_token, str)

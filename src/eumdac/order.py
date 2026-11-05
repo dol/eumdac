@@ -9,7 +9,7 @@ import threading
 from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -214,7 +214,7 @@ class Order:
     def reset_states(self) -> None:
         with self.dict_from_file() as order:
             products = order["products_to_process"]
-        for prod_id, prod_info in products.items():
+        for prod_info in products.values():
             if "download_states" in prod_info:
                 del prod_info["download_states"]
             prod_info["server_state"] = "UNSUBMITTED"
@@ -245,13 +245,13 @@ class Order:
         for p_info in self.iter_product_info():
             if "download_states" not in p_info.p_dict:
                 return False
-            for _fname, state in p_info.p_dict["download_states"].items():
+            for state in p_info.p_dict["download_states"].values():
                 if state != "DOWNLOADED":
                     return False
         return True
 
     def _all_done_download(self) -> bool:
-        return all([pi.p_dict["server_state"] == "DONE" for pi in self.iter_product_info()])
+        return all(pi.p_dict["server_state"] == "DONE" for pi in self.iter_product_info())
 
 
 def _compute_state(p_dict: dict[str, Any]) -> str:
@@ -260,7 +260,7 @@ def _compute_state(p_dict: dict[str, Any]) -> str:
         return server_state
     if "download_states" not in p_dict:
         return "DONE (NOT DOWNLOADED)"
-    for _fname, state in p_dict["download_states"].items():
+    for state in p_dict["download_states"].values():
         if state != "DOWNLOADED":
             return "DONE (NOT DOWNLOADED)"
     return "DONE"
@@ -298,8 +298,8 @@ def creation_time_of_order(order_fn: Path) -> datetime:
     timeformat = r"(\d{4}-\d{2}-\d{2}#\d{6}\.\d{6})"
     m = re.match(timeformat, order_fn.name)
     if m is None:
-        return datetime.fromtimestamp(order_fn.stat().st_ctime)
-    return datetime.strptime(m.group(0), "%Y-%m-%d#%H%M%S.%f")
+        return datetime.fromtimestamp(order_fn.stat().st_ctime, tz=UTC)
+    return datetime.strptime(m.group(0), "%Y-%m-%d#%H%M%S.%f").replace(tzinfo=UTC)
 
 
 def latest_order_file(order_dir: Path) -> Path:
@@ -308,8 +308,8 @@ def latest_order_file(order_dir: Path) -> Path:
 
 
 def generate_order_name() -> str:
-    now = datetime.now()
-    order_prefix = f"{datetime.now().strftime('%Y-%m-%d')}"
+    now = datetime.now(tz=UTC)
+    order_prefix = f"{now.strftime('%Y-%m-%d')}"
     salt = generate_random_string(2)
     return f"{order_prefix}#{now.strftime('%H%M%S.%f')}_{salt}.yml"
 

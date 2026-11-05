@@ -1,12 +1,10 @@
 """Module containing classes to handle the token authentication."""
 
-from __future__ import annotations
-
 import abc
 import os
 import time
 from collections.abc import Iterable, Mapping
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import quote as url_quote
@@ -85,9 +83,7 @@ class HTTPBearerAuth(AuthBase):
         """
         self.token = token
 
-    def __call__(
-        self, request: requests.PreparedRequest
-    ) -> requests.PreparedRequest:  # type: ignore[ty:invalid-method-override]
+    def __call__(self, request: requests.PreparedRequest) -> requests.PreparedRequest:  # type: ignore[ty:invalid-method-override]
         """Returns the given 'request' with the Bearer authentication parameter attached to the headers."""
         if not request.headers:
             request.headers = CaseInsensitiveDict({})
@@ -102,7 +98,7 @@ class BaseToken(metaclass=abc.ABCMeta):
 
     @property
     @abc.abstractmethod
-    def auth(self) -> AuthBase:
+    def auth(self) -> AuthBase | None:
         raise NotImplementedError
 
 
@@ -216,7 +212,7 @@ class AccessToken(BaseToken):
         # Generate a token only when uninitialized
         if self._expiration == 0:
             self._update_token_data()
-        return datetime.fromtimestamp(self._expiration)
+        return datetime.fromtimestamp(self._expiration, tz=UTC)
 
     @property
     def access_token(self) -> str:
@@ -251,7 +247,7 @@ class AccessToken(BaseToken):
                 expires_in = self._expiration - time.time()
             if tries >= 100:
                 raise EumdacError(
-                    f"Could not get fresh token from server, got {self._access_token}, which expires {datetime.fromtimestamp(self._expiration)}"
+                    f"Could not get fresh token from server, got {self._access_token}, which expires {datetime.fromtimestamp(self._expiration, tz=UTC)}"
                 )
 
         return self._access_token

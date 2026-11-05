@@ -135,7 +135,7 @@ class FakeAdd:
 
     def func(self, product):
         if isinstance(product, tuple):
-            exc, max_cnt = product
+            _exc, max_cnt = product
             if self.exception_cnt >= max_cnt:
                 return FakeCustomisation([])
             self.exception_cnt += 1
@@ -271,7 +271,7 @@ def test_resume(tailor_order):
 
     for pi in tailor_order.iter_product_info():
         assert pi.p_dict["server_state"] == "DONE"
-        for fn, ds in pi.p_dict["download_states"].items():
+        for ds in pi.p_dict["download_states"].values():
             assert ds == "DOWNLOADED"
 
 

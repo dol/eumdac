@@ -2,7 +2,7 @@ import argparse
 import os
 import time
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -23,37 +23,41 @@ init_logger("DEBUG")
 
 
 class TestEnvironmentInteraction:
-    def test_get_auth_credentials_env_nothing_set(self):
-        with mock.patch.dict(os.environ, clear=True):
-            with pytest.raises(AuthError) as ctx:
-                get_auth_credentials_from_env()
-            assert "EUMDAC_PW" in str(ctx.value)
-            assert "EUMDAC_USER" in str(ctx.value)
+    # NOTE: use monkeypatch only -- mixing mock.patch.dict(clear=True) with
+    # monkeypatch.setenv makes monkeypatch restore the pre-clear state, so the
+    # wipe of HOME/EUMDAC_* becomes permanent for the rest of the session.
+
+    def test_get_auth_credentials_env_nothing_set(self, monkeypatch):
+        monkeypatch.delenv("EUMDAC_USER", raising=False)
+        monkeypatch.delenv("EUMDAC_PW", raising=False)
+        with pytest.raises(AuthError) as ctx:
+            get_auth_credentials_from_env()
+        assert "EUMDAC_PW" in str(ctx.value)
+        assert "EUMDAC_USER" in str(ctx.value)
 
     def test_get_auth_credentials_env_both_set(self, monkeypatch):
-        with mock.patch.dict(os.environ, clear=True):
-            monkeypatch.setenv("EUMDAC_USER", "user")
-            monkeypatch.setenv("EUMDAC_PW", "pw")
+        monkeypatch.setenv("EUMDAC_USER", "user")
+        monkeypatch.setenv("EUMDAC_PW", "pw")
 
-            username, password = get_auth_credentials_from_env()
-            assert username == "user"
-            assert password == "pw"
+        username, password = get_auth_credentials_from_env()
+        assert username == "user"
+        assert password == "pw"
 
     def test_get_auth_credentials_env_user_set(self, monkeypatch):
-        with mock.patch.dict(os.environ, clear=True):
-            monkeypatch.setenv("EUMDAC_USER", "user")
+        monkeypatch.delenv("EUMDAC_PW", raising=False)
+        monkeypatch.setenv("EUMDAC_USER", "user")
 
-            with pytest.raises(AuthError) as ctx:
-                get_auth_credentials_from_env()
-            assert "EUMDAC_PW" in str(ctx.value)
+        with pytest.raises(AuthError) as ctx:
+            get_auth_credentials_from_env()
+        assert "EUMDAC_PW" in str(ctx.value)
 
     def test_get_auth_credentials_env_pw_set(self, monkeypatch):
-        with mock.patch.dict(os.environ, clear=True):
-            monkeypatch.setenv("EUMDAC_PW", "pw")
+        monkeypatch.delenv("EUMDAC_USER", raising=False)
+        monkeypatch.setenv("EUMDAC_PW", "pw")
 
-            with pytest.raises(AuthError) as ctx:
-                get_auth_credentials_from_env()
-            assert "EUMDAC_USER" in str(ctx.value)
+        with pytest.raises(AuthError) as ctx:
+            get_auth_credentials_from_env()
+        assert "EUMDAC_USER" in str(ctx.value)
 
     def test_auth_creates_tokens_file(self, monkeypatch, fs):
         class FakeClient:
@@ -66,19 +70,20 @@ class TestEnvironmentInteraction:
                     scope="openid profile email",
                 )
 
-        with mock.patch.dict(os.environ, clear=True):
-            monkeypatch.setenv("EUMDAC_USER", "user")
-            monkeypatch.setenv("EUMDAC_PW", "pw")
-            monkeypatch.setenv("HOME", "/home/testuser")
+        monkeypatch.setenv("EUMDAC_USER", "user")
+        monkeypatch.setenv("EUMDAC_PW", "pw")
+        monkeypatch.setenv("HOME", "/home/testuser")
+        # exercise the Path.home() fallback rather than the EUMDAC_HOME override
+        monkeypatch.delenv("EUMDAC_HOME", raising=False)
 
-            fs.create_dir(Path("~/.eumdac").expanduser())
-            assert Path("~/.eumdac").expanduser().exists()
-            auth(argparse.Namespace(interactive=False), _client=FakeClient())
-            tokens_file = Path("~/.eumdac/tokens").expanduser()
-            assert tokens_file.exists()
-            tokens = AuthTokens.from_file(tokens_file)
-            assert tokens.access_token == "access-token-from-credentials"
-            assert tokens.refresh_token == "refresh-token-from-credentials"
+        fs.create_dir(Path("~/.eumdac").expanduser())
+        assert Path("~/.eumdac").expanduser().exists()
+        auth(argparse.Namespace(interactive=False), _client=FakeClient())
+        tokens_file = Path("~/.eumdac/tokens").expanduser()
+        assert tokens_file.exists()
+        tokens = AuthTokens.from_file(tokens_file)
+        assert tokens.access_token == "access-token-from-credentials"
+        assert tokens.refresh_token == "refresh-token-from-credentials"
 
 
 class TestTokenManager:
@@ -86,7 +91,7 @@ class TestTokenManager:
         access_token="refreshed-access-token",
         refresh_token="refreshed-refresh-token",
         token_type="Bearer",
-        expires=datetime.now(tz=timezone.utc) + timedelta(minutes=1),
+        expires=datetime.now(tz=UTC) + timedelta(minutes=1),
         scope="openid profile email",
     )
 
@@ -165,7 +170,7 @@ class TestTokenManager:
             access_token="soon-to-expire-access-token",
             refresh_token="refresh-token-for-expiring-token",
             token_type="Bearer",
-            expires=datetime.now(tz=timezone.utc) + timedelta(minutes=5),
+            expires=datetime.now(tz=UTC) + timedelta(minutes=5),
             scope="openid profile email",
         )
         token_expiring_soon.to_file("/tokens")
@@ -184,7 +189,7 @@ class TestTokenManager:
             access_token="valid-access-token",
             refresh_token="refresh-token-for-valid-token",
             token_type="Bearer",
-            expires=datetime.now(tz=timezone.utc) + timedelta(hours=1),
+            expires=datetime.now(tz=UTC) + timedelta(hours=1),
             scope="openid profile email",
         )
         valid_token.to_file("/tokens")

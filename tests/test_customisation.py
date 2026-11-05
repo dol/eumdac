@@ -3,9 +3,9 @@ import io
 import shutil
 import time
 import unittest
-from datetime import datetime
+from datetime import UTC, datetime
 
-from eumdac.customisation import AlreadyDeletedCustomisationError, Customisation
+from eumdac.customisation import AlreadyDeletedCustomisationError, Customisation, CustomisationError
 from eumdac.datastore import DataStore
 from eumdac.datatailor import DataTailor
 from eumdac.tailor_models import Chain
@@ -20,7 +20,7 @@ class TestCustomisation(DataServiceTestCase):
         self.token = AccessToken(self.credentials_v1)
         self.datatailor = DataTailor(self.token)
 
-    @unittest.skip("Temporarily skipping")
+    @unittest.skipIf(not INTEGRATION_TESTING, "Live Data Tailor run, integration only")
     def test_full_customisation_process(self):
         # format conversion
         chain_config = Chain(product="HRSEVIRI", format="netcdf4", quicklook="hrseviri_png")
@@ -76,7 +76,9 @@ class TestCustomisation(DataServiceTestCase):
             url,
             json={
                 customisation_id: {
-                    "creation_time": datetime.now().strftime(Customisation._creation_time_format),
+                    "creation_time": datetime.now(tz=UTC).strftime(
+                        Customisation._creation_time_format
+                    ),
                     "backend_id": "backend-id",
                     "product_id": "product-id",
                     "required_processing_steps": ["a", "b", "c"],
@@ -121,15 +123,17 @@ class TestCustomisation(DataServiceTestCase):
 
         message = "Customisation already deleted."
         with self.assertRaisesRegex(AlreadyDeletedCustomisationError, message):
-            customisation.status
+            _ = customisation.status
 
         with self.assertRaisesRegex(AlreadyDeletedCustomisationError, message):
-            customisation.logfile
+            _ = customisation.logfile
 
-        with self.assertRaisesRegex(AlreadyDeletedCustomisationError, message):
-            with customisation.stream_output("file.dat") as stream:
-                data = stream.read()
-                del data
+        with (
+            self.assertRaisesRegex(AlreadyDeletedCustomisationError, message),
+            customisation.stream_output("file.dat") as stream,
+        ):
+            data = stream.read()
+            del data
 
     @unittest.skipIf(INTEGRATION_TESTING, "Test Failure")
     def test_fail_on_unknown_stream_output(self):
@@ -147,10 +151,12 @@ class TestCustomisation(DataServiceTestCase):
         customisation_id = "abcdef123"
         customisation = Customisation(customisation_id, self.datatailor)
         message = r"file\.dat not in "
-        with self.assertRaisesRegex(ValueError, message):
-            with customisation.stream_output("file.dat") as stream:
-                data = stream.read()
-                del data
+        with (
+            self.assertRaisesRegex(ValueError, message),
+            customisation.stream_output("file.dat") as stream,
+        ):
+            data = stream.read()
+            del data
 
     @classmethod
     def prepare_integration_test(cls):
@@ -164,5 +170,5 @@ def prepare_test_customisation(credentials):
     for customisation in datatailor.customisations:
         try:
             customisation.delete()
-        except Exception:
+        except CustomisationError:
             pass

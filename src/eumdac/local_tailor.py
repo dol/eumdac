@@ -1,23 +1,26 @@
 """Module for interfacing with local Data Tailor instances."""
 
-import sys
+from collections.abc import Iterable
 from configparser import ConfigParser
 from pathlib import Path
 from urllib.parse import urlparse
 
 from eumdac.config import config
-from eumdac.datatailor import DataTailor
-from eumdac.errors import EumdacError
+from eumdac.datatailor import DataTailor, DataTailorError
+from eumdac.errors import EumdacError, eumdac_raise_for_status
+from eumdac.request import get
 from eumdac.token import AnonymousAccessToken, URLs
 
-if sys.version_info < (3, 9):
-    from collections.abc import Iterable
-else:
-    from collections.abc import Iterable
+# Single-attempt timeout for the liveness probe: a status check must not block
+# the CLI for minutes when an instance is unreachable (no retries either).
+PROBE_TIMEOUT_SECONDS = 2.0
 
 
 def url_dir():
-    return config.eumdac_home / "url"
+    """Directory holding local-tailor URL configuration files."""
+    path = config.eumdac_home / "url"
+    path.mkdir(exist_ok=True, parents=True)
+    return path
 
 
 def get_tailor_id(filepath: Path) -> str:
@@ -106,9 +109,16 @@ def is_online(filepath: Path) -> bool:
     """determine the state of a local-tailor instance by specifying Path to configuration file"""
     try:
         dt = get_local_tailor(get_tailor_id(filepath))
-        _ = dt.info
+        response = get(
+            dt.urls.get("tailor", "info"),
+            auth=dt.token.auth,
+            headers=config.headers,
+            timeout=PROBE_TIMEOUT_SECONDS,
+            max_retries=0,
+        )
+        eumdac_raise_for_status("Could not get info", response, DataTailorError)
         return True
-    except Exception:
+    except EumdacError:
         return False
 
 

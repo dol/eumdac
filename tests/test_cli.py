@@ -5,32 +5,10 @@ import sys
 import unittest
 from unittest.mock import MagicMock, mock_open, patch
 
-import pytest
-
 import eumdac
 from eumdac.cli import cli
 from eumdac.collection import Collection
 from eumdac.product import Product
-
-
-def get_mock_collection(product_ids):
-    mock_stream = io.BytesIO(b"ProductBytes")
-    mock_stream.name = "MockProduct.zip"
-
-    mock_collection = MagicMock(spec=Collection)
-    mock_collection._id = "MockCollection"
-
-    mock_collection_search_products = []
-    for product_id in product_ids:
-        mock_product = MagicMock(spec=Product)
-        mock_product.open.return_value.__enter__.return_value = mock_stream
-        mock_product._id = product_id
-        mock_product.collection = mock_collection
-        mock_collection_search_products.append(mock_product)
-
-    mock_collection.search.return_value = mock_collection_search_products
-
-    return mock_collection
 
 
 class CliExit(Exception):
@@ -54,11 +32,6 @@ class TestCommandLineInterface(unittest.TestCase):
         )
         self.mock_stdin = self.get_mock("eumdac.cli.sys.stdin", new_callable=mock_open())
         self.mock_stdin.isatty.return_value = False
-
-    @pytest.fixture(autouse=True)
-    def propagate_pytest_fixtures(self, monkeypatch, tmp_path):
-        self.monkeypatch = monkeypatch
-        self.tmp_path = tmp_path
 
     def patch_argv(self):
         patcher = patch.object(sys, "argv", ["eumdac"])
@@ -106,22 +79,19 @@ class TestCommandLineInterface(unittest.TestCase):
             self.assertRegex(mock_stdout.getvalue(), re.escape(eumdac.__version__))
 
     @patch("eumdac.cli.OAuth2TokenManager")
-    @patch("eumdac.config.Config.eumdac_home")
     @patch("eumdac.cli.AuthTokens.from_file")
     @patch("eumdac.cli.get_auth_credentials_from_env")
     def test_token_refreshes_when_requested(
         self,
         mock_get_auth_credentials_from_env,
         mock_tokens_from_file,
-        mock_get_config_dir,
         mock_token_manager,
     ):
         mock_get_auth_credentials_from_env.return_value = self.credentials
-        mock_get_config_dir.return_value = self.tmp_path
 
         tokens = MagicMock()
         tokens.access_token = "refreshed-access-token"
-        tokens.expires = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1)
+        tokens.expires = datetime.datetime.now(datetime.UTC) + datetime.timedelta(hours=1)
         mock_tokens_from_file.return_value = tokens
 
         manager = mock_token_manager.return_value
@@ -134,24 +104,19 @@ class TestCommandLineInterface(unittest.TestCase):
         manager.update_token.assert_called_once_with(force_refresh=True)
 
     @patch("eumdac.cli.OAuth2TokenManager")
-    @patch("eumdac.config.Config.eumdac_home")
     @patch("eumdac.cli.AuthTokens.from_file")
     @patch("eumdac.cli.get_auth_credentials_from_env")
     def test_token_refreshes_when_expiring_soon(
         self,
         mock_get_auth_credentials_from_env,
         mock_tokens_from_file,
-        mock_get_config_dir,
         mock_token_manager,
     ):
         mock_get_auth_credentials_from_env.return_value = self.credentials
-        mock_get_config_dir.return_value = self.tmp_path
 
         tokens = MagicMock()
         tokens.access_token = "soon-to-expire-access-token"
-        tokens.expires = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(
-            minutes=4
-        )
+        tokens.expires = datetime.datetime.now(datetime.UTC) + datetime.timedelta(minutes=4)
         mock_tokens_from_file.return_value = tokens
 
         manager = mock_token_manager.return_value
@@ -164,22 +129,19 @@ class TestCommandLineInterface(unittest.TestCase):
         manager.update_token.assert_called_once_with(force_refresh=True)
 
     @patch("eumdac.cli.OAuth2TokenManager")
-    @patch("eumdac.config.Config.eumdac_home")
     @patch("eumdac.cli.AuthTokens.from_file")
     @patch("eumdac.cli.get_auth_credentials_from_env")
     def test_token_recreates_token_when_refresh_fails(
         self,
         mock_get_auth_credentials_from_env,
         mock_tokens_from_file,
-        mock_get_config_dir,
         mock_token_manager,
     ):
         mock_get_auth_credentials_from_env.return_value = self.credentials
-        mock_get_config_dir.return_value = self.tmp_path
 
         tokens = MagicMock()
         tokens.access_token = "recreated-access-token"
-        tokens.expires = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1)
+        tokens.expires = datetime.datetime.now(datetime.UTC) + datetime.timedelta(hours=1)
         mock_tokens_from_file.return_value = tokens
 
         manager = mock_token_manager.return_value
@@ -198,22 +160,19 @@ class TestCommandLineInterface(unittest.TestCase):
         manager.update_token.assert_any_call(force_recreate=True)
 
     @patch("eumdac.cli.OAuth2TokenManager")
-    @patch("eumdac.config.Config.eumdac_home")
     @patch("eumdac.cli.AuthTokens.from_file")
     @patch("eumdac.cli.get_auth_credentials_from_env")
     def test_token_raises_when_refresh_and_recreation_fail(
         self,
         mock_get_auth_credentials_from_env,
         mock_tokens_from_file,
-        mock_get_config_dir,
         mock_token_manager,
     ):
         mock_get_auth_credentials_from_env.return_value = self.credentials
-        mock_get_config_dir.return_value = self.tmp_path
 
         tokens = MagicMock()
         tokens.access_token = "access-token"
-        tokens.expires = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1)
+        tokens.expires = datetime.datetime.now(datetime.UTC) + datetime.timedelta(hours=1)
         mock_tokens_from_file.return_value = tokens
 
         manager = mock_token_manager.return_value
@@ -435,19 +394,15 @@ class TestCommandLineInterface(unittest.TestCase):
             "3",
         ]
         self.cli(command_line)
-        print(mock_collection.call_count)
         mock_collection.search.assert_called_with(bbox="2.0,10.0,10.0,52.0", set="brief")
 
     @patch("eumdac.cli_helpers.get_auth_credentials_from_env")
     def test_local_tailor_set(self, mock_get_auth_credentials_from_env):
         mock_get_auth_credentials_from_env.return_value = self.credentials
-        tailor_url = "http://NON_EXISTANT:40000"
+        # 127.0.0.1:1 refuses instantly; a fake hostname would stall on DNS
+        tailor_url = "http://127.0.0.1:1"
         tailor_id = "local"
 
-        def mock_get_url_path():
-            return self.tmp_path
-
-        self.monkeypatch.setattr("eumdac.local_tailor.url_dir", mock_get_url_path)
         command_line = ["local-tailor", "set", tailor_id, tailor_url]
         with patch("sys.stdout", new_callable=io.StringIO):
             self.cli(command_line)
@@ -459,13 +414,9 @@ class TestCommandLineInterface(unittest.TestCase):
     @patch("eumdac.cli_helpers.get_auth_credentials_from_env")
     def test_local_tailor_instances(self, mock_get_auth_credentials_from_env):
         mock_get_auth_credentials_from_env.return_value = self.credentials
-        tailor_url = "http://NON_EXISTANT:40000"
+        # 127.0.0.1:1 refuses instantly; a fake hostname would stall on DNS
+        tailor_url = "http://127.0.0.1:1"
         tailor_id = "local"
-
-        def mock_get_url_path():
-            return self.tmp_path
-
-        self.monkeypatch.setattr("eumdac.local_tailor.url_dir", mock_get_url_path)
 
         command_line = ["local-tailor", "set", tailor_id, tailor_url]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
@@ -485,13 +436,9 @@ class TestCommandLineInterface(unittest.TestCase):
     @patch("eumdac.cli_helpers.get_auth_credentials_from_env")
     def test_local_tailor_show(self, mock_get_auth_credentials_from_env):
         mock_get_auth_credentials_from_env.return_value = self.credentials
-        tailor_url = "http://NON_EXISTANT:40000"
+        # 127.0.0.1:1 refuses instantly; a fake hostname would stall on DNS
+        tailor_url = "http://127.0.0.1:1"
         tailor_id = "local"
-
-        def mock_get_url_path():
-            return self.tmp_path
-
-        self.monkeypatch.setattr("eumdac.local_tailor.url_dir", mock_get_url_path)
 
         command_line = ["local-tailor", "set", tailor_id, tailor_url]
         with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:

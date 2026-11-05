@@ -20,6 +20,7 @@ from typing import Any, Protocol
 
 import eumdac.product
 from eumdac.config import config
+from eumdac.errors import EumdacError
 from eumdac.futures import (
     EumdacFutureFunc,
     EumdacThreadPoolExecutor,
@@ -49,7 +50,7 @@ def _divide_into_chunks(
         chunk_size (int): The size of each chunk in bytes.
 
     Returns:
-        Mapping[Path, Tuple[int, int]]: A dictionary where each key is a `Path` object pointing to
+        Mapping[Path, tuple[int, int]]: A dictionary where each key is a `Path` object pointing to
         a chunk file, and the value is a tuple indicating the start and end byte positions of the chunk.
         This is called chunk_dict in the code below.
     """
@@ -249,7 +250,7 @@ class DownloadApp:
                     self.chunk_size,
                 )
 
-                tempdirs.add(list(chunk_dict.keys())[0].parent)
+                tempdirs.add(next(iter(chunk_dict.keys())).parent)
 
                 for func, args in funcs:
                     f = self.download_executor.pool_submit(func, *args)
@@ -268,17 +269,14 @@ class DownloadApp:
                 if f is not None:
                     reassembling_futures.append(f)
 
-        try:
-            # Allow interruptions to be processed while futures are running
-            while True:
-                if all([not x.running() for x in reassembling_futures]):
-                    break
-                time.sleep(0.1)
-            # Finally process the outcome of all the completed futures
-            for f in concurrent.futures.as_completed(reassembling_futures):
-                success = success and f.result()
-        except FutureAbortedError:
-            raise
+        # Allow interruptions to be processed while futures are running
+        while True:
+            if all(not x.running() for x in reassembling_futures):
+                break
+            time.sleep(0.1)
+        # Finally process the outcome of all the completed futures
+        for f in concurrent.futures.as_completed(reassembling_futures):
+            success = success and f.result()
 
         signal_registry.unregister(signal.SIGINT, remove_tmp_dirs)
         return success
@@ -390,7 +388,7 @@ class ReassembleChunkFunc(EumdacFutureFunc):
                     success = True
 
         # delete temp dir
-        tempdir = list(chunk_dict)[0].parent
+        tempdir = next(iter(chunk_dict)).parent
         shutil.rmtree(tempdir, ignore_errors=True)
 
         if success:
@@ -492,7 +490,7 @@ class DownloadChunkFunc(EumdacFutureFunc):
                                 break
                             try:
                                 outf.write(chunk)
-                            except Exception as e:
+                            except OSError as e:
                                 log(
                                     logging.ERROR,
                                     f"{job_id_label} Aborting download of {download_object_str}: {e}",
@@ -501,7 +499,7 @@ class DownloadChunkFunc(EumdacFutureFunc):
                         log(EumdacLogger.LOGLEVEL_TRACE, f"{job_id_label} Done downloading")
                 except FutureAbortedError:
                     raise
-                except Exception as e:
+                except (EumdacError, OSError) as e:
                     log(
                         logging.WARNING,
                         f"{job_id_label} Got unexpected exception when downloading, will try to recover: {e}",
@@ -554,7 +552,7 @@ def _check_chunks(chunks: Mapping[Path, tuple[int, int]], job_id: str | None = "
 
 def _reassemble_from_chunks(chunks: Mapping[Path, tuple[int, int]], output_fname: Path) -> Path:
     output_fname = Path(output_fname)
-    chunkdir = list(chunks)[0].parent
+    chunkdir = next(iter(chunks)).parent
     with output_fname.open("wb") as binfile:
         for i, _ in enumerate(chunks):
             chunk_file = chunkdir / f"chunk.{i}"

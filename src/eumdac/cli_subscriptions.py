@@ -17,7 +17,7 @@ import time
 import uuid
 from collections import defaultdict
 from collections.abc import Iterable
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from multiprocessing import Process, freeze_support, get_context
 from pathlib import Path
 from typing import Any
@@ -134,7 +134,7 @@ def get_mqtt_client_auth(config_dir: Path) -> tuple[str, str]:
             logger.warning("Using no authentication.")
         else:
             return (lines[0], lines[1])
-    except Exception:
+    except (OSError, UnicodeDecodeError):
         logger.warning(
             f"Unable to read subscription credentials from {credentials_path}, using no authentication."
         )
@@ -199,6 +199,14 @@ def cleanup_processes_win(config_dir: Path) -> None:
             process_file.unlink()
 
 
+def _format_process_timestamp(value: str) -> str:
+    """Format a stored ISO timestamp to seconds precision, keeping legacy values readable."""
+    try:
+        return datetime.fromisoformat(value).strftime("%Y-%m-%dT%H:%M:%S")
+    except ValueError:
+        return value[:-7]
+
+
 def subscription_list(
     args: argparse.Namespace,
     config_dir: Path | None = None,  # used in tests
@@ -243,8 +251,8 @@ def subscription_list(
                 d["host"],
                 d["pid"],
                 d["tag"],
-                d["created_at"][:-7],
-                d.get("latest_activity", "Never1234567")[:-7],
+                _format_process_timestamp(d["created_at"]),
+                _format_process_timestamp(d.get("latest_activity", "Never1234567")),
                 topic_to_collectionid(d["topic"]),
                 search_query,
             ]
@@ -280,7 +288,7 @@ def subscription_list(
                 p["host"],
                 p["pid"],
                 p["tag"],
-                p["created_at"][:-7],
+                _format_process_timestamp(p["created_at"]),
                 p["output_dir"],
             ]
         )
@@ -288,8 +296,8 @@ def subscription_list(
 
     logger.info("")
 
-    subscription_tags = set([x["tag"] for x in subscription_processes])
-    download_tags = set([x["tag"] for x in download_processes])
+    subscription_tags = {x["tag"] for x in subscription_processes}
+    download_tags = {x["tag"] for x in download_processes}
     downloaders_without_subscriptions = download_tags - subscription_tags
     if downloaders_without_subscriptions:
         logger.warning(
@@ -326,10 +334,9 @@ def search_is_needed(requested: dict[str, Any]) -> bool:
 def check_filters_via_mqtt_metadata(payload: dict[str, Any], requested: dict[str, Any]) -> bool:
     """
     Check if the given payload meets the specified filters in the requested dictionary.
+
     Returns:
-        Optional[bool]:
-            - Returns None if any of the requested filters for bounding box, geo, or query are present.
-            - Returns True if all checks pass, False otherwise.
+        bool: True if all checks pass, False otherwise.
     """
     checks_passed = []
     requested = defaultdict(lambda: "", requested)
@@ -376,9 +383,8 @@ def check_filters_via_mqtt_metadata(payload: dict[str, Any], requested: dict[str
 def check_filters_via_search(product_name: str, requested: dict[str, Any]) -> bool:
     # The product filename will be used for faster searches, so "--filename" and "&title="
     # will be replaced, this forces us to check the filename through fnmatch before
-    if requested["filename"]:
-        if not fnmatch.fnmatch(product_name, requested["filename"]):
-            return False
+    if requested["filename"] and not fnmatch.fnmatch(product_name, requested["filename"]):
+        return False
     # Now replace the filename filter with the product name for the rest of the search
     if not requested["query"]:
         requested["filename"] = product_name
@@ -476,7 +482,7 @@ def subscription_add(
             )
             sys.exit(1)
     topic = collectionid_to_topic(str(collection), args.sat)
-    t = datetime.now().strftime("%Y%m%d%H%M%S")
+    t = datetime.now(tz=UTC).strftime("%Y%m%d%H%M%S")
     random_suffix = "".join(random.choices(string.ascii_letters + string.digits, k=3))
     subscription_name = f"subscription_{t}_{random_suffix}"
 
@@ -505,7 +511,7 @@ def subscription_add(
             json.dumps(
                 {
                     "topic": topic,
-                    "created_at": datetime.now().isoformat(),
+                    "created_at": datetime.now(tz=UTC).isoformat(),
                     "tag": args.tag,
                     "search_query": query,
                     "pid": os.getpid(),
@@ -637,10 +643,10 @@ def set_latest_activity(process_file: ProcessFile) -> None:
     try:
         with process_file.path.open("r") as f:
             d = json.load(f)
-        d["latest_activity"] = datetime.now().isoformat()
+        d["latest_activity"] = datetime.now(tz=UTC).isoformat()
         with process_file.path.open("w") as f:
             f.write(json.dumps(d))
-    except Exception as e:
+    except OSError as e:
         logger.debug(f"Failed to set latest activity: {e}")
 
 
@@ -655,12 +661,12 @@ class RollingBuffer:
         )
 
     def add_message(self, message: str) -> None:
-        current_time = datetime.now()
+        current_time = datetime.now(tz=UTC)
         filename = self.get_filename(current_time)
         try:
             with open(filename, "a") as file:
                 file.write(f"{current_time.isoformat()} {message}\n")
-        except Exception as e:
+        except OSError as e:
             # Writing to the rolling buffer is a best effort action that can fail
             logger.debug(f"Could not write to {filename} due to {e}")
 
@@ -699,7 +705,7 @@ def download_order(
     success = False
     try:
         success = safe_run(app, keep_order=False, avoid_order_management=True)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.error(f"Got exception: {e}")
         success = False
 
@@ -730,7 +736,7 @@ def subscription_download(
     if config_dir is None:
         config_dir = config.eumdac_home
 
-    t = datetime.now().strftime("%Y%m%d%H%M%S")
+    t = datetime.now(tz=UTC).strftime("%Y%m%d%H%M%S")
     random_suffix = "".join(random.choices(string.ascii_letters + string.digits, k=3))
     subscription_name = f"download_{t}_{random_suffix}"
 
@@ -768,7 +774,7 @@ def subscription_download(
         process_dir / f"{subscription_name}.process",
         json.dumps(
             {
-                "created_at": datetime.now().isoformat(),
+                "created_at": datetime.now(tz=UTC).isoformat(),
                 "tag": tag,
                 "output_dir": str(args.output_dir.resolve()),
                 "pid": os.getpid(),
@@ -824,14 +830,14 @@ def subscription_download(
         event_handler = OrderEventHandler(datastore, datatailor, tag, download_params, process_file)
 
     if not args.only_incoming:
-        for f in sorted(
-            list(order_dir.glob("*.yml")), key=lambda x: x.stat().st_mtime, reverse=True
-        ):
+        for f in sorted(order_dir.glob("*.yml"), key=lambda x: x.stat().st_mtime, reverse=True):
             # Ignore non-initialized orders
             if f.name.startswith("_"):
                 continue
             # Consider requested delay
-            if datetime.fromtimestamp(f.stat().st_ctime) + delay_delta > datetime.now():
+            if datetime.fromtimestamp(f.stat().st_ctime, tz=UTC) + delay_delta > datetime.now(
+                tz=UTC
+            ):
                 continue
             order = SubscriptionOrder.from_file(Path(f))
             order.update_download_params(download_params, datatailor)
@@ -877,13 +883,12 @@ class Observer(threading.Thread):
                 to_remove = set()
                 for t in entry["last_state"]:
                     try:
-                        if (
-                            datetime.fromtimestamp(t.stat().st_ctime) + self._delay_delta
-                            > datetime.now()
-                        ):
+                        if datetime.fromtimestamp(
+                            t.stat().st_ctime, tz=UTC
+                        ) + self._delay_delta > datetime.now(tz=UTC):
                             to_remove.add(t)
-                    except Exception:
-                        pass
+                    except OSError:
+                        to_remove.add(t)
                 for t in to_remove:
                     entry["last_state"].remove(t)
                 # Assess current state
@@ -895,10 +900,9 @@ class Observer(threading.Thread):
                     if not t.is_file():
                         continue
                     # Consider requested delay
-                    if (
-                        datetime.fromtimestamp(t.stat().st_ctime) + self._delay_delta
-                        > datetime.now()
-                    ):
+                    if datetime.fromtimestamp(
+                        t.stat().st_ctime, tz=UTC
+                    ) + self._delay_delta > datetime.now(tz=UTC):
                         current_state.remove(t)
                         continue
                     try:
@@ -907,7 +911,7 @@ class Observer(threading.Thread):
                         # TODO: Clearly identify what couldn't be downloaded
                         logger.error(f"Could not handle {t} due to {e}")
                         cleanup_order(t)
-                    except Exception as e:
+                    except Exception as e:  # noqa: BLE001
                         # TODO: Clearly identify what couldn't be downloaded
                         logger.exception(f"Unhandled Error! {e}")
                         cleanup_order(t)
@@ -921,7 +925,7 @@ class Observer(threading.Thread):
 def cleanup_order(order_file: Path) -> None:
     try:
         order_file.unlink()
-    except Exception:
+    except OSError:
         # Don't care if we can't delete the file
         pass
 
@@ -991,7 +995,7 @@ class SubscriptionOrder(Order):
                 d["chain"] = parse_arguments_resources(
                     download_params["chain"], datatailor, resource="chains"
                 ).asdict()
-                for p_id in d["products_to_process"].keys():
+                for p_id in d["products_to_process"]:
                     d["products_to_process"][p_id]["customisation"] = None
             # Update instance members
             self._output_dir = d["output_dir"]
@@ -1002,7 +1006,9 @@ class SubscriptionOrder(Order):
         order_dir = self._order_dir
         salt = generate_random_string()
         # Prepend with underscore as long as it is not initialized
-        order_fn = order_dir / Path(f"_{datetime.now().strftime('%Y-%m-%d_%H-%M')}_{salt}.yml")
+        order_fn = order_dir / Path(
+            f"_{datetime.now(tz=UTC).strftime('%Y-%m-%d_%H-%M')}_{salt}.yml"
+        )
         return order_fn
 
 
@@ -1040,7 +1046,7 @@ def _stop_processes(*processes) -> None:
             if p.is_alive():
                 p.terminate()
             p.join(timeout=5)
-        except Exception as e:
+        except (RuntimeError, OSError) as e:
             logger.debug(f"Failed to stop process {getattr(p, 'pid', '?')}: {e}")
 
 
@@ -1175,28 +1181,37 @@ def handle_livefeed(args: argparse.Namespace) -> Any:
 
 
 def delete_process_file(pid: int) -> None:
-    process_file_deleted = False
-    try:
-        hostname = socket.gethostname()
-        process_dir = config.eumdac_home / "subscriptions/processes"
-        for process_file in process_dir.glob("*.process"):
-            p = load_json(process_file)
-            if int(p["pid"]) == pid and p["host"] == hostname:
-                logger.warning(f"Manually deleting leftover process file {process_file}")
-                process_file.unlink(missing_ok=True)
-                process_file_deleted = True
-                break
-    except Exception as e:
-        logger.debug(f"Failed to delete process file for {pid}: {e}")
+    process_file_deleted = _delete_matching_process_file(pid)
 
     # Cleanup on Windows: process file deletion does not
     # imply the process is gone; kill leftovers to avoid zombie processes.
-    if sys.platform.startswith("win") and process_file_deleted:
+    if sys.platform == "win32" and process_file_deleted:
         try:
             subprocess.run(
                 ["TASKKILL", "/F", "/T", "/PID", str(pid)],
+                check=False,
                 capture_output=True,
                 timeout=5,
             )
-        except Exception as e:
+        except (OSError, subprocess.TimeoutExpired) as e:
             logger.debug(f"Failed to kill leftover process {pid}: {e}")
+
+
+def _delete_matching_process_file(pid: int) -> bool:
+    hostname = socket.gethostname()
+    process_dir = config.eumdac_home / "subscriptions/processes"
+
+    for process_file in process_dir.glob("*.process"):
+        try:
+            p = load_json(process_file)
+            pid_match = int(p["pid"]) == pid
+            host_match = p["host"] == hostname
+        except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as e:
+            logger.debug(f"Skipping unreadable process file {process_file}: {e}")
+            continue
+        if pid_match and host_match:
+            logger.warning(f"Manually deleting leftover process file {process_file}")
+            process_file.unlink()
+            return True
+
+    return False
