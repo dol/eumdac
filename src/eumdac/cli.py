@@ -162,7 +162,7 @@ def auth(
     """auth entry point.
 
     v2 (OAuth2/CAS) only. For v1 authentication use 'eumdac set-credentials'
-    followed by 'eumdac token --v1'.
+    followed by 'eumdac --v1 token'.
     """
     if getattr(args, "v1", False):
         logger.error(
