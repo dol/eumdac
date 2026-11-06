@@ -5,7 +5,7 @@ from eumdac.customisation import Customisation
 from eumdac.datatailor import DataTailor
 from eumdac.errors import EumdacError
 from eumdac.tailor_models import Chain, Filter, Quicklook, RegionOfInterest
-from eumdac.token import AccessToken
+from eumdac.token import OAuth2Token
 
 from .base import INTEGRATION_TESTING, DataServiceTestCase
 
@@ -14,22 +14,13 @@ from .base import INTEGRATION_TESTING, DataServiceTestCase
 class TestDataTailor(DataServiceTestCase):
     def setUp(self):
         super().setUp()
-        self.token = AccessToken(self.credentials_v1)
+        # v2 auth (same as the CLI default for tailor); CAS login is
+        # passthrough in integration mode and never recorded.
+        self.token = self.oauth2token
         self.datatailor = DataTailor(self.token)
 
     @unittest.skipIf(INTEGRATION_TESTING, "Tested in unit testing phase")
     def test_property_customisations(self):
-        token_url = self.token.urls.get("token", "token")
-        self.requests_mock.add(
-            "POST",
-            token_url,
-            json={
-                "access_token": "b070adda-00c8-36cd-bb8f-4f6a2d6661ce",
-                "scope": "am_application_scope default",
-                "token_type": "Bearer",
-                "expires_in": 970,
-            },
-        )
         customisations_url = self.datatailor.urls.get("tailor", "customisations")
         self.requests_mock.add(
             "GET",
@@ -67,17 +58,6 @@ class TestDataTailor(DataServiceTestCase):
 
     @unittest.skipIf(INTEGRATION_TESTING, "Only checking the interface.")
     def test_create_customisation(self):
-        token_url = self.token.urls.get("token", "token")
-        self.requests_mock.add(
-            "POST",
-            token_url,
-            json={
-                "access_token": "b070adda-00c8-36cd-bb8f-4f6a2d6661ce",
-                "scope": "am_application_scope default",
-                "token_type": "Bearer",
-                "expires_in": 970,
-            },
-        )
         self.requests_mock.add(
             "POST",
             self.datatailor.urls.get("tailor", "customisations"),
@@ -200,12 +180,12 @@ class TestDataTailor(DataServiceTestCase):
 
     @classmethod
     def prepare_integration_test(cls):
-        prepare_test_datatailor(cls.credentials_v1)
+        prepare_test_datatailor(cls.credentials_v2)
 
 
 def prepare_test_datatailor(credentials):
     """delete any resource that will be created during the test"""
-    token = AccessToken(credentials)
+    token = OAuth2Token().set_credentials(credentials)
     datatailor = DataTailor(token)
     crud_resources = [
         (datatailor.chains, "hrseviri_native_to_netcdf4"),

@@ -26,8 +26,8 @@ CONSUMER_SECRET = os.getenv("CONSUMER_SECRET")
 # INTEGRATION_TESTING -> Targets real OPE endpoints + record all calls
 INTEGRATION_TESTING = os.getenv("INTEGRATION_TESTING")
 
-if INTEGRATION_TESTING and not (EUMDAC_USER and EUMDAC_PW and CONSUMER_KEY and CONSUMER_SECRET):
-    raise RuntimeError("Integration testing requires credentials!")
+if INTEGRATION_TESTING and not (EUMDAC_USER and EUMDAC_PW):
+    raise RuntimeError("Integration testing requires EUMDAC_USER and EUMDAC_PW!")
 
 http_methods = [
     "GET",
