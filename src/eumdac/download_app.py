@@ -167,10 +167,15 @@ class DownloadApp:
         return self._run_app()
 
     def shutdown(self) -> None:
+        # Wait for any in-flight order write to finish (issue #159), but do not
+        # hold the lock while draining the pools: pool workers need it
+        # (e.g. ReassembleChunkFunc calling order.update()), so holding it here
+        # would deadlock and make the process unkillable.
         with self.order._lock:
-            _download_speed_tracker.stop()
-            self.reassembling_executor.pool_shutdown()
-            self.download_executor.pool_shutdown()
+            pass
+        _download_speed_tracker.stop()
+        self.reassembling_executor.pool_shutdown()
+        self.download_executor.pool_shutdown()
 
     def _run_app(self) -> bool:
         with self.order.dict_from_file() as order_d:

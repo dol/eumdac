@@ -38,7 +38,10 @@ class _SignalHandlerRegistry:
             logger.trace(
                 f"[{os.getpid()}][SIGNAL] Not handling signal {sig_num_to_name(signum)} {signum}, already handled"
             )
-            return
+            # A repeated signal means the graceful shutdown is stuck (e.g. a
+            # worker blocked on I/O). Force-exit so the user is never trapped.
+            logger.warning(f"Received another {sig_num_to_name(signum)}, forcing exit.")
+            os._exit(128 + signum)
 
         self.handled_signals.add((os.getpid(), signum))
 
