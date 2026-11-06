@@ -86,9 +86,9 @@ class TestCommandLineInterface(unittest.TestCase):
             "-c",
             "EO:EUM:DAT:0409",
             "-s",
-            "2022-07-01",
+            "2026-11-05",
             "-e",
-            "2022-07-01T03",
+            "2026-11-05T03",
             "--limit",
             "100",
         ]
@@ -104,7 +104,7 @@ class TestCommandLineInterface(unittest.TestCase):
                 num_full_query_output_lines = len(output.split("\n"))
 
             with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
-                cli(command_line + ["--orbit", "33172"])
+                cli(command_line + ["--orbit", "44422"])
                 output = mock_stdout.getvalue()
                 self.assertRegex(output, "(.*?.SEN3(\r)?\n)+", "Products not received")
                 self.assertGreater(num_full_query_output_lines, len(output.split("\n")))

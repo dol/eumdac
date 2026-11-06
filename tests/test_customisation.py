@@ -3,13 +3,14 @@ import io
 import shutil
 import time
 import unittest
+import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 
 from eumdac.customisation import AlreadyDeletedCustomisationError, Customisation, CustomisationError
 from eumdac.datastore import DataStore
 from eumdac.datatailor import DataTailor
 from eumdac.tailor_models import Chain
-from eumdac.token import AccessToken
+from eumdac.token import OAuth2Token
 
 from .base import INTEGRATION_TESTING, DataServiceTestCase
 
@@ -17,7 +18,9 @@ from .base import INTEGRATION_TESTING, DataServiceTestCase
 class TestCustomisation(DataServiceTestCase):
     def setUp(self):
         super().setUp()
-        self.token = AccessToken(self.credentials_v1)
+        # v2 auth (same as the CLI default for tailor); CAS login is
+        # passthrough in integration mode and never recorded.
+        self.token = self.oauth2token
         self.datatailor = DataTailor(self.token)
 
     @unittest.skipIf(not INTEGRATION_TESTING, "Live Data Tailor run, integration only")
@@ -58,8 +61,13 @@ class TestCustomisation(DataServiceTestCase):
             self.assertIsInstance(customisation.outputs, list)
             self.assertIsInstance(customisation.logfile, str)
 
-        expected_xml_length = 870
-        self.assertEqual(file.tell(), expected_xml_length)
+        # the streamed sidecar must be well-formed XML carrying the
+        # georeferencing written by the tailor (a bare byte count would also
+        # pass on a truncated or unrelated file)
+        root = ET.fromstring(file.getvalue())
+        self.assertEqual(root.tag, "PAMDataset")
+        self.assertIsNotNone(root.find("SRS"), "missing projection (SRS)")
+        self.assertIsNotNone(root.find("GeoTransform"), "missing geotransform")
 
         # check that customisation has been removed
         delete_url = self.datatailor.urls.get("tailor", "delete")
@@ -89,8 +97,6 @@ class TestCustomisation(DataServiceTestCase):
                 }
             },
         )
-        self.token._expiration = time.time() + 1000
-        self.token._access_token = "token"
         customisation = Customisation(customisation_id, self.datatailor)
 
         creation_time = customisation.creation_time
@@ -115,8 +121,6 @@ class TestCustomisation(DataServiceTestCase):
     @unittest.skipIf(INTEGRATION_TESTING, "Test Failure")
     def test_cannot_fails_when_deleted(self):
         self.requests_mock.add("PATCH", self.datatailor.urls.get("tailor", "delete"))
-        self.token._expiration = time.time() + 1000
-        self.token._access_token = "token"
         customisation_id = "abcdef123"
         customisation = Customisation(customisation_id, self.datatailor)
         customisation.delete()
@@ -146,8 +150,6 @@ class TestCustomisation(DataServiceTestCase):
             url,
             json={customisation_id: {"output_products": ["file.nc", "file.xml", "file.png"]}},
         )
-        self.token._expiration = time.time() + 1000
-        self.token._access_token = "token"
         customisation_id = "abcdef123"
         customisation = Customisation(customisation_id, self.datatailor)
         message = r"file\.dat not in "
@@ -160,12 +162,12 @@ class TestCustomisation(DataServiceTestCase):
 
     @classmethod
     def prepare_integration_test(cls):
-        prepare_test_customisation(cls.credentials_v1)
+        prepare_test_customisation(cls.credentials_v2)
 
 
 def prepare_test_customisation(credentials):
     """delete all existing customisations"""
-    token = AccessToken(credentials)
+    token = OAuth2Token().set_credentials(credentials)
     datatailor = DataTailor(token)
     for customisation in datatailor.customisations:
         try:
