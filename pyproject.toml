@@ -1,6 +1,6 @@
 [project]
 name = "eumdac"
-version = "4.0.0rc1"
+version = "4.0.0rc2"
 description = "EUMETSAT Data Access Client"
 readme = "README.md"
 authors = [{ name = "EUMETSAT", email = "ops@eumetsat.int" }]
