@@ -317,6 +317,10 @@ test-mac-binary:
   extends: .binary_test
   tags:
     - macos
+  # Single mac runner shares one workspace: without this, the test job's
+  # get_sources (git clean) can delete .venv-x86_64 mid-build of
+  # build-val-mac-binary (FileNotFoundError on charset_normalizer .so).
+  resource_group: macos-binary
   needs: [build-mac-binary]
   variables:
     BINARY_UNDER_TEST: dist/arm64/eumdac
