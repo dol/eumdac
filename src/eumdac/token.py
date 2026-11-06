@@ -31,18 +31,23 @@ class URLs:
             self._config = Config(env=env)
         else:
             self._config = source
-        # per-instance overlay for runtime overrides via set()
-        self._overrides: dict[str, str] = {}
 
     def set(self, section: str, option: str, value: str) -> None:
-        """Override a URL value for this instance only. Does not persist."""
-        key = f"{section}_{option}".replace(" ", "_")
-        self._overrides[key] = value
+        """Override a URL value for this instance only. Does not persist.
+
+        The whole configuration is re-resolved, so keys interpolating the
+        overridden value (e.g. ``datastore_search`` referencing
+        ``version_os``) pick up the change too.
+        """
+        # DEFAULT-section options are stored unprefixed in the flat config
+        key = option if section == "DEFAULT" else f"{section}_{option}"
+        key = key.replace(" ", "_")
+        self._config = self._config.with_overrides(**{key: value})
 
     def get(self, section: str, option: str, vars: Mapping[str, str] | None = None) -> str:
         """Get a URL for the given section and option, filling in vars"""
         key = f"{section}_{option}".replace(" ", "_")
-        url = self._overrides.get(key) or self._config[key]
+        url = self._config[key]
         if vars:
             for k, v in vars.items():
                 url = url.replace(f"%({k})s", url_quote(str(v).encode()))
@@ -50,6 +55,19 @@ class URLs:
 
     def __repr__(self) -> str:
         return f"URLs({self._config!r})"
+
+
+def v1_urls() -> URLs:
+    """URLs instance pointing at the v1 API endpoints.
+
+    Versioned Data Store APIs go back to 1.0.0 and the tailor EPCS API is
+    unversioned in v1 (see endpoints.ini history).
+    """
+    urls = URLs()
+    for opt in ("version_os", "version_browse", "version_download", "version_epcs"):
+        urls.set("DEFAULT", opt, "1.0.0")
+    urls.set("tailor", "epcs", "%(api)s/epcs")
+    return urls
 
 
 class Credentials(NamedTuple):
@@ -195,10 +213,7 @@ class AccessToken(BaseToken):
         self.credentials = Credentials(*credentials)
         self.validity_period = validity
         if urls is None:
-            urls = URLs()
-            # update endpoints to target v1 API
-            for opt in ("version_os", "version_browse", "version_download"):
-                urls.set("DEFAULT", opt, "1.0.0")
+            urls = v1_urls()
         self.urls = urls
         self.cache = cache
 

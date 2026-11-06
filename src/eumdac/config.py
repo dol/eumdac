@@ -101,6 +101,26 @@ class Config:
     def get(self, name: str, fallback: Any = None) -> Any:
         return self._values.get(name.lower(), fallback)
 
+    def with_overrides(self, **overrides: str) -> "Config":
+        """Return a new Config with the given keys overridden.
+
+        All values are re-resolved afterwards, so overriding a key that
+        others interpolate (e.g. ``version_os``) also updates every key
+        referencing it (e.g. ``datastore_search``). Unknown keys raise
+        KeyError, same as __setitem__.
+        """
+        unknown = [k for k in overrides if k.lower() not in self._values]
+        if unknown:
+            raise KeyError(f"cannot override unknown config key(s): {sorted(unknown)}")
+        clone = Config.__new__(Config)
+        clone._env = self._env
+        clone._raw = dict(self._raw)
+        clone._raw.update({k.lower(): ("", v) for k, v in overrides.items()})
+        clone._values = {
+            k: clone._resolve(section, value, ()) for k, (section, value) in clone._raw.items()
+        }
+        return clone
+
     # --- properties ------------------------------------------------------
 
     @property

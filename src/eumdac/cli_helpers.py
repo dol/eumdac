@@ -23,7 +23,7 @@ from eumdac.logging import logger
 from eumdac.product import ProductError
 from eumdac.signals import signal_registry
 from eumdac.tailor_models import Chain, Filter, Quicklook, RegionOfInterest
-from eumdac.token import AccessToken, AnonymousAccessToken, OAuth2Token
+from eumdac.token import AccessToken, AnonymousAccessToken, OAuth2Token, v1_urls
 
 
 def validate_daily_window_args(
@@ -103,7 +103,7 @@ def get_datastore(args: argparse.Namespace, anonymous_allowed: bool = False) -> 
             creds = load_credentials()
         except CredentialsFileNotFoundError as exc:
             if anonymous_allowed:
-                return DataStore(AnonymousAccessToken())
+                return DataStore(AnonymousAccessToken(urls=v1_urls()))
             else:
                 raise EumdacError("No credentials found! Please set credentials!") from exc
 

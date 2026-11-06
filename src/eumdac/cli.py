@@ -159,7 +159,18 @@ def set_credentials(values: Iterable[str]) -> None:
 def auth(
     args: argparse.Namespace, _client: Any | None = None, _eumdac_dir: str | None = None
 ) -> None:
-    """auth entry point."""
+    """auth entry point.
+
+    v2 (OAuth2/CAS) only. For v1 authentication use 'eumdac set-credentials'
+    followed by 'eumdac token --v1'.
+    """
+    if getattr(args, "v1", False):
+        logger.error(
+            "'auth' is a v2-only command. For v1 authentication run "
+            "'eumdac set-credentials <key> <secret>' instead."
+        )
+        sys.exit(1)
+
     client = _client
     if client is None:
         urls = URLs()
