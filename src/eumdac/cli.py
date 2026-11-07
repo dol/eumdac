@@ -679,6 +679,10 @@ def search(args: argparse.Namespace) -> None:
 
 def download(args: argparse.Namespace) -> None:
     """eumdac download entrypoint"""
+    if not args.query and not args.collection:
+        if args.product:
+            raise ValueError("Downloading specific products with -p also requires -c COLLECTION.")
+        raise ValueError("Please provide a search with -q QUERY or -c COLLECTION.")
     datastore = get_datastore(args)
     products: SearchResults | Collection[Product]
     collection: str
@@ -1183,14 +1187,13 @@ def local_tailor(args: argparse.Namespace) -> None:
 
 def tailor_post_job(args: argparse.Namespace) -> None:
     """eumdac tailor post entrypoint"""
+    if not args.collection or not args.product or not args.chain:
+        raise ValueError("Please provide collection ID, product ID and a chain file!")
 
     datastore = get_datastore(args)
     datatailor = get_datatailor(args)
     collection_id = args.collection
     product_ids = args.product
-
-    if not args.collection or not args.product or not args.chain:
-        raise ValueError("Please provide collection ID, product ID and a chain file!")
 
     chain = parse_arguments_resources(args.chain, datatailor, resource="chains")
     products = [datastore.get_product(collection_id, product_id) for product_id in product_ids]

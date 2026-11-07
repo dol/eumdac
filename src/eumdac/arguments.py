@@ -359,6 +359,11 @@ def build_eumdac_parser(
             search_argument_parser,
         ],  # this inherits collection lists
     )
+    # Unlike 'search', download can also target explicit product ids (-p), so
+    # -q/-c are validated in the command handler with a clearer message.
+    for group in parser_download._mutually_exclusive_groups:
+        if any(action.dest == "collection" for action in group._group_actions):
+            group.required = False
     parser_download.add_argument(
         "-p", "--product", nargs="*", help="id of the product(s) to download"
     )
