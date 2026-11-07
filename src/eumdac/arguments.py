@@ -84,11 +84,14 @@ def build_eumdac_parser(
 
     common_parser = argparse.ArgumentParser(add_help=False)
     common_parser.add_argument("--test", action="store_true", help=argparse.SUPPRESS)
+    # The flags below also exist on the top-level parser. Use default=SUPPRESS so
+    # that, when given before the subcommand (e.g. 'eumdac -v search ...'), the
+    # subparser does not overwrite the already-parsed value with its default.
     common_parser.add_argument(
         "-v",
         "--verbose",
         action="count",
-        default=0,
+        default=argparse.SUPPRESS,
         help="increase output verbosity (can be provided multiple times)",
     )
     common_parser.add_argument(
@@ -96,16 +99,19 @@ def build_eumdac_parser(
         "--yes",
         help="set any confirmation value to 'yes' automatically",
         action="store_true",
+        default=argparse.SUPPRESS,
     )
     common_parser.add_argument(
         "--debug",
         help="show additional debugging info",
         action="store_true",
+        default=argparse.SUPPRESS,
     )
     common_parser.add_argument(
         "--trace",
         help="show additional debugging info and detailed traces",
         action="store_true",
+        default=argparse.SUPPRESS,
     )
     # Avoid user support messages
     common_parser.add_argument(
@@ -482,7 +488,8 @@ def build_eumdac_parser(
         aliases=["subs"],
         description="Manage subscriptions to data published in collections.",
         help="manage subscriptions",
-        epilog="example: %(prog)s -c EO:EUM:DAT:MSG:CLM",
+        epilog="example: %(prog)s add -c EO:EUM:DAT:0409 --tag OLCI_L1B_S3A",
+        parents=[common_parser],
     )
     StandardArgs.add_defaulthelp_argument(parser_subscription)
     subscription_subparsers = parser_subscription.add_subparsers(dest="subscription_command")
@@ -911,6 +918,7 @@ def build_eumdac_parser(
         "housekeep",
         description="Perform housekeeping of the order directories",
         help="cleanup past orders",
+        parents=[common_parser],
     )
     housekeep_parser.set_defaults(func=order)
     for action in ["status", "resume", "restart", "delete"]:
