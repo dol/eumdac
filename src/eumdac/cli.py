@@ -596,6 +596,11 @@ def _parse_timerange(args: argparse.Namespace) -> tuple[datetime, datetime]:
     else:
         start = args.dtstart
         end = args.dtend
+    if start is not None and end is not None and start > end:
+        logger.warning(
+            f"The start date/time ({start.isoformat()}) is after the end date/time "
+            f"({end.isoformat()}); no products will match this range."
+        )
     return start, end
 
 
