@@ -15,7 +15,7 @@ def creds(monkeypatch):
     monkeypatch.setattr("eumdac.cli_helpers.load_credentials", lambda: ("key", "secret"))
     monkeypatch.setattr(
         "eumdac.cli_helpers.get_auth_credentials_from_env",
-        lambda emit_warning=True: Creds(user="user", pw="password"),
+        lambda: Creds(user="user", pw="password"),
     )
     return Creds(user="user", pw="password")
 

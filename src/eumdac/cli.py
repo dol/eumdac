@@ -310,7 +310,10 @@ def token(args: argparse.Namespace) -> None:
                 manager.update_token(force_recreate=True)
             except EumdacError:
                 logger.error("Recreation failed.")
-                logger.error("Run 'eumdac auth' manually to authenticate again.")
+                logger.error(
+                    "Run 'eumdac auth --interactive' (or set EUMDAC_USER and EUMDAC_PW) "
+                    "to authenticate again."
+                )
                 raise
 
     _display_tokens(tokens_file, args.verbose)

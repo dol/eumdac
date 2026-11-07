@@ -10,7 +10,7 @@ from typing import Any
 
 import yaml
 
-from eumdac.auth import AuthError, Creds
+from eumdac.auth import AuthError, Creds, NoCredentialsProvidedError
 from eumdac.collection import SearchResults
 from eumdac.config import config
 from eumdac.datastore import DataStore
@@ -76,20 +76,40 @@ class CredentialsFileNotFoundError(EumdacError):
     """Error that will be raised when no credentials file is found"""
 
 
-def get_auth_credentials_from_env(emit_warning=True) -> Creds:
-    not_found = []
-    for var in ["EUMDAC_USER", "EUMDAC_PW"]:
-        if var not in os.environ:
-            not_found.append(var)
+def get_auth_credentials_from_env() -> Creds:
+    """Load credentials from the EUMDAC_USER and EUMDAC_PW environment variables.
+
+    Raises an AuthError naming the missing variables and how to provide them.
+    Callers that can fall back to a stored token catch AuthError silently.
+    """
+    not_found = [var for var in ("EUMDAC_USER", "EUMDAC_PW") if not os.environ.get(var)]
     if not_found:
-        if emit_warning:
-            logger.warning(
-                f"{' and '.join(not_found)} environment variable{'s' if len(not_found) > 1 else ''} not defined."
-            )
+        missing = " and ".join(not_found)
         raise AuthError(
-            f"Unable to get credentials from environment variable{'s' if len(not_found) > 1 else ''} {' and '.join(not_found)}"
+            f"Cannot get credentials: {missing} {'is' if len(not_found) == 1 else 'are'} not set. "
+            "Set the EUMDAC_USER and EUMDAC_PW environment variables, "
+            "or run 'eumdac auth --interactive' to enter them interactively."
         )
     return Creds(user=os.environ["EUMDAC_USER"], pw=os.environ["EUMDAC_PW"])
+
+
+def _usable_stored_token(token: OAuth2Token) -> OAuth2Token:
+    """Return the stored token after checking it can still be used.
+
+    Without EUMDAC_USER/EUMDAC_PW an expired (or unreadable) token file
+    cannot be refreshed, which would otherwise surface as a cryptic error
+    mid-command. Fail fast with an actionable message instead.
+    """
+    try:
+        token.manager.update_token()
+    except NoCredentialsProvidedError as exc:
+        raise AuthError(
+            "Your saved token has expired and cannot be refreshed because no "
+            "username and password are available. Set the EUMDAC_USER and "
+            "EUMDAC_PW environment variables, or run 'eumdac auth --interactive' "
+            "to authenticate again."
+        ) from exc
+    return token
 
 
 def get_datastore(args: argparse.Namespace, anonymous_allowed: bool = False) -> Any:
@@ -112,10 +132,10 @@ def get_datastore(args: argparse.Namespace, anonymous_allowed: bool = False) -> 
         # v2
         token = OAuth2Token()
         try:
-            creds = get_auth_credentials_from_env(emit_warning=False)
+            creds = get_auth_credentials_from_env()
         except AuthError:
             if token.manager.tokens_file.exists():
-                return DataStore(token)
+                return DataStore(_usable_stored_token(token))
             elif anonymous_allowed:
                 return DataStore(AnonymousAccessToken())
             raise
@@ -144,11 +164,11 @@ def get_datatailor(args: argparse.Namespace, token: AccessToken | OAuth2Token | 
         # v2
         token = OAuth2Token()
         try:
-            creds = get_auth_credentials_from_env(emit_warning=False)
+            creds = get_auth_credentials_from_env()
             token = token.set_credentials(creds)
         except AuthError:
             if token.manager.tokens_file.exists():
-                return DataTailor(token)
+                return DataTailor(_usable_stored_token(token))
             raise
 
     logger.info("Using Data Tailor Web Service")

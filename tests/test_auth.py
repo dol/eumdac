@@ -17,7 +17,9 @@ from eumdac.auth import (
     OAuth2TokenManager,
 )
 from eumdac.cli import auth, get_auth_credentials_from_env
+from eumdac.cli_helpers import get_datastore, get_datatailor
 from eumdac.logging import init_logger
+from eumdac.token import AnonymousAccessToken
 
 init_logger("DEBUG")
 
@@ -57,6 +59,77 @@ class TestEnvironmentInteraction:
 
         with pytest.raises(AuthError) as ctx:
             get_auth_credentials_from_env()
+        assert "EUMDAC_USER" in str(ctx.value)
+
+
+class TestStoredTokenFallback:
+    """When env credentials are missing, the stored token must be validated eagerly."""
+
+    @pytest.fixture
+    def no_env_creds(self, monkeypatch):
+        monkeypatch.delenv("EUMDAC_USER", raising=False)
+        monkeypatch.delenv("EUMDAC_PW", raising=False)
+
+    @staticmethod
+    def _args():
+        return argparse.Namespace(test=False, v1=False, local_tailor=None)
+
+    @staticmethod
+    def _token_mock(tokens_file_exists: bool, update_error: Exception | None = None):
+        token = mock.MagicMock()
+        token.manager.tokens_file.exists.return_value = tokens_file_exists
+        if update_error is not None:
+            token.manager.update_token.side_effect = update_error
+        return token
+
+    def test_expired_token_without_credentials_signals_user(self, no_env_creds, monkeypatch):
+        token = self._token_mock(
+            tokens_file_exists=True,
+            update_error=NoCredentialsProvidedError("No credentials provided"),
+        )
+        monkeypatch.setattr("eumdac.cli_helpers.OAuth2Token", lambda: token)
+
+        with pytest.raises(AuthError) as ctx:
+            get_datastore(self._args())
+        message = str(ctx.value)
+        assert "expired" in message
+        assert "EUMDAC_USER" in message and "EUMDAC_PW" in message
+        assert "eumdac auth --interactive" in message
+
+    def test_expired_token_without_credentials_signals_user_for_datatailor(
+        self, no_env_creds, monkeypatch
+    ):
+        token = self._token_mock(
+            tokens_file_exists=True,
+            update_error=NoCredentialsProvidedError("No credentials provided"),
+        )
+        monkeypatch.setattr("eumdac.cli_helpers.OAuth2Token", lambda: token)
+
+        with pytest.raises(AuthError) as ctx:
+            get_datatailor(self._args())
+        assert "expired" in str(ctx.value)
+
+    def test_valid_stored_token_is_used_without_credentials(self, no_env_creds, monkeypatch):
+        token = self._token_mock(tokens_file_exists=True)
+        monkeypatch.setattr("eumdac.cli_helpers.OAuth2Token", lambda: token)
+
+        datastore = get_datastore(self._args())
+        assert datastore.token is token
+        token.manager.update_token.assert_called_once()
+
+    def test_missing_token_file_falls_back_to_anonymous(self, no_env_creds, monkeypatch):
+        token = self._token_mock(tokens_file_exists=False)
+        monkeypatch.setattr("eumdac.cli_helpers.OAuth2Token", lambda: token)
+
+        datastore = get_datastore(self._args(), anonymous_allowed=True)
+        assert isinstance(datastore.token, AnonymousAccessToken)
+
+    def test_missing_token_file_without_anonymous_raises(self, no_env_creds, monkeypatch):
+        token = self._token_mock(tokens_file_exists=False)
+        monkeypatch.setattr("eumdac.cli_helpers.OAuth2Token", lambda: token)
+
+        with pytest.raises(AuthError) as ctx:
+            get_datastore(self._args())
         assert "EUMDAC_USER" in str(ctx.value)
 
     def test_auth_creates_tokens_file(self, monkeypatch, fs):

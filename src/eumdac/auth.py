@@ -510,6 +510,12 @@ class OAuth2TokenManager:
                         response = cause.response
 
                 if response is not None and response.status_code == 401:
+                    if self.creds is None:
+                        raise NoCredentialsProvidedError(
+                            "The saved token has expired and its refresh token is no "
+                            "longer valid, but no username and password are available "
+                            "to create a new one."
+                        ) from exc
                     logger.warning(
                         "Refresh token is invalid, could not refresh access token. "
                         "Attempting to generate a new refresh token using credentials..."
@@ -543,7 +549,11 @@ class OAuth2TokenManager:
 
     def _ensure_credentials(self) -> Creds:
         if self.creds is None:
-            raise NoCredentialsProvidedError("No credentials provided")
+            raise NoCredentialsProvidedError(
+                "No credentials provided and the stored token cannot be refreshed. "
+                "Set the EUMDAC_USER and EUMDAC_PW environment variables, or run "
+                "'eumdac auth --interactive' to authenticate again."
+            )
         return self.creds
 
     def _tokens_or_none(self) -> AuthTokens | None:
