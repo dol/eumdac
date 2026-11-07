@@ -172,7 +172,7 @@ def build_eumdac_parser(
     )
     parser_token.add_argument(
         "--force",
-        help="[v1 only] revokes current token and forces the generation of a new one. Warning: this will effect other processes using the same credentials",
+        help="[v1 only] revokes current token and forces the generation of a new one. Warning: this will affect other processes using the same credentials",
         action="store_true",
     )
 
@@ -403,7 +403,7 @@ def build_eumdac_parser(
     )
     parser_download.add_argument(
         "--local-tailor",
-        help="id of the instance to use for customisating the data",
+        help="id of the instance to use for customising the data",
         metavar="ID",
     )
     dir_group = parser_download.add_mutually_exclusive_group()
@@ -954,7 +954,7 @@ def build_eumdac_parser(
             )
             subparser.add_argument(
                 "--local-tailor",
-                help="id of the instance to use for customisating the data",
+                help="id of the instance to use for customising the data",
                 metavar="ID",
             )
             subparser.add_argument(
@@ -1142,7 +1142,7 @@ def build_download_parser(for_subscription: bool = False) -> argparse.ArgumentPa
     )
     parser_download.add_argument(
         "--local-tailor",
-        help="id of the instance to use for customisating the data",
+        help="id of the instance to use for customising the data",
         metavar="ID",
     )
     dir_group = parser_download.add_mutually_exclusive_group()
@@ -1266,7 +1266,8 @@ def parse_isoformat(input_string: str, time_default: str = "start") -> datetime:
         return datetime.fromisoformat(input_string)
     except ValueError as exc:
         raise argparse.ArgumentTypeError(
-            "The format of the provided date was not recognized.Expecting YYYY-MM-DD[THH[:MM[:SS]]]"
+            "The format of the provided date was not recognized. "
+            "Expecting YYYY-MM-DD[THH[:MM[:SS]]]"
         ) from exc
 
 
@@ -1282,9 +1283,13 @@ def parse_isoformat_end_of_day_default(input_string: str) -> datetime:
 
 # support type for argparse positive int
 def positive_int(value: str) -> int:
-    if int(value) <= 0:
-        raise argparse.ArgumentTypeError(f"{value} is an invalid positive integer")
-    return int(value)
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"'{value}' is not a valid positive integer") from exc
+    if parsed <= 0:
+        raise argparse.ArgumentTypeError(f"'{value}' is not a positive integer")
+    return parsed
 
 
 # support type for argparse filename safe tags

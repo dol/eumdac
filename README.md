@@ -1,6 +1,6 @@
 # EUMDAC - EUMETSAT Data Access Client
 
-**EUMDAC** is the **EUM**ETSAT **D**ata **A**ccess **C**lientIt provides simple access to the EUMETSAT data of all satellite missions. As a Python library, it comes with many methods and helpers to use EUMETSATs APIs and services, like Data Store and Data Tailor. It also provides a variety of useful command line utilities for data search, translation and processing.
+**EUMDAC** is the **EUM**ETSAT **D**ata **A**ccess **C**lient. It provides simple access to the EUMETSAT data of all satellite missions. As a Python library, it comes with many methods and helpers to use EUMETSATs APIs and services, like Data Store and Data Tailor. It also provides a variety of useful command line utilities for data search, translation and processing.
 
 ## Prerequisites
 
@@ -37,7 +37,7 @@ conda install -c eumetsat-forge eumdac
 To install EUMDAC from the development source, clone the repository and install it locally.
 
 ```bash
-git clone https://gitlab.eumetsat.int/dso/dso_usr_sup/eumdac.git
+git clone https://gitlab.eumetsat.int/eumetlab/data-services/eumdac.git
 cd eumdac
 # Install runtime dependencies
 uv sync
@@ -81,11 +81,11 @@ Please see the AUTHORS.txt file for more information.
 
 ## Developer Notes
 
-Please note that the points in this section are only relevant if you can access the development repository. They do not apply to access via the [public mirror](https://gitlab.eumetsat.int/dso/dso_usr_sup/eumdac.git).
+Please note that the points in this section are only relevant if you can access the development repository. They do not apply to access via the [public mirror](https://gitlab.eumetsat.int/eumetlab/data-services/eumdac.git).
 
 ### Contributing
 
-If you feel like something is missing, should work differently or you find a bug in **eumdac**, please [open an issue on gitlab](https://gitlab.eumetsat.int/dso/dso_usr_sup/eumdac-/issues/new) and select the respective template for feature requests, change requests, or bug reports and fill out the sections.
+If you feel like something is missing, should work differently or you find a bug in **eumdac**, please [open an issue on gitlab](https://gitlab.eumetsat.int/eumetlab/data-services/eumdac/issues/new) and select the respective template for feature requests, change requests, or bug reports and fill out the sections.
 
 #### Become a developer
 If you would like to propose an implementation for an issue, please get in contact with the project maintainer, [Rafael de la Hoz Sevilla](https://gitlab.eumetsat.int/rafadelahoz), to become a developer on the gitlab project. 

@@ -251,14 +251,14 @@ def token(args: argparse.Namespace) -> None:
                     )
                 logger.warning("Existing tokens have been revoked as per the  --force parameter")
                 logger.warning(
-                    "Note: this has invalidated any other token already in use, effecting other processes using the same credentials"
+                    "Note: this has invalidated any other token already in use, affecting other processes using the same credentials"
                 )
             if not args.force and args.validity:
                 logger.warning(
                     f"The requested validity of {args.validity} seconds may not be applied if a valid token was already available"
                 )
                 logger.warning(
-                    "Use --force to revoke any current token and get a token with the desired validity, but this will effect other processes using the same credentials"
+                    "Use --force to revoke any current token and get a token with the desired validity, but this will affect other processes using the same credentials"
                 )
             # Report the validity
             logger.warning(f"The following token is valid until {token.expiration}")
@@ -393,7 +393,7 @@ def describe(args: argparse.Namespace) -> None:
     """eumdac describe entrypoint"""
     datastore = get_datastore(args, anonymous_allowed=True)
     if args.filter and (args.collection or args.product):
-        raise ValueError("The -f/--filter flag and can't be used together with -c or -p")
+        raise ValueError("The -f/--filter flag can't be used together with -c or -p")
     if args.collection is None and args.product is None:
         filter = str(args.filter).lower() if args.filter else ""
         for collection in datastore.collections:
