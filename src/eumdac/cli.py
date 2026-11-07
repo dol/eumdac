@@ -969,6 +969,7 @@ def order(args: argparse.Namespace) -> None:
             ],
             column_sep="  ",
         )
+        corrupted: list[str] = []
         for filename in filenames:
             try:
                 order = Order(filename)
@@ -984,7 +985,13 @@ def order(args: argparse.Namespace) -> None:
                         ]
                     )
             except (EumdacError, KeyError, yaml.scanner.ScannerError):
-                logger.error(f"{filename.stem}  is corrupted.")
+                logger.error(f"{filename.stem} is corrupted or incomplete: {filename}")
+                corrupted.append(filename.stem)
+        if corrupted:
+            logger.info(
+                "Corrupted order files can be removed with 'eumdac order delete <ID>', "
+                f"e.g. 'eumdac order delete {corrupted[0]}'"
+            )
         # Notify about the reduced list being shown
         if full_filenames_length > 0:
             logger.info(
