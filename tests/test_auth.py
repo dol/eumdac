@@ -124,6 +124,16 @@ class TestStoredTokenFallback:
         datastore = get_datastore(self._args(), anonymous_allowed=True)
         assert isinstance(datastore.token, AnonymousAccessToken)
 
+    def test_expired_token_falls_back_to_anonymous_when_allowed(self, no_env_creds, monkeypatch):
+        token = self._token_mock(
+            tokens_file_exists=True,
+            update_error=NoCredentialsProvidedError("No credentials provided"),
+        )
+        monkeypatch.setattr("eumdac.cli_helpers.OAuth2Token", lambda: token)
+
+        datastore = get_datastore(self._args(), anonymous_allowed=True)
+        assert isinstance(datastore.token, AnonymousAccessToken)
+
     def test_missing_token_file_without_anonymous_raises(self, no_env_creds, monkeypatch):
         token = self._token_mock(tokens_file_exists=False)
         monkeypatch.setattr("eumdac.cli_helpers.OAuth2Token", lambda: token)

@@ -135,7 +135,18 @@ def get_datastore(args: argparse.Namespace, anonymous_allowed: bool = False) -> 
             creds = get_auth_credentials_from_env()
         except AuthError:
             if token.manager.tokens_file.exists():
-                return DataStore(_usable_stored_token(token))
+                try:
+                    return DataStore(_usable_stored_token(token))
+                except AuthError:
+                    if not anonymous_allowed:
+                        raise
+                    logger.warning(
+                        "Your saved token has expired and cannot be refreshed; "
+                        "continuing with anonymous access. Set the EUMDAC_USER and "
+                        "EUMDAC_PW environment variables, or run 'eumdac auth "
+                        "--interactive' to authenticate again."
+                    )
+                    return DataStore(AnonymousAccessToken())
             elif anonymous_allowed:
                 return DataStore(AnonymousAccessToken())
             raise
