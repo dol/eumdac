@@ -86,7 +86,7 @@ def get_auth_credentials_from_env() -> Creds:
     if not_found:
         missing = " and ".join(not_found)
         raise AuthError(
-            f"Cannot get credentials: {missing} {'is' if len(not_found) == 1 else 'are'} not set. "
+            f"Unable to get credentials: {missing} {'is' if len(not_found) == 1 else 'are'} not set.\n"
             "Set the EUMDAC_USER and EUMDAC_PW environment variables, "
             "or run 'eumdac auth --interactive' to enter them interactively."
         )

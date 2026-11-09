@@ -10,7 +10,7 @@ import time
 from datetime import UTC, datetime, timedelta
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import NamedTuple
 from urllib.parse import parse_qs, urlencode, urljoin, urlparse
 
 import requests
@@ -203,10 +203,13 @@ def emulate_browser_requests(
 
     if response.text:
         lowered_response = response.text.lower()
-        if "account is not recognised" in lowered_response:
+        if (
+            "account is not recognised" in lowered_response
+            or "invalid credentials" in lowered_response
+        ):
             raise AuthError(
-                "The authentication server rejected the credentials, please "
-                "please check the provided username and password.\n"
+                "The authentication has failed, please "
+                "review the provided username and password.\n"
                 "The existing token data has not been modified."
             )
 
@@ -408,7 +411,7 @@ class OAuth2TokenManager:
 
     def __init__(
         self,
-        client: Any,
+        client: OAuth2Client,
         tokens_file: str | Path | None = None,
         _wait_for_tokens_timeout: timedelta = timedelta(seconds=3),
         _wait_for_tokens_check_freq: timedelta = timedelta(seconds=0.5),
@@ -486,12 +489,12 @@ class OAuth2TokenManager:
                     return token
 
         if force_recreate:
-            logger.debug("Credentials-based authentication required because of force_recreate set")
+            logger.debug("Using credentials-based authentication")
             return self._write_token_file_from_credentials()
 
         current_token = self._tokens_or_none()
         if current_token is not None and not current_token.expired() and not force_refresh:
-            logger.debug("Returning token from token file")
+            logger.debug("Using token from token file")
             return current_token
 
         if current_token is not None:
