@@ -566,11 +566,10 @@ def subscription_add(
             print_payload(message, logging.DEBUG)
             return
 
-        set_latest_activity(process_file)
-
         if args.print_notifications or args.notifications_only:
             print_payload(message)
         if not args.notifications_only:
+            set_latest_activity(process_file)
             create_order(client, userdata, message, properties=None)
 
     if not mqtt_client:
