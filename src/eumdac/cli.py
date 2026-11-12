@@ -249,7 +249,7 @@ def token(args: argparse.Namespace) -> None:
                         old_token == token._access_token
                         or abs(expires_in - token.validity_period) > token.request_margin
                     )
-                logger.warning("Existing tokens have been revoked as per the  --force parameter")
+                logger.warning("Existing tokens have been revoked as per the --force parameter")
                 logger.warning(
                     "Note: this has invalidated any other token already in use, affecting other processes using the same credentials"
                 )
@@ -273,6 +273,12 @@ def token(args: argparse.Namespace) -> None:
             report_request_error(e.response)
 
         return
+
+    v1_params = []
+    if args.force: v1_params.append("--force")
+    if args.validity: v1_params.append("--validity")
+    if len(v1_params) > 0: 
+        logger.warning(f"Ignoring the following v1 API parameters: {v1_params}")
 
     tokens_file = config.eumdac_home / "tokens"
 

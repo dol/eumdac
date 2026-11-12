@@ -78,7 +78,7 @@ def build_eumdac_parser(
     )
     parser.add_argument(
         "--v1",
-        help="use v1 authentication",
+        help=argparse.SUPPRESS,
         action="store_true",
     )
 
@@ -155,7 +155,7 @@ def build_eumdac_parser(
     parser_token = subparsers.add_parser(
         "token",
         description="Display OAuth2 token information. Optionally refresh the tokens.",
-        help="display OAuth2 token information. Optionally refresh the tokens.",
+        help="display OAuth2 token information, optionally refresh the tokens",
         parents=[common_parser],
     )
     parser_token.add_argument(
@@ -166,13 +166,13 @@ def build_eumdac_parser(
     parser_token.add_argument(
         "--val",
         "--validity",
-        help="[v1 only] duration of the token, in seconds, default: 86400 seconds (1 day)",
+        help=argparse.SUPPRESS,
         dest="validity",
         type=int,
     )
     parser_token.add_argument(
         "--force",
-        help="[v1 only] revokes current token and forces the generation of a new one. Warning: this will affect other processes using the same credentials",
+        help=argparse.SUPPRESS,
         action="store_true",
     )
 
@@ -346,7 +346,7 @@ def build_eumdac_parser(
         "--metadata",
         nargs="?",
         const="DEFAULT",
-        help="metadata fields to return (semicolon-separated) using product properties, e.g. 'product_id;timeliness'",
+        help="print metadata fields (i.e. 'product_id;size;satellite'), leave empty for default set, get the full list with describe --metadata",
     )
     parser_search.set_defaults(func=search)
 
