@@ -275,9 +275,11 @@ def token(args: argparse.Namespace) -> None:
         return
 
     v1_params = []
-    if args.force: v1_params.append("--force")
-    if args.validity: v1_params.append("--validity")
-    if len(v1_params) > 0: 
+    if args.force:
+        v1_params.append("--force")
+    if args.validity:
+        v1_params.append("--validity")
+    if len(v1_params) > 0:
         logger.warning(f"Ignoring the following v1 API parameters: {v1_params}")
 
     tokens_file = config.eumdac_home / "tokens"
