@@ -1073,6 +1073,8 @@ def handle_livefeed(args: argparse.Namespace) -> Any:
 
     # Split arguments for listener and downloader processes
     listener_args = ["subs", "add", "--tag", tag, "--quiet"]
+    if getattr(args, "v1", None):
+        listener_args = ["--v1"] + listener_args
     if args.print_notifications:
         listener_args.append("--print-notifications")
 
@@ -1108,6 +1110,8 @@ def handle_livefeed(args: argparse.Namespace) -> Any:
         str(args.output_dir),
         "--quiet",
     ]
+    if getattr(args, "v1", None):
+        downloader_args = ["--v1"] + downloader_args
     if args.entry:
         downloader_args += ["--entry"]
         downloader_args += [str(e) for e in args.entry]
