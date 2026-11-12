@@ -3,10 +3,10 @@ EUMETSAT
 
 # Maintainers
 Rafa de la Hoz - EUMETSAT
-Joaquin Rodriguez-Guerra - EUMETSAT
 Christopher Saloman - EUMETSAT
 
 # Contributors
+Joaquin Rodriguez-Guerra
 Carlos Horn
 Ben Loveday
 Niklas Jordan

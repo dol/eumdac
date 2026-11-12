@@ -4,7 +4,9 @@
 
 ## Prerequisites
 
-You will need a Python environment to run the library. EUMDAC requires Python **3.11** or higher. We recommend that you install the latest Anaconda Python distribution for your operating system (https://www.anaconda.com/) or use uv to run eumdac e.g. `uvx eumdac` (https://docs.astral.sh/uv/).
+You will need a Python environment to run the library. EUMDAC requires Python **3.11** or higher. 
+
+The [uv package manager](https://docs.astral.sh/uv/) is suggested for working with eumdac.
 
 ## Dependencies
 
@@ -34,7 +36,9 @@ conda install -c eumetsat-forge eumdac
 
 ### Installing from source
 
-To install EUMDAC from the development source, clone the repository and install it locally.
+To install EUMDAC from the development source, clone the repository and install it locally. 
+
+You will need `uv` to follow the instructions below, see [https://docs.astral.sh/uv/]
 
 ```bash
 git clone https://gitlab.eumetsat.int/eumetlab/data-services/eumdac.git
@@ -212,6 +216,7 @@ print(eumdac.__version__)
 ```
 
 ## License
+
 This code is licensed under an MIT license. See file LICENSE.txt for details on the usage and distribution terms. No dependencies are distributed as part of this package.
 
 All product names, logos, and brands are property of their respective owners. All company, product and service names used in this website are for identification purposes only
