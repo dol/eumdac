@@ -233,6 +233,7 @@ def safe_run(
         raise
     except FutureAbortedError:
         logger.debug("Program aborted by user")
+        app.user_aborted = True
         return False
     except Exception as e:
         import logging

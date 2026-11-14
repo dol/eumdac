@@ -56,7 +56,7 @@ class EumdacThreadPoolExecutor(concurrent.futures.ThreadPoolExecutor):
     EUMDAC-specific thread pool executor for coordinating futures
     """
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, name: str = "unnamed", **kwargs: Any) -> None:
         """
         Initialize the EumdacThreadPoolExecutor object.
 
@@ -65,6 +65,7 @@ class EumdacThreadPoolExecutor(concurrent.futures.ThreadPoolExecutor):
         """
         self.functors: list[EumdacFutureFunc] = []
         self.shutdown_requested = False
+        self.name = name
         super().__init__(*args, **kwargs)
 
     def pool_shutdown(self) -> None:
@@ -72,10 +73,11 @@ class EumdacThreadPoolExecutor(concurrent.futures.ThreadPoolExecutor):
         Abort all functions in the 'functors' list and ask them to gracefully shut down.
         """
         self.shutdown_requested = True
-        logger.trace(f"{self} pool_shutdown issued")
+        logger.debug(f"[{self.name}] pool_shutdown start, {len(self.functors)} functors")
         for f in self.functors:
-            logger.trace(f"{self} aborting {f}")
+            logger.trace(f"[{self.name}] aborting {f}")
             f.abort()
+        logger.debug(f"[{self.name}] pool_shutdown done, workers drained")
         return super().shutdown(wait=True, cancel_futures=True)
 
     def pool_submit(

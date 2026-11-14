@@ -55,8 +55,10 @@ class TailorApp:
         datastore: Any,
         datatailor: Any,
     ) -> None:
-        self.server_state_monitor_executor = EumdacThreadPoolExecutor(max_workers=3)
-        self.download_executor = EumdacThreadPoolExecutor(max_workers=2)
+        self.server_state_monitor_executor = EumdacThreadPoolExecutor(
+            name="server_state_monitor_executor", max_workers=3
+        )
+        self.download_executor = EumdacThreadPoolExecutor(name="download_executor", max_workers=2)
         self.datastore = datastore
         self.datatailor = datatailor
         self.order = order

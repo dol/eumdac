@@ -152,8 +152,12 @@ class DownloadApp:
         download_threads: int = 3,
         chunk_size: int | None = None,
     ) -> None:
-        self.download_executor = EumdacThreadPoolExecutor(max_workers=download_threads)
-        self.reassembling_executor = EumdacThreadPoolExecutor(max_workers=None)
+        self.download_executor = EumdacThreadPoolExecutor(
+            name="download_executor", max_workers=download_threads
+        )
+        self.reassembling_executor = EumdacThreadPoolExecutor(
+            name="reassembling_executor", max_workers=None
+        )
         self.order = order
         self.datastore = datastore
         self.check_integrity = integrity
@@ -196,8 +200,13 @@ class DownloadApp:
         tempdirs: set[Path] = set()
 
         def remove_tmp_dirs() -> None:
+            log(
+                EumdacLogger.LOGLEVEL_TRACE,
+                f"remove_tmp_dirs called, {len(tempdirs)} dirs: {tempdirs}",
+            )
             for tempdir in tempdirs:
                 if tempdir.exists():
+                    log(EumdacLogger.LOGLEVEL_TRACE, f"remove_tmp_dirs: removing {tempdir}")
                     shutil.rmtree(tempdir)
 
         signal_registry.register(signal.SIGINT, remove_tmp_dirs)
@@ -394,6 +403,10 @@ class ReassembleChunkFunc(EumdacFutureFunc):
 
         # delete temp dir
         tempdir = next(iter(chunk_dict)).parent
+        log(
+            EumdacLogger.LOGLEVEL_TRACE,
+            f"Reassembling finishing tempdir {tempdir}, aborted={self.aborted}",
+        )
         shutil.rmtree(tempdir, ignore_errors=True)
 
         if success:
@@ -442,6 +455,10 @@ class DownloadChunkFunc(EumdacFutureFunc):
         chunk_range: tuple[int, int] | None,
     ) -> None:
         # Create parent path now that it is needed
+        log(
+            EumdacLogger.LOGLEVEL_TRACE,
+            f"Chunk worker {output.name} writing into {output.parent} (aborted={self.aborted})",
+        )
         output.parent.mkdir(parents=True, exist_ok=True)
         download_object_str = ""
         job_id_debug_label = str(job_id)

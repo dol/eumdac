@@ -709,17 +709,20 @@ def download_order(
         success = False
 
     if not success:
-        # Report the failure
-        logger.error(f"FAILED processing order for {product}")
-        # Including how to retry the download
-        logger.error("In order to try again for this product, do it manually by running:")
-        download_command = f"eumdac download -c {collection} -p {product}"
-        if chain_str:
-            download_command += f' --chain "{chain_str}"'
-        logger.error(f"\t $ {download_command}")
-        # And add the info to the error log
-        if output_dir is not None:
-            errors_logger.add_message(f"Failed to execute $ {download_command}")
+        if getattr(app, "user_aborted", False):
+            logger.info("Order aborted by user")
+        else:
+            # Report the failure
+            logger.error(f"FAILED processing order for {product}")
+            # Including how to retry the download
+            logger.error("In order to try again for this product, do it manually by running:")
+            download_command = f"eumdac download -c {collection} -p {product}"
+            if chain_str:
+                download_command += f' --chain "{chain_str}"'
+            logger.error(f"\t $ {download_command}")
+            # And add the info to the error log
+            if output_dir is not None:
+                errors_logger.add_message(f"Failed to execute $ {download_command}")
     else:
         logger.info(f"SUCCESS processing order for {product}")
 
@@ -1039,14 +1042,18 @@ def _wait_for_startup(process: "Process", name: str, timeout: float = 15.0) -> b
 
 
 def _stop_processes(*processes) -> None:
-    """Terminate processes, ignoring double-shutdown."""
+    """Graceful stop: children already got SIGINT from the terminal's
+    process group and run their own cleanup. Wait for them, escalate
+    to terminate() only if they outlive the grace period."""
     for p in processes:
         try:
-            if p.is_alive():
+            p.join(timeout=30)
+            if p.exitcode is None:
+                logger.debug(f"Process {p.pid} still alive after 30s, terminating")
                 p.terminate()
-            p.join(timeout=5)
+                p.join(timeout=5)
         except (RuntimeError, OSError) as e:
-            logger.debug(f"Failed to stop process {getattr(p, 'pid', '?')}: {e}")
+            logger.debug(f"Failed to stop process {p.pid}: {e}")
 
 
 def handle_livefeed(args: argparse.Namespace) -> Any:
@@ -1181,6 +1188,8 @@ def handle_livefeed(args: argparse.Namespace) -> Any:
         logger.info("Shutting down")
     finally:
         _stop_processes(p_listener, p_downloader)
+        for p in (p_listener, p_downloader):
+            delete_process_file(p.pid)
 
 
 def delete_process_file(pid: int) -> None:

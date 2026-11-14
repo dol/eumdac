@@ -34,6 +34,7 @@ class _SignalHandlerRegistry:
 
     def handler(self, signum: int, frame: Any) -> None:
         # Avoid handling multiple times the same signal for the same PID
+        logger.debug(f"[{os.getpid()}][SIGNAL] SIGINT {signum} delivered to pid {os.getpid()}")
         if (os.getpid(), signum) in self.handled_signals:
             logger.trace(
                 f"[{os.getpid()}][SIGNAL] Not handling signal {sig_num_to_name(signum)} {signum}, already handled"
