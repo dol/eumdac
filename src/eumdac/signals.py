@@ -6,6 +6,14 @@ from collections.abc import Callable
 from pprint import pformat
 from typing import Any, ClassVar
 
+"""Central registry for graceful-shutdown signal handling.
+
+Handlers are recorded per-PID so that forked children inherit the registry
+object (after fork) but only run the callbacks belonging to their own PID.
+A second delivery of the same signal to the same PID forces an immediate
+os._exit(), so a stuck graceful shutdown can never trap the user.
+"""
+
 from eumdac.logging import logger
 
 __all__ = ["signal_registry"]
@@ -67,7 +75,7 @@ def sig_num_to_name(sig_num: int) -> str:
     for name, num in signal.__dict__.items():
         if name.startswith("SIG") and not name.startswith("SIG_") and num == sig_num:
             return name
-    return "UNKNOWN (num: {signum})"
+    return f"UNKNOWN (num: {sig_num})"
 
 
 signal_registry: _SignalHandlerRegistry = _SignalHandlerRegistry()
