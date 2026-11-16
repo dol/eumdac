@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.11"
 
 [[package]]
@@ -295,7 +295,7 @@ wheels = [
 
 [[package]]
 name = "eumdac"
-version = "4.0.0rc2"
+version = "4.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "paho-mqtt" },
