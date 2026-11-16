@@ -38,7 +38,7 @@ conda install -c eumetsat-forge eumdac
 
 To install EUMDAC from the development source, clone the repository and install it locally. 
 
-You will need `uv` to follow the instructions below, see [https://docs.astral.sh/uv/]
+You will need `uv` to follow the instructions below, see https://docs.astral.sh/uv/.
 
 ```bash
 git clone https://gitlab.eumetsat.int/eumetlab/data-services/eumdac.git
