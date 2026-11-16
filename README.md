@@ -9,7 +9,17 @@ Please consult the following documentation for more information:
 
 ## Prerequisites
  
-You will need a python environment to run the library implementation of this code. EUMDAC requires Python 3.7 or higher. We recommend that you install the latest Anaconda Python distribution for your operating system (https://www.anaconda.com/). No prerequisites are identified for running the CLI binary.
+You will need a Python environment to run the library. EUMDAC requires Python **3.11** or higher. 
+
+The [uv package manager](https://docs.astral.sh/uv/) is suggested for working with eumdac.
+
+## Dependencies
+
+The project uses modern tooling and its dependencies are declared in `pyproject.toml`. The runtime dependencies are:
+- `paho-mqtt>=2.1.0`
+- `pyyaml>=6.0.3`
+- `requests>=2.32.5`
+- `urllib3>=2.6.3`
 
 ## Installing the EUMDAC library and CLI
 
@@ -29,12 +39,17 @@ conda install -c eumetsat-forge eumdac
 
 ### Installing from source
 
-To install EUMDAC from the development source, clone the repository and install it locally.
+To install EUMDAC from the development source, clone the repository and install it locally. 
+
+You will need `uv` to follow the instructions below, see https://docs.astral.sh/uv/.
 
 ```bash
 git clone https://gitlab.eumetsat.int/eumetlab/data-services/eumdac.git
 cd eumdac
-pip install .
+# Install runtime dependencies
+uv sync
+# Install the package in development mode
+uv pip install -e .
 ```
 
 ## Using the EUMDAC CLI binaries (no installation required)
@@ -49,12 +64,6 @@ If you feel like something is missing, should work differently or you find a bug
 
 ## Authors
 See AUTHORS.txt for the list of contributors.
-
-## Dependencies
-pyyaml,     License: MIT (LICENSE_MIT.txt),              Copyright 2019 Ingy döt Net,    info: https://anaconda.org/conda-forge/pyyaml/ \
-requests,   License: Apache-2.0 (LICENSE_APACHE_v2.txt), Copyright 2014 Kenneth Reitz,   info: https://anaconda.org/conda-forge/requests  \
-responses,  License: Apache-2.0 (LICENSE_APACHE_v2.txt), Copyright 2015 David Cramer,    info: https://anaconda.org/conda-forge/responses  \
-setuptools, License: MIT (LICENSE_MIT.txt),              Copyright 2020 Jason R. Coombs, info: https://anaconda.org/conda-forge/setuptools  
 
 ## License
  
