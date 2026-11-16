@@ -1,20 +1,15 @@
 import io
-import unittest
-import re
-import os
-import datetime
 import sys
-
-from datetime import datetime, timedelta
-from typing import Dict
-
-from unittest.mock import patch, mock_open, MagicMock
+import unittest
+from datetime import UTC, datetime, timedelta
+from unittest.mock import MagicMock, mock_open, patch
 
 import eumdac
+from eumdac.auth import Creds
 from eumdac.cli import cli
 from eumdac.collection import Collection
 
-from .base import INTEGRATION_TESTING, CONSUMER_KEY, CONSUMER_SECRET
+from .base import EUMDAC_PW, EUMDAC_USER, INTEGRATION_TESTING
 
 
 class CliExit(Exception):
@@ -49,10 +44,9 @@ class TestCommandLineInterface(unittest.TestCase):
         self.addCleanup(patcher.stop)
         return mock
 
-    # @unittest.skipIf(not INTEGRATION_TESTING, "To be tested only on integration testing phase")
-    @unittest.skip("Skipping for integration testing temporarily")
+    @unittest.skipIf(not INTEGRATION_TESTING, "To be tested only on integration testing phase")
     def test_search_timeliness(self):
-        aweekago = datetime.now() - timedelta(days=7)
+        aweekago = datetime.now(tz=UTC) - timedelta(days=7)
         start = aweekago.strftime("%Y-%m-%d")
         end = aweekago.strftime("%Y-%m-%dT03")
         command_line = [
@@ -66,8 +60,10 @@ class TestCommandLineInterface(unittest.TestCase):
             "--limit",
             "3",
         ]
-        with patch.object(eumdac.cli, "load_credentials") as mock_load_credentials:
-            mock_load_credentials.return_value = (CONSUMER_KEY, CONSUMER_SECRET)
+        with patch.object(
+            eumdac.cli_helpers, "get_auth_credentials_from_env"
+        ) as mock_load_credentials:
+            mock_load_credentials.return_value = Creds(EUMDAC_USER, EUMDAC_PW)
             with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
                 cli(command_line + ["--timeliness", "NR"])
                 self.assertRegex(
@@ -83,23 +79,24 @@ class TestCommandLineInterface(unittest.TestCase):
                     "Expected NT products were not received",
                 )
 
-    # @unittest.skipIf(not INTEGRATION_TESTING, "To be tested only on integration testing phase")
-    @unittest.skip("Skipping for integration testing temporarily")
+    @unittest.skipIf(not INTEGRATION_TESTING, "To be tested only on integration testing phase")
     def test_search_orbit_number(self):
         command_line = [
             "search",
             "-c",
             "EO:EUM:DAT:0409",
             "-s",
-            "2022-07-01",
+            "2026-11-05",
             "-e",
-            "2022-07-01T03",
+            "2026-11-05T03",
             "--limit",
             "100",
         ]
         num_full_query_output_lines: int = 0
-        with patch.object(eumdac.cli, "load_credentials") as mock_load_credentials:
-            mock_load_credentials.return_value = (CONSUMER_KEY, CONSUMER_SECRET)
+        with patch.object(
+            eumdac.cli_helpers, "get_auth_credentials_from_env"
+        ) as mock_load_credentials:
+            mock_load_credentials.return_value = Creds(EUMDAC_USER, EUMDAC_PW)
             with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
                 cli(command_line)
                 output = mock_stdout.getvalue()
@@ -107,7 +104,7 @@ class TestCommandLineInterface(unittest.TestCase):
                 num_full_query_output_lines = len(output.split("\n"))
 
             with patch("sys.stdout", new_callable=io.StringIO) as mock_stdout:
-                cli(command_line + ["--orbit", "33172"])
+                cli(command_line + ["--orbit", "44422"])
                 output = mock_stdout.getvalue()
                 self.assertRegex(output, "(.*?.SEN3(\r)?\n)+", "Products not received")
                 self.assertGreater(num_full_query_output_lines, len(output.split("\n")))

@@ -1,17 +1,15 @@
 import argparse
 import json
 import multiprocessing
-import os
-import signal
 import time
 import uuid
 from datetime import datetime, timedelta
-from multiprocessing import Pipe, Process
+from multiprocessing import Pipe
 from types import SimpleNamespace
 
 import pytest
-from sh import eumdac
 
+import eumdac.cli_subscriptions as cs
 from eumdac.cli import subscription
 from eumdac.cli_subscriptions import (
     OrderEventHandler,
@@ -233,7 +231,6 @@ class FakeOrderEventHandler(OrderEventHandler):
         self.conn = conn
 
     def handle(self, object):
-        print(f"handled {object}")
         self.conn.send(f"Handled {object}")
 
 
@@ -246,6 +243,18 @@ def test_orders_will_be_picked_up_by_download_subscriptions(tmp_path):
     ctx = multiprocessing.get_context("fork")
 
     def download():
+        from eumdac.cli_subscriptions import Observer
+
+        # Signal the parent once the observer is polling, so the order file is
+        # guaranteed to be created after its initial directory snapshot.
+        original_start = Observer.start
+
+        def start_and_signal(self):
+            original_start(self)
+            c_sending.send("observer-started")
+
+        Observer.start = start_and_signal
+
         event_handler = FakeOrderEventHandler(c_sending)
         subscription(
             argparse.Namespace(
@@ -269,18 +278,29 @@ def test_orders_will_be_picked_up_by_download_subscriptions(tmp_path):
 
     p = ctx.Process(target=download)
     p.start()
-    time.sleep(0.1)  # Thread needs some setup time for being ready and listening
+    # Wait until the child's observer is polling before creating the order file
+    assert c_receiving.poll(10), "download process never started its observer"
+    assert c_receiving.recv() == "observer-started"
 
     order = SubscriptionOrder(order_dir=order_dir)
     order.initialize(None, [], None, None, None, tag=tag)
-    time.sleep(0.1)  # Thread needs some time for notifying about the new file
+
+    # Wait until the observer has handled the new order file (poll interval is 0.1s)
+    deadline = time.monotonic() + 10
+    events = []
+    while time.monotonic() < deadline:
+        while c_receiving.poll(0.1):
+            events.append(c_receiving.recv())
+        if any("Handled" in str(x) for x in events):
+            break
+    else:
+        raise AssertionError(f"order was never handled, got events: {events}")
 
     p.kill()
-    events = []
     while c_receiving.poll(0.5):
         events.append(c_receiving.recv())
     assert len(list(order_dir.glob("*.yml"))) == 1
-    assert any(["Handled" in str(x) for x in events])
+    assert any("Handled" in str(x) for x in events)
 
 
 def t(num):
@@ -375,9 +395,6 @@ def test_time_outside_window_right():
     assert not TimeWindow(t(5), t(10)).contains(t(11))  # 11 is outside the window
 
 
-import eumdac.cli_subscriptions as cs
-
-
 def test_extract_payload_just_datetime():
     # No start_datetime or end_datetime
     data = '{"id":"07d6872a-4f56-408e-8683-db75f2eb9f05","conformsTo":["http://wis.wmo.int/spec/wnm/1/conf/core"],"type":"Feature","geometry":null,"properties":{"pubtime":"2025-11-11T11:18:16.149Z","data_id":"MSG4-SEVI-MSGCLMK-0100-0100-20251111110500.000000000Z-NA","datetime":"2025-11-11T11:05:00Z"},"links":[{"href":"https://user.eumetsat.int/api-definitions/data-store-download-api","rel":"service-doc","type":"text/html"},{"href":"https://api.eumetsat.int/data/download/1.0.0/collections/EO%3AEUM%3ADAT%3AMSG%3ARSS-CLM/products/MSG4-SEVI-MSGCLMK-0100-0100-20251111110500.000000000Z-NA","rel":"canonical","type":"application/zip","length":111},{"href":"https://api.eumetsat.int/data/browse/1.0.0/collections/EO%3AEUM%3ADAT%3AMSG%3ARSS-CLM/products/MSG4-SEVI-MSGCLMK-0100-0100-20251111110500.000000000Z-NA?format=json","rel":"service-meta","type":"application/json"}],"_eumetsat_product_information":{"parentIdentifier":"EO:EUM:DAT:MSG:RSS-CLM","platform":"MSG4","productType":"MSGCLMK"}}'
@@ -396,6 +413,8 @@ def test_extract_payload_just_datetime():
         sensing_start = payload["properties"].get("datetime")
     if not sensing_end:
         sensing_end = payload["properties"].get("datetime")
+    assert sensing_start == datetime(2025, 11, 11, 11, 5, 0)
+    assert sensing_end == datetime(2025, 11, 11, 11, 5, 0)
 
 
 def test_extract_payload_start_datetime():
@@ -417,3 +436,5 @@ def test_extract_payload_start_datetime():
         sensing_start = payload["properties"].get("datetime")
     if not sensing_end:
         sensing_end = payload["properties"].get("datetime")
+    assert sensing_start == datetime(2025, 11, 11, 11, 30, 12, 610000)
+    assert sensing_end == datetime(2025, 11, 11, 11, 34, 19, 878000)

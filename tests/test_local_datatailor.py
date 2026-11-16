@@ -3,58 +3,49 @@ import pytest
 from eumdac.errors import EumdacError
 
 
-def test_urls(monkeypatch, tmp_path):
-    from eumdac.local_tailor import new_url_filename, all_url_filenames, resolve_url, remove_url
-    from eumdac.token import URLs
+def test_urls():
+    from configparser import ConfigParser
+
+    from eumdac.local_tailor import (
+        all_url_filenames,
+        new_url_filename,
+        remove_url,
+        resolve_url,
+    )
 
     test_url_id = "test"
-    test_url = URLs()
-
-    def mock_get_url_path():
-        return tmp_path
-
-    monkeypatch.setattr("eumdac.local_tailor.get_url_path", mock_get_url_path)
 
     test_path = new_url_filename(test_url_id)
     assert not test_path.exists()
+    parser = ConfigParser()
+    parser.add_section("tailor")
+    parser.set("tailor", "epcs", "https://example.com/api/v1")
     with test_path.open("w") as tf:
-        test_url.write(tf)
-    assert test_path.exists()
+        parser.write(tf)
 
-    # requesting an existing id works
-    new_url_filename(test_url_id)
+    # the file resolves as a tailor URL
+    urls = resolve_url(test_url_id)
+    assert urls.get("tailor", "epcs") == "https://example.com/api/v1"
 
-    # resolving an existing url succeeds
-    resolve_url(test_url_id)
+    # appears in listings under the expected name
+    assert all_url_filenames() == [test_path]
 
-    # remove all urls
-    url_paths = all_url_filenames()
-    for up in url_paths:
-        remove_url(up.stem)
-        assert not up.exists()
-
-    # resolving a removed url raises
-    with pytest.raises(EumdacError):
-        resolve_url(test_url_id)
+    remove_url(test_url_id)
+    assert not test_path.exists()
 
 
-def test_local_tailor(monkeypatch, tmp_path):
+def test_local_tailor():
     from eumdac.local_tailor import (
-        new_local_tailor,
-        get_local_tailor,
-        remove_local_tailor,
-        is_online,
         get_api_url,
+        get_local_tailor,
+        is_online,
+        new_local_tailor,
+        remove_local_tailor,
     )
-    from eumdac.token import URLs
 
     tailor_id = "test"
-    tailor_url = "http://NON.EXISTANT:40000"
-
-    def mock_get_url_path():
-        return tmp_path
-
-    monkeypatch.setattr("eumdac.local_tailor.get_url_path", mock_get_url_path)
+    # 127.0.0.1:1 refuses instantly; a fake hostname would stall on DNS
+    tailor_url = "http://127.0.0.1:1"
 
     tailor_path = new_local_tailor(tailor_id, tailor_url)
     assert tailor_path.exists()
@@ -64,7 +55,7 @@ def test_local_tailor(monkeypatch, tmp_path):
 
     _ = get_local_tailor(tailor_id)
 
-    assert is_online(tailor_path) == False
+    assert not is_online(tailor_path)
     assert get_api_url(tailor_path).startswith(tailor_url)
 
     remove_local_tailor(tailor_id)

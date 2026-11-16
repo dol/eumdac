@@ -1,16 +1,22 @@
 # EUMDAC - EUMETSAT Data Access Client
 
-**EUMDAC** is the **EUM**ETSAT **D**ata **A**ccess **C**lientIt provides simple access to the EUMETSAT data of all satellite missions. As a Python library, it comes with many methods and helpers to use EUMETSATs APIs and services, like Data Store and Data Tailor. It also provides a variety of useful command line utilities for data search, translation and processing.
+**EUMDAC** is the **EUM**ETSAT **D**ata **A**ccess **C**lient. It provides simple access to the EUMETSAT data of all satellite missions. As a Python library, it comes with many methods and helpers to use EUMETSATs APIs and services, like Data Store and Data Tailor. It also provides a variety of useful command line utilities for data search, translation and processing.
 
 ## Prerequisites
- 
-You will need a python environment to run the library implementation of this code. EUMDAC requires Python 3.7 or higher. We recommend that you install the latest Anaconda Python distribution for your operating system (https://www.anaconda.com/).
+
+You will need a Python environment to run the library. EUMDAC requires Python **3.11** or higher. 
+
+The [uv package manager](https://docs.astral.sh/uv/) is suggested for working with eumdac.
 
 ## Dependencies
-pyyaml,     License: MIT (LICENSE_MIT.txt),              Copyright 2019 Ingy döt Net,    info: https://anaconda.org/conda-forge/pyyaml/ \
-requests,   License: Apache-2.0 (LICENSE_APACHE_v2.txt), Copyright 2014 Kenneth Reitz,   info: https://anaconda.org/conda-forge/requests  \
-responses,  License: Apache-2.0 (LICENSE_APACHE_v2.txt), Copyright 2015 David Cramer,    info: https://anaconda.org/conda-forge/responses  \
-setuptools, License: MIT (LICENSE_MIT.txt),              Copyright 2020 Jason R. Coombs, info: https://anaconda.org/conda-forge/setuptools  
+
+The project uses modern tooling and its dependencies are declared in `pyproject.toml`. The runtime dependencies are:
+- `paho-mqtt>=2.1.0`
+- `pyyaml>=6.0.3`
+- `requests>=2.32.5`
+- `urllib3>=2.6.3`
+
+Development dependencies (for linting, formatting, testing, type checking) are grouped under the `dev` dependency group and can be installed with `uv`.
 
 ## Installing EUMDAC
 
@@ -30,13 +36,48 @@ conda install -c eumetsat-forge eumdac
 
 ### Installing from source
 
-To install EUMDAC from the development source, clone the repository and install it locally.
+To install EUMDAC from the development source, clone the repository and install it locally. 
+
+You will need `uv` to follow the instructions below, see https://docs.astral.sh/uv/.
 
 ```bash
-git clone https://gitlab.eumetsat.int/dso/dso_usr_sup/eumdac.git
+git clone https://gitlab.eumetsat.int/eumetlab/data-services/eumdac.git
 cd eumdac
-pip install .
+# Install runtime dependencies
+uv sync
+# Install the package in development mode
+uv pip install -e .
 ```
+
+You can also build a distribution with:
+
+```bash
+uv build
+```
+
+### Configuration via Environment Variables
+
+All eumdac settings can be configured via `$EUMDAC_*` environment variables:
+
+| Variable | Purpose |
+|----------|---------|
+| `$EUMDAC_HOME` | Override `~/.eumdac` base directory |
+| `$EUMDAC_ENDPOINTS` | Path to custom `endpoints.ini` file |
+| `$EUMDAC_<SECTION>_<KEY>` | Override any endpoint (e.g., `$EUMDAC_API`, `$EUMDAC_TAILOR_EPCS`) |
+
+Reserved variables (`$EUMDAC_USER`, `$EUMDAC_PW`) are handled separately for authentication.
+
+**Example:**
+```bash
+# Point at a dev/proxy instance
+export EUMDAC_API="http://localhost:8080"
+export EUMDAC_USERP="http://localhost:8081"
+
+python -c "from eumdac.token import URLs; print(URLs().get('token', 'token'))"
+# → http://localhost:8080/token
+```
+**Precedence:** env vars > config file > defaults.
+
 
 ## Authors
 
@@ -44,12 +85,11 @@ Please see the AUTHORS.txt file for more information.
 
 ## Developer Notes
 
-Please note that the points in this section are only relevant if you can access the development repository. They do not apply to access via the [public mirror](https://gitlab.eumetsat.int/dso/dso_usr_sup/eumdac.git).
+Please note that the points in this section are only relevant if you can access the development repository. They do not apply to access via the [public mirror](https://gitlab.eumetsat.int/eumetlab/data-services/eumdac.git).
 
 ### Contributing
 
-If you feel like something is missing, should work differently or you find a bug in **eumdac**, please [open an issue on gitlab](https://gitlab.eumetsat.int/dso/dso_usr_sup/eumdac-/issues/new) and select the 
-respective template for feature requests, change requests, or bug reports and fill out the sections.
+If you feel like something is missing, should work differently or you find a bug in **eumdac**, please [open an issue on gitlab](https://gitlab.eumetsat.int/eumetlab/data-services/eumdac/issues/new) and select the respective template for feature requests, change requests, or bug reports and fill out the sections.
 
 #### Become a developer
 If you would like to propose an implementation for an issue, please get in contact with the project maintainer, [Rafael de la Hoz Sevilla](https://gitlab.eumetsat.int/rafadelahoz), to become a developer on the gitlab project. 
@@ -62,16 +102,20 @@ A *Draft* MR will already enable gitlab to run style checks and simplified unit 
 If your MR passes all tests and is accepted by the reviewers, the final decision on when or at all to merge is on the maintainer (product owner). Please be aware, that there could be merge conflicts with other MRs or simply just other solution candidates.
 
 #### Testing
-You can avoid failing pipelines by local testing. We are using `flake8`, `black` and `pytest`, which you can already use locally.
+You can avoid failing pipelines by local testing. We use `ruff` (linting and
+formatting), `ty` (type checking) and `pytest`, all managed with `uv`.
 
 ```bash
-pip install .[test] black flake8
-flake8 eumdac/ tests/ setup.py
-black -l 100 eumdac/ tests/ setup.py
-pytest --cov eumdac --cov-report=term-missing --full-trace
+uv sync                             # install dependencies into .venv
+uv run ruff check                   # lint
+uv run ruff format --check          # formatting
+uv run ty check                     # type check
+uv run pytest -m "not integration"  # fast, offline-safe tests
+uv run pytest                       # full suite (integration needs credentials)
 ```
 
-Or you can use `tox` and `tox-conda` to run the entire testing pipeline.
+Integration tests hit live EUMETSAT APIs and require `EUMDAC_USER` and
+`EUMDAC_PW` to be set (see *Mocking in Tests* below).
 
 ### Mocking in Tests
 
@@ -93,9 +137,7 @@ assert token.access_token == "mock_token_value"
 # mocking a Collection
 datastore = DataStore(token)
 my_collection = Collection("MY-COLLECTION-ID", datastore)
-my_collection._properties = {
-    "title": "THE COLLECTION TITLE"
-}
+my_collection._properties = {"title": "THE COLLECTION TITLE"}
 
 assert my_collection.title == "THE COLLECTION TITLE"
 ```
@@ -109,7 +151,7 @@ class MyTest(DataServiceTestCase):
         # this is intended to hit real endpoints
         ...
 
-    @unittest.skipIf(INTEGRATION_TESTING, "Reason for sipping, e.g. irreproducible on demand!")
+    @unittest.skipIf(INTEGRATION_TESTING, "Reason for skipping, e.g. irreproducible on demand!")
     def test_something_else(self):
         # this should never leave the system
         url = "https://www.foo.bar"
@@ -118,23 +160,63 @@ class MyTest(DataServiceTestCase):
         assert response.json() == {"data": "the data"}
 ```
 
-Note, that in order to hit real endpoints, the environment variables `CONSUMER_KEY` and `CONSUMER_SECRET` need to be set in the test environment. For example;
+Note, that in order to hit real endpoints, the environment variables `CONSUMER_KEY`, `CONSUMER_SECRET`, `EUMDAC_USER` and `EUMDAC_PW` need to be set in the test environment. At the moment there is a transition to a new authentication mechanism which requires `EUMDAC_USER` and `EUMDAC_PW` to be set. As the migration is not fully completed at the moment, some tests still require the `CONSUMER_KEY` and `CONSUMER_SECRET` from the old authentication API. This is why to have set all 4 variables when running the integration tests at the moment.
+For example, re-recording the frozen responses would work like this:
 
 ```bash
-CONSUMER_KEY=abc CONSUMER_SECRET=xyz tox -e integration
+INTEGRATION_TESTING= on CONSUMER_KEY=abc CONSUMER_SECRET=xyz EUMDAC_USER=user EUMDAC_PW=pw uv run pytest
 ```
-Or in order to re-record the responses, run
-```bash
-# re-record everything
-INTEGRATION_TESTING=on CONSUMER_KEY=abc CONSUMER_SECRET=xyz pytest
-# re-record responses for a specific test file, e.g. token tests
-INTEGRATION_TESTING=on CONSUMER_KEY=abc CONSUMER_SECRET=xyz pytest tests/test_token.py
-```
-
 More information about the mock object library you can find in the [python documentation](https://docs.python.org/3/library/unittest.mock.html).
 
+### Version Management
+
+**Single source of truth:** `pyproject.toml`. Never edit `_meta.py` manually.
+
+```bash
+# View
+uv version
+
+# Bump
+uv version patch     # 4.0.0 → 4.0.1
+uv version minor     # 4.0.0 → 4.1.0
+uv version major     # 4.0.0 → 5.0.0
+
+# Exact (including dev suffixes)
+uv version 4.0.1.dev0
+```
+
+#### Release flow
+
+```bash
+# 1. Set release version
+uv version 4.2.1
+
+# 2. Commit and tag
+git add pyproject.toml
+git commit -m "Bump to 4.2.1"
+git tag v4.2.1
+git push --follow-tags
+```
+
+#### Dev versions
+
+Use explicit PEP 440 strings:
+
+```bash
+uv version 4.0.1.dev0   # development build
+uv version 4.0.1        # strip suffix for release
+```
+
+#### Runtime
+
+```python
+import eumdac
+
+print(eumdac.__version__)
+```
+
 ## License
- 
+
 This code is licensed under an MIT license. See file LICENSE.txt for details on the usage and distribution terms. No dependencies are distributed as part of this package.
 
 All product names, logos, and brands are property of their respective owners. All company, product and service names used in this website are for identification purposes only

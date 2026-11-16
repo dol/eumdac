@@ -1,7 +1,7 @@
 import pytest
-from eumdac.token import AccessToken
-from eumdac.datastore import DataStore, DataStoreError, Product
+
 from eumdac.collection import Collection
+from eumdac.datastore import DataStore, Product
 
 from .base import DataServiceTestCase
 
@@ -9,8 +9,7 @@ from .base import DataServiceTestCase
 class TestDataStore(DataServiceTestCase):
     def setUp(self):
         super().setUp()
-        self.token = AccessToken(self.credentials)
-        self.datastore = DataStore(token=self.token)
+        self.datastore = DataStore(token=self.oauth2token)
 
     def test_property_collections(self):
         collections = self.datastore.collections
@@ -23,5 +22,5 @@ class TestDataStore(DataServiceTestCase):
         invalid_url = "https://fake.url.int/other/api/download"
         valid_product = self.datastore.get_product_from_url(valid_url)
         self.assertIsInstance(valid_product, Product)
-        with pytest.raises(Exception):
+        with pytest.raises(ValueError):
             self.datastore.get_product_from_url(invalid_url)

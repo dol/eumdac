@@ -1,9 +1,11 @@
-import unittest
 import copy
-from eumdac.collection import SearchResults
-from .base import FakeCollection, FakeProduct
+import unittest
+from collections.abc import Mapping
+from typing import Any
 
-from typing import Mapping, Any
+from eumdac.collection import SearchResults
+
+from .base import FakeCollection, FakeProduct
 
 
 class LoadPageMock:
@@ -115,7 +117,6 @@ class TestCrazyPaging(unittest.TestCase):
             FakeProduct(id="FAKE_PRODUCT_ID_no9", collection=fake_col),
         ]
         assert [x._id for x in results] == [x._id for x in expected]
-        print(load_page_mock.called_with_params)
         assert all(item in load_page_mock.called_with_params for item in expected_params)
 
     # This tests the paging implementation sorting by sensing time ascending
@@ -188,14 +189,10 @@ class TestCrazyPaging(unittest.TestCase):
             FakeProduct(id="FAKE_PRODUCT_ID_no9", collection=fake_col),
         ]
         assert [x._id for x in results] == [x._id for x in expected]
-        for expected, actual in zip(expected_params, load_page_mock.called_with_params):
-            expected_copy = expected.copy()
-            actual_copy = actual.copy()
-
-            expected_copy.pop("dtend", None)
-            actual_copy.pop("dtend", None)
-
-        assert expected_copy == actual_copy
+        for exp_params, act_params in zip(expected_params, load_page_mock.called_with_params):
+            exp = {k: v for k, v in exp_params.items() if k != "dtend"}
+            act = {k: v for k, v in act_params.items() if k != "dtend"}
+            assert exp == act, f"expected {exp}, got {act}"
 
     # This tests the paging implementation sorting by publication ascending
     def test_crazy_page_pub_asc(self):
@@ -269,14 +266,10 @@ class TestCrazyPaging(unittest.TestCase):
             FakeProduct(id="FAKE_PRODUCT_ID_no9", collection=fake_col),
         ]
         assert [x._id for x in results] == [x._id for x in expected]
-        for expected, actual in zip(expected_params, load_page_mock.called_with_params):
-            expected_copy = expected.copy()
-            actual_copy = actual.copy()
-
-            expected_copy.pop("dtend", None)
-            actual_copy.pop("dtend", None)
-
-        assert expected_copy == actual_copy
+        for exp_params, act_params in zip(expected_params, load_page_mock.called_with_params):
+            exp = {k: v for k, v in exp_params.items() if k != "dtend"}
+            act = {k: v for k, v in act_params.items() if k != "dtend"}
+            assert exp == act, f"expected {exp}, got {act}"
 
     # This tests the paging implementation sorting by publication descending
     def test_crazy_page_pub_desc(self):
@@ -350,14 +343,10 @@ class TestCrazyPaging(unittest.TestCase):
             FakeProduct(id="FAKE_PRODUCT_ID_no9", collection=fake_col),
         ]
         assert [x._id for x in results] == [x._id for x in expected]
-        for expected, actual in zip(expected_params, load_page_mock.called_with_params):
-            expected_copy = expected.copy()
-            actual_copy = actual.copy()
-
-            expected_copy.pop("dtend", None)
-            actual_copy.pop("dtend", None)
-
-        assert expected_copy == actual_copy
+        for exp_params, act_params in zip(expected_params, load_page_mock.called_with_params):
+            exp = {k: v for k, v in exp_params.items() if k != "dtend"}
+            act = {k: v for k, v in act_params.items() if k != "dtend"}
+            assert exp == act, f"expected {exp}, got {act}"
 
     # This tests the paging implementation where everh single product is a duplicate to ensure duplications are handled successfully for all pages
     def test_crazy_page_large_amount_duplicates(self):
@@ -413,11 +402,7 @@ class TestCrazyPaging(unittest.TestCase):
 
         expected = [FakeProduct(id="FAKE_PRODUCT_ID_no1", collection=fake_col)]
         assert [x._id for x in results] == [x._id for x in expected]
-        for expected, actual in zip(expected_params, load_page_mock.called_with_params):
-            expected_copy = expected.copy()
-            actual_copy = actual.copy()
-
-            expected_copy.pop("dtend", None)
-            actual_copy.pop("dtend", None)
-
-        assert expected_copy == actual_copy
+        for exp_params, act_params in zip(expected_params, load_page_mock.called_with_params):
+            exp = {k: v for k, v in exp_params.items() if k != "dtend"}
+            act = {k: v for k, v in act_params.items() if k != "dtend"}
+            assert exp == act, f"expected {exp}, got {act}"

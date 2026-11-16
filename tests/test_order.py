@@ -1,43 +1,20 @@
+from pathlib import Path
+
 import pytest
 
-from pathlib import Path
-from dataclasses import asdict
-
-from eumdac.tailor_models import Chain
 from eumdac.order import (
     Order,
     new_order_filename,
     resolve_order,
-    get_default_order_dir,
 )
-
-from tests.base import FakeProduct, FakeCollection, FakeCustomisation, FakeTailor
+from eumdac.tailor_models import Chain
+from tests.base import FakeCollection, FakeCustomisation, FakeProduct, FakeTailor
 
 order_test_path = Path("test_order.yml")
 
 fake_chain = Chain()
 fake_chain.id = "id"
 fake_chain.description = "description"
-
-
-@pytest.fixture
-def products():
-    return [FakeProduct()]
-
-
-@pytest.fixture
-def tailor_order(tmp_path, products):
-    order = Order(order_file=tmp_path / "test_tailor_order.yml")
-    order.initialize(
-        fake_chain,
-        products=products,
-        output_dir=tmp_path / "output",
-        file_pattern=None,
-        query=None,
-    )
-    yield order
-
-    order.delete()
 
 
 @pytest.fixture
@@ -131,7 +108,24 @@ def test_order_remote_delete_failed(tailor_order, products):
     for p in products:
         tailor_order.update("test_customisation", p._id, "FAILED", {"fn": "DOWNLOADED"})
 
-    tailor_order.remote_delete_failed(FakeTailor())
+    class SpyTailor(FakeTailor):
+        def __init__(self):
+            super().__init__()
+            self.requested = []
+            self.customisations = []
+
+        def get_customisation(self, id):
+            self.requested.append(id)
+            customisation = FakeCustomisation(["FAILED"], cid=id)
+            self.customisations.append(customisation)
+            return customisation
+
+    tailor = SpyTailor()
+    tailor_order.remote_delete_failed(tailor)
+
+    # every failed product's customisation was looked up and deleted
+    assert tailor.requested == ["test_customisation"] * len(products)
+    assert all(c.deleted for c in tailor.customisations)
 
 
 def test_order_resolve_product_num(tailor_order, products):
