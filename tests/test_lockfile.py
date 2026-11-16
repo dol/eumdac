@@ -1,8 +1,8 @@
-import pytest
-import tempfile
 import os
-
 from datetime import timedelta
+
+import pytest
+
 from eumdac.lockfile import open_locked
 
 
@@ -15,11 +15,14 @@ def lockfile_path(tmp_path):
 
 
 def test_open_lock(lockfile_path):
-    with open_locked(lockfile_path) as lf:
+    with open_locked(lockfile_path):
         assert os.path.exists(lockfile_path)
 
 
 def test_multiple_lock(lockfile_path):
-    with open_locked(lockfile_path) as lf:
-        with open_locked(lockfile_path, timeout=timedelta(seconds=1)) as lf2:
-            assert lf2 is None
+    # a short timeout is enough to prove the contended acquire gives up
+    with (
+        open_locked(lockfile_path),
+        open_locked(lockfile_path, timeout=timedelta(milliseconds=100)) as lf2,
+    ):
+        assert lf2 is None

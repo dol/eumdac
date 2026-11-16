@@ -9,19 +9,18 @@ from eumdac.job_id import JobIdentifier
 from eumdac.tailor_app import (
     ExceedingNumberOfCustomisationsEumdacError,
     FatalTailorError,
+    GracefulAbortError,
     InvalidStateTransitionError,
     StateQueryFutureFunc,
     TailorApp,
     WaitForDoneCustomisationFutureFunc,
 )
 from tests.base import FakeCustomisation, FakeProduct, FakeStore, FakeTailor
-from tests.test_order import products, tailor_order
 
 
 class MockOrder:
     def __init__(self):
         self._no_warning_logs = True
-        pass
 
     def initialize(self, chain, products, output_dir, no_warning_logs):
         pass
@@ -136,7 +135,7 @@ class FakeAdd:
 
     def func(self, product):
         if isinstance(product, tuple):
-            exc, max_cnt = product
+            _exc, max_cnt = product
             if self.exception_cnt >= max_cnt:
                 return FakeCustomisation([])
             self.exception_cnt += 1
@@ -224,12 +223,18 @@ eumdac_error_logs = [
 ]
 
 
-@pytest.mark.parametrize("log", eumdac_error_logs)
-def test_wait_for_done_fail(log):
+@pytest.mark.parametrize(
+    "log, expected_error",
+    [
+        (eumdac_error_logs[0], GracefulAbortError),
+        (eumdac_error_logs[1], FatalTailorError),
+    ],
+)
+def test_wait_for_done_fail(log, expected_error):
     def mock_add_func(product):
         return FakeFailCustomisation(logfile=log)
 
-    with pytest.raises(FatalTailorError):
+    with pytest.raises(expected_error):
         WaitForDoneCustomisationFutureFunc(
             order=MockOrder(),
             customization_add_func=mock_add_func,
@@ -266,7 +271,7 @@ def test_resume(tailor_order):
 
     for pi in tailor_order.iter_product_info():
         assert pi.p_dict["server_state"] == "DONE"
-        for fn, ds in pi.p_dict["download_states"].items():
+        for ds in pi.p_dict["download_states"].values():
             assert ds == "DOWNLOADED"
 
 

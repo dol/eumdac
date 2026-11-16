@@ -1,5 +1,5 @@
-from eumdac.tailor_models import RegionOfInterest, Filter, Quicklook
 from eumdac.cli import json_clean_unwrap, json_to_yaml
+from eumdac.tailor_models import Filter, Quicklook, RegionOfInterest
 
 
 def test_json_clean_unwrap():

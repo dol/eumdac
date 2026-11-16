@@ -1,12 +1,10 @@
-import unittest
 import sys
-
-from unittest.mock import patch, mock_open, MagicMock
+import unittest
+from unittest.mock import MagicMock, mock_open, patch
 
 import eumdac
 from eumdac.cli import cli
 from eumdac.collection import Collection
-from eumdac.order import Order
 
 from .base import INTEGRATION_TESTING
 
@@ -55,6 +53,7 @@ class TestCommandLineInterface(unittest.TestCase):
         mock_DataStore.get_collection.return_value = mock_collection
 
         command_line = [
+            "--v1",
             "download",
             "-c",
             "EO:EUM:DAT:0665",
@@ -65,6 +64,10 @@ class TestCommandLineInterface(unittest.TestCase):
         ]
 
         cli(command_line)
+
+        # the requested collection was resolved and searched
+        mock_DataStore.get_collection.assert_called_once_with("EO:EUM:DAT:0665")
+        mock_collection.search.assert_called_once()
 
     def test_is_collection_valid_for_coverage(self):
         from eumdac.cli_mtg_helpers import is_collection_valid_for_coverage

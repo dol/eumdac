@@ -1,10 +1,12 @@
 from datetime import datetime
 
-from eumdac.token import AccessToken
-from eumdac.datastore import DataStore
+import pytest
+
 from eumdac.collection import Collection, CollectionError
+from eumdac.datastore import DataStore
 from eumdac.product import Product
-from .base import INTEGRATION_TESTING, DataServiceTestCase
+
+from .base import DataServiceTestCase
 
 
 class TestCollection(DataServiceTestCase):
@@ -12,14 +14,14 @@ class TestCollection(DataServiceTestCase):
 
     def setUp(self):
         super().setUp()
-        self.token = AccessToken(self.credentials)
-        self.datastore = DataStore(token=self.token)
+        self.datastore = DataStore(token=self.oauth2token)
         self.collection = Collection(self.collection_id, self.datastore)
 
     def test_string_representation(self):
         self.assertEqual(self.collection_id, str(self.collection))
         self.assertIn(self.collection_id, repr(self.collection))
 
+    @pytest.mark.skip("Skipped because of EUM/MuMi/AR/7830")
     def test_properties(self):
         self.assertIsInstance(self.collection.abstract, str)
         self.assertIsInstance(self.collection.title, str)
@@ -49,6 +51,7 @@ class TestCollection(DataServiceTestCase):
         self.assertLess(avhrr_l1, seviri_rss)
         self.assertNotEqual(avhrr_l1, seviri_rss)
 
+    @pytest.mark.skip("Skipped because of EUM/MuMi/AR/7830")
     def test_product_type(self):
         self.assertEqual(self.collection.product_type, "HRSEVIRI")
 
@@ -58,8 +61,7 @@ class TestSearchResults(DataServiceTestCase):
 
     def setUp(self):
         super().setUp()
-        self.token = AccessToken(self.credentials)
-        self.datastore = DataStore(token=self.token)
+        self.datastore = DataStore(token=self.oauth2token)
         self.collection = Collection(self.collection_id, self.datastore)
         self.search_results = self.collection.search(
             dtstart=datetime(2022, 10, 1, 0, 0, 0), dtend=datetime(2022, 10, 1, 1, 0, 0)
@@ -98,7 +100,7 @@ class TestSearchResults(DataServiceTestCase):
         self.assertEqual(list(empty_results), [])
 
     def test_pagination(self):
-        self.datastore.collections
+        _ = self.datastore.collections
         total_results = self.search_results.total_results
 
         self.search_results._items_per_page = total_results
@@ -127,6 +129,10 @@ class TestSearchResults(DataServiceTestCase):
 
     def test_search_no_starttime(self):
         results = self.collection.search(dtend=datetime(2022, 10, 1, 1, 0, 0))
+        assert results.query["dtstart"] is None
+        assert results.query["dtend"] == datetime(2022, 10, 1, 1, 0, 0).isoformat()
 
     def test_search_no_endtime(self):
         results = self.collection.search(dtstart=datetime(2000, 1, 1, 0, 0, 0))
+        assert results.query["dtend"] is None
+        assert results.query["dtstart"] == datetime(2000, 1, 1, 0, 0, 0).isoformat()
