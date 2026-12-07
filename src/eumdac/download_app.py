@@ -14,7 +14,8 @@ import tempfile
 import threading
 import time
 from collections.abc import Generator, Mapping
-from hashlib import md5
+from contextlib import ExitStack
+from hashlib import md5, sha256
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -27,6 +28,7 @@ from eumdac.futures import (
     FutureAbortedError,
 )
 from eumdac.job_id import JobIdentifier
+from eumdac.lockfile import try_open_locked
 from eumdac.logging import EumdacLogger, logger
 from eumdac.order import Order
 from eumdac.product import Product
@@ -182,6 +184,14 @@ class DownloadApp:
         self.download_executor.pool_shutdown()
 
     def _run_app(self) -> bool:
+        with ExitStack() as locks:
+            try:
+                return self._run_app_locked(locks)
+            except BaseException:
+                self.shutdown()
+                raise
+
+    def _run_app_locked(self, locks: ExitStack) -> bool:
         with self.order.dict_from_file() as order_d:
             output_dir = order_d["output_dir"]
             output_dir = Path(output_dir).resolve()
@@ -210,9 +220,9 @@ class DownloadApp:
                     shutil.rmtree(tempdir)
 
         signal_registry.register(signal.SIGINT, remove_tmp_dirs)
+        locks.callback(signal_registry.unregister, signal.SIGINT, remove_tmp_dirs)
 
         for product in self.order.get_products(self.datastore):
-            download_futures = []
             self.job_identificator.register(product)
             with self.order.dict_from_file() as order_d:
                 state = order_d["products_to_process"][product._id]["server_state"]
@@ -229,6 +239,7 @@ class DownloadApp:
                 entries = [None]
 
             for entry in entries:
+                download_futures = []
                 job_id = self.job_identificator.job_id_tuple(product)
                 try:
                     with product.open(entry=entry, chunk=(0, 1)) as fsrc:
@@ -247,6 +258,23 @@ class DownloadApp:
                     entry,
                     output_dir,
                 )
+                if content_size is None:
+                    logger.error(
+                        f"{_print_job_id_info(job_id)} Cannot download {output.name}: "
+                        "the server did not provide a content length"
+                    )
+                    success = False
+                    continue
+
+                lock_name = sha256(output.name.encode("utf-8")).hexdigest()
+                lock_path = output.parent / f".eumdac-{lock_name}.lock"
+                if not locks.enter_context(try_open_locked(lock_path)):
+                    logger.error(
+                        f"{_print_job_id_info(job_id)} Download already in progress: {output}"
+                    )
+                    success = False
+                    continue
+
                 if _already_present(
                     product,
                     output,
@@ -265,6 +293,9 @@ class DownloadApp:
                 )
 
                 tempdirs.add(next(iter(chunk_dict.keys())).parent)
+                locks.callback(
+                    shutil.rmtree, next(iter(chunk_dict.keys())).parent, ignore_errors=True
+                )
 
                 for func, args in funcs:
                     f = self.download_executor.pool_submit(func, *args)
@@ -292,7 +323,6 @@ class DownloadApp:
         for f in concurrent.futures.as_completed(reassembling_futures):
             success = success and f.result()
 
-        signal_registry.unregister(signal.SIGINT, remove_tmp_dirs)
         return success
 
 
@@ -305,13 +335,11 @@ def get_download_funcs(
     num_threads: int,
     chunk_size: int | None,
 ) -> tuple[list[Any], Mapping[Path, tuple[int, int] | None]]:
-    # Choose a tempdir name, but don't create the folder just yet
-    # It will be created once the first download function starts
-    tempdir = tempfile.TemporaryDirectory(dir=output.parent, suffix=".tmp").name
-    chunk_dict: Mapping[Path, tuple[int, int] | None]
     if content_size is None:
-        chunk_dict = {Path(tempdir) / "chunk.0": None}
-    else:
+        raise ValueError("Cannot download a product without a known content length")
+    tempdir = tempfile.mkdtemp(dir=output.parent, prefix=".eumdac-", suffix=".tmp")
+    chunk_dict: Mapping[Path, tuple[int, int] | None]
+    if content_size is not None:
         if chunk_size is None:
             # At this point we know the content size and can do a chunk based download
             min_chunk_size = 1024 * 1024 * 100  # 100 MB
@@ -358,56 +386,22 @@ class ReassembleChunkFunc(EumdacFutureFunc):
     ) -> bool:
         success = False
 
-        # wait for all downloads to be completed
-        while True:
-            if self.aborted:
-                raise FutureAbortedError()
-            if all(x.done() for x in download_futures):
-                break
-            time.sleep(0.1)
-
-        # check if all chunks are present and have the expected size
-        if not _check_chunks(chunk_dict, _print_job_id_info(job_id)):
-            # avoid reporting errors when the process is interrupted
-            if not self.aborted:
-                log(
-                    logging.ERROR,
-                    f"{_print_job_id_info(job_id)} Could not verify all chunks from {product}",
-                )
-            success = False
-        else:
-            # reassemble the chunks into the outputfile
-            _reassemble_from_chunks(chunk_dict, output)
-
-            if not check_integrity:
-                success = True
-            else:
-                if product.md5 is None:
-                    log(
-                        logging.WARNING,
-                        f"{_print_job_id_info(job_id)} Skipping integrity check: no MD5 metadata found for {_print_product(product, output)}",
-                    )
-                    success = True
-                elif not _md5_check(output, product.md5):
-                    log(
-                        logging.WARNING,
-                        f"{_print_job_id_info(job_id)} Integrity check failed for {_print_product(product, output)} with MD5:  {product.md5}",
-                    )
-                    success = False
-                else:
-                    log(
-                        logging.INFO,
-                        f"{_print_job_id_info(job_id)} Integrity check successful for {_print_product(product, output)} with MD5: {product.md5}",
-                    )
-                    success = True
-
-        # delete temp dir
         tempdir = next(iter(chunk_dict)).parent
-        log(
-            EumdacLogger.LOGLEVEL_TRACE,
-            f"Reassembling finishing tempdir {tempdir}, aborted={self.aborted}",
-        )
-        shutil.rmtree(tempdir, ignore_errors=True)
+        staged_output = tempdir / "assembled"
+        try:
+            while not all(future.done() for future in download_futures):
+                if self.aborted:
+                    raise FutureAbortedError()
+                time.sleep(0.1)
+            if any(future.cancelled() or future.exception() for future in download_futures):
+                log(logging.ERROR, f"{_print_job_id_info(job_id)} A download chunk failed")
+                success = False
+            else:
+                success = self._assemble_and_publish(
+                    chunk_dict, product, output, staged_output, check_integrity, job_id
+                )
+        finally:
+            shutil.rmtree(tempdir, ignore_errors=True)
 
         if success:
             order.update(None, product._id, "DONE")
@@ -422,6 +416,55 @@ class ReassembleChunkFunc(EumdacFutureFunc):
                 f"{_print_job_id_info(job_id)} Download failure: {product}",
             )
 
+        return success
+
+    def _assemble_and_publish(
+        self,
+        chunk_dict: Mapping[Path, tuple[int, int]],
+        product: Product,
+        output: Path,
+        staged_output: Path,
+        check_integrity: bool,
+        job_id: tuple[int, str],
+    ) -> bool:
+        if not _check_chunks(chunk_dict, _print_job_id_info(job_id)):
+            # avoid reporting errors when the process is interrupted
+            if not self.aborted:
+                log(
+                    logging.ERROR,
+                    f"{_print_job_id_info(job_id)} Could not verify all chunks from {product}",
+                )
+            return False
+        else:
+            # reassemble the chunks into the outputfile
+            _reassemble_from_chunks(chunk_dict, staged_output)
+
+            if not check_integrity:
+                success = True
+            else:
+                if product.md5 is None:
+                    log(
+                        logging.WARNING,
+                        f"{_print_job_id_info(job_id)} Skipping integrity check: no MD5 metadata found for {_print_product(product, output)}",
+                    )
+                    success = True
+                elif not _md5_check(staged_output, product.md5):
+                    log(
+                        logging.WARNING,
+                        f"{_print_job_id_info(job_id)} Integrity check failed for {_print_product(product, output)} with MD5:  {product.md5}",
+                    )
+                    success = False
+                else:
+                    log(
+                        logging.INFO,
+                        f"{_print_job_id_info(job_id)} Integrity check successful for {_print_product(product, output)} with MD5: {product.md5}",
+                    )
+                    success = True
+
+        if success:
+            if self.aborted:
+                raise FutureAbortedError()
+            staged_output.replace(output)
         return success
 
 

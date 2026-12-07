@@ -19,6 +19,42 @@ _open_locks: dict[Path, Lock] = {}
 
 
 @contextmanager
+def try_open_locked(lockfile_path: Path) -> Generator[bool, None, None]:
+    """Try to hold an advisory lock without waiting for another writer.
+
+    The lock file is retained so that all contenders lock the same inode.
+    """
+    with _open_lock:
+        lock = _open_locks.setdefault(lockfile_path, Lock())
+    if not lock.acquire(blocking=False):
+        yield False
+        return
+
+    try:
+        with lockfile_path.open("a+") as lockfile:
+            try:
+                if sys.platform == "win32":
+                    lockfile.seek(0)
+                    msvcrt.locking(lockfile.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    fcntl.flock(lockfile, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                yield False
+                return
+
+            try:
+                yield True
+            finally:
+                if sys.platform == "win32":
+                    lockfile.seek(0)
+                    msvcrt.locking(lockfile.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    fcntl.flock(lockfile, fcntl.LOCK_UN)
+    finally:
+        lock.release()
+
+
+@contextmanager
 def open_locked(
     lockfile_path: Path,
     timeout: timedelta | None = None,
