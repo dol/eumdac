@@ -95,11 +95,12 @@ class EumdacLogger(logging.Logger):
         super().__init__(name, level)
         self._progress_handler: ProgressBarHandler | None = None
 
-    def set_progress_handler(self, handler: ProgressBarHandler) -> None:
+    def set_progress_handler(self, handler: ProgressBarHandler | None) -> None:
         self._progress_handler = handler
 
     def progress(self, msg: str, *args: Any, **kwargs: Any) -> None:
-        self.log(EumdacLogger.LOGLEVEL_PROGRESS, msg, *args, **kwargs)
+        if self._progress_handler is not None:
+            self.log(EumdacLogger.LOGLEVEL_PROGRESS, msg, *args, **kwargs)
 
     def trace(self, msg: str, *args: Any, **kwargs: Any) -> None:
         self.log(EumdacLogger.LOGLEVEL_TRACE, msg, *args, **kwargs)
@@ -129,6 +130,7 @@ def init_logger(level: str = "INFO", progress_bars: bool = False) -> None:
     logging.setLoggerClass(EumdacLogger)
     logger = logging.getLogger(__package__)  # type: ignore
     logger.handlers.clear()
+    logger.set_progress_handler(None)
 
     stdout_handler = logging.StreamHandler(sys.stdout)
     stderr_handler = logging.StreamHandler(sys.stderr)
