@@ -18,6 +18,8 @@ from hashlib import md5
 from pathlib import Path
 from typing import Any, Protocol
 
+from urllib3.exceptions import HTTPError as Urllib3HTTPError
+
 import eumdac.product
 from eumdac.config import config
 from eumdac.errors import EumdacError
@@ -521,7 +523,7 @@ class DownloadChunkFunc(EumdacFutureFunc):
                         log(EumdacLogger.LOGLEVEL_TRACE, f"{job_id_label} Done downloading")
                 except FutureAbortedError:
                     raise
-                except (EumdacError, OSError) as e:
+                except (EumdacError, OSError, Urllib3HTTPError) as e:
                     log(
                         logging.WARNING,
                         f"{job_id_label} Got unexpected exception when downloading, will try to recover: {e}",
